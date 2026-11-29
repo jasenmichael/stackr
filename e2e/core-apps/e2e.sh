@@ -85,6 +85,10 @@ if [ "$mode" = install ]; then
   phase "tools on fresh-shell PATH" 1 login "$TOOLS"
   phase "installed count"          1 bash -c "n=\$(stackr list --installed --json | grep -c '\"installed\": true'); echo \"\$n installed, want $(expected_count)\"; [ \"\$n\" -ge $(expected_count) ]"
   phase "npm globals in \$HOME"    1 bash -c 'ls ~/.npm-global/lib/node_modules && [ -x ~/.npm-global/bin/claude ]'
+  # claude's bin comes from its install script: it ran, and stackr named the package in
+  # --allow-scripts (npm >= 11.?; older npm ignores the flag with a warning).
+  phase "npm install passes --allow-scripts" 1 bash -c 'grep -rqF -- "--allow-scripts=@anthropic-ai/claude-code" ~/.stackr/logs/'
+  phase "npm knows allow-scripts (info)" 0 login 'npm --version && npm config ls -l | grep -q "^allow-scripts "'
   phase "check (network)"          0 stackr check --refresh
   phase "update node (no-op ok)"   0 stackr update node --yes
 

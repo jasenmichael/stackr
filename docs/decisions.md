@@ -132,6 +132,11 @@ later (SPEC §13.3). Details: `docs/spec-gui.md`.
   per app. On timeout stackr kills the process group. A non-interactive step that gets stopped
   by SIGTTIN (reading the terminal) is killed and reported. Output reading stops 2s after the
   command exits, so daemons that keep the pipes open can't hang a run.
+- **npm install scripts:** an `npm` app, core or from a stack, is installed with
+  `npm i -g --allow-scripts=<package>`, so **that package's install scripts run** as the user
+  (npm's default runs dependencies' scripts too, with a warning). Enabling a stack app with an
+  npm source means trusting that package's install-time code. See verify-notes.md for npm's
+  policy.
 - **sudo:** the plan states that one cached ticket covers every step of the run. Interactive
   runs call `sudo -v` before the first sudo step and `sudo -k` at the end. Non-interactive runs
   require an existing ticket (`sudo -n true`) and never drop the user's own ticket.

@@ -81,3 +81,23 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
 ## Later phases (§13), not built
 
 - Tailwind Play CDN, shadcn alternatives, gpui status: not investigated (M5+ is out of scope).
+
+## npm `--allow-scripts` (checked 2026-11-29, npm 11.19.0)
+
+- The option is real: `npm help install` documents `allow-scripts` (comma-separated list of
+  packages whose install-time lifecycle scripts may run; meant for `npm install -g`, `npm exec`,
+  `npx`), plus `strict-allow-scripts` (default `false`) and `dangerously-allow-all-scripts`.
+  Docs: https://docs.npmjs.com/cli/v11/using-npm/config#allow-scripts
+- **Scope: the named packages only.** "Each name is matched against a dependency's resolved
+  identity", so `--allow-scripts=@anthropic-ai/claude-code` doesn't approve its dependencies.
+- **Default is warn, not block.** Tested locally with two tarball packages that both have a
+  `postinstall`, installed with `npm i -g --prefix <tmp> --offline`. With no flag, both
+  scripts ran and npm printed `npm warn install-scripts …`. With `--strict-allow-scripts`,
+  the install failed and listed the unapproved scripts. `--ignore-scripts` ran neither. (For
+  `file:` tarballs the identity is the tarball spec, not the name, so the name flag didn't match
+  them; registry packages match by name.)
+- So the old code comment ("npm 11 blocks install scripts unless the package is named") was
+  wrong. stackr keeps `--allow-scripts=<package>`, because it's correct under a strict policy and
+  silences the warning for that package. It doesn't loosen anything for dependencies. The e2e
+  run asserts the flag is passed and that `claude`, which its install script creates, exists.
+

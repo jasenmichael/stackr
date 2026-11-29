@@ -158,9 +158,12 @@ pub fn resolve(def: &AppDef) -> Resolved {
         Source::Script => {}
         Source::Npm { package } => {
             let p = sh_quote(package);
-            // npm 11 blocks install scripts unless the package is named. Claude Code's
-            // `claude` command is created by that script, so a plain `npm i -g` leaves a
-            // package that does not run.
+            // npm 11's install-script policy (`allow-scripts`, checked with npm 11.19.0):
+            // by default unlisted install scripts still run with a warning, and with
+            // `strict-allow-scripts` they fail the install. `--allow-scripts=<package>`
+            // approves the named package's own scripts only, not its dependencies'.
+            // Claude Code's `claude` command is created by its install script, so name it.
+            // Older npm ignores the flag. See docs/verify-notes.md.
             let allow = sh_quote(&format!("--allow-scripts={package}"));
             r.install = Some(Cmd::shell(match pin {
                 Some(v) => format!("npm i -g {allow} {}", sh_quote(&format!("{package}@{v}"))),
