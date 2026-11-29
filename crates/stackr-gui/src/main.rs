@@ -4,8 +4,9 @@ mod present;
 
 use anyhow::{Context, Result};
 use gpui::{
-    App, Application, Bounds, Context as Cx, FocusHandle, KeyDownEvent, MouseButton, SharedString,
-    TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    App, Application, Bounds, Context as Cx, FocusHandle, KeyDownEvent, MouseButton, ScrollHandle,
+    SharedString, TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb,
+    size,
 };
 use present::{
     AppInfo, AppRow, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention, categories,
@@ -88,6 +89,7 @@ struct StackrWindow {
     tx: Sender<Msg>,
     stdin: Option<std::process::ChildStdin>,
     focus: FocusHandle,
+    output_scroll: ScrollHandle,
 }
 
 impl StackrWindow {
@@ -126,6 +128,7 @@ impl StackrWindow {
             tx: tx.clone(),
             stdin: None,
             focus,
+            output_scroll: ScrollHandle::new(),
         };
         win.refresh(cx);
         win.arm(cx);
@@ -201,6 +204,7 @@ impl StackrWindow {
                     } else if !line.is_empty() {
                         self.push_log(line);
                     }
+                    self.output_scroll.scroll_to_bottom();
                 }
                 Msg::Finished(cmd, code) => {
                     self.running = None;
@@ -336,6 +340,7 @@ impl StackrWindow {
                 self.running = Some(label.clone());
                 self.stdin = Some(stdin);
                 self.push_log(format!("$ stackr {label}"));
+                self.output_scroll.scroll_to_bottom();
                 let tx = self.tx.clone();
                 std::thread::spawn(move || {
                     let tx_out = tx.clone();
@@ -677,6 +682,7 @@ impl StackrWindow {
             .id("progress")
             .flex_1()
             .overflow_y_scroll()
+            .track_scroll(&self.output_scroll)
             .flex()
             .flex_col()
             .px(px(32.))
@@ -877,6 +883,7 @@ impl StackrWindow {
         let enable_id = row.id.clone();
         let disable_id = row.id.clone();
         let purge_id = row.id.clone();
+        let uninstall_id = row.id.clone();
         let check_id = row.id.clone();
         let update_id = row.id.clone();
         let install_id = row.id.clone();
@@ -946,6 +953,14 @@ impl StackrWindow {
                     }))
                     .child(outline_btn("Disable", cx, move |this, cx| {
                         this.ask(vec!["disable".into(), disable_id.clone(), "--yes".into()]);
+                        cx.notify();
+                    }))
+                    .child(outline_btn("Uninstall", cx, move |this, cx| {
+                        this.ask(vec![
+                            "uninstall".into(),
+                            uninstall_id.clone(),
+                            "--yes".into(),
+                        ]);
                         cx.notify();
                     }))
                     .child(outline_btn("Purge", cx, move |this, cx| {
@@ -1247,7 +1262,7 @@ impl StackrWindow {
             bar = bar.child(div().text_sm().child(format!("Running stackr {cmd}")));
         } else {
             let hint = match self.page {
-                Page::Apps => "Open a row for config, enable, and install.",
+                Page::Apps => "Uninstall removes the tool. Purge also deletes its data. Both show a plan first.",
                 Page::Settings => "Enter saves the editor.",
                 Page::Dashboard => "Attention is enabled-but-missing, or an invalid app file.",
                 Page::Doctor => "Check reloads issues. A fix asks before it runs.",

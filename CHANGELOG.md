@@ -20,6 +20,7 @@ All notable changes to stackr. The format follows
   checks and updates the stackr CLI. The GUI binary is not part of that release.
   Confirm shows the dry-run plan before enable, disable, install, uninstall, and update.
   A running command replaces the page with its live output, then reloads the list.
+  That output stays scrolled to the latest line. App cards can uninstall without purging.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with
