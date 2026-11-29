@@ -45,6 +45,7 @@ All notable changes to stackr. The format follows
 - An installed app can pin its current version, or clear a pin, after confirm. Config can pin a typed version.
 - An invalid app shows its first validation error on the card and on the dashboard.
 - An app that is not for this OS shows "not this platform" on the card and on the dashboard.
+- The Apps list, dashboard, and doctor scroll inside the main pane. The header, sidebar, and filters stay put.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with

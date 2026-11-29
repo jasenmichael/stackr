@@ -572,6 +572,8 @@ impl Render for StackrWindow {
             .flex_1()
             .h_full()
             .min_w_0()
+            .min_h_0()
+            .overflow_hidden()
             .child(self.header(cx));
         if self.running.is_none() && self.confirm.is_none() && matches!(self.page, Page::Dashboard)
         {
@@ -589,7 +591,19 @@ impl Render for StackrWindow {
             .bg(rgb(BG))
             .text_color(rgb(TEXT))
             .child(self.sidebar(cx))
-            .child(main.child(self.body(cx)).child(self.footer(cx)))
+            .child(
+                main.child(
+                    div()
+                        .id("pane")
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_hidden()
+                        .child(self.body(cx)),
+                )
+                .child(self.footer(cx)),
+            )
     }
 }
 
@@ -720,6 +734,7 @@ impl StackrWindow {
         }
         div()
             .flex()
+            .flex_shrink_0()
             .items_center()
             .justify_between()
             .px(px(32.))
@@ -775,6 +790,7 @@ impl StackrWindow {
         let updates = update_count(&self.rows);
         div()
             .flex()
+            .flex_shrink_0()
             .gap(px(12.))
             .px(px(32.))
             .py(px(16.))
@@ -865,6 +881,8 @@ impl StackrWindow {
         let mut col = div()
             .id("plan")
             .flex_1()
+            .h_full()
+            .min_h_0()
             .overflow_y_scroll()
             .flex()
             .flex_col()
@@ -895,6 +913,8 @@ impl StackrWindow {
         let mut col = div()
             .id("progress")
             .flex_1()
+            .h_full()
+            .min_h_0()
             .overflow_y_scroll()
             .track_scroll(&self.output_scroll)
             .flex()
@@ -926,6 +946,8 @@ impl StackrWindow {
         let mut col = div()
             .id("dash")
             .flex_1()
+            .h_full()
+            .min_h_0()
             .overflow_y_scroll()
             .flex()
             .flex_col()
@@ -1051,8 +1073,18 @@ impl StackrWindow {
             .flex()
             .flex_col()
             .flex_1()
+            .h_full()
+            .min_h_0()
+            .overflow_hidden()
             .child(self.toolbar(n, cx))
-            .child(div().id("apps").flex_1().overflow_y_scroll().child(list))
+            .child(
+                div()
+                    .id("apps")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(list),
+            )
     }
 
     fn toolbar(&self, n: usize, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -1123,6 +1155,7 @@ impl StackrWindow {
         div()
             .flex()
             .flex_col()
+            .flex_shrink_0()
             .gap(px(8.))
             .px(px(32.))
             .pt(px(4.))
@@ -1511,6 +1544,8 @@ impl StackrWindow {
         let mut col = div()
             .id("doctor")
             .flex_1()
+            .h_full()
+            .min_h_0()
             .overflow_y_scroll()
             .flex()
             .flex_col()
@@ -1624,6 +1659,11 @@ impl StackrWindow {
         let focused = self.field == Field::Editor;
         let text = caret_text(&self.settings.editor, "cursor, code, xdg-open", focused);
         div()
+            .id("settings")
+            .flex_1()
+            .h_full()
+            .min_h_0()
+            .overflow_y_scroll()
             .flex()
             .flex_col()
             .gap(px(12.))
@@ -1685,6 +1725,7 @@ impl StackrWindow {
     fn footer(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let mut bar = div()
             .flex()
+            .flex_shrink_0()
             .items_center()
             .gap(px(8.))
             .px(px(32.))
