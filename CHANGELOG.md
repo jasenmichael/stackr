@@ -8,6 +8,9 @@ All notable changes to stackr. The format follows
 
 ### Added
 
+- **`stackr-gui`**: a desktop window (gpui). It runs the `stackr` CLI and does not
+  link stackr-core. When a piped run needs sudo, the CLI prints `sudo needed: <id>`
+  and reads one password line from stdin (`sudo -S -v`), then the same install continues.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with

@@ -15,6 +15,55 @@ use stackr_core::planner::{InstallOpts, UninstallOpts};
 use stackr_core::stacks::{OnConflict, StackOutcome, parse_source};
 use stackr_core::{Stackr, source};
 use std::collections::BTreeSet;
+use std::io::{IsTerminal, Write};
+use std::os::unix::fs::FileTypeExt;
+use std::process::Stdio;
+
+/// True when stdin is a pipe (the GUI), not a terminal and not `/dev/null`.
+fn stdin_is_pipe() -> bool {
+    if std::io::stdin().is_terminal() {
+        return false;
+    }
+    std::fs::metadata("/proc/self/fd/0")
+        .map(|m| m.file_type().is_fifo())
+        .unwrap_or(false)
+}
+
+/// Tell the UI which app needs sudo, read one line, pass it to `sudo -S -v`.
+/// `path` is the fresh-shell PATH (same one later steps use), so a test double
+/// on that PATH is the sudo that runs. The password is not logged.
+fn feed_sudo_password(id: &str, path: &str) -> Result<()> {
+    println!("sudo needed: {id}");
+    let _ = std::io::stdout().flush();
+    let mut line = String::new();
+    let n = std::io::stdin()
+        .read_line(&mut line)
+        .context("read sudo password")?;
+    // Closed pipe (no UI on the other end). The normal non-interactive
+    // preflight still fails the step with the sudo hint.
+    if n == 0 {
+        return Ok(());
+    }
+    let mut child = std::process::Command::new("sudo")
+        .args(["-S", "-v"])
+        .env("PATH", path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .context("could not run sudo")?;
+    if let Some(mut input) = child.stdin.take() {
+        let password = line.trim_end_matches(['\r', '\n']);
+        writeln!(input, "{password}").context("write sudo password")?;
+    }
+    line.clear();
+    let out = child.wait_with_output().context("wait for sudo")?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        bail!("sudo authentication failed: {}", err.trim());
+    }
+    Ok(())
+}
 
 pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     let g = cli.global.clone();
@@ -886,6 +935,12 @@ pub fn run_plan(sx: &mut Stackr, ui: &Ui, g: &Global, plan: Plan, label: &str) -
     if !plan.steps.is_empty() && !ui.confirm("Proceed?", true)? {
         ui.info("aborted");
         return Ok(1);
+    }
+    // A window has no terminal. It reads `sudo needed: <id>` and writes the password
+    // back on this process's stdin. A real terminal still lets `sudo -v` ask itself.
+    if stdin_is_pipe() && !plan.sudo_apps.is_empty() {
+        let id = plan.sudo_apps.join(",");
+        feed_sudo_password(&id, sx.path())?;
     }
     let lock = sx.lock_checked()?;
     let json = ui.json;

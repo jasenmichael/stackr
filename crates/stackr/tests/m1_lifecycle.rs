@@ -422,6 +422,48 @@ fn unknown_and_invalid_apps() {
 }
 
 #[test]
+fn piped_sudo_reads_one_password_line_and_continues() {
+    let e = Env::new();
+    std::fs::create_dir_all(e.bin()).unwrap();
+    std::fs::write(
+        e.bin().join("sudo"),
+        r#"#!/bin/sh
+printf '%s\n' "$*" >> "$HOME/sudo-args"
+case " $* " in
+  *" -S "*|*" -n "*|*" -k "*) cat >/dev/null; exit 0 ;;
+esac
+echo "sudo: a password is required" >&2
+exit 1
+"#,
+    )
+    .unwrap();
+    std::process::Command::new("chmod")
+        .arg("+x")
+        .arg(e.bin().join("sudo"))
+        .status()
+        .unwrap();
+    std::fs::write(
+        e.home().join(".bash_profile"),
+        "export PATH=\"$HOME/bin:$PATH\"\n",
+    )
+    .unwrap();
+    e.fixture_app("rooty", "stackr-fx-rooty", "sudo: true\n");
+    let secret = "not-a-real-secret";
+    e.cmd()
+        .args(["install", "rooty", "--yes"])
+        .write_stdin(format!("{secret}\n"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("sudo needed: rooty"));
+    assert!(e.bin().join("stackr-fx-rooty").exists());
+    let logs = std::fs::read_dir(e.dir().join("logs")).unwrap();
+    for entry in logs.flatten() {
+        let body = std::fs::read_to_string(entry.path()).unwrap_or_default();
+        assert!(!body.contains(secret), "password landed in a log");
+    }
+}
+
+#[test]
 fn sudo_app_fails_fast_without_cached_credentials() {
     let e = Env::new();
     // fake sudo that "needs a password"
