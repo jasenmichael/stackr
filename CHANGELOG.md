@@ -18,6 +18,7 @@ All notable changes to stackr. The format follows
   Doctor lists each `stackr doctor --json` issue and runs the matching fix command.
   Apps are cards with config, enable, disable, purge, check, and update. Dashboard
   checks and updates the stackr CLI. The GUI binary is not part of that release.
+  Confirm shows the dry-run plan before enable, disable, install, uninstall, and update.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with

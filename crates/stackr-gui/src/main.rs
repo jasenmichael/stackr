@@ -10,8 +10,8 @@ use gpui::{
 use present::{
     AppInfo, AppRow, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention, categories,
     counts, detail_lines, editor_program, finish_line, info_lines, load_settings, parse_doctor,
-    parse_info, parse_list, save_settings, settings_path, sudo_needed, sudo_reply,
-    update_available, version_label, view_rows,
+    parse_info, parse_list, plan_lines, save_settings, settings_path, sudo_needed, sudo_reply,
+    update_available, version_label, view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -54,6 +54,7 @@ enum Msg {
     Info(String, Result<String, String>),
     Finished(String, Option<i32>),
     Doctor(u64, Result<String, String>),
+    Preview(u64, Result<String, String>),
 }
 
 struct StackrWindow {
@@ -74,6 +75,9 @@ struct StackrWindow {
     doctor_error: Option<String>,
     doctor_gen: u64,
     confirm: Option<Vec<String>>,
+    plan_ticket: u64,
+    plan_loading: bool,
+    plan_preview: Option<Vec<String>>,
     sudo_for: Option<String>,
     password: String,
     field: Field,
@@ -109,6 +113,9 @@ impl StackrWindow {
             doctor_error: None,
             doctor_gen: 0,
             confirm: None,
+            plan_ticket: 0,
+            plan_loading: false,
+            plan_preview: None,
             sudo_for: None,
             password: String::new(),
             field: Field::Search,
@@ -223,6 +230,22 @@ impl StackrWindow {
                         }
                     }
                 }
+                Msg::Preview(ticket, body) => {
+                    if ticket == self.plan_ticket && self.confirm.is_some() {
+                        self.plan_loading = false;
+                        let refresh_versions = self
+                            .confirm
+                            .as_ref()
+                            .is_some_and(|args| args.first().is_some_and(|a| a == "update"));
+                        self.plan_preview = Some(match body {
+                            Ok(text) => plan_lines(&text),
+                            Err(e) => vec![e],
+                        });
+                        if refresh_versions {
+                            self.start_list_load();
+                        }
+                    }
+                }
             }
         }
         if let Some(id) = reload {
@@ -272,8 +295,27 @@ impl StackrWindow {
     }
 
     fn ask(&mut self, args: Vec<String>) {
-        self.confirm = Some(args);
+        self.confirm = Some(args.clone());
         self.sudo_for = None;
+        self.plan_preview = None;
+        self.plan_loading = false;
+        if !wants_plan(&args) {
+            return;
+        }
+        self.plan_ticket = self.plan_ticket.wrapping_add(1);
+        let ticket = self.plan_ticket;
+        self.plan_loading = true;
+        let mut preview = args;
+        preview.extend(["--dry-run".into(), "--json".into(), "--no-color".into()]);
+        let dir = self.dir.clone();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let msg = match run_text(&dir, &preview) {
+                Ok(out) => Msg::Preview(ticket, Ok(out)),
+                Err(e) => Msg::Preview(ticket, Err(format!("{e:#}"))),
+            };
+            let _ = tx.send(msg);
+        });
     }
 
     fn run_confirmed(&mut self) {
@@ -530,7 +572,7 @@ impl StackrWindow {
         };
         let blurb = match self.page {
             Page::Dashboard => "Overview of this machine, plus stackr itself.",
-            Page::Apps => "Each app: config, enable, purge, check, and update.",
+            Page::Apps => "Each card acts. Confirm shows the plan before anything changes.",
             Page::Doctor => "Problems only. One fix at a time.",
             Page::Settings => "Editor used when you open an app file.",
         };
@@ -1141,19 +1183,25 @@ impl StackrWindow {
                 }));
         } else if let Some(args) = &self.confirm {
             let label = args.join(" ");
+            let prompt = if self.plan_preview.is_some() {
+                "Run this plan?".to_string()
+            } else if self.plan_loading {
+                format!("Run stackr {label}? Reading the plan…")
+            } else {
+                format!("Run stackr {label}?")
+            };
             bar = bar
-                .child(
-                    div()
-                        .flex_1()
-                        .text_sm()
-                        .child(format!("Run stackr {label}?")),
-                )
+                .child(div().flex_1().text_sm().child(prompt))
                 .child(primary_btn("Run", cx, |this, cx| {
+                    this.plan_preview = None;
+                    this.plan_loading = false;
                     this.run_confirmed();
                     cx.notify();
                 }))
                 .child(outline_btn("Cancel", cx, |this, cx| {
                     this.confirm = None;
+                    this.plan_preview = None;
+                    this.plan_loading = false;
                     cx.notify();
                 }));
         } else if let Some(cmd) = &self.running {
@@ -1167,7 +1215,41 @@ impl StackrWindow {
             };
             bar = bar.child(div().text_sm().text_color(rgb(MUTED)).child(hint));
         }
-        div().flex().flex_col().child(self.log_panel()).child(bar)
+        let mut col = div().flex().flex_col().child(self.log_panel());
+        if self.plan_loading || self.plan_preview.is_some() {
+            col = col.child(self.plan_panel());
+        }
+        col.child(bar)
+    }
+
+    fn plan_panel(&self) -> impl IntoElement {
+        let text = if self.plan_loading && self.plan_preview.is_none() {
+            "Reading the plan…".to_string()
+        } else if let Some(lines) = &self.plan_preview {
+            let mut shown: Vec<String> = lines.iter().take(8).cloned().collect();
+            if lines.len() > 8 {
+                shown.push(format!("… {} more", lines.len() - 8));
+            }
+            if shown.is_empty() {
+                "Nothing to do.".into()
+            } else {
+                shown.join("\n")
+            }
+        } else {
+            String::new()
+        };
+        div()
+            .mx(px(32.))
+            .mb(px(8.))
+            .px(px(12.))
+            .py(px(8.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(AMBER))
+            .rounded(px(8.))
+            .text_xs()
+            .text_color(rgb(TEXT))
+            .child(text)
     }
 
     fn log_panel(&self) -> impl IntoElement {
@@ -1359,10 +1441,8 @@ fn with_dir(dir: &Option<String>, args: &[&str]) -> Vec<String> {
 }
 
 fn run_collect(dir: &Option<String>, args: &[&str]) -> Result<String> {
-    let out = Command::new(stackr_bin())
-        .args(with_dir(dir, args))
-        .output()
-        .with_context(|| format!("run {}", stackr_bin()))?;
+    let owned: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
+    let out = command_output(dir, &owned)?;
     if !out.status.success() {
         anyhow::bail!(
             "stackr {} failed: {}",
@@ -1371,6 +1451,43 @@ fn run_collect(dir: &Option<String>, args: &[&str]) -> Result<String> {
         );
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Dry-run text: JSON plan on stdout, or the stderr note when there is nothing to do.
+fn run_text(dir: &Option<String>, args: &[String]) -> Result<String> {
+    let out = command_output(dir, args)?;
+    let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    if !out.status.success() {
+        let msg = if !stderr.is_empty() { stderr } else { stdout };
+        anyhow::bail!(
+            "stackr {} failed: {}",
+            args.join(" "),
+            if msg.is_empty() {
+                out.status.to_string()
+            } else {
+                msg
+            }
+        );
+    }
+    if stdout.is_empty() {
+        Ok(stderr)
+    } else {
+        Ok(stdout)
+    }
+}
+
+fn command_output(dir: &Option<String>, args: &[String]) -> Result<std::process::Output> {
+    Command::new(stackr_bin())
+        .env("NO_COLOR", "1")
+        .args(with_dir_strings(dir, args))
+        .output()
+        .with_context(|| format!("run {}", stackr_bin()))
+}
+
+fn with_dir_strings(dir: &Option<String>, args: &[String]) -> Vec<String> {
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    with_dir(dir, &refs)
 }
 
 fn start_command(
@@ -1383,6 +1500,7 @@ fn start_command(
     std::process::ChildStderr,
 )> {
     let mut cmd = Command::new(stackr_bin());
+    cmd.env("NO_COLOR", "1");
     if let Some(d) = dir {
         cmd.arg("--dir").arg(d);
     }

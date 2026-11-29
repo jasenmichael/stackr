@@ -497,6 +497,124 @@ fn choice_command(
     }
 }
 
+/// Enable, disable, install, uninstall, and update print a plan. Check does not.
+pub fn wants_plan(args: &[String]) -> bool {
+    matches!(
+        args.first().map(String::as_str),
+        Some("enable" | "disable" | "install" | "uninstall" | "update")
+    )
+}
+
+/// Turn `stackr <cmd> --dry-run --json` stdout (or a plain stderr line) into rows.
+pub fn plan_lines(text: &str) -> Vec<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return vec!["Nothing to do.".into()];
+    }
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(text) {
+        if let Some(lines) = lines_from_plan(&value) {
+            return lines;
+        }
+        if let Some(lines) = lines_from_self(&value) {
+            return lines;
+        }
+    }
+    let lines: Vec<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .take(12)
+        .map(str::to_string)
+        .collect();
+    if lines.is_empty() {
+        vec!["Nothing to do.".into()]
+    } else {
+        lines
+    }
+}
+
+#[derive(Deserialize)]
+struct PlanView {
+    #[serde(default)]
+    enable: Vec<String>,
+    #[serde(default)]
+    disable: Vec<String>,
+    #[serde(default)]
+    steps: Vec<StepView>,
+    #[serde(default)]
+    notes: Vec<String>,
+    #[serde(default)]
+    sudo_apps: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct StepView {
+    app: String,
+    action: String,
+    reason: String,
+    #[serde(default)]
+    target_version: Option<String>,
+    /// Kept so a step with a command object still deserializes. The row shows action and reason.
+    #[serde(default)]
+    #[allow(dead_code)]
+    command: serde_json::Value,
+}
+
+fn lines_from_plan(value: &serde_json::Value) -> Option<Vec<String>> {
+    let obj = value.as_object()?;
+    if !obj.contains_key("steps") && !obj.contains_key("enable") {
+        return None;
+    }
+    let plan: PlanView = serde_json::from_value(value.clone()).ok()?;
+    let mut lines = Vec::new();
+    if !plan.enable.is_empty() {
+        lines.push(format!("enable: {}", plan.enable.join(", ")));
+    }
+    if !plan.disable.is_empty() {
+        lines.push(format!("disable: {}", plan.disable.join(", ")));
+    }
+    for (i, step) in plan.steps.iter().enumerate() {
+        let _ = &step.command;
+        let target = step
+            .target_version
+            .as_deref()
+            .filter(|v| !v.is_empty())
+            .map(|v| format!(" -> {v}"))
+            .unwrap_or_default();
+        let reason = if step.reason.is_empty() {
+            String::new()
+        } else {
+            format!(" — {}", step.reason)
+        };
+        lines.push(format!(
+            "{}. {} {}{target}{reason}",
+            i + 1,
+            step.action,
+            step.app
+        ));
+    }
+    for note in &plan.notes {
+        lines.push(format!("note: {note}"));
+    }
+    if !plan.sudo_apps.is_empty() {
+        lines.push(format!("sudo: {}", plan.sudo_apps.join(", ")));
+    }
+    if lines.is_empty() {
+        lines.push("Nothing to do.".into());
+    }
+    Some(lines)
+}
+
+fn lines_from_self(value: &serde_json::Value) -> Option<Vec<String>> {
+    let method = value.get("method")?.as_str()?;
+    let exe = value.get("exe")?.as_str()?;
+    let mut line = format!("update the stackr CLI via {method} ({exe})");
+    if let Some(cmd) = value.get("command").and_then(|c| c.as_str()) {
+        line = format!("{line}: {cmd}");
+    }
+    Some(vec![line])
+}
+
 /// What the log says when a `stackr` process exits.
 pub fn finish_line(cmd: &str, code: Option<i32>) -> String {
     match code {
@@ -657,6 +775,40 @@ mod tests {
         let lines = detail_lines(&rows[0]);
         assert!(lines.iter().any(|(k, v)| k == "pin" && v == "1.8.2"));
         assert!(lines.iter().any(|(k, v)| k == "notes" && v == "cached"));
+    }
+
+    #[test]
+    fn plan_json_becomes_lines() {
+        assert!(wants_plan(&["install".into(), "jq".into(), "--yes".into()]));
+        assert!(wants_plan(&[
+            "update".into(),
+            "stackr".into(),
+            "--yes".into()
+        ]));
+        assert!(!wants_plan(&[
+            "check".into(),
+            "jq".into(),
+            "--refresh".into()
+        ]));
+        assert_eq!(plan_lines(""), vec!["Nothing to do.".to_string()]);
+        assert_eq!(
+            plan_lines("everything is up to date"),
+            vec!["everything is up to date".to_string()]
+        );
+        let json = r#"{"enable":["jq"],"disable":[],"steps":[{"app":"jq","action":"install","reason":"missing","command":{"kind":"shell","script":"true"},"after":[]}],"notes":["pulls nix"],"sudo_apps":["nix"]}"#;
+        let lines = plan_lines(json);
+        assert_eq!(lines[0], "enable: jq");
+        assert_eq!(lines[1], "1. install jq — missing");
+        assert_eq!(lines[2], "note: pulls nix");
+        assert_eq!(lines[3], "sudo: nix");
+        let empty = r#"{"enable":[],"disable":[],"steps":[],"notes":[],"sudo_apps":[]}"#;
+        assert_eq!(plan_lines(empty), vec!["Nothing to do.".to_string()]);
+        let self_update =
+            r#"{"method":"release","exe":"/home/me/.local/bin/stackr","command":null}"#;
+        assert_eq!(
+            plan_lines(self_update),
+            vec!["update the stackr CLI via release (/home/me/.local/bin/stackr)".to_string()]
+        );
     }
 
     #[test]
