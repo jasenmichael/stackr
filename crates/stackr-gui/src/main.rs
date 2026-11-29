@@ -10,11 +10,11 @@ use gpui::{
 };
 use present::{
     AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention,
-    card_actions, caret_text, categories, command_line, counts, delete_word, detail_lines,
-    editor_program, finish_line, info_lines, load_settings, missing_count, one_line, parse_doctor,
-    parse_info, parse_list, paste_line, pin_label, plan_lines, progress_lines, save_settings,
-    settings_path, sudo_needed, sudo_reply, update_available, update_count, version_label,
-    view_rows, wants_plan,
+    can_install, card_actions, caret_text, categories, command_line, counts, delete_word,
+    detail_lines, editor_program, finish_line, info_lines, load_settings, missing_count, one_line,
+    parse_doctor, parse_info, parse_list, paste_line, pin_label, plan_lines, progress_lines,
+    save_settings, settings_path, sudo_needed, sudo_reply, update_available, update_count,
+    version_label, view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -937,11 +937,13 @@ impl StackrWindow {
             });
         for row in items {
             let id = row.id.clone();
+            let install_id = id.clone();
             let why = if !row.valid {
                 "invalid app file".to_string()
             } else {
                 "enabled, not installed".to_string()
             };
+            let install = can_install(row);
             col = col.child(
                 div()
                     .flex()
@@ -957,7 +959,38 @@ impl StackrWindow {
                         }),
                     )
                     .child(div().text_sm().child(row.label.clone()))
-                    .child(div().text_xs().text_color(rgb(MUTED)).child(why)),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(12.))
+                            .child(div().text_xs().text_color(rgb(MUTED)).child(why))
+                            .when(install, |el| {
+                                el.child(
+                                    div()
+                                        .px(px(10.))
+                                        .py(px(4.))
+                                        .rounded(px(8.))
+                                        .text_xs()
+                                        .bg(rgb(TEXT))
+                                        .text_color(rgb(BG))
+                                        .hover(|s| s.bg(rgb(0xe4e4e7)))
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            cx.listener(move |this, _, _, cx| {
+                                                cx.stop_propagation();
+                                                this.ask(vec![
+                                                    "install".into(),
+                                                    install_id.clone(),
+                                                    "--yes".into(),
+                                                ]);
+                                                cx.notify();
+                                            }),
+                                        )
+                                        .child("Install"),
+                                )
+                            }),
+                    ),
             );
         }
         col

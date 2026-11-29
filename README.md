@@ -142,7 +142,8 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   Apps with that filter. Updates also clears search and category. **Refresh
   versions** runs `stackr check --refresh` and does not install. **Update all** runs `stackr update --refresh` after the plan.
   **Install missing** runs `stackr install` for every enabled app that is not
-  installed. **Check CLI** and **Update CLI** are the `stackr` binary.
+  installed. Each of those rows has its own Install button. An invalid file
+  does not. **Check CLI** and **Update CLI** are the `stackr` binary.
 - **Apps** filters by All, Installed, Enabled, Off, Updates, and category. A card
   shows the description and only the actions that apply. A pin that matches the
   installed version is labeled and is not counted as an update. **Open file** uses

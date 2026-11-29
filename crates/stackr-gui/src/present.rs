@@ -216,11 +216,14 @@ fn status_rank(row: &AppRow) -> u8 {
     }
 }
 
+/// One app `stackr install <id>` can take: enabled, valid, and not installed.
+pub fn can_install(row: &AppRow) -> bool {
+    row.enabled && row.valid && !row.installed
+}
+
 /// Enabled, valid apps that are not installed. `stackr install` with no ids targets these.
 pub fn missing_count(rows: &[AppRow]) -> usize {
-    rows.iter()
-        .filter(|r| r.enabled && !r.installed && r.valid)
-        .count()
+    rows.iter().filter(|r| can_install(r)).count()
 }
 
 /// Enabled apps that are not installed, and any invalid app file.
@@ -990,6 +993,9 @@ mod tests {
         let mut missing = rows.clone();
         missing[1].enabled = true;
         assert_eq!(missing_count(&missing), 1);
+        assert!(can_install(&missing[1]));
+        assert!(!can_install(&rows[0]));
+        assert!(!can_install(&rows[2]));
         let lines = detail_lines(&rows[0]);
         assert!(lines.iter().any(|(k, v)| k == "pin" && v == "1.8.2"));
         assert!(lines.iter().any(|(k, v)| k == "notes" && v == "cached"));

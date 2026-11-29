@@ -40,6 +40,7 @@ All notable changes to stackr. The format follows
   Ctrl+V pastes one line into search, the editor, and the sudo password. Ctrl+W deletes a word. Ctrl+U clears the field.
 - **`stackr dir`**: prints the resolved stackr directory and does not create it. The desktop window shows that path.
 - The Apps sidebar count opens the Updates filter and clears search and category. The Updates metric does the same.
+- Each enabled app that is not installed has an Install button on the dashboard. An invalid file does not.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with
