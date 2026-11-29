@@ -390,10 +390,10 @@ Frontmatter splitting and the `enabled`/`pin` line edits are implemented directl
   `SHA256SUMS` (docs/release.md).
 - Targets: `x86_64`/`aarch64` Linux **musl** (static, so binaries work across distros and containers) and `x86_64`/`aarch64` macOS.
 - The user-visible name is `stackr` everywhere. `stackr` is taken on crates.io and npm, so:
-  - shell: our own `scripts/install.sh`, also published as the `install.sh` release asset:
-    `curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh`
+  - shell: our own `scripts/install.sh`, published at the docs site root and as the `install.sh` release asset:
+    `curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh`
   - npm: `npm i -g @jasenmichael/stackr`
-  - cargo: `cargo install --git https://github.com/jasenmichael/stackr stackr --locked`
+  - cargo: `cargo install --git https://github.com/jasenmichael/stackr stackr`
 
 ### 10.6 Core apps
 All ship with `enabled: false`. Nearly all install through `devbox global` (nixpkgs) or as

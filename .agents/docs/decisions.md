@@ -49,7 +49,7 @@ Details: `spec-gui.md`.
   2023 crate) and npm (an unrelated old module). So:
   - The binary crate is `stackr` (`crates/stackr`). It is `publish = false` because
     crates.io already has a different crate named `stackr`. Install from git:
-    `cargo install --git https://github.com/jasenmichael/stackr stackr --locked`.
+    `cargo install --git https://github.com/jasenmichael/stackr stackr`.
     The library `stackr-core` is the crate that is published.
   - npm: the scoped package `@jasenmichael/stackr` (installs `stackr`). The files live in
     `npm/`. The name lives in `dist-workspace.toml` (`npm-scope`/`npm-package`) and

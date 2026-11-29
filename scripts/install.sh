@@ -7,7 +7,7 @@
 # match it. Without minisign it falls back to the archive's .sha256 file, with a warning
 # (that checks integrity, not who published the release).
 #
-#   curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh
+#   curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh
 #
 # Environment:
 #   STACKR_VERSION      release tag to install (e.g. v0.0.1); default: latest

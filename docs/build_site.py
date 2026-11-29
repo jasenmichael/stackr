@@ -4,6 +4,7 @@
 import html
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -187,9 +188,9 @@ def home() -> str:
     <label for="npm">npm</label>
     <input type="radio" name="how" id="cargo">
     <label for="cargo">Cargo</label>
-    <pre class="shell"><span class="prompt">$</span> curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh</pre>
+    <pre class="shell"><span class="prompt">$</span> curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh</pre>
     <pre class="npm"><span class="prompt">$</span> npm i -g @jasenmichael/stackr</pre>
-    <pre class="cargo"><span class="prompt">$</span> cargo install --git https://github.com/jasenmichael/stackr stackr --locked</pre>
+    <pre class="cargo"><span class="prompt">$</span> cargo install --git https://github.com/jasenmichael/stackr stackr</pre>
   </form>
 </section>
 <section class="grid">
@@ -225,6 +226,11 @@ def main() -> None:
         heading = next((ln[2:].strip() for ln in text.splitlines() if ln.startswith("# ")), name)
         (OUT / name).write_text(doc_page(heading, markdown_to_html(text), name), encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
+    subprocess.run(
+        ["sh", str(REPO / "scripts/build-install-sh.sh"), str(OUT / "install.sh")],
+        cwd=REPO,
+        check=True,
+    )
     print(f"wrote {OUT} ({SITE})")
 
 

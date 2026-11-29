@@ -1,6 +1,60 @@
 # Using stackr
 
-Install the CLI and the window from the [README](../README.md). This page is the day-to-day reference.
+Install `stackr`, then use it. The window is a separate download: `stackr gui`.
+
+## Install
+
+Four ways. Each one installs the `stackr` command. Pick one.
+
+### Shell
+
+Linux or macOS, x86_64 or aarch64. Needs `curl` or `wget`, `tar`, and `sha256sum` (macOS: `shasum`). No compiler. `minisign` is optional. With it, the installer checks the release signature. Without it, the installer checks the sha256 only.
+
+```sh
+curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh
+```
+
+The binary goes to `~/.local/bin`. That directory has to be on `PATH`.
+
+### npm
+
+Linux or macOS. Needs Node.js 18 or newer, npm, and `tar`. No compiler. The package downloads the GitHub release binary for the same version number.
+
+```sh
+npm i -g @jasenmichael/stackr
+```
+
+### Cargo
+
+Linux or macOS. Needs Rust 1.89 or newer, git, and a C linker (`cc`). On Debian or Ubuntu that linker is in `build-essential`. On macOS it is the Xcode command line tools. Cargo compiles stackr. It does not download a release binary, and it does not need the desktop libraries.
+
+```sh
+cargo install --git https://github.com/jasenmichael/stackr stackr
+```
+
+The second `stackr` is the crate name. The repository is a workspace, so Cargo does not install anything if that name is left off. `--locked` is not required. The binary goes to `~/.cargo/bin`.
+
+`cargo install stackr` is a different crate on crates.io. Do not use it.
+
+### From source
+
+Same tools as the Cargo path: git, Rust 1.89 or newer, and a C linker.
+
+```sh
+git clone https://github.com/jasenmichael/stackr.git
+cd stackr
+cargo install --path crates/stackr
+```
+
+Compiling the Linux window as well needs the desktop headers. Users who only run `stackr gui` do not install these.
+
+```sh
+sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev
+cargo build --release -p stackr -p stackr-gui
+install -m 755 target/release/stackr target/release/stackr-gui ~/.local/bin/
+```
+
+`stackr gui` on a normal Linux desktop needs no compiler. It downloads the window from the same release as the CLI.
 
 ## Quick start
 

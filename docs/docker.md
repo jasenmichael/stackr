@@ -22,7 +22,7 @@ ENV HOME=/home/dev STACKR_DIR=/home/dev/.stackr SHELL=/bin/bash
 
 # Install stackr into ~/.local/bin. Pin a version for reproducible images.
 ARG STACKR_VERSION=v0.0.1
-RUN curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh \
+RUN curl -fsSL https://jasenmichael.github.io/stackr/install.sh \
     | STACKR_VERSION="$STACKR_VERSION" sh
 # The PATH refresh reads a *login* shell's PATH, so put user bin dirs in ~/.profile.
 RUN echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile

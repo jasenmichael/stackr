@@ -11,7 +11,7 @@ Docs: **[jasenmichael.github.io/stackr](https://jasenmichael.github.io/stackr/)*
 Shell:
 
 ```sh
-curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh
+curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh
 ```
 
 npm:
@@ -23,7 +23,7 @@ npm i -g @jasenmichael/stackr
 Cargo:
 
 ```sh
-cargo install --git https://github.com/jasenmichael/stackr stackr --locked
+cargo install --git https://github.com/jasenmichael/stackr stackr
 ```
 
 Open the window on Linux:
