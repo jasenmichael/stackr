@@ -4,7 +4,7 @@
 # it with minisign into <dir>/SHA256SUMS.minisig, then verifies the signature with
 # crates/stackr-core/minisign.pub so a secret/public key mismatch fails the release.
 #
-#   MINISIGN_SECRET_KEY="$(cat stackr.key)" [MINISIGN_PASSWORD=...] \
+#   STACKR_SIGNING_KEY="$(cat stackr-signing.key)" [STACKR_SIGNING_PASSWORD=...] \
 #     scripts/sign-release.sh <artifacts-dir> <tag>
 #
 # Never echoes the key or password. Needs `minisign` on PATH.
@@ -15,14 +15,14 @@ repo="$(pwd)"
 pub="$repo/crates/stackr-core/minisign.pub"
 die() { printf 'sign-release: error: %s\n' "$*" >&2; exit 1; }
 
-[ -n "${MINISIGN_SECRET_KEY:-}" ] || die "the MINISIGN_SECRET_KEY secret is not set (see docs/release.md)"
+[ -n "${STACKR_SIGNING_KEY:-}" ] || die "the STACKR_SIGNING_KEY secret is not set (see docs/release.md)"
 grep -q PLACEHOLDER "$pub" && die "crates/stackr-core/minisign.pub is still the placeholder (see docs/release.md)"
 command -v minisign >/dev/null || die "minisign is not installed"
 
 key="$(mktemp "${RUNNER_TEMP:-/tmp}/minisign.XXXXXX")"
 trap 'rm -f "$key"' EXIT
 chmod 600 "$key"
-printf '%s\n' "$MINISIGN_SECRET_KEY" >"$key"
+printf '%s\n' "$STACKR_SIGNING_KEY" >"$key"
 
 cd "$dir"
 out="$(pwd)"
@@ -42,10 +42,10 @@ printf 'SHA256SUMS:\n'
 cat SHA256SUMS
 
 # minisign reads the password from stdin when the key is encrypted.
-printf '%s\n' "${MINISIGN_PASSWORD:-}" |
+printf '%s\n' "${STACKR_SIGNING_PASSWORD:-}" |
   minisign -S -s "$key" -m SHA256SUMS -x SHA256SUMS.minisig -t "stackr-release $tag" >/dev/null
 minisign -V -p "$pub" -m SHA256SUMS -x SHA256SUMS.minisig -q ||
-  die "the signature doesn't verify with crates/stackr-core/minisign.pub: MINISIGN_SECRET_KEY doesn't match the embedded public key"
+  die "the signature doesn't verify with crates/stackr-core/minisign.pub: STACKR_SIGNING_KEY doesn't match the embedded public key"
 # Same verifier and rules as the clients (minisign-verify, no legacy signatures,
 # trusted comment = "stackr-release <tag>"), so CI can't ship a signature they'd refuse.
 (cd "$repo" && cargo run -q --locked -p stackr-core --example verify_release -- \

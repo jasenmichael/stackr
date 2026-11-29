@@ -52,6 +52,19 @@ fn gui_dry_run_does_not_launch() {
 }
 
 #[test]
+fn other_commands_leave_a_present_gui_alone() {
+    let e = Env::bare();
+    let bin = fake_gui(&e.bin());
+    e.cmd()
+        .env_remove("STACKR_SKIP_GUI_INSTALL")
+        .env("STACKR_GUI", &bin)
+        .arg("dir")
+        .assert()
+        .success();
+    assert!(!e.dir().exists());
+}
+
+#[test]
 fn missing_stackr_gui_env_is_an_error() {
     let e = Env::bare();
     e.cmd()

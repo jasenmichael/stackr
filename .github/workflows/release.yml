@@ -284,8 +284,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
       - name: Sign release checksums (minisign)
         env:
-          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
-          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+          STACKR_SIGNING_KEY: ${{ secrets.STACKR_SIGNING_KEY }}
+          STACKR_SIGNING_PASSWORD: ${{ secrets.STACKR_SIGNING_PASSWORD }}
           RELEASE_TAG: ${{ needs.plan.outputs.tag }}
         run: scripts/sign-release.sh artifacts "$RELEASE_TAG"
       - name: Create GitHub Release

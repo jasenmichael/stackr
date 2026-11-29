@@ -71,6 +71,9 @@ fn feed_sudo_password(id: &str) -> Result<()> {
 
 pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     let g = cli.global.clone();
+    if !matches!(cli.command, Command::Gui) {
+        ensure_gui_installed(g.dry_run);
+    }
     // Commands that don't need a stackr dir.
     match &cli.command {
         Command::Dir => {
@@ -296,8 +299,100 @@ fn clone_install_script(version: &str) -> Result<PathBuf> {
     }
 }
 
-fn launch_gui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
+fn find_installed_gui() -> Option<PathBuf> {
+    let explicit = std::env::var_os("STACKR_GUI").map(PathBuf::from);
+    if explicit.is_some() {
+        return explicit.filter(|path| path.is_file());
+    }
+    let sibling = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|parent| parent.join(GUI_BIN)));
+    let path = path_dirs();
     let install_dir = gui_install_dir();
+    lookup_gui(&GuiLookup {
+        explicit: None,
+        sibling: sibling.as_deref(),
+        install_dir: &install_dir,
+        path_dirs: &path,
+    })
+}
+
+fn gui_fail_stamp() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")?;
+    Some(
+        PathBuf::from(home)
+            .join(".cache")
+            .join("stackr")
+            .join(format!("gui-install-failed-{GUI_VERSION}")),
+    )
+}
+
+/// Build and copy `stackr-gui` with `scripts/install-gui.sh`.
+fn install_gui_now() -> Result<PathBuf> {
+    let exe = std::env::current_exe().ok();
+    let script = if let Some(path) = std::env::var_os("STACKR_GUI_INSTALL") {
+        let path = PathBuf::from(path);
+        if !path.is_file() {
+            bail!(
+                "STACKR_GUI_INSTALL is set but {} is not a file",
+                path.display()
+            );
+        }
+        path
+    } else if let Some(script) = exe.as_deref().and_then(checkout_install_script) {
+        script
+    } else {
+        clone_install_script(GUI_VERSION)?
+    };
+    eprintln!("stackr-gui is not installed; running {}", script.display());
+    run_install_script(&script)?;
+    let sibling = exe
+        .as_ref()
+        .and_then(|exe| exe.parent().map(|parent| parent.join(GUI_BIN)));
+    let path = path_dirs();
+    let install_dir = gui_install_dir();
+    lookup_gui(&GuiLookup {
+        explicit: None,
+        sibling: sibling.as_deref(),
+        install_dir: &install_dir,
+        path_dirs: &path,
+    })
+    .with_context(|| {
+        format!(
+            "install finished but {GUI_BIN} is not in {} or on PATH",
+            install_dir.display()
+        )
+    })
+}
+
+/// Linux CLI commands install `stackr-gui` when it is missing, then continue.
+/// A failure is a warning. The next command does not retry until `stackr gui`.
+fn ensure_gui_installed(dry_run: bool) {
+    if dry_run
+        || std::env::var_os("STACKR_SKIP_GUI_INSTALL").is_some()
+        || std::env::consts::OS != "linux"
+    {
+        return;
+    }
+    if find_installed_gui().is_some() {
+        return;
+    }
+    let stamp = gui_fail_stamp();
+    if stamp.as_ref().is_some_and(|path| path.is_file()) {
+        return;
+    }
+    if let Err(e) = install_gui_now() {
+        if let Some(path) = &stamp {
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(path, e.to_string());
+        }
+        eprintln!("warning: could not install stackr-gui: {e:#}");
+    }
+}
+
+fn launch_gui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
     let explicit = std::env::var_os("STACKR_GUI").map(PathBuf::from);
     if let Some(path) = &explicit
         && !path.is_file()
@@ -305,19 +400,11 @@ fn launch_gui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
         bail!("STACKR_GUI is set but {} is not a file", path.display());
     }
     let exe = std::env::current_exe().ok();
-    let sibling = exe
-        .as_ref()
-        .and_then(|exe| exe.parent().map(|parent| parent.join(GUI_BIN)));
-    let path = path_dirs();
-    let found = lookup_gui(&GuiLookup {
-        explicit: explicit.as_deref(),
-        sibling: sibling.as_deref(),
-        install_dir: &install_dir,
-        path_dirs: &path,
-    });
-    let bin = if let Some(bin) = found {
-        bin
-    } else if dry_run {
+    if dry_run {
+        if let Some(bin) = find_installed_gui() {
+            println!("{}", bin.display());
+            return Ok(0);
+        }
         let script = std::env::var_os("STACKR_GUI_INSTALL")
             .map(PathBuf::from)
             .or_else(|| exe.as_deref().and_then(checkout_install_script));
@@ -329,40 +416,15 @@ fn launch_gui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
             );
         }
         return Ok(0);
-    } else {
-        let script = if let Some(path) = std::env::var_os("STACKR_GUI_INSTALL") {
-            let path = PathBuf::from(path);
-            if !path.is_file() {
-                bail!(
-                    "STACKR_GUI_INSTALL is set but {} is not a file",
-                    path.display()
-                );
-            }
-            path
-        } else if let Some(script) = exe.as_deref().and_then(checkout_install_script) {
-            script
-        } else {
-            clone_install_script(GUI_VERSION)?
-        };
-        eprintln!("stackr-gui is not installed; running {}", script.display());
-        run_install_script(&script)?;
-        lookup_gui(&GuiLookup {
-            explicit: None,
-            sibling: sibling.as_deref(),
-            install_dir: &install_dir,
-            path_dirs: &path,
-        })
-        .with_context(|| {
-            format!(
-                "install finished but {GUI_BIN} is not in {} or on PATH",
-                install_dir.display()
-            )
-        })?
-    };
-    if dry_run {
-        println!("{}", bin.display());
-        return Ok(0);
     }
+    if let Some(path) = gui_fail_stamp() {
+        let _ = std::fs::remove_file(path);
+    }
+    let bin = if let Some(bin) = find_installed_gui() {
+        bin
+    } else {
+        install_gui_now()?
+    };
     let mut cmd = std::process::Command::new(&bin);
     if let Some(dir) = dir {
         cmd.arg("--dir").arg(dir);

@@ -46,7 +46,7 @@ pub const SIGNATURE_ASSET: &str = "SHA256SUMS.minisig";
 /// workflow also stamps it into the published `install.sh`).
 ///
 /// Key rotation: generate a new keypair, replace `minisign.pub` and the
-/// `MINISIGN_SECRET_KEY`/`MINISIGN_PASSWORD` secrets together, and release. Binaries
+/// `STACKR_SIGNING_KEY`/`STACKR_SIGNING_PASSWORD` secrets together, and release. Binaries
 /// built with the old key can't verify releases signed by the new one, so their users
 /// update once by re-running `install.sh` (or npm/cargo). To make a rotation seamless,
 /// sign one transition release with the OLD key whose binary embeds the NEW key.

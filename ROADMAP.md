@@ -15,7 +15,7 @@ stacks, self-update, skills, the release pipeline, and the Docker E2E. Since the
 ## Next
 
 - **Cut `v0.0.1`.** Generate the minisign key, commit `crates/stackr-core/minisign.pub`,
-  put `MINISIGN_SECRET_KEY` and `MINISIGN_PASSWORD` on the `release` environment, then
+  put `STACKR_SIGNING_KEY` and `STACKR_SIGNING_PASSWORD` on the `release` environment, then
   push the tag. Steps: [docs/release.md](docs/release.md). The workflow will not sign
   a release while the public key is the placeholder.
 - **crates.io name.** `stackr` is taken, so the `stackr` package is `publish = false`. Pick a

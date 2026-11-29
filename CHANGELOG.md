@@ -13,6 +13,9 @@ release build refuses the placeholder key.
 
 ### Added
 
+- **The CLI installs `stackr-gui`.** On Linux, a `stackr` command installs `stackr-gui`
+  when it is missing, then continues. `stackr gui` opens the window and retries after a
+  failed install.
 - **`stackr gui`.** Launches `stackr-gui`. When that binary is not installed, it runs
   `scripts/install-gui.sh` from the checkout the binary is in, or clones tag `v` plus this
   stackr version and runs that script, then opens the window. `--dry-run` prints the path
@@ -20,7 +23,9 @@ release build refuses the placeholder key.
 - **Signed releases.** Each release has a `SHA256SUMS` signed with minisign.
   `stackr update stackr` verifies the signature with a key built into the binary and refuses
   to update on a missing or bad signature, a different key or a checksum mismatch.
-  `install.sh` verifies it too when `minisign` is installed. See docs/release.md.
+  `install.sh` verifies it too when `minisign` is installed. The GitHub environment
+  secrets are `STACKR_SIGNING_KEY` and `STACKR_SIGNING_PASSWORD`: stackr's own key,
+  read only by this repo's release job. See docs/release.md.
 - **`stackr-gui`**: a desktop window (gpui). It runs the `stackr` CLI and does not
   link stackr-core. When a piped run needs sudo, the CLI prints `sudo needed: <id>`
   and reads one password line from stdin (`sudo -S -v`), then the same install continues.

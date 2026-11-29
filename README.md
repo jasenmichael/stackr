@@ -76,7 +76,9 @@ stackr gui
 stackr-gui --dir /path/to/stackr-dir
 ```
 
-`stackr gui` opens that window. If `stackr-gui` is not next to this `stackr`, not in `STACKR_INSTALL_DIR` (default `~/.local/bin`), and not on `PATH`, it runs `scripts/install-gui.sh` from this checkout, then opens the window. A `stackr` that is not inside a checkout clones tag `v` plus its own version and runs that script. `stackr gui --dry-run` prints the binary or the install and does not build or open a window.
+On Linux, any `stackr` command installs `stackr-gui` when that binary is missing, then runs the command. A failed install prints a warning and the command continues. The next command does not retry until `stackr gui`. `STACKR_SKIP_GUI_INSTALL=1` skips the check.
+
+`stackr gui` opens the window. If `stackr-gui` is not next to this `stackr`, not in `STACKR_INSTALL_DIR` (default `~/.local/bin`), and not on `PATH`, it runs `scripts/install-gui.sh` from this checkout, then opens the window. A `stackr` that is not inside a checkout clones tag `v` plus its own version and runs that script. `stackr gui --dry-run` prints the binary or the install and does not build or open a window.
 
 Use the build without copying it:
 
