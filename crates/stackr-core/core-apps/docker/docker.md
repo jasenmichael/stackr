@@ -13,8 +13,14 @@ exposes: [docker]
 source: { type: script }
 version: docker --version
 check: github:moby/moby
-install: curl -fsSL https://get.docker.com | sh
-update: curl -fsSL https://get.docker.com | sh
+install: |
+  # Download first, then run (a cut-off download never runs half a script).
+  tmp="$(mktemp -d)" && trap 'rm -rf "$tmp"' EXIT
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/i.sh" https://get.docker.com && sh "$tmp/i.sh"
+update: |
+  # Download first, then run (a cut-off download never runs half a script).
+  tmp="$(mktemp -d)" && trap 'rm -rf "$tmp"' EXIT
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/i.sh" https://get.docker.com && sh "$tmp/i.sh"
 uninstall: |
   pkgs="docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras"
   if command -v apt-get >/dev/null; then sudo apt-get purge -y $pkgs

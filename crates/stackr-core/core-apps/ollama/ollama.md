@@ -13,17 +13,25 @@ exposes: [ollama]
 source: { type: script }
 version: ollama --version
 check: github:ollama/ollama
-install: curl -fsSL https://ollama.com/install.sh | sh
+install: |
+  # Download first, then run (a cut-off download never runs half a script).
+  tmp="$(mktemp -d)" && trap 'rm -rf "$tmp"' EXIT
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/i.sh" https://ollama.com/install.sh && sh "$tmp/i.sh"
 uninstall: |
+  # Only remove what Ollama's installer puts in place; anything else isn't ours.
+  bin="$(command -v ollama || true)"
+  if [ "$bin" != /usr/local/bin/ollama ]; then
+    echo "ollama is at '${bin:-nowhere on PATH}', not /usr/local/bin/ollama (where its installer puts it); not removing it. Remove it by hand." >&2
+    exit 1
+  fi
   # The steps from Ollama's Linux docs.
   if command -v systemctl >/dev/null && [ -e /etc/systemd/system/ollama.service ]; then
     sudo systemctl stop ollama || true
     sudo systemctl disable ollama || true
     sudo rm -f /etc/systemd/system/ollama.service
   fi
-  bin="$(command -v ollama)"
-  sudo rm -rf "$(dirname "$(dirname "$bin")")/lib/ollama"
-  sudo rm -f "$bin"
+  sudo rm -rf /usr/local/lib/ollama
+  sudo rm -f /usr/local/bin/ollama
 purge: |
   if id ollama >/dev/null 2>&1; then sudo userdel ollama; fi
   if getent group ollama >/dev/null; then sudo groupdel ollama; fi

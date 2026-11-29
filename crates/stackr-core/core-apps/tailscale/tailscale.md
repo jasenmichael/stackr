@@ -13,7 +13,10 @@ exposes: [tailscale]
 source: { type: script }
 version: tailscale version
 check: github:tailscale/tailscale
-install: curl -fsSL https://tailscale.com/install.sh | sh
+install: |
+  # Download first, then run (a cut-off download never runs half a script).
+  tmp="$(mktemp -d)" && trap 'rm -rf "$tmp"' EXIT
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/i.sh" https://tailscale.com/install.sh && sh "$tmp/i.sh"
 uninstall: |
   if command -v apt-get >/dev/null; then sudo apt-get remove -y tailscale
   elif command -v dnf >/dev/null; then sudo dnf remove -y tailscale

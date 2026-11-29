@@ -13,7 +13,10 @@ exposes: [hermes]
 source: { type: script }
 version: hermes --version
 check: github:NousResearch/hermes-agent
-install: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive
+install: |
+  # Download first, then run (a cut-off download never runs half a script).
+  tmp="$(mktemp -d)" && trap 'rm -rf "$tmp"' EXIT
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/i.sh" https://hermes-agent.nousresearch.com/install.sh && bash "$tmp/i.sh" --non-interactive
 update: hermes update
 uninstall: hermes uninstall --yes
 purge: rm -rf "$HOME/.hermes"

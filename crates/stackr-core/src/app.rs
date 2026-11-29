@@ -383,3 +383,69 @@ mod tests {
         assert!(s.to_string().contains("github-release"));
     }
 }
+
+#[cfg(all(test, unix))]
+mod core_app_recipe_tests {
+    use super::parse_app_text;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn core(id: &str) -> super::AppDef {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("core-apps")
+            .join(id)
+            .join(format!("{id}.md"));
+        parse_app_text(&std::fs::read_to_string(p).unwrap())
+            .unwrap()
+            .0
+    }
+
+    fn exe(p: &std::path::Path, body: &str) {
+        std::fs::write(p, body).unwrap();
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[test]
+    fn ollama_uninstall_only_touches_usr_local_bin() {
+        let t = tempfile::tempdir().unwrap();
+        let bin = t.path().join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        exe(&bin.join("ollama"), "#!/bin/sh\n");
+        let log = t.path().join("sudo-log");
+        exe(
+            &bin.join("sudo"),
+            &format!("#!/bin/sh\necho \"$@\" >> '{}'\n", log.display()),
+        );
+        let script = core("ollama").uninstall.unwrap();
+        let out = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(&script)
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains("not removing it"), "{err}");
+        let ran = std::fs::read_to_string(&log).unwrap_or_default();
+        assert!(!ran.contains("rm"), "sudo rm ran: {ran}");
+    }
+
+    #[test]
+    fn vendor_installers_download_before_running() {
+        for id in ["docker", "ollama", "tailscale", "hermes"] {
+            let d = core(id);
+            for s in [d.install.as_deref(), d.update.as_deref()]
+                .into_iter()
+                .flatten()
+            {
+                if !s.contains("curl") {
+                    continue;
+                }
+                assert!(!s.contains("| sh") && !s.contains("| bash"), "{id}: {s}");
+                assert!(
+                    s.contains("--proto '=https' --tlsv1.2 -fsSL -o \"$tmp/i.sh\""),
+                    "{id}: {s}"
+                );
+            }
+        }
+    }
+}
