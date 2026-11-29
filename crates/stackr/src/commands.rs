@@ -830,6 +830,19 @@ fn self_update(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
     let lock = sx.lock()?;
     match &plan.command {
         Some(c) => {
+            // cargo builds from git: pin it to the latest release whose signed
+            // SHA256SUMS verifies, never `main`. npm relies on npm's own trust model.
+            let c = if plan.method == stackr_core::selfupdate::InstallMethod::Cargo {
+                let client = sx.client();
+                let tag = stackr_core::selfupdate::verified_latest_tag(client.as_ref())?;
+                ui.info(&format!(
+                    "signature ok: release {tag} is signed by the stackr release key"
+                ));
+                stackr_core::selfupdate::cargo_command(&tag)?
+            } else {
+                c.clone()
+            };
+            let c = &c;
             let st = std::process::Command::new("sh").arg("-c").arg(c).status()?;
             if !st.success() {
                 bail!("`{c}` failed ({st})");

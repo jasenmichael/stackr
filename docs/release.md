@@ -24,6 +24,14 @@ Who checks it:
   checks the trusted comment names the release tag, refuses a release older than the running
   binary, then checks the archive's sha256 against the verified `SHA256SUMS`. A missing file,
   a bad signature, a different key or a mismatch all stop the update. Nothing is replaced.
+- cargo installs (`~/.cargo/bin/stackr`): `stackr update stackr` verifies the latest
+  release's signed `SHA256SUMS` the same way, then runs
+  `cargo install --git … stackr --locked --tag <that tag> --force`. It builds the signed
+  release tag, never `main`, and refuses while the key is the placeholder. The signature
+  covers the release files, not the git tree: trust in the tag's source comes from tag
+  protection (below) and GitHub.
+- npm installs (`npm i -g @jasenmichael/stackr@latest`) rely on npm's own trust model
+  (registry account, provenance). stackr does not check a minisign signature on that path.
 - `install.sh` does the same when `minisign` is on the user's PATH. Without minisign it warns
   and checks the archive's `.sha256` file only.
 

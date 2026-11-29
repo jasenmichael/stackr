@@ -11,9 +11,29 @@ use std::path::{Component, Path, PathBuf};
 /// Must match `npm-scope`/`npm-package` in dist-workspace.toml (a test checks it).
 pub const NPM_PACKAGE: &str = "@jasenmichael/stackr";
 /// How a cargo-installed stackr updates itself (`stackr` is taken on crates.io,
-/// so the binary package isn't published there; see docs/decisions.md).
+/// so the binary package isn't published there; see docs/decisions.md). Self-update
+/// appends `--tag <tag>` for the latest release whose signed SHA256SUMS verified
+/// ([`cargo_command`]), so it never builds an unreviewed `main`.
 pub const CARGO_INSTALL: &str =
     "cargo install --git https://github.com/jasenmichael/stackr stackr --locked";
+/// Shown in a dry-run plan in place of the tag, which is only known after verifying.
+pub const TAG_PLACEHOLDER: &str = "<latest signed release tag>";
+
+/// The cargo command that installs release `tag` (validated, as it goes to `sh -c`).
+pub fn cargo_command(tag: &str) -> Result<String> {
+    let ok = !tag.is_empty()
+        && tag.len() <= 64
+        && tag
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+' | '_'))
+        && !tag.starts_with('-');
+    if !ok {
+        return Err(Error::Other(format!(
+            "refusing to update: release tag '{tag}' is not a plain version tag"
+        )));
+    }
+    Ok(format!("{CARGO_INSTALL} --tag {tag} --force"))
+}
 /// Release archives are `<ARCHIVE_PREFIX>-<target>.tar.gz` (the bin package name).
 pub const ARCHIVE_PREFIX: &str = "stackr";
 /// Release asset listing the sha256 of every archive (`<hex>  <name>` lines).
@@ -86,7 +106,7 @@ pub fn plan() -> Result<SelfUpdatePlan> {
     );
     let command = match method {
         InstallMethod::Npm => Some(format!("npm i -g {NPM_PACKAGE}@latest")),
-        InstallMethod::Cargo => Some(format!("{CARGO_INSTALL} --force")),
+        InstallMethod::Cargo => Some(format!("{CARGO_INSTALL} --tag {TAG_PLACEHOLDER} --force")),
         InstallMethod::Release => None,
     };
     Ok(SelfUpdatePlan {
@@ -190,6 +210,37 @@ fn verified_checksum(
     release: &crate::check::Release,
     archive: &str,
 ) -> Result<github::Checksum> {
+    let sums = verified_sums(key, current_version, client, release)?;
+    checksum_in(&sums, &release.tag_name, archive)
+}
+
+/// Fetch the latest release and verify its signed SHA256SUMS with the embedded key.
+/// Returns the tag, for installers (cargo) that build that tag instead of a download.
+pub fn verified_latest_tag(client: &dyn RegistryClient) -> Result<String> {
+    verified_latest_tag_with_key(RELEASE_PUBLIC_KEY, env!("CARGO_PKG_VERSION"), client)
+}
+
+/// [`verified_latest_tag`] with an explicit key and running version.
+pub fn verified_latest_tag_with_key(
+    public_key: &str,
+    current_version: &str,
+    client: &dyn RegistryClient,
+) -> Result<String> {
+    let key = release_key(public_key)?;
+    let release = client
+        .github_release(STACKR_REPO, None)
+        .map_err(Error::Network)?;
+    verified_sums(&key, current_version, client, &release)?;
+    Ok(release.tag_name)
+}
+
+/// Download and verify `SHA256SUMS` of `release`; returns its bytes.
+fn verified_sums(
+    key: &minisign_verify::PublicKey,
+    current_version: &str,
+    client: &dyn RegistryClient,
+    release: &crate::check::Release,
+) -> Result<Vec<u8>> {
     let tag = &release.tag_name;
     let find = |name: &str| {
         release
@@ -245,7 +296,12 @@ fn verified_checksum(
             "refusing to update: release {tag} is older than the running stackr {current_version}"
         )));
     }
-    let text = std::str::from_utf8(&sums)
+    Ok(sums)
+}
+
+/// The sha256 that the (verified) `sums` list for `archive`.
+fn checksum_in(sums: &[u8], tag: &str, archive: &str) -> Result<github::Checksum> {
+    let text = std::str::from_utf8(sums)
         .map_err(|_| Error::Other(format!("{CHECKSUMS_ASSET} of release {tag} is not text")))?;
     let mut found: Option<String> = None;
     for line in text.lines() {
@@ -650,6 +706,30 @@ mod tests {
         .to_string();
         assert!(e.contains("older than the running"), "{e}");
         assert_untouched(&t);
+    }
+
+    #[test]
+    fn cargo_update_is_pinned_to_the_verified_tag() {
+        let (_t, archive) = setup();
+        let (pk, sk) = keypair();
+        let sums = sums_for(&archive);
+        let sig = sign(&sk, sums.as_bytes(), &trusted_comment("v9.9.9"));
+        let reg = fake(archive.clone(), Some(sums.clone()), Some(sig));
+        let tag = verified_latest_tag_with_key(&pk, "0.1.0", &reg).unwrap();
+        assert_eq!(tag, "v9.9.9");
+        let cmd = cargo_command(&tag).unwrap();
+        assert!(cmd.ends_with("--locked --tag v9.9.9 --force"), "{cmd}");
+        // No verified signature: no tag, so cargo never builds anything.
+        let (_, other) = keypair();
+        let bad = sign(&other, sums.as_bytes(), &trusted_comment("v9.9.9"));
+        let e = verified_latest_tag_with_key(&pk, "0.1.0", &fake(archive, Some(sums), Some(bad)))
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("different key"), "{e}");
+        // The tag reaches `sh -c`: anything but a plain version tag is refused.
+        for t in ["v1.0.0; rm -rf ~", "--git=evil", "", "v1 0"] {
+            assert!(cargo_command(t).is_err(), "{t}");
+        }
     }
 
     #[test]
