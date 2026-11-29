@@ -444,8 +444,24 @@ impl StackrWindow {
         }
     }
 
+    fn cancel_confirm(&mut self) {
+        self.confirm = None;
+        self.plan_preview = None;
+        self.plan_loading = false;
+    }
+
+    fn accept_confirm(&mut self) {
+        self.plan_preview = None;
+        self.plan_loading = false;
+        self.run_confirmed();
+    }
+
     fn on_key(&mut self, ev: &KeyDownEvent) {
         let key = ev.keystroke.key.as_str();
+        if key == "escape" && self.sudo_for.is_none() && self.confirm.is_some() {
+            self.cancel_confirm();
+            return;
+        }
         if key == "enter" {
             if self.field == Field::Editor {
                 self.save_editor();
@@ -455,6 +471,13 @@ impl StackrWindow {
                 self.submit_password();
                 return;
             }
+            if self.confirm.is_some() && self.running.is_none() {
+                self.accept_confirm();
+                return;
+            }
+        }
+        if self.confirm.is_some() && self.field == Field::Search {
+            return;
         }
         let target = if self.field == Field::Password && self.sudo_for.is_some() {
             &mut self.password
@@ -492,7 +515,8 @@ impl Render for StackrWindow {
             .h_full()
             .min_w_0()
             .child(self.header(cx));
-        if matches!(self.page, Page::Dashboard) {
+        if self.running.is_none() && self.confirm.is_none() && matches!(self.page, Page::Dashboard)
+        {
             main = main.child(self.metrics(n, enabled, installed));
         }
         div()
@@ -577,8 +601,11 @@ impl StackrWindow {
 
     fn header(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let running = self.running.clone();
+        let pending = self.confirm.clone();
         let title = if running.is_some() {
             "Running"
+        } else if pending.is_some() {
+            "Plan"
         } else {
             match self.page {
                 Page::Dashboard => "Dashboard",
@@ -589,6 +616,8 @@ impl StackrWindow {
         };
         let blurb = if let Some(cmd) = &running {
             format!("stackr {cmd}. Output is below. The list reloads when it finishes.")
+        } else if let Some(args) = &pending {
+            format!("stackr {}. Enter runs it. Escape cancels.", args.join(" "))
         } else {
             match self.page {
                 Page::Dashboard => "Overview of this machine, plus stackr itself.".to_string(),
@@ -600,10 +629,13 @@ impl StackrWindow {
             }
         };
         let mut actions = div().flex().items_center().gap(px(8.));
-        if running.is_none() && matches!(self.page, Page::Apps) {
+        if running.is_none() && pending.is_none() && matches!(self.page, Page::Apps) {
             actions = actions.child(self.search_box(cx));
         }
-        if running.is_none() && matches!(self.page, Page::Dashboard | Page::Apps) {
+        if running.is_none()
+            && pending.is_none()
+            && matches!(self.page, Page::Dashboard | Page::Apps)
+        {
             actions = actions.child(primary_btn("Refresh", cx, |this, cx| {
                 this.refresh(cx);
             }));
@@ -675,12 +707,60 @@ impl StackrWindow {
         if self.running.is_some() {
             return self.progress().into_any_element();
         }
+        if self.confirm.is_some() {
+            return self.plan_view(cx).into_any_element();
+        }
         match self.page {
             Page::Dashboard => self.dashboard(cx).into_any_element(),
             Page::Apps => self.apps(cx).into_any_element(),
             Page::Doctor => self.doctor_page(cx).into_any_element(),
             Page::Settings => self.settings_page(cx).into_any_element(),
         }
+    }
+
+    fn plan_view(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let lines = if self.plan_loading && self.plan_preview.is_none() {
+            vec!["Reading the plan…".to_string()]
+        } else if let Some(lines) = &self.plan_preview {
+            if lines.is_empty() {
+                vec!["Nothing to do.".to_string()]
+            } else {
+                lines.clone()
+            }
+        } else if let Some(args) = &self.confirm {
+            vec![format!(
+                "No file changes. This runs `stackr {}`.",
+                args.join(" ")
+            )]
+        } else {
+            Vec::new()
+        };
+        let mut col = div()
+            .id("plan")
+            .flex_1()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .px(px(32.))
+            .py(px(8.))
+            .gap(px(8.))
+            .child(
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    .child(primary_btn("Run", cx, |this, cx| {
+                        this.accept_confirm();
+                        cx.notify();
+                    }))
+                    .child(outline_btn("Cancel", cx, |this, cx| {
+                        this.cancel_confirm();
+                        cx.notify();
+                    })),
+            );
+        for line in lines {
+            col = col.child(div().text_sm().child(line));
+        }
+        col
     }
 
     fn progress(&self) -> impl IntoElement {
@@ -1278,15 +1358,11 @@ impl StackrWindow {
             bar = bar
                 .child(div().flex_1().text_sm().child(prompt))
                 .child(primary_btn("Run", cx, |this, cx| {
-                    this.plan_preview = None;
-                    this.plan_loading = false;
-                    this.run_confirmed();
+                    this.accept_confirm();
                     cx.notify();
                 }))
                 .child(outline_btn("Cancel", cx, |this, cx| {
-                    this.confirm = None;
-                    this.plan_preview = None;
-                    this.plan_loading = false;
+                    this.cancel_confirm();
                     cx.notify();
                 }));
         } else if let Some(cmd) = &self.running {
@@ -1303,43 +1379,10 @@ impl StackrWindow {
             bar = bar.child(div().text_sm().text_color(rgb(MUTED)).child(hint));
         }
         let mut col = div().flex().flex_col();
-        if self.running.is_none() {
+        if self.running.is_none() && self.confirm.is_none() {
             col = col.child(self.log_panel());
         }
-        if self.plan_loading || self.plan_preview.is_some() {
-            col = col.child(self.plan_panel());
-        }
         col.child(bar)
-    }
-
-    fn plan_panel(&self) -> impl IntoElement {
-        let text = if self.plan_loading && self.plan_preview.is_none() {
-            "Reading the plan…".to_string()
-        } else if let Some(lines) = &self.plan_preview {
-            let mut shown: Vec<String> = lines.iter().take(8).cloned().collect();
-            if lines.len() > 8 {
-                shown.push(format!("… {} more", lines.len() - 8));
-            }
-            if shown.is_empty() {
-                "Nothing to do.".into()
-            } else {
-                shown.join("\n")
-            }
-        } else {
-            String::new()
-        };
-        div()
-            .mx(px(32.))
-            .mb(px(8.))
-            .px(px(12.))
-            .py(px(8.))
-            .bg(rgb(CARD))
-            .border_1()
-            .border_color(rgb(AMBER))
-            .rounded(px(8.))
-            .text_xs()
-            .text_color(rgb(TEXT))
-            .child(text)
     }
 
     fn log_panel(&self) -> impl IntoElement {
