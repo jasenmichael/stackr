@@ -172,13 +172,29 @@ sed -n 2p "$sig"
         format!("{}:{}", self.shims().display(), tools.display())
     }
     fn run(&self, key: Option<&str>) -> Output {
+        self.run_version(key, Some(TAG))
+    }
+    /// Run with STACKR_VERSION = `version` (None = latest). For latest, the release
+    /// dir is mirrored to releases/latest/download (the tag can't be resolved from a
+    /// file:// base, so install.sh falls back to the latest/download URLs).
+    fn run_version(&self, key: Option<&str>, version: Option<&str>) -> Output {
         let script = self.script(key);
-        Command::new("/bin/sh")
-            .arg(&script)
-            .env_clear()
+        if version.is_none() {
+            let latest = self.t.path().join("releases/latest/download");
+            std::fs::create_dir_all(&latest).unwrap();
+            for e in std::fs::read_dir(self.rel()).unwrap() {
+                let e = e.unwrap();
+                std::fs::copy(e.path(), latest.join(e.file_name())).unwrap();
+            }
+        }
+        let mut c = Command::new("/bin/sh");
+        c.env_clear();
+        if let Some(v) = version {
+            c.env("STACKR_VERSION", v);
+        }
+        c.arg(&script)
             .env("PATH", self.path())
             .env("HOME", self.t.path())
-            .env("STACKR_VERSION", TAG)
             .env("STACKR_INSTALL_DIR", self.bin())
             .env(
                 "STACKR_INSTALL_BASE_URL",
@@ -349,4 +365,38 @@ fn build_install_sh_requires_a_real_key() {
         let s = std::fs::read_to_string(&out).unwrap();
         assert!(!s.contains("@STACKR_MINISIGN_PUBKEY@"));
     }
+}
+
+#[test]
+fn latest_requires_a_stackr_release_signature() {
+    let f = Fixture::new();
+    f.shim_minisign();
+    let o = f.run_version(Some(KEY), None);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(f.installed());
+
+    let f = Fixture::new();
+    f.shim_minisign();
+    f.write_sig("GOOD", "timestamp:1700000000 file:SHA256SUMS");
+    let o = f.run_version(Some(KEY), None);
+    assert!(!o.status.success());
+    assert!(
+        stderr(&o).contains("not a stackr release"),
+        "{}",
+        stderr(&o)
+    );
+    assert!(!f.installed());
+}
+
+#[test]
+fn file_urls_and_plain_http_only_with_a_custom_base() {
+    let s = std::fs::read_to_string(repo().join("scripts/install.sh")).unwrap();
+    // file:// only when STACKR_INSTALL_BASE_URL is set; wget never follows to http.
+    assert!(s.contains("protos='=https'"));
+    assert!(s.contains("--https-only"));
+    let plain = s
+        .lines()
+        .filter(|l| l.contains("--proto"))
+        .all(|l| l.contains("\"$protos\""));
+    assert!(plain, "every curl call must use $protos");
 }

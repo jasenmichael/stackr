@@ -44,18 +44,35 @@ fi
 target="$arch-$os"
 archive="stackr-$target.tar.gz"
 
+# file:// is allowed only for a custom base URL (tests, local mirrors).
+if [ -n "${STACKR_INSTALL_BASE_URL:-}" ]; then
+  protos='=https,file'
+else
+  protos='=https'
+fi
+if command -v curl >/dev/null 2>&1; then
+  fetch() { curl --proto "$protos" --tlsv1.2 -fsSL "$1" -o "$2"; }
+  # Where $1 redirects to (GitHub's releases/latest -> releases/tag/<tag>).
+  resolve() { curl --proto "$protos" --tlsv1.2 -fsSL -o /dev/null -w '%{url_effective}' "$1"; }
+elif command -v wget >/dev/null 2>&1; then
+  fetch() { wget -q --https-only -O "$2" "$1"; }
+  resolve() { wget -q --https-only --max-redirect=5 -S -O /dev/null "$1" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n1 | tr -d '\r'; }
+else
+  die "need curl or wget"
+fi
+
+# Bind "latest" to a concrete tag first, so the signature can be checked against it.
+if [ "$VERSION" = latest ]; then
+  url="$(resolve "$REPO_URL/latest" 2>/dev/null || true)"
+  tag="${url##*/tag/}"
+  case "$url" in
+    */tag/v[0-9]*) case "$tag" in *[!A-Za-z0-9.+_-]*) ;; *) VERSION="$tag" ;; esac ;;
+  esac
+fi
 if [ "$VERSION" = latest ]; then
   base="$REPO_URL/latest/download"
 else
   base="$REPO_URL/download/$VERSION"
-fi
-
-if command -v curl >/dev/null 2>&1; then
-  fetch() { curl --proto '=https,file' -fsSL "$1" -o "$2"; }
-elif command -v wget >/dev/null 2>&1; then
-  fetch() { wget -q -O "$2" "$1"; }
-else
-  die "need curl or wget"
 fi
 
 if command -v sha256sum >/dev/null 2>&1; then
@@ -90,7 +107,13 @@ if [ "$have_key" = 1 ] && command -v minisign >/dev/null 2>&1; then
     die "this release has no SHA256SUMS.minisig, so it can't be signature-checked (releases before signing was added aren't signed)"
   comment="$(minisign -V -Q -P "$MINISIGN_PUBKEY" -m "$tmp/SHA256SUMS" -x "$tmp/SHA256SUMS.minisig" 2>/dev/null)" ||
     die "signature verification FAILED for SHA256SUMS: not signed by the stackr release key. Not installing."
-  if [ "$VERSION" != latest ] && [ "$comment" != "stackr-release $VERSION" ]; then
+  if [ "$VERSION" = latest ]; then
+    # Couldn't resolve the tag: at least require a stackr release signature.
+    case "$comment" in
+      "stackr-release v"[0-9]*) ;;
+      *) die "SHA256SUMS was signed for '$comment', not a stackr release. Not installing." ;;
+    esac
+  elif [ "$comment" != "stackr-release $VERSION" ]; then
     die "SHA256SUMS was signed for '$comment', not 'stackr-release $VERSION'. Not installing."
   fi
   want="$(awk -v n="$archive" '{ f = $2; sub(/^\*/, "", f); if (f == n) { print tolower($1); exit } }' "$tmp/SHA256SUMS")"
