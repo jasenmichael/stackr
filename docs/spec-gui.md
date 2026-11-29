@@ -1,6 +1,6 @@
 # Spec: stackr-gui
 
-DRAFT. Not approved. This is the M5+ GUI spec SPEC §14 asked for. It does not change v1 CLI behavior. SPEC.md stays the source of truth for the CLI and for `stackr-core`.
+DRAFT. Not approved. This is the M5+ GUI spec SPEC §14 asked for. The CLI gains one behavior for piped stdin: `sudo needed:`, then one password line. SPEC.md stays the source of truth for the CLI and for `stackr-core`.
 
 Checked against crates.io and the Zed repo on 2026-11-28. No local `gpui` build was run for this draft.
 
@@ -18,7 +18,7 @@ Build and review in that order. Do not write a second spec for each row.
 
 ## Objective
 
-`stackr-gui` is a Linux desktop window for Jasen, who already uses the `stackr` CLI. It drives the same library the CLI drives. Success is that window performing the CLI's everyday jobs: list apps, enable or disable them, install, update, and uninstall them with live progress, and run doctor. It is not a new package manager, not a web UI, and not `stackr serve`.
+`stackr-gui` is a Linux desktop window for Jasen, who already uses the `stackr` CLI. The window runs that CLI. It does not link `stackr-core` and it does not install anything itself. The web UI runs the same CLI the same way. Success is the window doing the everyday jobs: list, enable, disable, install, update, uninstall, and doctor, by starting `stackr` and showing its output.
 
 The reserved app id `gui` stays reserved (`app::RESERVED_IDS`). The GUI is a frontend, not an app file.
 
@@ -26,7 +26,7 @@ Out of this draft: `stackr serve` and the web UI (SPEC §13.1), companion instal
 
 ## Tech Stack
 
-- Rust workspace already at edition 2024, `rust-version` 1.89, license `MIT OR Apache-2.0`. Crate `stackr-gui`, binary `stackr-gui`, `publish = false`, depending on `stackr-core` 0.1.0 (path).
+- Rust workspace already at edition 2024, `rust-version` 1.89, license `MIT OR Apache-2.0`. Crate `stackr-gui`, binary `stackr-gui`, `publish = false`. It depends on `gpui`. It does not depend on `stackr-core`. It runs the `stackr` binary on `PATH`.
 - Errors: `anyhow` in this binary, `thiserror` stays in core. Same split as `crates/stackr`.
 - UI toolkit: crates.io crate `gpui` **0.2.2** (published 2025-10-22, crate index `updated_at` 2026-10-30, `max_version` 0.2.2). Apache-2.0. Homepage <https://gpui.rs>. Repository <https://github.com/zed-industries/zed>.
 - `gpui` 0.2.2 default features, from the crates.io API: `font-kit`, `wayland`, `x11`, `windows-manifest`. Linux windowing is in the default feature set. `rust_version` on that release is `null`. Edition is 2024.
@@ -39,23 +39,21 @@ Out of this draft: `stackr serve` and the web UI (SPEC §13.1), companion instal
 - Linux compositor selection in the published crate (`docs.rs` source for `gpui` 0.2.2 `platform.rs`): if `WAYLAND_DISPLAY` is set, Wayland; else if `DISPLAY` is set, X11; else headless. A window needs a real Wayland or X11 session. macOS is also a supported gpui target. Nothing in these sources says a Linux-only binary is impossible, so macOS stays a non-goal for this slice.
 - Zed `main` has already moved. <https://github.com/zed-industries/zed/blob/main/crates/gpui/README.md> (fetched 2026-11-28) still says pre-1.0 and breaking changes, and tells apps to add `gpui_platform` with features `wayland` and `x11`, then call `gpui_platform::application()`. <https://crates.io/api/v1/crates/gpui_platform> returned 404 on the same day. This draft links the published 0.2.2 crate, not Zed `main`.
 - Docs are thin. The crates.io metadata `documentation` field is `null`. Both READMEs say the practical guide is the Zed source (and Discord). `gpui.rs` has a hello-world and a short link list, and it does not name a version. Do not treat the search hit `gpui-ce` / `gpui_ce_platform` as this dependency. That is a different crate.
-- The GUI does not add `inquire`, `axum`, or a webview. It does not spawn the `stackr` binary for the jobs in this spec.
+- The GUI does not add `inquire`, `axum`, or a webview. It does not depend on `stackr-core`.
 
-### What the GUI calls
+### What the GUI runs
 
-These types and methods already exist. This spec does not add core APIs.
+The GUI and the web UI are frontends. Each starts the `stackr` binary and talks to it on stdin and stdout. Neither links `stackr-core`. Neither runs `sudo` itself.
 
-- Directory: `dirs::DirInputs::from_env` and `dirs::resolve_stackr_dir` (flag, then `STACKR_DIR`, then the exe `.env`, then `~/.stackr`). `Stackr::open`.
-- List: `Stackr::status` → `AppStatus` (id, label, description, category, enabled, installed, installed_by_stackr, version, pin, latest from cache, platform_ok, valid, errors, notes). `Stackr::ids` for the full set. Empty ids means all apps.
-- Enable / disable: `plan_enable`, `plan_disable(ids, cascade)`. Enable-and-install and install use `plan_install` with `planner::InstallOpts` (`force`). Uninstall uses `plan_uninstall` with `planner::UninstallOpts` (`purge`, `cascade`, `force`).
-- Update: `Stackr::check(ids, refresh)` → `check::CheckResult`. Offer rows where `CheckResult::has_update()` is true. Build the plan with `plan_update(selected, ignore_pin)`.
-- Run: after confirm, `Stackr::lock_checked`, then `Stackr::execute(plan, lock, sink, opts)` with `exec::ExecOpts`. The sink implements `events::EventSink`. Variants already on `events::Event`: `StepStarted`, `Output`, `PathRefreshed`, `StepFinished`, `Warning`, `PlanFinished`. The report is `plan::RunReport`.
-- `execute` is synchronous and invokes the sink on the caller thread. Call it off the gpui UI thread. `status`, `check`, and `doctor` block on probes too; same rule.
-- Doctor: `Stackr::doctor` → `(Vec<Issue>, Option<String>)` for the path-refresh warning. Each `Issue` has `message`, `kind` (`IssueKind`), and `choices` (`FixChoice`, labels from `FixChoice::label`). `Stackr::fix_plan` → `Fix` (`Plan`, `ForgetRecord`, `CoreSync`, `Nothing`). `ForgetRecord` calls `Stackr::forget_record`. `CoreSync` calls `core_sync_preview` and `apply_core_sync` with `coresync::CoreSyncChoices`. If `CoreSyncOutcome.recipe_changed` is non-empty, a separate confirm may run `plan_reinstall_after_replace`.
-- Plans: `plan::Plan` (`enable`, `disable`, `steps`, `notes`, `sudo_apps`, `is_empty`). Steps use `Action` (`Install`, `Update`, `Uninstall`, `Purge`). The GUI renders these fields. It does not build its own install order.
-- `runner` stays inside core. The GUI does not call `runner::run_streaming` or shell out. `registry` is reached through `Stackr` (`status`, `app`, `validation_errors`), not by reimplementing load or probe.
+List, enable, disable, install, update, uninstall, and doctor are the same CLI commands a person would type, including `--json` where the CLI already prints it. The window shows that output. Confirm still happens in the UI before it starts the command.
 
-`Plan.sudo_apps` names the apps whose commands call sudo (`nix`, `docker`, `ollama`, `tailscale`). In a terminal, core runs `sudo -v`, sudo asks for the password there, that one ticket covers every later step, and core runs `sudo -k` at the end. A window has no terminal, so `sudo -v` has nowhere to ask. The GUI asks once, in a password field, only when `sudo_apps` is not empty. It passes that password to `sudo -S -v` (sudo reads it from stdin) and does not write it to disk or to the log. `execute` then runs with `ExecOpts.interactive` false, so core sees the ticket and does not ask again. After the run the GUI runs `sudo -k`. Apps that do not declare `sudo: true` never prompt.
+Sudo, for both UIs:
+
+- In a terminal, `stackr` runs `sudo -v` and sudo asks there. That stays as it is.
+- When stdin is a pipe and a step needs sudo, the CLI writes one line, `sudo needed: <id>`, then reads one line from stdin. That line is the password. The CLI passes it to `sudo -S -v` and continues the same run. It does not start a second install.
+- The UI shows a password field when it sees `sudo needed:`. It writes the password and a newline to the CLI's stdin. The web UI does the same: the page collects it, the server writes it to the CLI process.
+- A wrong password fails that step. The password is not stored and not written to the log.
+- Apps that do not declare `sudo: true` never produce that line. Today the CLI does not write `sudo needed:` or read a password from a pipe. This slice adds that.
 
 ## Commands
 
@@ -97,50 +95,42 @@ Match the CLI binary. `rustfmt`. Clippy `-D warnings`. No `unwrap` or `expect` o
 
 ```rust
 // Confirm happens before this. Cancel never reaches it.
-// execute() blocks and calls the sink on this thread, so this runs off the UI thread.
-fn run_confirmed(sx: &mut stackr_core::Stackr, plan: &stackr_core::plan::Plan) -> anyhow::Result<stackr_core::plan::RunReport> {
-    let lock = sx.lock_checked()?;
-    let mut sink = ChannelSink::new();
-    let opts = stackr_core::exec::ExecOpts {
-        interactive: false,
-        label: "gui".into(),
-    };
-    Ok(sx.execute(plan, &lock, &mut sink, &opts)?)
+// The window starts the CLI. A `sudo needed:` line is the only time it writes to stdin.
+fn sudo_reply(child_stdin: &mut impl std::io::Write, password: &str) -> anyhow::Result<()> {
+    writeln!(child_stdin, "{password}")?;
+    Ok(())
 }
 ```
 
-`ChannelSink` is GUI code: it implements `EventSink` and sends `events::Event` values to the window. The snippet is the boundary, not a widget tree. Window bootstrap follows published gpui 0.2.2: `Application::new().run`, then `open_window`. Exact view types get checked against that crate when implementation starts; this draft does not invent a widget API past what the README and <https://gpui.rs> show.
+The snippet is the stdin reply, not a widget tree. Window bootstrap follows published gpui 0.2.2: `Application::new().run`, then `open_window`. Exact view types get checked against that crate when implementation starts. This draft does not invent a widget API past what the README and <https://gpui.rs> show.
 
 ## Testing Strategy
 
 - Framework: Rust `#[test]`, same rules as the rest of the workspace. Temp `HOME`, fixture apps whose commands do not touch the network, no real installers.
-- `present` tests feed `AppStatus`, `Plan`, `Event`, and `Issue` values and assert the rows. They do not open a window.
-- Session tests call `Stackr::open` on a fixture dir, build a plan, confirm in the test (no UI), `execute` with a sink, and assert `Output` lines arrived before `PlanFinished`, enable/disable left every other frontmatter line byte-identical, and cancel-before-lock left the dir unchanged.
-- Doctor tests cover one of each `Fix` variant the fixture can produce: a `Plan`, `ForgetRecord`, and `Nothing`. `CoreSync` uses the fixture core-sync files already used by core tests, through the public preview/apply methods, without a display.
+- Presenter tests feed CLI stdout, including one `sudo needed:` line, and assert the rows and that a password field appears only for that line. They do not open a window.
+- A CLI test runs `stackr` with a piped stdin against a fixture app marked `sudo: true`. It asserts the process writes `sudo needed:`, accepts one password line, and does not store that line. No real sudo password and no real installer.
 - `cargo test` and clippy must pass with no `DISPLAY` and no `WAYLAND_DISPLAY`. Do not depend on gpui `test-support` for the default suite until someone proves that feature works headless for this crate. The published README points that macro at Zed's own tests and says docs are incomplete.
 - One manual check, on a Linux session where `WAYLAND_DISPLAY` or `DISPLAY` is set: `cargo run -p stackr-gui` opens a window, the list matches `stackr list` for that dir, and one fixture or already-enabled app streams step output while it runs. Record the session type (Wayland or X11) in the PR.
 - Coverage bar: every success criterion below has either an automated test or that manual window check. No percentage gate.
 
 ## Boundaries
 
-- Always: call `stackr-core` in-process for list, enable, disable, install, update, uninstall, and doctor. Show the `Plan` and wait for an explicit confirm before `lock_checked`. Render `Event`s as they arrive. Keep gpui and every prompt out of core. Leave `enabled: false` on embedded core apps. Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` before a commit of GUI work.
+- Always: run the `stackr` CLI for list, enable, disable, install, update, uninstall, and doctor. Show the plan and wait for confirm before starting the command. On `sudo needed:`, ask in the UI and write the password to that process's stdin. Leave `enabled: false` on embedded core apps. Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` before a commit of GUI work.
 - Ask first: any change to `stackr-core`'s public API, exporting core test helpers, raising the workspace `rust-version`, pinning gpui to a git rev or to Zed `main`, adding Linux package names to the README, macOS work, putting `stackr-gui` in the musl dist archives or `scripts/install-gui.sh`, or a dependency other than `gpui` 0.2.2 and `anyhow`.
-- Never: shell out to the `stackr` binary for the jobs in this spec. Require `stackr serve`. Re-serialize app YAML in the GUI. Add install recipes. Implement from this draft before it is approved. Treat `gpui-ce` as `gpui`.
+- Never: link `stackr-core` from the GUI or the web UI. Run `sudo` in the UI. Store the password. Re-serialize app YAML in the GUI. Add install recipes. Implement from this draft before it is approved. Treat `gpui-ce` as `gpui`.
 
 ## Success Criteria
 
 1. `cargo build -p stackr-gui` produces `stackr-gui` on Linux against crates.io `gpui` 0.2.2 with its default features.
 2. On a Linux desktop with `WAYLAND_DISPLAY` or `DISPLAY` set, that binary opens one window. With neither variable set, the process must not pretend a window opened; exiting with a clear error is enough.
-3. The window lists every app `Stackr::status(&[])` returns for the resolved dir. Each row shows id, label, enabled, installed, version, pin, cached latest, and notes (`platform n/a`, `invalid`). A presenter test asserts those fields. The manual check agrees with `stackr list` on the same dir.
-4. Enable, disable, install, uninstall, and update each show the `Plan` (`notes`, `steps` with action and reason, `sudo_apps`) and do nothing until the user accepts. Accept then runs `execute`. A presenter or session test shows a rejected plan leaves files and `state.json` unchanged.
-5. Enable uses `plan_enable` (enabled lines only, plus the existing "not installed" note in the window). Enable-and-install and install use `plan_install`. Disable uses `plan_disable`. Disable-and-uninstall and uninstall use `plan_uninstall`. Purge, cascade, and force are visible on the confirm screen and map to `UninstallOpts` / `InstallOpts`. They are off unless the user turns them on.
-6. Update calls `check` with `refresh: true`, lists `CheckResult` rows, defaults the selection to `has_update()`, and plans with `plan_update` and `ignore_pin: false`. An "ignore pin" control on that confirm screen is the only way to pass `true`. Pinned behavior stays whatever core already does.
-7. During `execute`, each `Output` line is visible in the window before `PlanFinished`. The summary shows `RunReport` counts for ok, failed, and skipped, plus `log_file` when core set one. A session test records that order on a fixture app.
-8. Doctor lists each `Issue.message` and each `FixChoice::label`. The path-refresh warning from `Stackr::doctor` is visible when present. Choosing a choice calls `fix_plan`. A `Plan` reuses criteria 4 and 7. `ForgetRecord` calls `forget_record` only after confirm. `CoreSync` shows `CoreSyncReport` (new, changed, `removed_upstream`, `owned_by_stack`) and applies only the replace set the user picked. `recipe_changed` asks separately before `plan_reinstall_after_replace`. `Nothing` and `Leave` change nothing.
-9. If `sudo_apps` is non-empty, the confirm screen names those ids. After accept, one password field is shown. The GUI runs `sudo -S -v` with that password, then `execute` with `ExecOpts.interactive` false, then `sudo -k`. Wrong password fails the run before any step. The password is not stored. A plan with no sudo apps shows no password field.
-10. The GUI process does not spawn `stackr` for these jobs. A test can assert the session type has no `std::process::Command` program named `stackr`.
-11. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` pass. `stackr app validate` still passes for every core app. Embedded core apps stay `enabled: false`.
-12. The crate is not in the musl release archives and there is no `scripts/install-gui.sh` in this slice.
+3. The window lists the apps `stackr list --json` returns for the resolved dir. The manual check agrees with `stackr list` on the same dir.
+4. Enable, disable, install, uninstall, and update show the CLI's plan and do nothing until the user accepts. Accept starts that `stackr` command. Cancel does not start it.
+5. Install, update, and uninstall stream the CLI's output into the window in order.
+6. Doctor shows `stackr doctor` output. A chosen fix starts the matching `stackr` command only after confirm.
+7. When the CLI writes `sudo needed: <id>`, the GUI and the web UI show a password field and write the password to that process's stdin. The same CLI process continues. A plan that needs no sudo never shows the field. The password is not stored.
+8. The GUI and the web UI do not link `stackr-core` and do not run `sudo` themselves.
+9. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` pass. `stackr app validate` still passes for every core app. Embedded core apps stay `enabled: false`.
+10. The crate is not in the musl release archives and there is no `scripts/install-gui.sh` in this slice.
 
 ## Decided
 
@@ -150,6 +140,6 @@ No open product questions. The success criteria above are the choices.
 - Build with the latest stable Rust and its cargo. As of 2026-11-28 that is 1.100.1. Rust has no LTS channel. The workspace minimum stays 1.89.
 - Linux package names are written down only after a compile asks for them.
 - The window shows the app list. There is no setup wizard.
-- Sudo apps ask for the password once. stackr does not save it.
+- The GUI and the web UI run the `stackr` CLI. A sudo password goes from the UI to that process's stdin, and the same install continues.
 - Doctor lists problems and runs the fix core returns.
 - A GUI installer is out of this slice. It stays on the roadmap.

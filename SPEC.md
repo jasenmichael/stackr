@@ -451,6 +451,8 @@ what's missing. docs/docker.md has the recommended mounts and an example.
 ## 13. Later phases (shape only, don't build in v1)
 
 ### 13.1 API + web UI — recommended direction
+`stackr-webui` and `stackr-gui` are frontends. Both run the `stackr` CLI. Neither links `stackr-core` to install, update, or uninstall. When stdin is a pipe and a step needs sudo, the CLI writes `sudo needed: <id>`, reads one password line from stdin, passes it to `sudo -S -v`, and continues that same run. The UI shows the field and writes the line. Details: [docs/spec-gui.md](docs/spec-gui.md).
+
 The original plan was Bun + Elysia + HTMX-over-WebSocket + vanilla TS + Tailwind CDN/shadcn, as a separate web UI talking to a Rust REST API. Problems with that:
 - **HTMX expects HTML responses, and the REST API returns JSON.** You'd need a third rendering layer (the Bun server) to turn one into the other. That's two servers, two languages and two runtimes for one local tool.
 - **shadcn/ui is a React component library.** It doesn't work with vanilla TS/HTMX without a build. Similar-looking class-based kits exist **[verify which]**.
@@ -461,7 +463,7 @@ The original plan was Bun + Elysia + HTMX-over-WebSocket + vanilla TS + Tailwind
 If you still want Bun/Elysia, keep the Rust JSON API as the only backend and treat the Bun layer purely as an HTML renderer.
 
 ### 13.2 Desktop GUI
-`stackr-gui` with gpui links `stackr-core` directly. gpui is pre-1.0, evolves alongside Zed, and has limited docs **[verify current status]**. Budget for API churn, or consider a webview shell around `stackr serve`.
+`stackr-gui` is a gpui window that runs the `stackr` CLI, same as the web UI. gpui is pre-1.0, evolves alongside Zed, and has limited docs **[verify current status]**. Budget for API churn, or consider a webview shell around the web UI.
 
 Draft of the first slice: [docs/spec-gui.md](docs/spec-gui.md). That draft does not change v1 behavior.
 
