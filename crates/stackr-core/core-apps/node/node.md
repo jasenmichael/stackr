@@ -12,15 +12,15 @@ platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 exposes: [node, npm]
 source: { type: devbox, package: nodejs }
 version: node --version
-# A pin (`stackr app pin node 24`) wins over STACKR_NODE_VERSION; neither = nixpkgs `nodejs`
-# (the current LTS).
+# A pin (`stackr app pin node 24`) wins over STACKR_NODE_VERSION. The default is the
+# current LTS major. Not `nodejs@latest`: Devbox resolved that to a 27.0.0 alpha.
 install: |
-  v="${STACKR_PIN:-${STACKR_NODE_VERSION:-}}"
-  devbox global add "nodejs${v:+@$v}"
+  v="${STACKR_PIN:-${STACKR_NODE_VERSION:-26}}"
+  devbox global add "nodejs@$v"
   devbox global shellenv --recompute >/dev/null
 update: |
-  v="${STACKR_PIN:-${STACKR_NODE_VERSION:-}}"
-  if [ -n "$v" ]; then devbox global add "nodejs@$v"; else devbox global update nodejs; fi
+  v="${STACKR_PIN:-${STACKR_NODE_VERSION:-26}}"
+  devbox global add "nodejs@$v"
   devbox global shellenv --recompute >/dev/null
 # Nix's default npm prefix is the read-only store. Global packages go to ~/.npm-global
 # instead (kept if you already set a prefix outside /nix).
@@ -35,7 +35,8 @@ purge: rm -rf "$HOME/.npm"
 Installs Node.js from nixpkgs into your Devbox global profile (`devbox global add nodejs`).
 It depends on `nix`, which needs sudo once to create `/nix`.
 
-**Version:** the default is nixpkgs `nodejs`, the current LTS. Set `STACKR_NODE_VERSION`
+**Version:** the default is Node 26, the current LTS line (`nodejs@26`, the newest 26.x in
+nixpkgs; this default moves to the next LTS when it starts). Set `STACKR_NODE_VERSION`
 (for example `STACKR_NODE_VERSION=22 stackr install node`) to install `nodejs@22` instead.
 `stackr app pin node 24` does the same and takes precedence over the variable.
 
