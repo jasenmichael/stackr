@@ -473,6 +473,7 @@ pub enum CardAction {
     Purge,
     Check,
     Update,
+    Reinstall,
     Install,
 }
 
@@ -501,6 +502,7 @@ pub fn card_actions(row: &AppRow, has_purge: bool) -> Vec<CardAction> {
         }
         out.push(CardAction::Check);
         out.push(CardAction::Update);
+        out.push(CardAction::Reinstall);
     } else {
         if row.enabled {
             if has_purge {
@@ -1060,6 +1062,7 @@ mod tests {
                 CardAction::Purge,
                 CardAction::Check,
                 CardAction::Update,
+                CardAction::Reinstall,
             ]
         );
         assert!(!card_actions(&rows[0], false).contains(&CardAction::Purge));

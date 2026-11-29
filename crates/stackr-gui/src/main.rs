@@ -2010,6 +2010,7 @@ impl StackrWindow {
         let uninstall_id = row.id.clone();
         let check_id = row.id.clone();
         let update_id = row.id.clone();
+        let reinstall_id = row.id.clone();
         let install_id = row.id.clone();
         let fresh = update_available(row);
         let show = card_actions(row, self.has_purge.get(&row.id).copied().unwrap_or(false));
@@ -2178,6 +2179,17 @@ impl StackrWindow {
                             .into_any_element(),
                         )
                     };
+                }
+                if show.contains(&CardAction::Reinstall) {
+                    actions = actions.child(outline_btn("Reinstall", cx, move |this, cx| {
+                        this.ask(vec![
+                            "install".into(),
+                            reinstall_id.clone(),
+                            "--force".into(),
+                            "--yes".into(),
+                        ]);
+                        cx.notify();
+                    }));
                 }
                 if let Some((label, pin_args)) = pin_button(row) {
                     actions = actions.child(outline_btn(label, cx, move |this, cx| {

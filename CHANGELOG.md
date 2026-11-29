@@ -47,6 +47,7 @@ All notable changes to stackr. The format follows
 - An app that is not for this OS shows "not this platform" on the card and on the dashboard.
 - The Apps list, dashboard, and doctor scroll inside the main pane. The header, sidebar, and filters stay put.
 - Check stackr and Update stackr are on Settings. They update the CLI, not `stackr-gui`.
+- An installed app can be reinstalled from its card. That runs `stackr install <id> --force` after the plan.
 - The run view stays up after a command exits. It shows the current step out of the
   plan's steps with a progress bar and elapsed time, then Done or Failed with the
   summary, the failed steps, and **Open log**. Done or Escape returns to the page, and

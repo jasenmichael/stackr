@@ -148,7 +148,8 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   Installed, Enabled, Off, Updates, Pinned, category, and stack (core, each
   stack, or yours). A card
   shows the description, the first validation error, a platform mismatch, and
-  only the actions that apply. A pin that matches the installed version is
+  only the actions that apply. **Reinstall** runs `stackr install <id> --force`
+  after the plan. A pin that matches the installed version is
   labeled and is not counted as an update. **Pin current** writes that version.
   **Unpin** clears it. Config also has a version field. All three wait for
   confirm. **Open file** uses the Settings editor.
