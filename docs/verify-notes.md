@@ -101,3 +101,16 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
   silences the warning for that package. It doesn't loosen anything for dependencies. The e2e
   run asserts the flag is passed and that `claude`, which its install script creates, exists.
 
+
+## `devbox global shellenv` at shell start (checked 2026-11-29, devbox 0.18.0)
+
+- Startup cost of the `env.sh` line `eval "$(devbox global shellenv)"`: **about 0.04 s per
+  new shell** (3 runs of `bash -c 'eval "$(devbox global shellenv)"'`, each 0.04 s). Sourcing a
+  pre-generated file of the same output took under 0.01 s.
+- **Caching it is not safe as is, so stackr doesn't (deferred).** The output isn't just devbox's
+  additions: here it was 95 `export` lines that include the caller's whole environment (tokens or
+  agent variables set in that shell, `DEVBOX_WD`, `XDG_RUNTIME_DIR`), and an absolute `PATH`.
+  A file written at install time would copy stackr's step environment into every future shell
+  and pin `PATH` to the install-time value. A safe cache would have to keep only the variables
+  devbox adds or changes and turn `PATH` into a prepend of the profile dirs, re-derived after
+  each `devbox global add`/`rm`. 0.04 s doesn't justify that yet.

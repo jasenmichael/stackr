@@ -218,3 +218,21 @@ fn reserved_ids_rejected_for_user_apps() {
         e.cmd().args(["app", "new", id]).assert().failure();
     }
 }
+
+#[test]
+fn core_sync_shows_env_line_changes() {
+    let e = first_run();
+    let f = e.app_file("ripgrep");
+    let t = e
+        .read(&f)
+        .replacen("\n---", "\nenv: ['export STACKR_LOCAL=1']\n---", 1);
+    std::fs::write(&f, t).unwrap();
+    e.cmd()
+        .args(["core", "sync"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "ripgrep: replacing changes its env.sh lines",
+        ))
+        .stderr(predicate::str::contains("- export STACKR_LOCAL=1"));
+}

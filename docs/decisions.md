@@ -132,6 +132,10 @@ later (SPEC §13.3). Details: `docs/spec-gui.md`.
   per app. On timeout stackr kills the process group. A non-interactive step that gets stopped
   by SIGTTIN (reading the terminal) is killed and reported. Output reading stops 2s after the
   command exits, so daemons that keep the pipes open can't hang a run.
+- **Sync prompts show `env:` changes.** When core sync or stack sync would replace a changed
+  app, it prints the `+`/`-` lines its `env.sh` contribution would change (they run in every
+  new shell) and marks the app "env.sh lines change" in the replace prompt. `--json` carries
+  them as `env_diff`.
 - **npm install scripts:** an `npm` app, core or from a stack, is installed with
   `npm i -g --allow-scripts=<package>`, so **that package's install scripts run** as the user
   (npm's default runs dependencies' scripts too, with a warning). Enabling a stack app with an

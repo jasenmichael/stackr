@@ -317,6 +317,7 @@ fn sync_fetched(
         .filter(|e| matches!(e.status, CoreStatus::Changed { .. }))
         .map(changed_label)
         .collect();
+    show_env_changes(ui, pv.entries.iter());
     let replace = choose_replace(ui, &changed, replace_all, keep_all)?;
     let out = sx.stack_apply(f, &CoreSyncChoices { replace }, on_conflict)?;
     drop(lock);
@@ -1337,22 +1338,47 @@ fn changed_label(e: &stackr_core::coresync::CoreSyncEntry) -> (String, String) {
     let rc = matches!(
         e.status,
         CoreStatus::Changed {
-            recipe_changed: true
+            recipe_changed: true,
+            ..
         }
     );
+    let env = matches!(&e.status, CoreStatus::Changed { env_diff, .. } if !env_diff.is_empty());
     (
         e.id.clone(),
         format!(
-            "{} ({en}{})",
+            "{} ({en}{}{})",
             e.id,
-            if rc { ", install recipe changed" } else { "" }
+            if rc { ", install recipe changed" } else { "" },
+            if env { ", env.sh lines change" } else { "" }
         ),
     )
+}
+
+/// Print how replacing would change each app's `env.sh` lines (they run in every new
+/// shell, so they're shown even though `app diff` has the full picture).
+fn show_env_changes<'a>(
+    ui: &Ui,
+    entries: impl IntoIterator<Item = &'a stackr_core::coresync::CoreSyncEntry>,
+) {
+    for e in entries {
+        if let CoreStatus::Changed { env_diff, .. } = &e.status
+            && !env_diff.is_empty()
+        {
+            ui.info(&format!(
+                "{}: replacing changes its env.sh lines (run in every new shell):",
+                e.id
+            ));
+            for l in env_diff {
+                ui.info(&format!("    {l}"));
+            }
+        }
+    }
 }
 
 fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Result<i32> {
     let report = sx.core_sync_preview();
     let changed: Vec<(String, String)> = report.changed().into_iter().map(changed_label).collect();
+    show_env_changes(ui, report.changed());
     for (id, st) in &report.owned_by_stack {
         ui.info(&format!(
             "core app '{id}' is owned by stack '{st}'; skipped"
