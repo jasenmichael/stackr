@@ -75,8 +75,8 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
   shells only (Debian/Ubuntu `.bashrc` returns early otherwise). stackr's refresh uses
   `bash -lic`, so it's correct. The first harness run used `bash -lc` and was a false failure.
   docs/docker.md now warns about this for Docker `RUN` steps.
-- Commits after `4e8e946` (step timeout, sudo -v/-k, lock re-check, attestations) are covered
-  by unit and integration tests but weren't re-run through this E2E.
+- Commits after `4e8e946` (step timeout, sudo -v/-k, lock re-check) were re-run in the
+  devbox/npm E2E below.
 
 ## Later phases (§13)
 
