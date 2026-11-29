@@ -24,3 +24,5 @@ unix-archive = ".tar.gz"
 npm-package = "stackr-cli"
 # Per-archive sha256 files, used by `stackr update stackr`
 checksum = "sha256"
+# GitHub artifact attestations (build provenance) for every release artifact
+github-attestations = true

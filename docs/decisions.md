@@ -71,3 +71,46 @@ Choices the spec left open (§16), or places where the implementation departs fr
   installed. The rest are kept and reported.
 - **Invalid apps in a stack** (bad id, unparseable frontmatter) fail the whole add/sync before
   anything is written. Semantic validation runs afterwards via `stackr app validate`.
+
+## Security review follow-ups (Flint review of feat/stackr-v1)
+
+- **Symlinks in stacks** are refused outright: the app dir, `<id>.md`, and any helper file or
+  dir, including a dir symlink to `..`. Allowing "symlinks that stay inside the stack" would
+  need a canonicalize per entry and buys little, so stacks must contain real files.
+- **`github-release` bins** must be one plain file name (no `/`, `\`, `..`, leading `.` or `-`),
+  checked at load and again before placing or removing files. Uninstall refuses any recorded
+  `state.json` path that isn't directly inside `~/.local/bin`. Placing a bin warns when it
+  shadows, or is shadowed by, an existing PATH command.
+- **Checksums:** a checksum file that exists but doesn't list the asset is an error. sha256 and
+  sha512 are supported (`<asset>.sha256`, `<asset>.sha512`, `checksums*`, `sha256sums`,
+  `sha512sums`). `require_checksum` in `stackr.yml`: `true` = always, `false` = never, unset
+  (default) = required for apps owned by an external stack. Self-update always requires one.
+- **Release provenance:** dist now emits GitHub artifact attestations
+  (`github-attestations = true`). **Follow-up, not done:** `stackr update stackr` does not yet
+  verify them. Doing it in-binary needs a Sigstore bundle verifier (`sigstore-rs`, a large
+  dependency tree with its own TUF root handling). The alternatives are shelling out to
+  `gh attestation verify --repo jasenmichael/stackr` when `gh` exists, or minisign with a
+  pinned public key, which needs a key-management decision from the owner. Until then
+  self-update checks only the sha256 published in the same release: integrity, not authenticity.
+- **Downloads** stream into a unique temp file while hashing, with a 15s connect, a 60s
+  first-response and a 60s per-read idle timeout, and no overall cap. API calls keep the 60s
+  global timeout.
+- **Step timeout:** `step_timeout` (default `1h`, `0` = none) in `stackr.yml`, and `timeout:`
+  per app. On timeout stackr kills the process group. A non-interactive step that gets stopped
+  by SIGTTIN (reading the terminal) is killed and reported. Output reading stops 2s after the
+  command exits, so daemons that keep the pipes open can't hang a run.
+- **sudo:** the plan states that one cached ticket covers every step of the run. Interactive
+  runs call `sudo -v` before the first sudo step and `sudo -k` at the end. Non-interactive runs
+  require an existing ticket (`sudo -n true`) and never drop the user's own ticket.
+- **git:** sources and refs starting with `-` are rejected; `--` separates the url and dest;
+  refs are resolved with `rev-parse --end-of-options`. The protocol allowlist is https, ssh and
+  file; http/git are enabled only when the source itself uses them, with a warning.
+  `GIT_SSH_COMMAND="ssh -oBatchMode=yes"` is set unless the user set one, and each git
+  command has a 600s timeout.
+- **Locking:** every mutating command takes the lock, `app pin` included, then compares a
+  fingerprint of `apps/`, `state.json` and `stacks.json` with what it planned from (stale plan =
+  refuse, nothing done). Stack fetches happen under the lock.
+- **Temp files:** all atomic writes use `create_new` unique names, rename, and a parent-dir fsync.
+- **Frontmatter edits** refuse files that contain a spaced or quoted variant of the key
+  (`enabled :`, `"enabled":`), because stackr would edit a line YAML ignores. `yaml_quote`
+  escapes every C0 control and DEL.
