@@ -11,8 +11,9 @@ All notable changes to stackr. The format follows
 - **`stackr-gui`**: a desktop window (gpui). It runs the `stackr` CLI and does not
   link stackr-core. When a piped run needs sudo, the CLI prints `sudo needed: <id>`
   and reads one password line from stdin (`sudo -S -v`), then the same install continues.
-  Dashboard is the overview. Apps is a filterable, sortable list; a row expands to the
-  `stackr info` config and can open that file in the editor saved under Settings.
+  Dashboard is the overview. Apps is a filterable, sortable list (status and category);
+  a row expands to the `stackr info` config and can open that file in the editor saved
+  under Settings. A blank editor uses `$VISUAL`, `$EDITOR`, then a desktop editor on `PATH`.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with

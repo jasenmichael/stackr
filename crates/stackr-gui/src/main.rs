@@ -8,8 +8,8 @@ use gpui::{
     TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
 };
 use present::{
-    AppInfo, AppRow, GuiSettings, SortKey, StatusFilter, attention, counts, detail_lines,
-    editor_program, info_lines, load_settings, parse_info, parse_list, save_settings,
+    AppInfo, AppRow, GuiSettings, SortKey, StatusFilter, attention, categories, counts,
+    detail_lines, editor_program, info_lines, load_settings, parse_info, parse_list, save_settings,
     settings_path, sudo_needed, sudo_reply, view_rows,
 };
 use std::collections::{HashMap, HashSet};
@@ -60,6 +60,7 @@ struct StackrWindow {
     query: String,
     filter: StatusFilter,
     sort: SortKey,
+    category: Option<String>,
     expanded: Option<String>,
     infos: HashMap<String, Result<AppInfo, String>>,
     info_loading: HashSet<String>,
@@ -89,6 +90,7 @@ impl StackrWindow {
             query: String::new(),
             filter: StatusFilter::All,
             sort: SortKey::Name,
+            category: None,
             expanded: None,
             infos: HashMap::new(),
             info_loading: HashSet::new(),
@@ -574,7 +576,13 @@ impl StackrWindow {
     }
 
     fn apps(&self, cx: &mut Cx<Self>) -> impl IntoElement {
-        let shown = view_rows(&self.rows, &self.query, self.filter, self.sort);
+        let shown = view_rows(
+            &self.rows,
+            &self.query,
+            self.filter,
+            self.sort,
+            self.category.as_deref(),
+        );
         let n = shown.len();
         let mut list = div().flex().flex_col();
         if shown.is_empty() {
@@ -612,6 +620,24 @@ impl StackrWindow {
                 .text_color(rgb(MUTED))
                 .child(format!("{n} shown")),
         );
+        let mut cats = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(8.))
+            .child(div().text_xs().text_color(rgb(MUTED)).child("Category"));
+        cats = cats.child(chip("All", self.category.is_none(), cx, |this, cx| {
+            this.category = None;
+            cx.notify();
+        }));
+        for cat in categories(&self.rows) {
+            let active = self.category.as_deref() == Some(cat.as_str());
+            let label = cat.clone();
+            cats = cats.child(chip(cat, active, cx, move |this, cx| {
+                this.category = Some(label.clone());
+                cx.notify();
+            }));
+        }
         let mut sorts = div()
             .flex()
             .items_center()
@@ -632,7 +658,9 @@ impl StackrWindow {
             .pt(px(4.))
             .pb(px(8.))
             .child(filters)
+            .child(cats)
             .child(sorts)
+            .child(self.column_head())
     }
 
     fn app_row(&self, row: &AppRow, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -680,7 +708,12 @@ impl StackrWindow {
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
                                     .child(row.label.clone()),
                             )
-                            .child(div().text_xs().text_color(rgb(MUTED)).child(row.id.clone())),
+                            .child(div().text_xs().text_color(rgb(MUTED)).child(
+                                match &row.category {
+                                    Some(c) => format!("{} · {c}", row.id),
+                                    None => row.id.clone(),
+                                },
+                            )),
                     )
                     .child(badge(row))
                     .child(
@@ -739,6 +772,7 @@ impl StackrWindow {
         }
         let disable_id = row.id.clone();
         let uninstall_id = row.id.clone();
+        let update_id = row.id.clone();
         lines.child(
             div()
                 .flex()
@@ -757,6 +791,10 @@ impl StackrWindow {
                     this.ask(vec!["install".into(), install_id.clone(), "--yes".into()]);
                     cx.notify();
                 }))
+                .child(outline_btn("Update", cx, move |this, cx| {
+                    this.ask(vec!["update".into(), update_id.clone(), "--yes".into()]);
+                    cx.notify();
+                }))
                 .child(outline_btn("Disable", cx, move |this, cx| {
                     this.ask(vec!["disable".into(), disable_id.clone(), "--yes".into()]);
                     cx.notify();
@@ -770,6 +808,21 @@ impl StackrWindow {
                     cx.notify();
                 })),
         )
+    }
+
+    fn column_head(&self) -> impl IntoElement {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .px(px(32.))
+            .pt(px(4.))
+            .text_xs()
+            .text_color(rgb(MUTED))
+            .child(div().w(px(16.)))
+            .child(div().flex_1().child("App"))
+            .child(div().w(px(88.)).child("Status"))
+            .child(div().w(px(96.)).child("Version"))
     }
 
     fn doctor_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -808,7 +861,7 @@ impl StackrWindow {
                     .child("Preferred editor"),
             )
             .child(div().text_xs().text_color(rgb(MUTED)).child(
-                "Opens an app file from Open config. Blank uses $VISUAL, then $EDITOR, then vi.",
+                "Opens an app file from Open config. Blank uses $VISUAL, then $EDITOR, then cursor, code, cosmic-edit, or xdg-open.",
             ))
             .child(
                 div()
@@ -950,7 +1003,7 @@ fn kv_line(k: String, v: String) -> impl IntoElement {
 }
 
 fn chip(
-    label: &'static str,
+    label: impl Into<SharedString>,
     active: bool,
     cx: &mut Cx<StackrWindow>,
     on: impl Fn(&mut StackrWindow, &mut Cx<StackrWindow>) + 'static,
@@ -968,7 +1021,7 @@ fn chip(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| on(this, cx)),
         )
-        .child(label)
+        .child(label.into())
 }
 
 fn nav_btn(

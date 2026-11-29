@@ -151,20 +151,34 @@ pub fn filter_rows<'a>(rows: &'a [AppRow], query: &str) -> Vec<&'a AppRow> {
         .collect()
 }
 
-/// Search, status filter, then sort. Installed rows come first for status.
-/// Version sort puts a missing version last.
+/// Search, status filter, optional category, then sort.
+/// Installed rows come first for status. Version sort puts a missing version last.
+/// `category` of `None` keeps every category.
 pub fn view_rows<'a>(
     rows: &'a [AppRow],
     query: &str,
     filter: StatusFilter,
     sort: SortKey,
+    category: Option<&str>,
 ) -> Vec<&'a AppRow> {
     let mut out: Vec<_> = filter_rows(rows, query)
         .into_iter()
         .filter(|r| filter.matches(r))
+        .filter(|r| match category {
+            Some(c) => r.category.as_deref() == Some(c),
+            None => true,
+        })
         .collect();
     out.sort_by(|a, b| cmp_rows(a, b, sort));
     out
+}
+
+/// Distinct categories, sorted.
+pub fn categories(rows: &[AppRow]) -> Vec<String> {
+    let mut cats: Vec<String> = rows.iter().filter_map(|r| r.category.clone()).collect();
+    cats.sort();
+    cats.dedup();
+    cats
 }
 
 fn cmp_rows(a: &AppRow, b: &AppRow, sort: SortKey) -> Ordering {
@@ -400,12 +414,20 @@ pub fn save_settings(path: &Path, settings: &GuiSettings) -> Result<()> {
     Ok(())
 }
 
-/// Command that opens a file. A blank setting uses `$VISUAL`, then `$EDITOR`, then `vi`.
+/// Command that opens a file. A blank setting uses `$VISUAL`, then `$EDITOR`,
+/// then the first desktop editor on `PATH` (`cursor`, `code`, `cosmic-edit`, `xdg-open`),
+/// then `vi`.
 pub fn editor_program(settings: &GuiSettings) -> String {
     let editor = settings.editor.trim();
     if !editor.is_empty() {
         return editor.to_string();
     }
+    env_editor()
+        .or_else(|| pick_desktop_editor(cmd_on_path).map(str::to_string))
+        .unwrap_or_else(|| "vi".into())
+}
+
+fn env_editor() -> Option<String> {
     std::env::var("VISUAL")
         .ok()
         .filter(|s| !s.trim().is_empty())
@@ -414,7 +436,20 @@ pub fn editor_program(settings: &GuiSettings) -> String {
                 .ok()
                 .filter(|s| !s.trim().is_empty())
         })
-        .unwrap_or_else(|| "vi".into())
+}
+
+/// First of these names for which `exists` is true.
+pub fn pick_desktop_editor(exists: impl Fn(&str) -> bool) -> Option<&'static str> {
+    ["cursor", "code", "cosmic-edit", "xdg-open"]
+        .into_iter()
+        .find(|cmd| exists(cmd))
+}
+
+fn cmd_on_path(cmd: &str) -> bool {
+    let Ok(path) = std::env::var("PATH") else {
+        return false;
+    };
+    std::env::split_paths(&path).any(|dir| dir.join(cmd).is_file())
 }
 
 #[cfg(test)]
@@ -457,18 +492,22 @@ mod tests {
     #[test]
     fn filter_and_sort() {
         let rows = parse_list(LIST).unwrap();
-        let installed = view_rows(&rows, "", StatusFilter::Installed, SortKey::Name);
+        let installed = view_rows(&rows, "", StatusFilter::Installed, SortKey::Name, None);
         assert_eq!(installed.len(), 1);
         assert_eq!(installed[0].id, "jq");
-        let off = view_rows(&rows, "", StatusFilter::Off, SortKey::Name);
+        let off = view_rows(&rows, "", StatusFilter::Off, SortKey::Name, None);
         assert_eq!(off.len(), 1);
         assert_eq!(off[0].id, "nix");
-        let by_status = view_rows(&rows, "", StatusFilter::All, SortKey::Status);
+        let by_status = view_rows(&rows, "", StatusFilter::All, SortKey::Status, None);
         assert_eq!(by_status[0].id, "jq");
         assert_eq!(by_status.last().unwrap().id, "nix");
-        let by_ver = view_rows(&rows, "", StatusFilter::All, SortKey::Version);
+        let by_ver = view_rows(&rows, "", StatusFilter::All, SortKey::Version, None);
         assert_eq!(by_ver.last().unwrap().id, "nix");
         assert_eq!(by_ver[0].id, "bad");
+        let cli = view_rows(&rows, "", StatusFilter::All, SortKey::Name, Some("cli"));
+        assert_eq!(cli.len(), 1);
+        assert_eq!(cli[0].id, "jq");
+        assert_eq!(categories(&rows), vec!["cli".to_string()]);
     }
 
     #[test]
@@ -511,6 +550,8 @@ mod tests {
             }),
             "code"
         );
+        assert_eq!(pick_desktop_editor(|c| c == "code"), Some("code"));
+        assert_eq!(pick_desktop_editor(|_| false), None);
         assert!(!editor_program(&GuiSettings::default()).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
