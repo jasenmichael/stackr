@@ -78,9 +78,10 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
 - Commits after `4e8e946` (step timeout, sudo -v/-k, lock re-check, attestations) are covered
   by unit and integration tests but weren't re-run through this E2E.
 
-## Later phases (§13), not built
+## Later phases (§13)
 
-- Tailwind Play CDN, shadcn alternatives, gpui status: not investigated (M5+ is out of scope).
+- The desktop window is in the repo. The toolkit is crates.io gpui 0.2.2. See `docs/spec-gui.md`.
+- `stackr serve` and the web UI are not built. Tailwind Play CDN and shadcn alternatives were not investigated.
 
 ## npm `--allow-scripts` (checked 2026-11-29, npm 11.19.0)
 

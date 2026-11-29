@@ -107,7 +107,7 @@ docs/spec-gui.md                   # this file
 
 ## Code Style
 
-Match the CLI binary. `rustfmt`. Clippy `-D warnings`. No `unwrap` or `expect` outside tests. Do not re-serialize app YAML. Enabled and pin edits happen only inside core (`set_enabled` / `set_pin` via `execute` or `forget_record` / core sync). One run at a time: the window refuses a second `execute` while the lock is held, and it surfaces lock errors as text.
+Match the CLI binary. `rustfmt`. Clippy `-D warnings`. No `unwrap` or `expect` outside tests. Do not re-serialize app YAML. Enabled and pin edits happen only inside core (`set_enabled` / `set_pin` via `execute` or `forget_record` / core sync). One run at a time: while a command is running, the window will not start another. It says to wait.
 
 ```rust
 // Confirm happens before this. Cancel never reaches it.
@@ -123,8 +123,8 @@ The snippet is the stdin reply, not a widget tree. Window bootstrap is published
 ## Testing Strategy
 
 - Framework: Rust `#[test]`, same rules as the rest of the workspace. Temp `HOME`, fixture apps whose commands do not touch the network, no real installers.
-- Presenter tests feed CLI stdout, including one `sudo needed:` line, and assert the rows and that a password field appears only for that line. They do not open a window.
-- A CLI test runs `stackr` with a piped stdin against a fixture app marked `sudo: true`. It asserts the process writes `sudo needed:`, accepts one password line, and does not store that line. No real sudo password and no real installer.
+- Presenter tests parse `sudo needed:` and assert the id. They do not open a window. The password field is drawn when that line arrives on stderr.
+- A CLI test in `m1_lifecycle` runs `stackr install` with a piped stdin against a fixture app marked `sudo: true`. Without `STACKR_SUDO_PASSWORD_STDIN=1` it does not print `sudo needed:` and does not pass `-S` to sudo. With the variable set, stderr contains `sudo needed:`, stdout stays JSON, and the password is not in the log. Debug builds use `STACKR_TEST_SUDO` instead of the system sudo. No real sudo password and no real installer.
 - `cargo test` and clippy must pass with no `DISPLAY` and no `WAYLAND_DISPLAY`. Do not depend on gpui `test-support` for the default suite until someone proves that feature works headless for this crate. The published README points that macro at Zed's own tests and says docs are incomplete.
 - One manual check, on a Linux session where `WAYLAND_DISPLAY` or `DISPLAY` is set: `cargo run -p stackr-gui` opens a window, the list matches `stackr list` for that dir, and one fixture or already-enabled app streams step output while it runs. Record the session type (Wayland or X11) in the PR.
 - Coverage bar: every success criterion below has either an automated test or that manual window check. No percentage gate.
