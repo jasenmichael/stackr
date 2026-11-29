@@ -463,6 +463,8 @@ If you still want Bun/Elysia, keep the Rust JSON API as the only backend and tre
 ### 13.2 Desktop GUI
 `stackr-gui` with gpui links `stackr-core` directly. gpui is pre-1.0, evolves alongside Zed, and has limited docs **[verify current status]**. Budget for API churn, or consider a webview shell around `stackr serve`.
 
+Draft of the first slice: [docs/spec-gui.md](docs/spec-gui.md). That draft does not change v1 behavior.
+
 ### 13.3 Companion installers: `webui` and `gui`
 `stackr-webui` (§13.1) and `stackr-gui` (§13.2) ship separately, each with its own installer
 (`scripts/install-webui.sh`, `scripts/install-gui.sh`) that can also be curl'd directly.
