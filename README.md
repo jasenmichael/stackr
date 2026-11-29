@@ -155,8 +155,9 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   `sudo needed: <id>`. The window asks for the password and writes one line to
   that process. The password is not stored and not logged.
 - **Keys.** Ctrl+V pastes one line into the focused field. Ctrl+W deletes a word.
-  Ctrl+U clears it. The sidebar shows the resolved directory (`stackr dir`),
-  the cached update count, and the doctor issue count.
+  Ctrl+U clears it. The sidebar and Settings show the resolved directory
+  (`stackr dir`). The sidebar also shows the cached update count and the
+  doctor issue count.
 
 ## Where things live
 

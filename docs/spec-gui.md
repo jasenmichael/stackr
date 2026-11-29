@@ -39,11 +39,11 @@ Build and review in that order. Do not write a second spec for each row.
 
 The reserved app id `gui` stays reserved (`app::RESERVED_IDS`). The GUI is a frontend, not an app file.
 
-Out of this draft: `stackr serve` and the web UI (SPEC §13.1), companion installers (SPEC §13.3), macOS, new install recipes, the setup wizard, self-update of the `stackr` binary, stacks, skills, and app authoring (`app new` / `edit` / `validate`).
+Out of this window: `stackr serve` and the web UI (SPEC §13.1), companion installers (SPEC §13.3), macOS, new install recipes, the setup wizard, replacing the `stackr-gui` binary (`stackr update stackr` replaces the CLI only), stacks, skills, and app authoring (`app new` / `edit` / `validate`).
 
 ## Tech Stack
 
-- Rust workspace already at edition 2024, `rust-version` 1.89, license `MIT OR Apache-2.0`. Crate `stackr-gui`, binary `stackr-gui`, `publish = false`. It depends on `gpui`. It does not depend on `stackr-core`. It runs the `stackr` binary on `PATH`.
+- Rust workspace already at edition 2024, `rust-version` 1.89, license `MIT OR Apache-2.0`. Crate `stackr-gui`, binary `stackr-gui`, `publish = false`. It depends on `gpui`, `anyhow`, `serde`, and `serde_json`. It does not depend on `stackr-core`. It finds `stackr` via `STACKR_BIN`, else a sibling of its executable, else `stackr` on `PATH`.
 - Errors: `anyhow` in this binary, `thiserror` stays in core. Same split as `crates/stackr`.
 - UI toolkit: crates.io crate `gpui` **0.2.2** (published 2025-10-22, crate index `updated_at` 2026-10-30, `max_version` 0.2.2). Apache-2.0. Homepage <https://gpui.rs>. Repository <https://github.com/zed-industries/zed>.
 - `gpui` 0.2.2 default features, from the crates.io API: `font-kit`, `wayland`, `x11`, `windows-manifest`. Linux windowing is in the default feature set. `rust_version` on that release is `null`. Edition is 2024.
@@ -67,10 +67,10 @@ List, enable, disable, install, update, uninstall, and doctor are the same CLI c
 Sudo, for both UIs:
 
 - In a terminal, `stackr` runs `sudo -v` and sudo asks there. That stays as it is.
-- When stdin is a pipe and a step needs sudo, the CLI writes one line, `sudo needed: <id>`, then reads one line from stdin. That line is the password. The CLI passes it to `sudo -S -v` and continues the same run. It does not start a second install.
+- When stdin is a FIFO and a step needs sudo, the CLI writes one line, `sudo needed: <id>`, then reads one line from stdin. That line is the password. The CLI passes it to `sudo -S -v` and continues the same run. It does not start a second install. An empty read falls through to the non-interactive preflight.
 - The UI shows a password field when it sees `sudo needed:`. It writes the password and a newline to the CLI's stdin. The web UI does the same: the page collects it, the server writes it to the CLI process.
 - A wrong password fails that step. The password is not stored and not written to the log.
-- Apps that do not declare `sudo: true` never produce that line. Today the CLI does not write `sudo needed:` or read a password from a pipe. This slice adds that.
+- Apps that do not declare `sudo: true` never produce that line. The handshake is shipped. Stdin must be a FIFO (`stdin_is_pipe`). An empty read falls through to the non-interactive preflight. A terminal is unchanged.
 
 ## Commands
 
@@ -85,9 +85,9 @@ cargo test
 cargo run -q -- --dir "$(mktemp -d)" app validate
 ```
 
-`--dir` is the only new process argument in this slice. It is the same flag `dirs::DirInputs` already understands. There is no `--json`, `--yes`, or `--dry-run`. Closing the confirm view without accepting is the dry run: nothing is locked and nothing is written.
+`--dir` is the only argument. It is the same flag the CLI already understands. The window has no `--json`, `--yes`, or `--dry-run` of its own. Closing the plan without accepting starts nothing.
 
-The workspace `cargo test` and clippy invocations gain this crate once it is a member. They stay free of a display server and of the network.
+The crate is a workspace member. `cargo test` and clippy stay free of a display server and of the network.
 
 ## Project Structure
 
@@ -101,7 +101,7 @@ crates/stackr-gui/
 docs/spec-gui.md                   # this file
 ```
 
-`crates/stackr-core` and `crates/stackr` stay as they are unless a later, approved change has to extend core. Prompts, colors, and gpui views live only in `crates/stackr-gui`. Core still returns `Plan`s and reports and still streams through `EventSink`.
+`crates/stackr-core` stays as it is. The CLI adds `stackr dir`, which prints the resolved directory (§2.2) and does not create it, so the window can show the path without a first-run sync. Prompts, colors, and gpui views live only in `crates/stackr-gui`. Core still returns `Plan`s and reports and still streams through `EventSink`.
 
 `present.rs` owns no gpui types and no `Stackr`. That is what `cargo test` covers without a window.
 
@@ -118,7 +118,7 @@ fn sudo_reply(child_stdin: &mut impl std::io::Write, password: &str) -> anyhow::
 }
 ```
 
-The snippet is the stdin reply, not a widget tree. Window bootstrap follows published gpui 0.2.2: `Application::new().run`, then `open_window`. Exact view types get checked against that crate when implementation starts. This draft does not invent a widget API past what the README and <https://gpui.rs> show.
+The snippet is the stdin reply, not a widget tree. Window bootstrap is published gpui 0.2.2: `Application::new().run`, then `open_window`.
 
 ## Testing Strategy
 
@@ -132,7 +132,7 @@ The snippet is the stdin reply, not a widget tree. Window bootstrap follows publ
 ## Boundaries
 
 - Always: run the `stackr` CLI for list, enable, disable, install, update, uninstall, and doctor. Show the plan and wait for confirm before starting the command. On `sudo needed:`, ask in the UI and write the password to that process's stdin. Leave `enabled: false` on embedded core apps. Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` before a commit of GUI work.
-- Ask first: any change to `stackr-core`'s public API, exporting core test helpers, raising the workspace `rust-version`, pinning gpui to a git rev or to Zed `main`, adding Linux package names to the README, macOS work, putting `stackr-gui` in the musl dist archives or `scripts/install-gui.sh`, or a dependency other than `gpui` 0.2.2 and `anyhow`.
+- Ask first: any change to `stackr-core`'s public API, exporting core test helpers, raising the workspace `rust-version`, pinning gpui to a git rev or to Zed `main`, adding Linux package names to the README, macOS work, putting `stackr-gui` in the musl dist archives or `scripts/install-gui.sh`, or a dependency other than `gpui` 0.2.2, `anyhow`, `serde`, and `serde_json`.
 - Never: link `stackr-core` from the GUI or the web UI. Run `sudo` in the UI. Store the password. Re-serialize app YAML in the GUI. Add install recipes. Treat `gpui-ce` as `gpui`. The window described above is already in the repo. Further GUI behavior still gets written here before it is built.
 
 ## Success Criteria
