@@ -10,11 +10,11 @@ use gpui::{
 };
 use present::{
     AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention,
-    can_install, card_actions, caret_text, categories, command_line, counts, delete_word,
-    detail_lines, editor_program, finish_line, info_lines, load_settings, missing_count, one_line,
-    parse_doctor, parse_info, parse_list, paste_line, pin_label, plan_lines, progress_lines,
-    save_settings, settings_path, sudo_needed, sudo_reply, update_available, update_count,
-    version_label, view_rows, wants_plan,
+    can_install, card_actions, caret_text, categories, command_line, confirm_blurb, counts,
+    delete_word, detail_lines, editor_program, finish_line, info_lines, load_settings,
+    missing_count, one_line, parse_doctor, parse_info, parse_list, paste_line, pin_button,
+    pin_label, plan_lines, progress_lines, save_settings, settings_path, sudo_needed, sudo_reply,
+    update_available, update_count, version_label, view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -840,10 +840,7 @@ impl StackrWindow {
                 lines.clone()
             }
         } else if let Some(args) = &self.confirm {
-            vec![format!(
-                "No file changes. This runs `stackr {}`.",
-                args.join(" ")
-            )]
+            vec![confirm_blurb(args)]
         } else {
             Vec::new()
         };
@@ -1351,6 +1348,12 @@ impl StackrWindow {
                             .into_any_element(),
                         )
                     };
+                }
+                if let Some((label, pin_args)) = pin_button(row) {
+                    actions = actions.child(outline_btn(label, cx, move |this, cx| {
+                        this.ask(pin_args.clone());
+                        cx.notify();
+                    }));
                 }
                 if show.contains(&CardAction::Install) {
                     actions = actions.child(primary_btn("Install", cx, move |this, cx| {

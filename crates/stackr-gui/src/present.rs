@@ -667,6 +667,43 @@ pub fn wants_plan(args: &[String]) -> bool {
     )
 }
 
+/// Pin the installed version, or clear a pin that is already set.
+pub fn pin_button(row: &AppRow) -> Option<(&'static str, Vec<String>)> {
+    if has_pin(row) {
+        return Some((
+            "Unpin",
+            vec!["app".into(), "pin".into(), row.id.clone(), "--clear".into()],
+        ));
+    }
+    let version = row
+        .version
+        .as_ref()
+        .map(|v| v.trim())
+        .filter(|v| !v.is_empty())?;
+    if !row.installed {
+        return None;
+    }
+    Some((
+        "Pin current",
+        vec![
+            "app".into(),
+            "pin".into(),
+            row.id.clone(),
+            version.to_string(),
+        ],
+    ))
+}
+
+/// Text for a confirm page that has no dry-run plan.
+pub fn confirm_blurb(args: &[String]) -> String {
+    let cmd = args.join(" ");
+    if args.len() >= 2 && args[0] == "app" && args[1] == "pin" {
+        format!("This edits the pin line. This runs `stackr {cmd}`.")
+    } else {
+        format!("No file changes. This runs `stackr {cmd}`.")
+    }
+}
+
 /// Turn `stackr <cmd> --dry-run --json` stdout (or a plain stderr line) into rows.
 pub fn plan_lines(text: &str) -> Vec<String> {
     let text = text.trim();
@@ -1029,6 +1066,25 @@ mod tests {
             "jq".into(),
             "--refresh".into()
         ]));
+        let rows = parse_list(LIST).unwrap();
+        let (label, args) = pin_button(&rows[0]).unwrap();
+        assert_eq!(label, "Unpin");
+        assert_eq!(
+            args,
+            vec!["app", "pin", "jq", "--clear"]
+                .into_iter()
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        );
+        let mut open = rows[0].clone();
+        open.pin = None;
+        let (label, args) = pin_button(&open).unwrap();
+        assert_eq!(label, "Pin current");
+        assert_eq!(args[3], "1.8.2");
+        open.installed = false;
+        assert!(pin_button(&open).is_none());
+        assert!(confirm_blurb(&args).contains("edits the pin line"));
+        assert!(confirm_blurb(&["check".into(), "jq".into()]).starts_with("No file changes"));
         assert_eq!(plan_lines(""), vec!["Nothing to do.".to_string()]);
         assert_eq!(
             plan_lines("everything is up to date"),
