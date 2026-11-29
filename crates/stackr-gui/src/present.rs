@@ -216,6 +216,13 @@ fn status_rank(row: &AppRow) -> u8 {
     }
 }
 
+/// Enabled, valid apps that are not installed. `stackr install` with no ids targets these.
+pub fn missing_count(rows: &[AppRow]) -> usize {
+    rows.iter()
+        .filter(|r| r.enabled && !r.installed && r.valid)
+        .count()
+}
+
 /// Enabled apps that are not installed, and any invalid app file.
 pub fn attention(rows: &[AppRow]) -> Vec<&AppRow> {
     rows.iter()
@@ -915,6 +922,10 @@ mod tests {
             .map(|r| r.id.as_str())
             .collect();
         assert_eq!(ids, vec!["bad"]);
+        assert_eq!(missing_count(&rows), 0);
+        let mut missing = rows.clone();
+        missing[1].enabled = true;
+        assert_eq!(missing_count(&missing), 1);
         let lines = detail_lines(&rows[0]);
         assert!(lines.iter().any(|(k, v)| k == "pin" && v == "1.8.2"));
         assert!(lines.iter().any(|(k, v)| k == "notes" && v == "cached"));

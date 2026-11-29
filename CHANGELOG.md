@@ -28,6 +28,7 @@ All notable changes to stackr. The format follows
   Refresh versions runs `stackr check --refresh` for every enabled app, then reloads that count.
   Update all runs `stackr update --refresh` for those apps and shows the plan before it installs.
   The sidebar counts cached updates and doctor issues. The focused field shows a caret.
+  Install missing runs `stackr install` for every enabled app that is not installed, after the plan.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with

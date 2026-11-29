@@ -11,8 +11,8 @@ use gpui::{
 use present::{
     AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention,
     card_actions, caret_text, categories, command_line, counts, detail_lines, editor_program,
-    finish_line, info_lines, load_settings, one_line, parse_doctor, parse_info, parse_list,
-    plan_lines, progress_lines, save_settings, settings_path, sudo_needed, sudo_reply,
+    finish_line, info_lines, load_settings, missing_count, one_line, parse_doctor, parse_info,
+    parse_list, plan_lines, progress_lines, save_settings, settings_path, sudo_needed, sudo_reply,
     update_available, update_count, version_label, view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
@@ -862,13 +862,22 @@ impl StackrWindow {
             .pb(px(16.))
             .child(self.stackr_panel(cx))
             .child(self.versions_panel(cx))
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(rgb(MUTED))
+            .child({
+                let missing = missing_count(&self.rows);
+                let mut head = div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
                     .pt(px(8.))
-                    .child(heading),
-            );
+                    .child(div().text_sm().text_color(rgb(MUTED)).child(heading));
+                if missing > 0 {
+                    head = head.child(primary_btn("Install missing", cx, |this, cx| {
+                        this.ask(vec!["install".into(), "--yes".into()]);
+                        cx.notify();
+                    }));
+                }
+                head
+            });
         for row in items {
             let id = row.id.clone();
             let why = if !row.valid {
