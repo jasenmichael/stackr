@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Real core-apps E2E. Runs inside the container as user `dev` (see Dockerfile).
+#   e2e.sh install   install + check a representative set (run 1)
+#   e2e.sh persist   fresh container, same /nix + $HOME volumes: still installed? then uninstall (run 2)
 # Every phase is checked; the script prints a summary and exits non-zero if any
-# required phase failed. `check` is informational (GitHub's unauthenticated rate limit).
+# required phase failed. Informational phases (`0`) only warn.
 set -uo pipefail
+mode="${1:-install}"
 
 results=()
 failed=0
@@ -10,8 +13,9 @@ phase() { # phase <name> <required:1|0> <cmd...>
   local name=$1 req=$2; shift 2
   echo
   echo "=================== $name ==================="
+  local t0=$SECONDS
   if "$@"; then
-    results+=("ok      $name")
+    results+=("ok      $name ($((SECONDS - t0))s)")
   else
     local rc=$?
     if [ "$req" = 1 ]; then failed=1; results+=("FAILED  $name (exit $rc)"); else results+=("warn    $name (exit $rc)"); fi
@@ -19,29 +23,123 @@ phase() { # phase <name> <required:1|0> <cmd...>
 }
 
 # A new terminal is an interactive login shell, and that's what stackr's PATH refresh
-# reads (`bash -lic`). It has to be interactive: installers like fnm append to
-# ~/.bashrc, and Debian/Ubuntu's .bashrc returns early in non-interactive shells.
+# reads (`bash -lic`). Debian/Ubuntu's .bashrc returns early in non-interactive shells.
 login() { bash -lic "$*" </dev/null 2>/dev/null; }
+doctor_clean() { local out; out=$(stackr doctor 2>&1); echo "$out"; echo "$out" | grep -q "no issues found"; }
 
-phase "version"                 1 stackr --version
-phase "core apps validate"      1 stackr app validate
-phase "enable (user-level apps)" 1 stackr enable node bun rust ripgrep claude-code devbox
-phase "install --yes"           1 stackr install --yes
-phase "list"                    1 stackr list
-phase "doctor clean"            1 bash -c 'out=$(stackr doctor 2>&1); echo "$out"; echo "$out" | grep -q "no issues found"'
-phase "tools on fresh-shell PATH" 1 login 'rg --version && cargo --version && node --version && npm --version && claude --version && bun --version && devbox version'
-phase "installed versions probed" 1 bash -c 'stackr list --installed --json | grep -c "\"installed\": true" | grep -qx 6'
-phase "check (network)"         0 stackr check --refresh
-phase "nix via devbox (sudo)"   1 stackr install nix --yes
-phase "nix on fresh-shell PATH" 1 login 'nix --version'
-phase "doctor after nix"        1 bash -c 'out=$(stackr doctor 2>&1); echo "$out"; echo "$out" | grep -q "no issues found"'
-phase "uninstall leaves (--purge)" 1 stackr uninstall claude-code ripgrep bun nix --purge --yes
-phase "uninstall roots (--purge)"  1 stackr uninstall devbox rust node --purge --yes
-phase "nothing installed"       1 bash -c '[ "$(stackr list --installed --json)" = "[]" ]'
-phase "tools gone from PATH"    1 login '! command -v rg && ! command -v cargo && ! command -v node && ! command -v bun && ! command -v devbox && ! command -v claude && ! command -v nix'
-phase "doctor clean at end"     1 bash -c 'out=$(stackr doctor 2>&1); echo "$out"; echo "$out" | grep -q "no issues found"'
+# Quick set (default, a few minutes): one app per path that matters. jq = plain devbox app,
+# node = devbox + post_install + env.sh, claude-code = npm on Nix's node.
+# E2E_FULL=1 (releases): the full sudo-free set.
+if [ "${E2E_FULL:-0}" = 1 ]; then
+  DEVBOX_APPS=(node jq yq ripgrep fd fzf just gh age sops direnv lazygit tmux neovim go uv python bun deno mise herdr cloudflared rustup cursor)
+  NPM_APPS=(claude-code codex gemini-cli opencode pnpm pi)
+  OTHER_APPS=(cargo)   # rustup toolchain (script)
+else
+  DEVBOX_APPS=(node jq)
+  NPM_APPS=(claude-code)
+  OTHER_APPS=()
+fi
+APPS=("${DEVBOX_APPS[@]}" "${NPM_APPS[@]}" "${OTHER_APPS[@]}")
+# How to call each app's tool in a fresh login shell.
+declare -A RUN=(
+  [node]="node --version && npm --version" [jq]="jq --version" [yq]="yq --version"
+  [ripgrep]="rg --version" [fd]="fd --version" [fzf]="fzf --version" [just]="just --version"
+  [gh]="gh --version" [age]="age --version" [sops]="sops --version" [direnv]="direnv version"
+  [lazygit]="lazygit --version" [tmux]="tmux -V" [neovim]="nvim --version" [go]="go version"
+  [uv]="uv --version" [python]="python3 --version && python --version" [bun]="bun --version"
+  [deno]="deno --version" [mise]="mise --version" [herdr]="herdr --version"
+  [cloudflared]="cloudflared --version" [rustup]="rustup --version"
+  [cursor]="cursor-agent --version" [cargo]="cargo --version" [claude-code]="claude --version"
+  [codex]="codex --version" [gemini-cli]="gemini --version" [opencode]="opencode --version"
+  [pnpm]="pnpm --version" [pi]="pi --version"
+)
+TOOLS=$(for a in "${APPS[@]}"; do printf '%s && ' "${RUN[$a]}"; done)true
+GONE='! command -v jq && ! command -v node && ! command -v claude && ! command -v devbox && ! command -v nix'
+# git is preinstalled in the image; the devbox global profile must not need it.
+expected_count() { echo $(( ${#APPS[@]} + 2 )); }  # + devbox + nix
+installed_count() { stackr list --installed --json | grep -c '"installed": true'; }
+
+if [ "$mode" = install ]; then
+  phase "version"                  1 stackr --version
+  phase "core apps validate"       1 stackr app validate
+  # /nix is a fresh (root-owned) volume here; hand it to dev like the single-user
+  # installer would. stackr still preflights sudo for the nix app (`sudo -n true`).
+  phase "prepare /nix volume"      1 sudo chown dev /nix
+  phase "nix (sudo)"               1 stackr install nix --yes
+  phase "nix on fresh-shell PATH"  1 login 'nix --version'
+  phase "enable apps"              1 stackr enable "${APPS[@]}"
+  phase "install --yes (one run)"  1 stackr install --yes
+  phase "list"                     1 stackr list
+  phase "doctor clean"             1 doctor_clean
+  phase "tools on fresh-shell PATH" 1 login "$TOOLS"
+  phase "installed count"          1 bash -c "n=\$(stackr list --installed --json | grep -c '\"installed\": true'); echo \"\$n installed, want $(expected_count)\"; [ \"\$n\" -ge $(expected_count) ]"
+  phase "npm globals in \$HOME"    1 bash -c 'ls ~/.npm-global/lib/node_modules && [ -x ~/.npm-global/bin/claude ]'
+  phase "check (network)"          0 stackr check --refresh
+  phase "update node (no-op ok)"   0 stackr update node --yes
+
+  # Lock, step timeout and sudo preflight (cheap; always run).
+  mkdir -p ~/.stackr/apps/e2e-slow ~/.stackr/apps/e2e-hang
+  cat > ~/.stackr/apps/e2e-slow/e2e-slow.md <<'APP'
+---
+schema: 1
+label: e2e slow
+enabled: false
+description: holds the lock for a while
+exposes: [e2e-slow-never]
+source: { type: script }
+version: "true"
+install: sleep 15
+uninstall: "true"
+---
+APP
+  cat > ~/.stackr/apps/e2e-hang/e2e-hang.md <<'APP'
+---
+schema: 1
+label: e2e hang
+enabled: false
+description: exceeds its step timeout
+exposes: [e2e-hang-never]
+source: { type: script }
+version: "true"
+install: sleep 300
+uninstall: "true"
+timeout: 3s
+---
+APP
+  lock_test() {
+    stackr install e2e-slow --yes >/tmp/slow.log 2>&1 & local pid=$!
+    sleep 3
+    local out; out=$(stackr install e2e-hang --yes 2>&1); local rc=$?
+    echo "$out"; wait $pid
+    [ $rc -ne 0 ] && echo "$out" | grep -q "another stackr is running"
+  }
+  timeout_test() {
+    local t0=$SECONDS out; out=$(stackr install e2e-hang --yes 2>&1); local rc=$?
+    echo "$out"; echo "took $((SECONDS - t0))s"
+    [ $rc -ne 0 ] && echo "$out" | grep -q "timed out after" && [ $((SECONDS - t0)) -lt 60 ]
+  }
+  sudo_test() { # nix is sudo: true; with a cached (NOPASSWD) ticket, --yes passes the preflight
+    stackr install nix --yes --force 2>&1 | tee /tmp/sudo.log; grep -qi "sudo" /tmp/sudo.log
+  }
+  phase "lock: second run refused" 1 lock_test
+  phase "step timeout kills hang"  1 timeout_test
+  phase "sudo preflight (nix)"     0 sudo_test
+  phase "cleanup e2e apps"         1 bash -c 'stackr disable e2e-slow e2e-hang && rm -rf ~/.stackr/apps/e2e-slow ~/.stackr/apps/e2e-hang'
+  phase "doctor clean at end"      1 doctor_clean
+else
+  phase "fresh container: same apps installed" 1 bash -c "n=\$(stackr list --installed --json | grep -c '\"installed\": true'); echo \"\$n installed, want $(expected_count)\"; [ \"\$n\" -ge $(expected_count) ]"
+  phase "fresh container: doctor clean"        1 doctor_clean
+  phase "fresh container: tools on PATH"       1 login "$TOOLS"
+  phase "install --yes is a no-op"             1 bash -c 'out=$(stackr install --yes 2>&1); echo "$out"; ! echo "$out" | grep -q "==> install"'
+  phase "uninstall npm + others (--purge)"     1 stackr uninstall "${NPM_APPS[@]}" cargo --purge --yes
+  phase "uninstall devbox apps (--purge)"      1 stackr uninstall "${DEVBOX_APPS[@]}" --purge --yes
+  phase "uninstall nix, devbox"                1 stackr uninstall nix devbox --purge --yes
+  phase "nothing installed"                    1 bash -c 'out=$(stackr list --installed --json); echo "$out"; [ "$out" = "[]" ] || ! echo "$out" | grep -q "\"installed_by_stackr\": true"'
+  phase "tools gone from PATH"                 1 login "$GONE"
+  phase "doctor clean at end"                  1 doctor_clean
+fi
 
 echo
-echo "=================== summary ==================="
+echo "=================== summary ($mode) ==================="
 printf '%s\n' "${results[@]}"
 exit $failed

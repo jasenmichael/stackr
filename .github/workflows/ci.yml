@@ -3,8 +3,14 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Full core-apps E2E (every sudo-free app)"
+        type: boolean
+        default: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -50,9 +56,9 @@ jobs:
       - run: docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example .
       - run: docker run --rm stackr-stack-example
 
-  # Real core apps from the network: manual trigger only.
+  # Real core apps from the network: quick set on manual trigger, full set for release tags.
   e2e-core-apps:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -60,3 +66,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: e2e/core-apps/run.sh "${{ matrix.base }}"
+        env:
+          E2E_FULL: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.full) && '1' || '0' }}
