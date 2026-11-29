@@ -2,24 +2,45 @@
 
 All notable changes to stackr. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/). **0.0.1** is ready to tag once the release
-signing key is in the repo and the `release` environment secrets exist
-([docs/release.md](docs/release.md)). Do not push `v0.0.1` before that: the
-release build refuses the placeholder key.
+[Semantic Versioning](https://semver.org/). Unreleased lists each commit,
+newest first, then the behavior those commits leave in place. A tagged version
+links to that tag's commit history.
+
+`v0.0.1` is tag [`71bfb0b`](https://github.com/jasenmichael/stackr/commit/71bfb0b).
+GitHub has no Release for that tag. The next release is Unreleased, and it needs
+its own tag. Signing is in [docs/release.md](docs/release.md).
 
 ## [Unreleased]
 
+### Commits
+
+- [`0e03549`](https://github.com/jasenmichael/stackr/commit/0e03549) feat: install the desktop window from the GitHub release
+- [`43bb5b4`](https://github.com/jasenmichael/stackr/commit/43bb5b4) ci: run short tests on the pull request, Docker E2E on merge
+- [`2fe3366`](https://github.com/jasenmichael/stackr/commit/2fe3366) ci: do not start the release build from a pull request
+- [`18381a2`](https://github.com/jasenmichael/stackr/commit/18381a2) ci: run only when a pull request merges to main
+
+`43bb5b4` replaces the merge-only rule in `18381a2`. A pull request runs the short
+tests. Docker E2E stays on the merge into `main`.
+
 ### Changed
 
-- **CI.** A pull request runs fmt, clippy, and `cargo test`. Docker E2E runs only
-  when that pull request is merged into `main` (the quick set, not every app).
-  `actions/checkout` is v6, which runs on Node.js 24. The release workflow does not
-  run on a pull request.
 - **The window ships in the release.** `stackr gui` downloads
   `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` for this CLI's version, checks the
-  release signature, and opens it. Users do not compile the window.
+  release signature, installs it, and opens it. Other commands do not install it.
+  Users do not compile the window. This replaces the `0.0.1` behavior, where
+  `stackr gui` built the checkout and the window was left out of the release.
+- **CI.** A pull request runs fmt, clippy, and `cargo test`. Docker E2E runs only
+  when that pull request is merged into `main` (the quick set, not every app).
+  `actions/checkout` is v6, which runs on Node.js 24. The release workflow runs
+  on a version tag, not on a pull request. The release job also builds the Linux
+  window archives and adds them to the signed checksums.
 
 ## [0.0.1] - 2026-11-29
+
+Tagged [`71bfb0b`](https://github.com/jasenmichael/stackr/commit/71bfb0b).
+History from the first changelog commit:
+[`7cfa42f`..`71bfb0b`](https://github.com/jasenmichael/stackr/compare/7cfa42f...71bfb0b).
+Full tag history: [commits on `v0.0.1`](https://github.com/jasenmichael/stackr/commits/v0.0.1).
 
 ### Added
 
@@ -170,4 +191,5 @@ release build refuses the placeholder key.
 - **npm:** installs pass `--allow-scripts=<package>`, so npm 11 runs the install script
   that creates Claude Code's `claude` command.
 
-[Unreleased]: https://github.com/jasenmichael/stackr/commits/main
+[Unreleased]: https://github.com/jasenmichael/stackr/compare/v0.0.1...development
+[0.0.1]: https://github.com/jasenmichael/stackr/tree/71bfb0b
