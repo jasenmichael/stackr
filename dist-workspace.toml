@@ -29,9 +29,12 @@ npm-package = "stackr"
 checksum = "sha256"
 # GitHub artifact attestations (build provenance) for every release artifact
 github-attestations = true
+# release.yml has a hand-added minisign signing step in the host job (docs/release.md).
+# Re-add it after any `dist generate`.
+allow-dirty = ["ci"]
 
 # Our POSIX installer, published as the `install.sh` release asset:
 #   curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh
 [[dist.extra-artifacts]]
 artifacts = ["install.sh"]
-build = ["cp", "scripts/install.sh", "install.sh"]
+build = ["sh", "scripts/build-install-sh.sh", "install.sh"]

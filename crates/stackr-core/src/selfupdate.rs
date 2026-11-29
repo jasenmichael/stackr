@@ -16,6 +16,25 @@ pub const CARGO_INSTALL: &str =
     "cargo install --git https://github.com/jasenmichael/stackr stackr --locked";
 /// Release archives are `<ARCHIVE_PREFIX>-<target>.tar.gz` (the bin package name).
 pub const ARCHIVE_PREFIX: &str = "stackr";
+/// Release asset listing the sha256 of every archive (`<hex>  <name>` lines).
+pub const CHECKSUMS_ASSET: &str = "SHA256SUMS";
+/// Minisign signature over [`CHECKSUMS_ASSET`].
+pub const SIGNATURE_ASSET: &str = "SHA256SUMS.minisig";
+
+/// The minisign public key that signs stackr releases, embedded at build time from
+/// `crates/stackr-core/minisign.pub` (the one place the key lives; the release
+/// workflow also stamps it into the published `install.sh`).
+///
+/// Key rotation: generate a new keypair, replace `minisign.pub` and the
+/// `MINISIGN_SECRET_KEY`/`MINISIGN_PASSWORD` secrets together, and release. Binaries
+/// built with the old key can't verify releases signed by the new one, so their users
+/// update once by re-running `install.sh` (or npm/cargo). To make a rotation seamless,
+/// sign one transition release with the OLD key whose binary embeds the NEW key.
+/// See docs/release.md.
+pub const RELEASE_PUBLIC_KEY: &str = include_str!("../minisign.pub");
+
+/// Marker in the placeholder key file; self-update refuses while it is there.
+const PLACEHOLDER_MARKER: &str = "PLACEHOLDER";
 
 /// How the running binary was installed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -77,8 +96,9 @@ pub fn plan() -> Result<SelfUpdatePlan> {
     })
 }
 
-/// Download the latest release for `platform`, verify its sha256, and atomically
-/// replace `target` with the new `stackr`. Returns the release tag.
+/// Download the latest release for `platform`, verify the minisign signature over its
+/// `SHA256SUMS` with [`RELEASE_PUBLIC_KEY`], check the archive against that verified
+/// file, and atomically replace `target` with the new `stackr`. Returns the release tag.
 pub fn update_release_binary(
     client: &dyn RegistryClient,
     platform: Platform,
@@ -86,33 +106,190 @@ pub fn update_release_binary(
     work_dir: &Path,
     out: &mut dyn FnMut(&str),
 ) -> Result<String> {
+    update_release_binary_with_key(
+        RELEASE_PUBLIC_KEY,
+        env!("CARGO_PKG_VERSION"),
+        client,
+        platform,
+        target,
+        work_dir,
+        out,
+    )
+}
+
+/// [`update_release_binary`] with an explicit public key (minisign.pub text) and the
+/// running version (a signed release older than it is refused).
+pub fn update_release_binary_with_key(
+    public_key: &str,
+    current_version: &str,
+    client: &dyn RegistryClient,
+    platform: Platform,
+    target: &Path,
+    work_dir: &Path,
+    out: &mut dyn FnMut(&str),
+) -> Result<String> {
+    let key = release_key(public_key)?;
     let release = client
         .github_release(STACKR_REPO, None)
         .map_err(Error::Network)?;
     let glob = format!("{ARCHIVE_PREFIX}-{}.tar.gz", platform.release_target());
     let asset = github::select_asset(&release, &glob)?;
+    let expected = verified_checksum(&key, current_version, client, &release, &asset.name)?;
+    out(&format!(
+        "signature ok: {CHECKSUMS_ASSET} of {} signed by the stackr release key",
+        release.tag_name
+    ));
     out(&format!(
         "downloading {} ({})",
         asset.name, release.tag_name
     ));
     let work = crate::fsutil::unique_temp_dir(work_dir, "self-update")?;
-    let res = replace_from_release(&release, asset, client, &work, target, out);
+    let res = replace_from_release(asset, expected, client, &work, target, out);
     let _ = std::fs::remove_dir_all(&work);
     res?;
     out(&format!("replaced {}", target.display()));
     Ok(release.tag_name)
 }
 
-fn replace_from_release(
+/// Parse the embedded public key; refuse while the placeholder is in place.
+fn release_key(text: &str) -> Result<minisign_verify::PublicKey> {
+    if text.contains(PLACEHOLDER_MARKER) {
+        return Err(Error::Other(
+            "self-update is disabled: this stackr build has no release signing key \
+             (crates/stackr-core/minisign.pub is still the placeholder), so it can't verify \
+             a new release. Reinstall with install.sh, npm or cargo instead."
+                .into(),
+        ));
+    }
+    let key_lines: String = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let res = if key_lines.starts_with("untrusted comment:") {
+        minisign_verify::PublicKey::decode(&key_lines)
+    } else {
+        minisign_verify::PublicKey::from_base64(&key_lines)
+    };
+    res.map_err(|e| Error::Other(format!("the embedded release public key is invalid: {e}")))
+}
+
+/// Trusted comment the release workflow signs `SHA256SUMS` with.
+pub fn trusted_comment(tag: &str) -> String {
+    format!("stackr-release {tag}")
+}
+
+/// Download `SHA256SUMS` and its `.minisig`, verify the signature with `key`, check
+/// that it was signed for this release (and isn't older than `current_version`), and
+/// return the sha256 it lists for `archive`. Any missing piece is an error.
+fn verified_checksum(
+    key: &minisign_verify::PublicKey,
+    current_version: &str,
+    client: &dyn RegistryClient,
     release: &crate::check::Release,
+    archive: &str,
+) -> Result<github::Checksum> {
+    let tag = &release.tag_name;
+    let find = |name: &str| {
+        release
+            .assets
+            .iter()
+            .find(|a| a.name == name)
+            .ok_or_else(|| {
+                Error::Other(format!(
+                    "refusing to update: release {tag} has no {name}, so it can't be verified \
+                 against the stackr release key"
+                ))
+            })
+    };
+    let sums_asset = find(CHECKSUMS_ASSET)?;
+    let sig_asset = find(SIGNATURE_ASSET)?;
+    let sums = client
+        .download(&sums_asset.browser_download_url)
+        .map_err(Error::Network)?;
+    let sig_bytes = client
+        .download(&sig_asset.browser_download_url)
+        .map_err(Error::Network)?;
+    let bad = |why: String| {
+        Error::Other(format!(
+            "refusing to update: bad signature on {CHECKSUMS_ASSET} of release {tag}: {why}"
+        ))
+    };
+    let sig_text = std::str::from_utf8(&sig_bytes)
+        .map_err(|_| bad(format!("{SIGNATURE_ASSET} is not text")))?;
+    let sig = minisign_verify::Signature::decode(sig_text)
+        .map_err(|e| bad(format!("{SIGNATURE_ASSET} is malformed ({e})")))?;
+    key.verify(&sums, &sig, false).map_err(|e| {
+        bad(match e {
+            minisign_verify::Error::UnexpectedKeyId => {
+                "it was signed by a different key than the one built into this stackr".into()
+            }
+            other => other.to_string(),
+        })
+    })?;
+    // The trusted comment is covered by the signature: it binds SHA256SUMS to this tag.
+    let want = trusted_comment(tag);
+    if sig.trusted_comment() != want {
+        return Err(bad(format!(
+            "it was signed for '{}', not '{want}'",
+            sig.trusted_comment()
+        )));
+    }
+    let signed_v = semver::Version::parse(tag.trim_start_matches('v'));
+    let current_v = semver::Version::parse(current_version.trim_start_matches('v'));
+    if let (Ok(s), Ok(c)) = (&signed_v, &current_v)
+        && s < c
+    {
+        return Err(Error::Other(format!(
+            "refusing to update: release {tag} is older than the running stackr {current_version}"
+        )));
+    }
+    let text = std::str::from_utf8(&sums)
+        .map_err(|_| Error::Other(format!("{CHECKSUMS_ASSET} of release {tag} is not text")))?;
+    let mut found: Option<String> = None;
+    for line in text.lines() {
+        let mut parts = line.split_whitespace();
+        let (Some(hash), Some(name)) = (parts.next(), parts.next()) else {
+            continue;
+        };
+        if name.trim_start_matches('*') != archive {
+            continue;
+        }
+        let hash = hash.to_ascii_lowercase();
+        if hash.len() != 64 || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(Error::Other(format!(
+                "{CHECKSUMS_ASSET} of release {tag} has a malformed sha256 for {archive}"
+            )));
+        }
+        if found.as_ref().is_some_and(|f| *f != hash) {
+            return Err(Error::Other(format!(
+                "{CHECKSUMS_ASSET} of release {tag} lists {archive} twice with different hashes"
+            )));
+        }
+        found = Some(hash);
+    }
+    let hex = found.ok_or_else(|| {
+        Error::Other(format!(
+            "refusing to update: the signed {CHECKSUMS_ASSET} of release {tag} doesn't list {archive}"
+        ))
+    })?;
+    Ok(github::Checksum {
+        algo: github::Algo::Sha256,
+        hex,
+    })
+}
+
+fn replace_from_release(
     asset: &crate::check::Asset,
+    expected: github::Checksum,
     client: &dyn RegistryClient,
     work: &Path,
     target: &Path,
     out: &mut dyn FnMut(&str),
 ) -> Result<()> {
-    // Checksums are mandatory for self-update.
-    let archive = github::download_verified(client, release, asset, work, true, out)?;
+    // The expected sha256 comes from the signature-verified SHA256SUMS.
+    let archive = github::download_expected(client, asset, work, Some(expected), out)?;
     let unpacked = work.join("x");
     github::extract_file(&asset.name, &archive, &unpacked)?;
     let new_bin = find_named(&unpacked, "stackr")
@@ -223,24 +400,49 @@ mod tests {
         );
     }
 
-    fn fake(archive: Vec<u8>, sum: Option<String>) -> FakeRegistry {
-        let p = Platform {
-            os: "linux",
-            arch: "x86_64",
-        };
-        let name = format!("stackr-{}.tar.gz", p.release_target());
+    const P: Platform = Platform {
+        os: "linux",
+        arch: "x86_64",
+    };
+
+    fn archive_name() -> String {
+        format!("stackr-{}.tar.gz", P.release_target())
+    }
+
+    /// A throwaway keypair, generated per test. Returns (minisign.pub text, secret key).
+    fn keypair() -> (String, minisign::SecretKey) {
+        let kp = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+        (kp.pk.to_box().unwrap().into_string(), kp.sk)
+    }
+
+    fn sign(sk: &minisign::SecretKey, data: &[u8], comment: &str) -> Vec<u8> {
+        minisign::sign(None, sk, std::io::Cursor::new(data), Some(comment), None)
+            .unwrap()
+            .into_string()
+            .into_bytes()
+    }
+
+    /// A fixture release: the archive, plus optional SHA256SUMS and .minisig.
+    fn fake(archive: Vec<u8>, sums: Option<String>, sig: Option<Vec<u8>>) -> FakeRegistry {
+        let name = archive_name();
         let mut assets = vec![Asset {
             name: name.clone(),
             browser_download_url: "mem://a".into(),
         }];
         let mut reg = FakeRegistry::default();
-        if let Some(s) = sum {
+        if let Some(s) = sums {
             assets.push(Asset {
-                name: format!("{name}.sha256"),
-                browser_download_url: "mem://s".into(),
+                name: CHECKSUMS_ASSET.into(),
+                browser_download_url: "mem://sums".into(),
             });
-            reg.files
-                .insert("mem://s".into(), format!("{s}  {name}\n").into_bytes());
+            reg.files.insert("mem://sums".into(), s.into_bytes());
+        }
+        if let Some(s) = sig {
+            assets.push(Asset {
+                name: SIGNATURE_ASSET.into(),
+                browser_download_url: "mem://sig".into(),
+            });
+            reg.files.insert("mem://sig".into(), s);
         }
         reg.releases.insert(
             format!("{STACKR_REPO}@latest"),
@@ -253,50 +455,224 @@ mod tests {
         reg
     }
 
-    #[test]
-    fn replaces_target_after_checksum() {
+    fn sums_for(archive: &[u8]) -> String {
+        format!(
+            "{}  install.sh\n{}  {}\n",
+            "a".repeat(64),
+            github::sha256_hex(archive),
+            archive_name()
+        )
+    }
+
+    fn run(pk: &str, reg: &FakeRegistry, dir: &Path) -> Result<String> {
+        update_release_binary_with_key(pk, "0.1.0", reg, P, &dir.join("stackr"), dir, &mut |_| {})
+    }
+
+    fn setup() -> (tempfile::TempDir, Vec<u8>) {
         let t = tempfile::tempdir().unwrap();
-        let target = t.path().join("stackr");
-        std::fs::write(&target, b"old").unwrap();
+        std::fs::write(t.path().join("stackr"), b"old").unwrap();
         let archive = tar_gz(&[("stackr-x86_64-unknown-linux-musl/stackr", b"new-binary")]);
-        let reg = fake(archive.clone(), Some(github::sha256_hex(&archive)));
-        let p = Platform {
-            os: "linux",
-            arch: "x86_64",
-        };
-        let tag = update_release_binary(&reg, p, &target, t.path(), &mut |_| {}).unwrap();
-        assert_eq!(tag, "v9.9.9");
-        assert_eq!(std::fs::read(&target).unwrap(), b"new-binary");
+        (t, archive)
+    }
+
+    fn assert_untouched(t: &tempfile::TempDir) {
+        assert_eq!(std::fs::read(t.path().join("stackr")).unwrap(), b"old");
     }
 
     #[test]
-    fn refuses_without_or_with_bad_checksum() {
-        let t = tempfile::tempdir().unwrap();
-        let target = t.path().join("stackr");
-        std::fs::write(&target, b"old").unwrap();
-        let archive = tar_gz(&[("stackr", b"new")]);
-        let p = Platform {
-            os: "linux",
-            arch: "x86_64",
-        };
-        let e = update_release_binary(
-            &fake(archive.clone(), None),
-            p,
-            &target,
+    fn good_signature_updates() {
+        let (t, archive) = setup();
+        let (pk, sk) = keypair();
+        let sums = sums_for(&archive);
+        let sig = sign(&sk, sums.as_bytes(), &trusted_comment("v9.9.9"));
+        let reg = fake(archive, Some(sums), Some(sig));
+        let mut lines = Vec::new();
+        let tag = update_release_binary_with_key(
+            &pk,
+            "0.1.0",
+            &reg,
+            P,
+            &t.path().join("stackr"),
+            t.path(),
+            &mut |l| lines.push(l.to_string()),
+        )
+        .unwrap();
+        assert_eq!(tag, "v9.9.9");
+        assert_eq!(
+            std::fs::read(t.path().join("stackr")).unwrap(),
+            b"new-binary"
+        );
+        assert!(lines.iter().any(|l| l.starts_with("signature ok")));
+    }
+
+    #[test]
+    fn bare_base64_key_is_accepted() {
+        let (t, archive) = setup();
+        let kp = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+        let sums = sums_for(&archive);
+        let sig = sign(&kp.sk, sums.as_bytes(), &trusted_comment("v9.9.9"));
+        let reg = fake(archive, Some(sums), Some(sig));
+        run(&kp.pk.to_base64(), &reg, t.path()).unwrap();
+    }
+
+    #[test]
+    fn bad_signature_is_refused() {
+        let (t, archive) = setup();
+        let (pk, sk) = keypair();
+        let sums = sums_for(&archive);
+        // Signed something else: the signature doesn't cover these SHA256SUMS.
+        let sig = sign(&sk, b"other content", &trusted_comment("v9.9.9"));
+        let e = run(
+            &pk,
+            &fake(archive.clone(), Some(sums.clone()), Some(sig)),
+            t.path(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("bad signature"), "{e}");
+        // Garbage signature file.
+        let e = run(
+            &pk,
+            &fake(archive, Some(sums), Some(b"junk".to_vec())),
+            t.path(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            e.contains("bad signature") && e.contains("malformed"),
+            "{e}"
+        );
+        assert_untouched(&t);
+    }
+
+    #[test]
+    fn tampered_checksums_file_is_refused() {
+        let (t, archive) = setup();
+        let (pk, sk) = keypair();
+        let sums = sums_for(&archive);
+        let sig = sign(&sk, sums.as_bytes(), &trusted_comment("v9.9.9"));
+        // Attacker swaps in their own archive and rewrites SHA256SUMS to match it.
+        let evil = tar_gz(&[("stackr", b"evil")]);
+        let e = run(
+            &pk,
+            &fake(evil.clone(), Some(sums_for(&evil)), Some(sig)),
+            t.path(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("bad signature"), "{e}");
+        assert_untouched(&t);
+    }
+
+    #[test]
+    fn missing_signature_or_checksums_is_refused() {
+        let (t, archive) = setup();
+        let (pk, sk) = keypair();
+        let sums = sums_for(&archive);
+        let e = run(
+            &pk,
+            &fake(archive.clone(), Some(sums.clone()), None),
+            t.path(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("has no SHA256SUMS.minisig"), "{e}");
+        let sig = sign(&sk, sums.as_bytes(), &trusted_comment("v9.9.9"));
+        let e = run(&pk, &fake(archive, None, Some(sig)), t.path())
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("has no SHA256SUMS,"), "{e}");
+        assert_untouched(&t);
+    }
+
+    #[test]
+    fn checksum_mismatch_is_refused() {
+        let (t, archive) = setup();
+        let (pk, sk) = keypair();
+        // A correctly signed SHA256SUMS that doesn't match the archive served.
+        let sums = format!("{}  {}\n", "0".repeat(64), archive_name());
+        let sig = sign(&sk, sums.as_bytes(), &trusted_comment("v9.9.9"));
+        let e = run(&pk, &fake(archive.clone(), Some(sums), Some(sig)), t.path())
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("checksum mismatch"), "{e}");
+        // Signed, but the archive isn't listed at all.
+        let sums = format!("{}  install.sh\n", "0".repeat(64));
+        let sig = sign(&sk, sums.as_bytes(), &trusted_comment("v9.9.9"));
+        let e = run(&pk, &fake(archive, Some(sums), Some(sig)), t.path())
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("doesn't list"), "{e}");
+        assert_untouched(&t);
+    }
+
+    #[test]
+    fn wrong_key_is_refused() {
+        let (t, archive) = setup();
+        let (pk, _) = keypair();
+        let (_, other_sk) = keypair();
+        let sums = sums_for(&archive);
+        let sig = sign(&other_sk, sums.as_bytes(), &trusted_comment("v9.9.9"));
+        let e = run(&pk, &fake(archive, Some(sums), Some(sig)), t.path())
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("different key"), "{e}");
+        assert_untouched(&t);
+    }
+
+    #[test]
+    fn signature_for_another_tag_or_older_release_is_refused() {
+        let (t, archive) = setup();
+        let (pk, sk) = keypair();
+        let sums = sums_for(&archive);
+        // Validly signed, but for a different release: replaying old signed files.
+        let sig = sign(&sk, sums.as_bytes(), &trusted_comment("v0.0.1"));
+        let e = run(
+            &pk,
+            &fake(archive.clone(), Some(sums.clone()), Some(sig)),
+            t.path(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("signed for 'stackr-release v0.0.1'"), "{e}");
+        // Signed for this tag, but older than the running binary: a downgrade.
+        let sig = sign(&sk, sums.as_bytes(), &trusted_comment("v9.9.9"));
+        let e = update_release_binary_with_key(
+            &pk,
+            "10.0.0",
+            &fake(archive, Some(sums), Some(sig)),
+            P,
+            &t.path().join("stackr"),
             t.path(),
             &mut |_| {},
         )
-        .unwrap_err();
-        assert!(e.to_string().contains("no checksum"));
-        let e = update_release_binary(
-            &fake(archive, Some("0".repeat(64))),
-            p,
-            &target,
-            t.path(),
-            &mut |_| {},
-        )
-        .unwrap_err();
-        assert!(e.to_string().contains("checksum mismatch"));
-        assert_eq!(std::fs::read(&target).unwrap(), b"old");
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("older than the running"), "{e}");
+        assert_untouched(&t);
+    }
+
+    #[test]
+    fn placeholder_key_disables_self_update() {
+        let (t, archive) = setup();
+        let reg = fake(archive, None, None);
+        let e = run(PLACEHOLDER_KEY_FOR_TEST, &reg, t.path())
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("self-update is disabled"), "{e}");
+        // Refused before any network access.
+        assert!(reg.calls.lock().unwrap().is_empty());
+        assert_untouched(&t);
+    }
+
+    const PLACEHOLDER_KEY_FOR_TEST: &str = "untrusted comment: PLACEHOLDER\nPLACEHOLDER_KEY\n";
+
+    #[test]
+    fn embedded_key_is_the_placeholder_or_valid() {
+        // Either still the placeholder (self-update refuses), or a key that parses.
+        match release_key(RELEASE_PUBLIC_KEY) {
+            Ok(_) => {}
+            Err(e) => assert!(e.to_string().contains("self-update is disabled"), "{e}"),
+        }
     }
 }

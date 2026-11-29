@@ -323,7 +323,7 @@ Use the `semver` crate. If either side doesn't parse, fall back to string equali
 - `stackr update stackr` detects how stackr was installed from the canonicalized `current_exe()`:
   - path inside `node_modules` → run or print `npm i -g <pkg>@latest`
   - path under `~/.cargo/bin` → run or print `cargo install --git https://github.com/jasenmichael/stackr stackr --locked`
-  - otherwise (release binary) → download the matching release asset, verify the checksum, replace atomically (`self_update`/`self-replace` crates **[verify]**).
+  - otherwise (release binary) → download the matching release asset, verify the minisign signature over the release `SHA256SUMS` with the embedded public key, check the asset against it, replace atomically (`self_update`/`self-replace` crates **[verify]**).
 - After replacing itself, it runs the **new** binary's `stackr core sync`, so the new core apps are used.
 
 ### 9.2 Core sync
@@ -386,7 +386,8 @@ Frontmatter splitting and the `enabled`/`pin` line edits are implemented directl
 
 ### 10.5 Distribution
 - `dist` builds GitHub Releases with per-archive sha256 files, artifact attestations and an
-  npm package that downloads per-platform binaries.
+  npm package that downloads per-platform binaries. The release workflow adds a minisign-signed
+  `SHA256SUMS` (docs/release.md).
 - Targets: `x86_64`/`aarch64` Linux **musl** (static, so binaries work across distros and containers) and `x86_64`/`aarch64` macOS.
 - The user-visible name is `stackr` everywhere. `stackr` is taken on crates.io and npm, so:
   - shell: our own `scripts/install.sh`, also published as the `install.sh` release asset:

@@ -208,6 +208,18 @@ pub fn download_verified(
             release.tag_name, asset.name
         )));
     }
+    download_expected(client, asset, dir, expected, out)
+}
+
+/// Stream `asset` into a unique temp file under `dir` while hashing it, and check it
+/// against `expected` (None = no check). The file is removed on a mismatch.
+pub fn download_expected(
+    client: &dyn RegistryClient,
+    asset: &Asset,
+    dir: &Path,
+    expected: Option<Checksum>,
+    out: &mut dyn FnMut(&str),
+) -> Result<PathBuf> {
     let (file, path) = crate::fsutil::unique_temp_file(dir, &asset.name)?;
     let mut w = HashingWriter {
         inner: std::io::BufWriter::new(file),

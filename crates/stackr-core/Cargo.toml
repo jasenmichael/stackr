@@ -11,7 +11,7 @@ authors.workspace = true
 readme = "README.md"
 keywords = ["tool-manager", "installer", "dotfiles", "cli", "devtools"]
 categories = ["command-line-utilities", "development-tools"]
-include = ["src/**", "core-apps/**", "skills/**", "build.rs", "Cargo.toml", "README.md"]
+include = ["src/**", "core-apps/**", "skills/**", "build.rs", "Cargo.toml", "README.md", "minisign.pub"]
 
 [dependencies]
 thiserror.workspace = true
@@ -35,8 +35,10 @@ zip.workspace = true
 sha2.workspace = true
 self-replace.workspace = true
 libc.workspace = true
+minisign-verify.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
 wiremock.workspace = true
 tokio.workspace = true
+minisign.workspace = true

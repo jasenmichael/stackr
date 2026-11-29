@@ -8,6 +8,10 @@ All notable changes to stackr. The format follows
 
 ### Added
 
+- **Signed releases.** Each release has a `SHA256SUMS` signed with minisign.
+  `stackr update stackr` verifies the signature with a key built into the binary and refuses
+  to update on a missing or bad signature, a different key or a checksum mismatch.
+  `install.sh` verifies it too when `minisign` is installed. See docs/release.md.
 - **`stackr-gui`**: a desktop window (gpui). It runs the `stackr` CLI and does not
   link stackr-core. When a piped run needs sudo, the CLI prints `sudo needed: <id>`
   and reads one password line from stdin (`sudo -S -v`), then the same install continues.

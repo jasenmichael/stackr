@@ -25,7 +25,8 @@ updates, checks, diagnoses and removes apps based on those files.
 curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh
 ```
 
-Linux (x86_64, aarch64) and macOS (Intel, Apple silicon). It verifies the sha256 and puts
+Linux (x86_64, aarch64) and macOS (Intel, Apple silicon). It verifies the release's minisign
+signature when `minisign` is installed (otherwise just the sha256, with a warning) and puts
 `stackr` in `~/.local/bin`, with no sudo. Set `STACKR_VERSION=v0.1.0` to pin a release, or
 `STACKR_INSTALL_DIR` to install elsewhere.
 

@@ -114,13 +114,17 @@ later (SPEC §13.3). Details: `docs/spec-gui.md`.
   sha512 are supported (`<asset>.sha256`, `<asset>.sha512`, `checksums*`, `sha256sums`,
   `sha512sums`). `require_checksum` in `stackr.yml`: `true` = always, `false` = never, unset
   (default) = required for apps owned by an external stack. Self-update always requires one.
-- **Release provenance:** dist now emits GitHub artifact attestations
-  (`github-attestations = true`). **Follow-up, not done:** `stackr update stackr` does not yet
-  verify them. Doing it in-binary needs a Sigstore bundle verifier (`sigstore-rs`, a large
-  dependency tree with its own TUF root handling). The alternatives are shelling out to
-  `gh attestation verify --repo jasenmichael/stackr` when `gh` exists, or minisign with a
-  pinned public key, which needs a key-management decision from the owner. Until then
-  self-update checks only the sha256 published in the same release: integrity, not authenticity.
+- **Release provenance:** dist emits GitHub artifact attestations
+  (`github-attestations = true`); stackr doesn't verify those in-binary (a Sigstore verifier is
+  a large dependency). **Authenticity comes from minisign instead (owner's choice):** the
+  release workflow signs a `SHA256SUMS` over every release file, and `stackr update stackr`
+  verifies it with a public key embedded in the binary (`crates/stackr-core/minisign.pub`)
+  before checking the archive's sha256 against it. The trusted comment `stackr-release <tag>`
+  binds the signature to the release, and a signed release older than the running binary is
+  refused. A missing or bad signature, a different key or a mismatch stops the update.
+  `install.sh` verifies the same signature when `minisign` is installed and otherwise falls
+  back to the `.sha256` file with a warning. While `minisign.pub` is the placeholder,
+  self-update refuses and the release build fails. Setup and rotation: docs/release.md.
 - **Downloads** stream into a unique temp file while hashing, with a 15s connect, a 60s
   first-response and a 60s per-read idle timeout, and no overall cap. API calls keep the 60s
   global timeout.

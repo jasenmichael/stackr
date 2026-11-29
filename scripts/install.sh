@@ -1,6 +1,11 @@
 #!/bin/sh
-# stackr installer: downloads a release archive from GitHub, verifies its sha256,
-# and installs `stackr` into ~/.local/bin. No sudo.
+# stackr installer: downloads a release archive from GitHub, verifies it, and installs
+# `stackr` into ~/.local/bin. No sudo.
+#
+# Verification: with `minisign` installed, the release's SHA256SUMS must carry a valid
+# minisign signature from the stackr release key (embedded below), and the archive must
+# match it. Without minisign it falls back to the archive's .sha256 file, with a warning
+# (that checks integrity, not who published the release).
 #
 #   curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh
 #
@@ -10,6 +15,10 @@
 #   STACKR_INSTALL_BASE_URL  release download base (testing/mirrors);
 #                       default: https://github.com/jasenmichael/stackr/releases
 set -eu
+
+# Release signing public key. Stamped in from crates/stackr-core/minisign.pub when the
+# release builds this script (scripts/build-install-sh.sh); don't edit it here.
+MINISIGN_PUBKEY='@STACKR_MINISIGN_PUBKEY@'
 
 REPO_URL="${STACKR_INSTALL_BASE_URL:-https://github.com/jasenmichael/stackr/releases}"
 VERSION="${STACKR_VERSION:-latest}"
@@ -62,16 +71,47 @@ trap 'rm -rf "$tmp"' EXIT INT TERM
 
 say "downloading $archive ($VERSION)"
 fetch "$base/$archive" "$tmp/$archive" || die "download failed: $base/$archive"
-fetch "$base/$archive.sha256" "$tmp/$archive.sha256" || die "checksum download failed: $base/$archive.sha256"
 
-want="$(cut -d' ' -f1 <"$tmp/$archive.sha256" | tr 'A-F' 'a-f')"
-got="$(sha256 "$tmp/$archive")"
-case "$want" in
-  *[!0-9a-f]* | "") die "malformed checksum file $archive.sha256" ;;
+check_hex() {
+  case "$1" in
+    *[!0-9a-f]* | "") die "malformed checksum for $archive in $2" ;;
+  esac
+  [ "${#1}" -eq 64 ] || die "malformed checksum for $archive in $2"
+}
+
+case "$MINISIGN_PUBKEY" in
+  RW*) have_key=1 ;;
+  *) have_key=0 ;;
 esac
-[ "${#want}" -eq 64 ] || die "malformed checksum file $archive.sha256"
+if [ "$have_key" = 1 ] && command -v minisign >/dev/null 2>&1; then
+  fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" ||
+    die "this release has no SHA256SUMS, so it can't be signature-checked: $base/SHA256SUMS"
+  fetch "$base/SHA256SUMS.minisig" "$tmp/SHA256SUMS.minisig" ||
+    die "this release has no SHA256SUMS.minisig, so it can't be signature-checked (releases before signing was added aren't signed)"
+  comment="$(minisign -V -Q -P "$MINISIGN_PUBKEY" -m "$tmp/SHA256SUMS" -x "$tmp/SHA256SUMS.minisig" 2>/dev/null)" ||
+    die "signature verification FAILED for SHA256SUMS: not signed by the stackr release key. Not installing."
+  if [ "$VERSION" != latest ] && [ "$comment" != "stackr-release $VERSION" ]; then
+    die "SHA256SUMS was signed for '$comment', not 'stackr-release $VERSION'. Not installing."
+  fi
+  want="$(awk -v n="$archive" '{ f = $2; sub(/^\*/, "", f); if (f == n) { print tolower($1); exit } }' "$tmp/SHA256SUMS")"
+  [ -n "$want" ] || die "the signed SHA256SUMS doesn't list $archive"
+  check_hex "$want" SHA256SUMS
+  verified="minisign signature ok ($comment), sha256 ok"
+else
+  if [ "$have_key" = 1 ]; then
+    say "warning: minisign not found; checking the sha256 only (integrity, not authenticity)."
+    say "warning: install minisign (https://jedisct1.github.io/minisign/) to verify the release signature."
+  else
+    say "warning: this install.sh has no embedded release key; checking the sha256 only."
+  fi
+  fetch "$base/$archive.sha256" "$tmp/$archive.sha256" || die "checksum download failed: $base/$archive.sha256"
+  want="$(cut -d' ' -f1 <"$tmp/$archive.sha256" | tr 'A-F' 'a-f')"
+  check_hex "$want" "$archive.sha256"
+  verified="sha256 ok"
+fi
+got="$(sha256 "$tmp/$archive")"
 [ "$want" = "$got" ] || die "sha256 mismatch for $archive (expected $want, got $got)"
-say "sha256 ok"
+say "$verified"
 
 mkdir "$tmp/x"
 tar -xzf "$tmp/$archive" -C "$tmp/x"

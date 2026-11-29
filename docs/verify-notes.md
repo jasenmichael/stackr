@@ -15,6 +15,7 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
 | `reqwest` + `tokio` | — | Replaced by `ureq` 3.5 (rustls + webpki-roots, blocking). See decisions.md. |
 | `fs4` / `fd-lock` | — | Not needed: `std::fs::File::try_lock` is stable since Rust 1.89 (MSRV 1.89). |
 | `self_update` 1.3 / `self-replace` 1.5 | self-replace 1.5.1 | **self-replace** does the atomic swap of the running binary. Download, checksum and extract reuse stackr's own github-release code (and its mocked client), so `self_update`'s separate HTTP stack isn't pulled in. |
+| `minisign-verify` | 0.3.0 | **Chosen for release signature checks** (self-update). By Frank Denis, the author of minisign; pure Rust, no dependencies, verifies prehashed (`-H`, the minisign default) signatures, and exposes the trusted comment. Alternatives: `minisign` 0.10 (full signer, pulls scrypt/getrandom/rpassword) is used only as a dev-dependency to make throwaway keypairs and signatures in tests; `rsign2` is a CLI. |
 | `wiremock` 0.6.5, `assert_cmd` 2.2, `tempfile` 3.27 | as listed | Tests only. |
 
 ## Distribution (§10.5)

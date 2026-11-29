@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Release-time signing (run by .github/workflows/release.yml, host job, before the
+# GitHub Release is created). Writes <dir>/SHA256SUMS over the release files and signs
+# it with minisign into <dir>/SHA256SUMS.minisig, then verifies the signature with
+# crates/stackr-core/minisign.pub so a secret/public key mismatch fails the release.
+#
+#   MINISIGN_SECRET_KEY="$(cat stackr.key)" [MINISIGN_PASSWORD=...] \
+#     scripts/sign-release.sh <artifacts-dir> <tag>
+#
+# Never echoes the key or password. Needs `minisign` on PATH.
+set -euo pipefail
+dir="$1"
+tag="$2"
+pub="$(pwd)/crates/stackr-core/minisign.pub"
+die() { printf 'sign-release: error: %s\n' "$*" >&2; exit 1; }
+
+[ -n "${MINISIGN_SECRET_KEY:-}" ] || die "the MINISIGN_SECRET_KEY secret is not set (see docs/release.md)"
+grep -q PLACEHOLDER "$pub" && die "crates/stackr-core/minisign.pub is still the placeholder (see docs/release.md)"
+command -v minisign >/dev/null || die "minisign is not installed"
+
+key="$(mktemp "${RUNNER_TEMP:-/tmp}/minisign.XXXXXX")"
+trap 'rm -f "$key"' EXIT
+chmod 600 "$key"
+printf '%s\n' "$MINISIGN_SECRET_KEY" >"$key"
+
+cd "$dir"
+rm -f SHA256SUMS SHA256SUMS.minisig
+# Every file we publish, except per-file .sha256 sidecars and dist manifests.
+files=()
+for f in *; do
+  [ -f "$f" ] || continue
+  case "$f" in
+    *.sha256 | *.sha512 | *dist-manifest.json | sha256.sum) continue ;;
+  esac
+  files+=("$f")
+done
+[ "${#files[@]}" -gt 0 ] || die "no release files in $dir"
+sha256sum -- "${files[@]}" >SHA256SUMS
+printf 'SHA256SUMS:\n'
+cat SHA256SUMS
+
+# minisign reads the password from stdin when the key is encrypted.
+printf '%s\n' "${MINISIGN_PASSWORD:-}" |
+  minisign -S -s "$key" -m SHA256SUMS -x SHA256SUMS.minisig -t "stackr-release $tag" >/dev/null
+minisign -V -p "$pub" -m SHA256SUMS -x SHA256SUMS.minisig -q ||
+  die "the signature doesn't verify with crates/stackr-core/minisign.pub: MINISIGN_SECRET_KEY doesn't match the embedded public key"
+printf 'signed SHA256SUMS for %s\n' "$tag"
