@@ -91,6 +91,7 @@ pub enum StatusFilter {
     Enabled,
     Off,
     Updates,
+    Pinned,
 }
 
 impl StatusFilter {
@@ -101,16 +102,18 @@ impl StatusFilter {
             Self::Enabled => "Enabled",
             Self::Off => "Off",
             Self::Updates => "Updates",
+            Self::Pinned => "Pinned",
         }
     }
 
-    pub fn all() -> [Self; 5] {
+    pub fn all() -> [Self; 6] {
         [
             Self::All,
             Self::Installed,
             Self::Enabled,
             Self::Off,
             Self::Updates,
+            Self::Pinned,
         ]
     }
 
@@ -121,6 +124,7 @@ impl StatusFilter {
             Self::Enabled => row.enabled,
             Self::Off => !row.enabled,
             Self::Updates => update_available(row),
+            Self::Pinned => has_pin(row),
         }
     }
 }
@@ -395,6 +399,11 @@ pub fn held_by_pin(row: &AppRow) -> bool {
         return false;
     }
     cur == pin || cur.starts_with(&format!("{pin}."))
+}
+
+/// A pin field with something other than whitespace.
+pub fn has_pin(row: &AppRow) -> bool {
+    row.pin.as_ref().is_some_and(|p| !p.trim().is_empty())
 }
 
 /// Label for a non-empty pin.
@@ -968,6 +977,12 @@ mod tests {
         let mut held = rows.clone();
         held[0].latest = Some("9.9.9".into());
         assert!(view_rows(&held, "", StatusFilter::Updates, SortKey::Name, None).is_empty());
+        let pinned = view_rows(&rows, "", StatusFilter::Pinned, SortKey::Name, None);
+        assert_eq!(pinned.len(), 1);
+        assert_eq!(pinned[0].id, "jq");
+        let mut blank_pin = rows.clone();
+        blank_pin[0].pin = Some("  ".into());
+        assert!(view_rows(&blank_pin, "", StatusFilter::Pinned, SortKey::Name, None).is_empty());
         assert_eq!(caret_text("", "Search apps", false), "Search apps");
         assert_eq!(caret_text("", "Search apps", true), "|");
         assert_eq!(caret_text("jq", "Search apps", true), "jq|");

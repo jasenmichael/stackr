@@ -1007,10 +1007,12 @@ impl StackrWindow {
         let n = shown.len();
         let mut list = div().flex().flex_col();
         if shown.is_empty() {
-            let msg = if self.filter == StatusFilter::Updates {
-                "No cached updates. Refresh versions looks up every enabled app."
-            } else {
-                "No apps match."
+            let msg = match self.filter {
+                StatusFilter::Updates => {
+                    "No cached updates. Refresh versions looks up every enabled app."
+                }
+                StatusFilter::Pinned => "No pinned apps.",
+                _ => "No apps match.",
             };
             list = list.child(
                 div()
@@ -1032,7 +1034,7 @@ impl StackrWindow {
     }
 
     fn toolbar(&self, n: usize, cx: &mut Cx<Self>) -> impl IntoElement {
-        let mut filters = div().flex().items_center().gap(px(8.));
+        let mut filters = div().flex().flex_wrap().items_center().gap(px(8.));
         for f in StatusFilter::all() {
             let active = self.filter == f;
             filters = filters.child(chip(f.label(), active, cx, move |this, cx| {
