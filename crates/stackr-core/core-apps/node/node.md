@@ -12,6 +12,16 @@ platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 exposes: [node, npm]
 source: { type: devbox, package: nodejs }
 version: node --version
+# A pin (`stackr app pin node 24`) wins over STACKR_NODE_VERSION; neither = nixpkgs `nodejs`
+# (the current LTS).
+install: |
+  v="${STACKR_PIN:-${STACKR_NODE_VERSION:-}}"
+  devbox global add "nodejs${v:+@$v}"
+  devbox global shellenv --recompute >/dev/null
+update: |
+  v="${STACKR_PIN:-${STACKR_NODE_VERSION:-}}"
+  if [ -n "$v" ]; then devbox global add "nodejs@$v"; else devbox global update nodejs; fi
+  devbox global shellenv --recompute >/dev/null
 # Nix's default npm prefix is the read-only store. Global packages go to ~/.npm-global
 # instead (kept if you already set a prefix outside /nix).
 post_install: |
@@ -23,8 +33,11 @@ purge: rm -rf "$HOME/.npm"
 # Node.js (via devbox global)
 
 Installs Node.js from nixpkgs into your Devbox global profile (`devbox global add nodejs`).
-It depends on `nix`, which needs sudo once to create `/nix`. Pin a version with
-`stackr app pin node 24` (installs `nodejs@24`).
+It depends on `nix`, which needs sudo once to create `/nix`.
+
+**Version:** the default is nixpkgs `nodejs`, the current LTS. Set `STACKR_NODE_VERSION`
+(for example `STACKR_NODE_VERSION=22 stackr install node`) to install `nodejs@22` instead.
+`stackr app pin node 24` does the same and takes precedence over the variable.
 
 **Global npm packages:** the Nix store is read-only, so after installing, stackr sets
 `npm config set prefix ~/.npm-global` (in `~/.npmrc`) unless you already use a prefix
