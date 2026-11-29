@@ -142,14 +142,14 @@ fn run_confirmed(sx: &mut stackr_core::Stackr, plan: &stackr_core::plan::Plan) -
 11. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` pass. `stackr app validate` still passes for every core app. Embedded core apps stay `enabled: false`.
 12. The crate is not in the musl release archives and there is no `scripts/install-gui.sh` in this slice.
 
-## Open Questions
+## Decided
 
-Human answers these before any plan.
+No open product questions. The success criteria above are the choices.
 
-1. Pin crates.io `gpui` 0.2.2, as this draft does, or a Zed git revision? Published 0.2.2 uses `Application::new`. Zed `main` documents `gpui_platform`, and that crate is not on crates.io. No local compile of 0.2.2 was run here.
-2. `gpui` 0.2.2 has `rust_version = null` and the README requires "the latest version of stable Rust." The workspace is 1.89. Keep 1.89 until a build fails, or raise only the GUI crate's `rust-version`?
-3. The 0.2.2 README lists macOS/Xcode setup and does not list Linux system packages. `gpui.rs` does not either. Which distro packages should the first build doc, after the compiler names them? Do not copy the `gpui-ce` apt list; that is a different crate.
-4. Is an empty window enough when `Stackr::is_first_run` is true (no core-app copy, no setup wizard)? Jasen's existing dir is the success case this draft assumes.
-5. Is `ExecOpts.interactive = false` plus the sudo warning the right reading of "no sudo UI beyond what core returns," or does this slice need a terminal so `sudo -v` can ask for a password?
-6. Doctor's `CoreVersionBehind` fix is full core sync (replace/keep per changed app, then a possible recipe reinstall). Keep that inside the first slice, or stop doctor at listing issues plus `Plan` and `ForgetRecord` fixes?
-7. Confirm companion installers, `stackr gui`, and musl/dist artifacts stay on ROADMAP Later (SPEC §13.3) and out of this spec.
+- The toolkit is the published `gpui` crate, version 0.2.2. Not a checkout of Zed.
+- Rust stays 1.89 unless a compile of this crate fails.
+- Linux package names are written down only after a compile asks for them.
+- The window shows the app list. There is no setup wizard.
+- There is no sudo password box.
+- Doctor lists problems and runs the fix core returns.
+- A GUI installer is out of this slice. It stays on the roadmap.
