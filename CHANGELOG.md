@@ -58,7 +58,8 @@ All notable changes to stackr. The format follows
 - **`scripts/install.sh`**, our own POSIX installer, also published as the `install.sh`
   release asset. GitHub artifact attestations for every release artifact.
 - Reserved app ids `webui` and `gui` for the planned companions.
-- `STACKR_NODE_VERSION` picks the Node.js version (`nodejs@<v>`); a pin still wins.
+- `STACKR_NODE_VERSION` picks the Node.js version (`nodejs@<v>`, default the LTS major 26);
+  a pin still wins.
 - A real core-apps Docker Compose E2E on Debian and Ubuntu. The image is only the base
   OS; `/home/dev` and `/nix` are host directories. It installs stackr with `install.sh`,
   rebuilds the image, and checks that stackr and the apps still work in the new container
@@ -94,6 +95,9 @@ All notable changes to stackr. The format follows
 - **Lock:** `app pin` takes the lock, plans are re-checked after locking, and stack
   fetches happen under the lock.
 - **Core sync:** a user's `pin` no longer counts as a recipe change.
+- **rustup/cargo:** terminals now find the toolchain stackr installed (`RUSTUP_HOME` is
+  `~/.rustup` everywhere), and `cargo install` binaries are on PATH.
+- **node:** the default is Node 26 (LTS); `nodejs@latest` resolved to a 27 alpha.
 - **npm:** installs pass `--allow-scripts=<package>`, so npm 11 runs the install script
   that creates Claude Code's `claude` command.
 

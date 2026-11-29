@@ -186,6 +186,14 @@ because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
   `cargo` is a script app depending on `rustup` that installs the stable toolchain. `cargo`
   has no `exposes` because rustup's proxy is on PATH even without a toolchain; installed =
   `cargo --version` succeeds. `ripgrep` is now a plain devbox app and needs neither.
+- **`RUSTUP_HOME` is `~/.rustup`.** nixpkgs' rustup ships a Devbox plugin that sets
+  `RUSTUP_HOME` to Devbox's virtenv, but only in shells (`devbox global shellenv`). stackr's
+  steps see only the fresh shell's PATH, so `cargo` installed the toolchain into `~/.rustup`
+  and terminals then found none. Found in the full E2E. The rustup app's `env:` pins
+  `RUSTUP_HOME="$HOME/.rustup"` (after the shellenv line) and appends `~/.cargo/bin`.
+- **node defaults to the LTS major (`nodejs@26`), not `@latest`.** In the full E2E,
+  `devbox global add nodejs` resolved `nodejs@latest` to `27.0.0-alpha`. `STACKR_NODE_VERSION`
+  or a pin overrides it. The default moves when the next LTS line starts.
 - **Recipe-change detection ignores pins.** Core sync compares resolved commands with the
   user's `pin` cleared; otherwise pinning any npm or devbox app looked like a recipe change.
 
