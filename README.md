@@ -145,8 +145,9 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   installed. Each of those rows has its own Install button. An invalid file
   does not. **Check CLI** and **Update CLI** are the `stackr` binary.
 - **Apps** filters by All, Installed, Enabled, Off, Updates, Pinned, and category. A card
-  shows the description and only the actions that apply. A pin that matches the
-  installed version is labeled and is not counted as an update. **Pin current**
+  shows the description, the first validation error, and only the actions that
+  apply. A pin that matches the installed version is labeled and is not counted
+  as an update. **Pin current**
   writes that version. **Unpin** clears it. Config also has a version field. All
   three wait for confirm. **Open file** uses
   the Settings editor.

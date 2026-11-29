@@ -220,6 +220,18 @@ fn status_rank(row: &AppRow) -> u8 {
     }
 }
 
+/// First validation error, or a plain label when the file is invalid and the list is empty.
+pub fn card_error(row: &AppRow) -> Option<String> {
+    if row.valid {
+        return None;
+    }
+    let first = row.errors.iter().map(|e| e.trim()).find(|e| !e.is_empty());
+    Some(match first {
+        Some(e) => one_line(e, 120),
+        None => "invalid app file".into(),
+    })
+}
+
 /// One app `stackr install <id>` can take: enabled, valid, and not installed.
 pub fn can_install(row: &AppRow) -> bool {
     row.enabled && row.valid && !row.installed
@@ -1057,6 +1069,11 @@ mod tests {
         assert!(can_install(&missing[1]));
         assert!(!can_install(&rows[0]));
         assert!(!can_install(&rows[2]));
+        assert_eq!(card_error(&rows[2]).as_deref(), Some("no source"));
+        assert!(card_error(&rows[0]).is_none());
+        let mut blank = rows[2].clone();
+        blank.errors.clear();
+        assert_eq!(card_error(&blank).as_deref(), Some("invalid app file"));
         let lines = detail_lines(&rows[0]);
         assert!(lines.iter().any(|(k, v)| k == "pin" && v == "1.8.2"));
         assert!(lines.iter().any(|(k, v)| k == "notes" && v == "cached"));

@@ -43,6 +43,7 @@ All notable changes to stackr. The format follows
 - Each enabled app that is not installed has an Install button on the dashboard. An invalid file does not.
 - Apps can be filtered to those with a pin.
 - An installed app can pin its current version, or clear a pin, after confirm. Config can pin a typed version.
+- An invalid app shows its first validation error on the card and on the dashboard.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with
