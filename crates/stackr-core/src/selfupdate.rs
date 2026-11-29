@@ -90,29 +90,27 @@ pub fn update_release_binary(
         "downloading {} ({})",
         asset.name, release.tag_name
     ));
-    let bytes = client
-        .download(&asset.browser_download_url)
-        .map_err(Error::Network)?;
-    let want = github::expected_checksum(client, &release, asset)
-        .map_err(Error::Network)?
-        .ok_or_else(|| {
-            Error::Other(format!(
-                "release {} has no checksum for {}; refusing to self-update",
-                release.tag_name, asset.name
-            ))
-        })?;
-    let got = github::sha256_hex(&bytes);
-    if got != want {
-        return Err(Error::Other(format!(
-            "checksum mismatch for {}: expected {want}, got {got}",
-            asset.name
-        )));
-    }
-    out("sha256 verified");
-    let work = work_dir.join(format!("self-update-{}", std::process::id()));
+    let work = crate::fsutil::unique_temp_dir(work_dir, "self-update")?;
+    let res = replace_from_release(&release, asset, client, &work, target, out);
     let _ = std::fs::remove_dir_all(&work);
-    github::extract(&asset.name, &bytes, &work)?;
-    let new_bin = find_named(&work, "stackr")
+    res?;
+    out(&format!("replaced {}", target.display()));
+    Ok(release.tag_name)
+}
+
+fn replace_from_release(
+    release: &crate::check::Release,
+    asset: &crate::check::Asset,
+    client: &dyn RegistryClient,
+    work: &Path,
+    target: &Path,
+    out: &mut dyn FnMut(&str),
+) -> Result<()> {
+    // Checksums are mandatory for self-update.
+    let archive = github::download_verified(client, release, asset, work, true, out)?;
+    let unpacked = work.join("x");
+    github::extract_file(&asset.name, &archive, &unpacked)?;
+    let new_bin = find_named(&unpacked, "stackr")
         .ok_or_else(|| Error::Other(format!("no 'stackr' binary inside {}", asset.name)))?;
     #[cfg(unix)]
     {
@@ -122,29 +120,43 @@ pub fn update_release_binary(
     let running = std::env::current_exe()
         .ok()
         .and_then(|p| p.canonicalize().ok());
-    let res = if running.as_deref() == Some(target) {
+    if running.as_deref() == Some(target) {
         self_replace::self_replace(&new_bin)
             .map_err(|e| Error::Other(format!("replacing the running binary: {e}")))
     } else {
-        let tmp = target.with_extension("stackr-new");
-        std::fs::copy(&new_bin, &tmp).at(&tmp)?;
-        std::fs::rename(&tmp, target).at(target)
-    };
-    let _ = std::fs::remove_dir_all(&work);
-    res?;
-    out(&format!("replaced {}", target.display()));
-    Ok(release.tag_name)
+        let dir = target.parent().unwrap_or(Path::new("."));
+        let (mut f, tmp) = crate::fsutil::unique_temp_file(dir, "stackr-new")?;
+        let copied = std::fs::File::open(&new_bin)
+            .and_then(|mut s| std::io::copy(&mut s, &mut f))
+            .and_then(|_| f.sync_all());
+        drop(f);
+        if let Err(e) = copied {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(Error::io(&tmp, e));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755)).at(&tmp)?;
+        }
+        crate::fsutil::persist(&tmp, target)
+    }
 }
 
+/// Find a regular file called `name` under `root`. Doesn't follow symlinks
+/// (dirs or files) and skips unreadable dirs instead of giving up.
 fn find_named(root: &Path, name: &str) -> Option<PathBuf> {
     let mut stack = vec![root.to_path_buf()];
     while let Some(d) = stack.pop() {
-        for e in std::fs::read_dir(&d).ok()?.flatten() {
-            let p = e.path();
-            if p.is_dir() {
-                stack.push(p);
-            } else if p.file_name().is_some_and(|n| n == name) {
-                return Some(p);
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() {
+                stack.push(e.path());
+            } else if ft.is_file() && e.file_name() == name {
+                return Some(e.path());
             }
         }
     }
@@ -156,6 +168,24 @@ mod tests {
     use super::*;
     use crate::check::{Asset, Release};
     use crate::github::tests::{FakeRegistry, tar_gz};
+
+    #[cfg(unix)]
+    #[test]
+    fn find_named_skips_symlinks_and_non_files() {
+        let t = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("stackr"), "evil").unwrap();
+        std::os::unix::fs::symlink(outside.path(), t.path().join("linkdir")).unwrap();
+        std::os::unix::fs::symlink(outside.path().join("stackr"), t.path().join("stackr")).unwrap();
+        std::fs::create_dir_all(t.path().join("a/stackr")).unwrap(); // a dir named stackr
+        assert_eq!(find_named(t.path(), "stackr"), None);
+        std::fs::create_dir_all(t.path().join("b")).unwrap();
+        std::fs::write(t.path().join("b/stackr"), "real").unwrap();
+        assert_eq!(
+            find_named(t.path(), "stackr"),
+            Some(t.path().join("b/stackr"))
+        );
+    }
 
     #[test]
     fn detects_install_method() {

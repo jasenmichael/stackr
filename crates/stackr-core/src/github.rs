@@ -72,29 +72,73 @@ pub fn select_asset<'a>(release: &'a Release, glob: &str) -> Result<&'a Asset> {
 
 /// Hex sha256.
 pub fn sha256_hex(b: &[u8]) -> String {
-    let d = sha2::Sha256::digest(b);
+    hex(&sha2::Sha256::digest(b))
+}
+
+fn hex(d: &[u8]) -> String {
     d.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// Expected sha256 for `asset` from `<asset>.sha256` or a checksums file in the release.
+/// Supported digest algorithms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Algo {
+    Sha256,
+    Sha512,
+}
+
+impl Algo {
+    fn from_hex_len(n: usize) -> Option<Algo> {
+        match n {
+            64 => Some(Algo::Sha256),
+            128 => Some(Algo::Sha512),
+            _ => None,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Algo::Sha256 => "sha256",
+            Algo::Sha512 => "sha512",
+        }
+    }
+}
+
+/// An expected digest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checksum {
+    pub algo: Algo,
+    pub hex: String,
+}
+
+fn is_checksum_list(name: &str) -> bool {
+    let l = name.to_ascii_lowercase();
+    (l.contains("checksums") || l.contains("sha256sums") || l.contains("sha512sums"))
+        && !l.ends_with(".sig")
+        && !l.ends_with(".asc")
+        && !l.ends_with(".pem")
+}
+
+/// Expected digest for `asset` from `<asset>.sha256` / `<asset>.sha512` or a
+/// checksums file in the release. `Ok(None)` = the release publishes no checksum
+/// file at all. A checksum file that exists but doesn't list the asset is an error.
 pub fn expected_checksum(
     client: &dyn RegistryClient,
     release: &Release,
     asset: &Asset,
-) -> std::result::Result<Option<String>, String> {
-    let own = format!("{}.sha256", asset.name);
+) -> std::result::Result<Option<Checksum>, String> {
+    let own: [String; 2] = [
+        format!("{}.sha256", asset.name),
+        format!("{}.sha512", asset.name),
+    ];
     let candidates: Vec<&Asset> = release
         .assets
         .iter()
-        .filter(|a| a.name == own)
-        .chain(release.assets.iter().filter(|a| {
-            let l = a.name.to_ascii_lowercase();
-            (l.contains("checksums") || l.contains("sha256sums"))
-                && !l.ends_with(".sig")
-                && !l.ends_with(".asc")
-        }))
+        .filter(|a| own.contains(&a.name))
+        .chain(release.assets.iter().filter(|a| is_checksum_list(&a.name)))
         .collect();
-    for c in candidates {
+    if candidates.is_empty() {
+        return Ok(None);
+    }
+    for c in &candidates {
         let text = String::from_utf8_lossy(&client.download(&c.browser_download_url)?).into_owned();
         for line in text.lines() {
             let mut parts = line.split_whitespace();
@@ -103,49 +147,141 @@ pub fn expected_checksum(
             };
             let name = name.map(|n| n.trim_start_matches('*'));
             let name_ok = match name {
-                None => c.name == own,
+                None => own.contains(&c.name),
                 Some(n) => n == asset.name || n.ends_with(&format!("/{}", asset.name)),
             };
-            if name_ok && hash.len() == 64 && hash.chars().all(|ch| ch.is_ascii_hexdigit()) {
-                return Ok(Some(hash.to_ascii_lowercase()));
+            let Some(algo) = Algo::from_hex_len(hash.len()) else {
+                continue;
+            };
+            if name_ok && hash.chars().all(|ch| ch.is_ascii_hexdigit()) {
+                return Ok(Some(Checksum {
+                    algo,
+                    hex: hash.to_ascii_lowercase(),
+                }));
             }
         }
     }
-    Ok(None)
+    Err(format!(
+        "checksum file(s) {} don't list {}; refusing to install an unverifiable asset",
+        candidates
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect::<Vec<_>>()
+            .join(", "),
+        asset.name
+    ))
 }
 
-/// Extract an archive (by file name) into `dest`.
+/// Writer that hashes everything passing through it.
+struct HashingWriter<W> {
+    inner: W,
+    sha256: sha2::Sha256,
+    sha512: sha2::Sha512,
+}
+
+impl<W: std::io::Write> std::io::Write for HashingWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let n = self.inner.write(buf)?;
+        self.sha256.update(&buf[..n]);
+        self.sha512.update(&buf[..n]);
+        Ok(n)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+/// Stream `asset` into a unique temp file under `dir` while hashing it, then verify
+/// against the release's checksum. With `require`, a missing checksum is an error.
+pub fn download_verified(
+    client: &dyn RegistryClient,
+    release: &Release,
+    asset: &Asset,
+    dir: &Path,
+    require: bool,
+    out: &mut dyn FnMut(&str),
+) -> Result<PathBuf> {
+    let expected = expected_checksum(client, release, asset).map_err(Error::Other)?;
+    if expected.is_none() && require {
+        return Err(Error::Other(format!(
+            "release {} publishes no checksum for {}, and checksums are required for this app (require_checksum)",
+            release.tag_name, asset.name
+        )));
+    }
+    let (file, path) = crate::fsutil::unique_temp_file(dir, &asset.name)?;
+    let mut w = HashingWriter {
+        inner: std::io::BufWriter::new(file),
+        sha256: sha2::Sha256::new(),
+        sha512: sha2::Sha512::new(),
+    };
+    let res = client
+        .download_to(&asset.browser_download_url, &mut w)
+        .map_err(Error::Network)
+        .and_then(|_| std::io::Write::flush(&mut w).at(&path));
+    if let Err(e) = res {
+        let _ = std::fs::remove_file(&path);
+        return Err(e);
+    }
+    match expected {
+        Some(want) => {
+            let got = match want.algo {
+                Algo::Sha256 => hex(&w.sha256.finalize()),
+                Algo::Sha512 => hex(&w.sha512.finalize()),
+            };
+            if got != want.hex {
+                let _ = std::fs::remove_file(&path);
+                return Err(Error::Other(format!(
+                    "checksum mismatch for {}: expected {} {}, got {got}",
+                    asset.name,
+                    want.algo.name(),
+                    want.hex
+                )));
+            }
+            out(&format!("{} verified ({})", want.algo.name(), want.hex));
+        }
+        None => out("no checksum published for this asset; skipping verification"),
+    }
+    Ok(path)
+}
+
+/// Extract an archive (by file name) from bytes into `dest`.
 pub fn extract(name: &str, bytes: &[u8], dest: &Path) -> Result<()> {
+    extract_reader(name, std::io::Cursor::new(bytes), dest)
+}
+
+/// Extract an archive file into `dest`.
+pub fn extract_file(name: &str, src: &Path, dest: &Path) -> Result<()> {
+    let f = std::fs::File::open(src).at(src)?;
+    extract_reader(name, std::io::BufReader::new(f), dest)
+}
+
+fn extract_reader<R: Read + std::io::Seek>(name: &str, mut r: R, dest: &Path) -> Result<()> {
     std::fs::create_dir_all(dest).at(dest)?;
     let l = name.to_ascii_lowercase();
+    let err = |e: &dyn std::fmt::Display| Error::Other(format!("extracting {name}: {e}"));
     if l.ends_with(".tar.gz") || l.ends_with(".tgz") {
-        let gz = flate2::read::GzDecoder::new(bytes);
-        tar::Archive::new(gz)
+        tar::Archive::new(flate2::read::GzDecoder::new(r))
             .unpack(dest)
-            .map_err(|e| Error::Other(format!("extracting {name}: {e}")))?;
+            .map_err(|e| err(&e))?;
     } else if l.ends_with(".tar") {
-        tar::Archive::new(bytes)
-            .unpack(dest)
-            .map_err(|e| Error::Other(format!("extracting {name}: {e}")))?;
+        tar::Archive::new(r).unpack(dest).map_err(|e| err(&e))?;
     } else if l.ends_with(".zip") {
-        let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes))
-            .map_err(|e| Error::Other(format!("reading {name}: {e}")))?;
-        z.extract(dest)
-            .map_err(|e| Error::Other(format!("extracting {name}: {e}")))?;
+        let mut z = zip::ZipArchive::new(r).map_err(|e| err(&e))?;
+        z.extract(dest).map_err(|e| err(&e))?;
     } else if l.ends_with(".gz") {
-        let mut out = Vec::new();
-        flate2::read::GzDecoder::new(bytes)
-            .read_to_end(&mut out)
-            .map_err(|e| Error::Other(format!("decompressing {name}: {e}")))?;
-        let base = name[..name.len() - 3].to_string();
-        std::fs::write(dest.join(base), out).at(dest)?;
+        let base = &name[..name.len() - 3];
+        let target = dest.join(base);
+        let mut f = std::fs::File::create(&target).at(&target)?;
+        std::io::copy(&mut flate2::read::GzDecoder::new(r), &mut f).map_err(|e| err(&e))?;
     } else if l.ends_with(".xz") || l.ends_with(".zst") || l.ends_with(".bz2") || l.ends_with(".7z")
     {
         return Err(Error::Other(format!(
             "unsupported archive format for {name} (supported: .tar.gz, .tgz, .tar, .zip, .gz, or a bare binary)"
         )));
     } else {
-        std::fs::write(dest.join(name), bytes).at(dest)?;
+        let target = dest.join(name);
+        let mut f = std::fs::File::create(&target).at(&target)?;
+        std::io::copy(&mut r, &mut f).at(&target)?;
     }
     Ok(())
 }
@@ -185,6 +321,8 @@ pub struct InstallSpec<'a> {
     pub work_dir: &'a Path,
     /// Current PATH, to warn when a bin would shadow an existing command.
     pub path: &'a str,
+    /// Fail when the release publishes no checksum for the asset.
+    pub require_checksum: bool,
 }
 
 /// Fetch the release (trying `v<version>` then `<version>` for pins).
@@ -224,37 +362,21 @@ pub fn install(
         "downloading {} ({})",
         asset.name, release.tag_name
     ));
-    let bytes = client
-        .download(&asset.browser_download_url)
-        .map_err(Error::Network)?;
-    match expected_checksum(client, &release, asset).map_err(Error::Network)? {
-        Some(want) => {
-            let got = sha256_hex(&bytes);
-            if got != want {
-                return Err(Error::Other(format!(
-                    "checksum mismatch for {}: expected {want}, got {got}",
-                    asset.name
-                )));
-            }
-            out(&format!("sha256 verified ({want})"));
-        }
-        None => out("no checksum published for this asset; skipping verification"),
-    }
-    let work = spec.work_dir.join(format!("gh-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&work);
-    let result = place(&asset.name, &bytes, &work, spec, out);
+    let work = crate::fsutil::unique_temp_dir(spec.work_dir, "gh")?;
+    let result = download_verified(client, &release, asset, &work, spec.require_checksum, out)
+        .and_then(|file| place(&asset.name, &file, &work.join("x"), spec, out));
     let _ = std::fs::remove_dir_all(&work);
     result
 }
 
 fn place(
     name: &str,
-    bytes: &[u8],
+    archive: &Path,
     work: &Path,
     spec: &InstallSpec<'_>,
     out: &mut dyn FnMut(&str),
 ) -> Result<Vec<PathBuf>> {
-    extract(name, bytes, work)?;
+    extract_file(name, archive, work)?;
     let bin_dir = user_bin_dir(spec.home);
     std::fs::create_dir_all(&bin_dir).at(&bin_dir)?;
     let mut placed = Vec::new();
@@ -285,14 +407,21 @@ fn place(
                 }
             ));
         }
-        let tmp = bin_dir.join(format!(".{b}.stackr-tmp"));
-        std::fs::copy(&src, &tmp).at(&tmp)?;
+        let (mut f, tmp) = crate::fsutil::unique_temp_file(&bin_dir, b)?;
+        let copied = std::fs::File::open(&src)
+            .and_then(|mut s| std::io::copy(&mut s, &mut f))
+            .and_then(|_| f.sync_all());
+        drop(f);
+        if let Err(e) = copied {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(Error::io(&tmp, e));
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755)).at(&tmp)?;
         }
-        std::fs::rename(&tmp, &dest).at(&dest)?;
+        crate::fsutil::persist(&tmp, &dest)?;
         out(&format!("placed {}", dest.display()));
         placed.push(dest);
     }
@@ -430,6 +559,7 @@ pub(crate) mod tests {
             home,
             work_dir: work,
             path: "/usr/bin:/bin",
+            require_checksum: false,
         }
     }
 
@@ -577,6 +707,105 @@ pub(crate) mod tests {
             .unwrap_err()
             .to_string()
             .contains("not found inside")
+        );
+    }
+
+    #[test]
+    fn checksums_file_missing_the_asset_fails() {
+        let t = tempfile::tempdir().unwrap();
+        let mut reg = FakeRegistry::default();
+        reg.releases.insert(
+            "o/tool@latest".into(),
+            release("v1", &["t.tar.gz", "checksums.txt"]),
+        );
+        reg.files
+            .insert("mem://t.tar.gz".into(), tar_gz(&[("tool", b"x")]));
+        reg.files.insert(
+            "mem://checksums.txt".into(),
+            format!("{}  other.tar.gz\n", "a".repeat(64)).into_bytes(),
+        );
+        let asset = AssetSpec::One("t.tar.gz".into());
+        let bins = vec!["tool".to_string()];
+        let e = install(
+            &reg,
+            &spec(&asset, &bins, t.path(), t.path(), None),
+            &mut |_| {},
+        )
+        .unwrap_err();
+        assert!(e.to_string().contains("don't list t.tar.gz"), "{e}");
+        assert!(!t.path().join(".local/bin/tool").exists());
+    }
+
+    #[test]
+    fn sha512_files_supported() {
+        use sha2::Digest;
+        let t = tempfile::tempdir().unwrap();
+        let archive = tar_gz(&[("tool", b"x")]);
+        let h512: String = sha2::Sha512::digest(&archive)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let mut reg = FakeRegistry::default();
+        reg.releases.insert(
+            "o/tool@latest".into(),
+            release("v1", &["t.tar.gz", "t.tar.gz.sha512"]),
+        );
+        reg.files.insert("mem://t.tar.gz".into(), archive);
+        reg.files.insert(
+            "mem://t.tar.gz.sha512".into(),
+            format!("{h512}  t.tar.gz\n").into_bytes(),
+        );
+        let asset = AssetSpec::One("t.tar.gz".into());
+        let bins = vec!["tool".to_string()];
+        let mut lines = Vec::new();
+        install(
+            &reg,
+            &spec(&asset, &bins, t.path(), t.path(), None),
+            &mut |l| lines.push(l.to_string()),
+        )
+        .unwrap();
+        assert!(
+            lines.iter().any(|l| l.starts_with("sha512 verified")),
+            "{lines:?}"
+        );
+        // a wrong sha512 fails
+        reg.files.insert(
+            "mem://t.tar.gz.sha512".into(),
+            format!("{}  t.tar.gz\n", "0".repeat(128)).into_bytes(),
+        );
+        assert!(
+            install(
+                &reg,
+                &spec(&asset, &bins, t.path(), t.path(), None),
+                &mut |_| {}
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn require_checksum_refuses_unverifiable_assets() {
+        let t = tempfile::tempdir().unwrap();
+        let mut reg = FakeRegistry::default();
+        reg.releases
+            .insert("o/tool@latest".into(), release("v1", &["t.tar.gz"]));
+        reg.files
+            .insert("mem://t.tar.gz".into(), tar_gz(&[("tool", b"x")]));
+        let asset = AssetSpec::One("t.tar.gz".into());
+        let bins = vec!["tool".to_string()];
+        let mut sp = spec(&asset, &bins, t.path(), t.path(), None);
+        sp.require_checksum = true;
+        let e = install(&reg, &sp, &mut |_| {}).unwrap_err();
+        assert!(e.to_string().contains("checksums are required"), "{e}");
+        // and the work dir is cleaned up, leaving no temp files
+        let left: Vec<_> = std::fs::read_dir(t.path())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert!(
+            left.iter().all(|n| !n.to_string_lossy().starts_with("gh-")),
+            "{left:?}"
         );
     }
 

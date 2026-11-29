@@ -31,7 +31,6 @@ pub fn unique_temp_file(dir: &Path, prefix: &str) -> Result<(File, PathBuf)> {
 }
 
 /// Create a new, uniquely named directory under `parent`.
-#[allow(dead_code)] // used by github/self-update work dirs (next commit)
 pub fn unique_temp_dir(parent: &Path, prefix: &str) -> Result<PathBuf> {
     std::fs::create_dir_all(parent).at(parent)?;
     loop {

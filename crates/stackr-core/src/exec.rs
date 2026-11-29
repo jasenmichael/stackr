@@ -365,7 +365,6 @@ impl Stackr {
                 version,
             } => {
                 let work = self.layout.cache().join("downloads");
-                std::fs::create_dir_all(&work).at(&work)?;
                 let client = self.client();
                 crate::github::install(
                     client.as_ref(),
@@ -378,6 +377,11 @@ impl Stackr {
                         home: &home,
                         work_dir: &work,
                         path: self.path(),
+                        require_checksum: self.settings.require_checksum.unwrap_or_else(|| {
+                            crate::stacks::StacksFile::load(&self.layout)
+                                .owners()
+                                .contains_key(id)
+                        }),
                     },
                     out,
                 )

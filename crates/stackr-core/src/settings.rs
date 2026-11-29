@@ -20,6 +20,9 @@ pub struct Settings {
     /// Timeout for the fresh-shell PATH refresh.
     #[serde(with = "dur_secs")]
     pub path_refresh_timeout: Duration,
+    /// github-release installs must have a published checksum. `None` (default) =
+    /// required for apps from external stacks, optional for core and your own apps.
+    pub require_checksum: Option<bool>,
 }
 
 mod dur_secs {
@@ -39,6 +42,7 @@ impl Default for Settings {
             check_ttl: Duration::from_secs(6 * 3600),
             github_token_env: "GITHUB_TOKEN".into(),
             path_refresh_timeout: Duration::from_secs(10),
+            require_checksum: None,
         }
     }
 }
@@ -51,6 +55,7 @@ struct RawSettings {
     check_ttl: Option<String>,
     github_token_env: Option<String>,
     path_refresh_timeout: Option<String>,
+    require_checksum: Option<bool>,
 }
 
 impl Settings {
@@ -89,6 +94,7 @@ impl Settings {
         if let Some(v) = raw.path_refresh_timeout {
             s.path_refresh_timeout = parse_duration(&v)?;
         }
+        s.require_checksum = raw.require_checksum;
         Ok(s)
     }
 }

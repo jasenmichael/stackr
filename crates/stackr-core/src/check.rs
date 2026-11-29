@@ -12,6 +12,11 @@ use std::time::Duration;
 
 /// Timeout for checks.
 pub const CHECK_TIMEOUT: Duration = Duration::from_secs(60);
+/// Download timeouts: connect, first response, and idle time between reads.
+/// There is deliberately no overall cap, so big assets on slow links still finish.
+pub const DL_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+pub const DL_RESPONSE_TIMEOUT: Duration = Duration::from_secs(60);
+pub const DL_READ_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// A GitHub release asset.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -37,8 +42,18 @@ pub trait RegistryClient: Send + Sync + std::fmt::Debug {
     fn npm_latest(&self, package: &str) -> std::result::Result<String, String>;
     /// Latest stable version of a crate.
     fn crates_latest(&self, package: &str) -> std::result::Result<String, String>;
-    /// Download a URL into memory.
+    /// Download a (small) URL into memory.
     fn download(&self, url: &str) -> std::result::Result<Vec<u8>, String>;
+    /// Stream a URL into `out`; returns the byte count.
+    fn download_to(
+        &self,
+        url: &str,
+        out: &mut dyn std::io::Write,
+    ) -> std::result::Result<u64, String> {
+        let b = self.download(url)?;
+        out.write_all(&b).map_err(|e| format!("{url}: {e}"))?;
+        Ok(b.len() as u64)
+    }
 }
 
 /// Real HTTP client (ureq + rustls).
@@ -49,6 +64,7 @@ pub struct HttpRegistry {
     pub crates_api: String,
     pub github_token: Option<String>,
     agent: ureq::Agent,
+    dl_agent: ureq::Agent,
 }
 
 fn trim_base(s: &str) -> String {
@@ -71,12 +87,19 @@ impl HttpRegistry {
     }
 
     pub fn new(github: &str, npm: &str, crates: &str, token: Option<String>) -> HttpRegistry {
+        let ua = format!(
+            "stackr/{} (+https://github.com/jasenmichael/stackr)",
+            crate::coresync::STACKR_VERSION
+        );
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(CHECK_TIMEOUT))
-            .user_agent(format!(
-                "stackr/{} (+https://github.com/jasenmichael/stackr)",
-                crate::coresync::STACKR_VERSION
-            ))
+            .user_agent(ua.clone())
+            .build();
+        let dl_config = ureq::Agent::config_builder()
+            .timeout_connect(Some(DL_CONNECT_TIMEOUT))
+            .timeout_recv_response(Some(DL_RESPONSE_TIMEOUT))
+            .timeout_per_read(Some(DL_READ_TIMEOUT))
+            .user_agent(ua)
             .build();
         HttpRegistry {
             github_api: trim_base(github),
@@ -84,6 +107,7 @@ impl HttpRegistry {
             crates_api: trim_base(crates),
             github_token: token,
             agent: ureq::Agent::new_with_config(config),
+            dl_agent: ureq::Agent::new_with_config(dl_config),
         }
     }
 
@@ -178,18 +202,25 @@ impl RegistryClient for HttpRegistry {
     }
 
     fn download(&self, url: &str) -> std::result::Result<Vec<u8>, String> {
-        let mut req = self.agent.get(url);
+        let mut v = Vec::new();
+        self.download_to(url, &mut v)?;
+        Ok(v)
+    }
+
+    fn download_to(
+        &self,
+        url: &str,
+        out: &mut dyn std::io::Write,
+    ) -> std::result::Result<u64, String> {
+        let mut req = self.dl_agent.get(url);
         if url.starts_with(&self.github_api)
             && let Some(t) = self.token_for(url)
         {
             req = req.header("Authorization", &format!("Bearer {t}"));
         }
         let mut resp = req.call().map_err(|e| describe(url, e))?;
-        resp.body_mut()
-            .with_config()
-            .limit(1024 * 1024 * 1024)
-            .read_to_vec()
-            .map_err(|e| format!("{url}: {e}"))
+        let mut r = resp.body_mut().with_config().limit(u64::MAX).reader();
+        std::io::copy(&mut r, out).map_err(|e| format!("{url}: {e}"))
     }
 }
 
