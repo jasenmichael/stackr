@@ -14,6 +14,7 @@ its own tag. Signing is in [docs/release.md](docs/release.md).
 
 ### Commits
 
+- [`d2d9356`](https://github.com/jasenmichael/stackr/commit/d2d9356) docs: record the changelog commit in the unreleased list
 - [`d5b247f`](https://github.com/jasenmichael/stackr/commit/d5b247f) docs: list each unreleased commit in the changelog
 - [`0e03549`](https://github.com/jasenmichael/stackr/commit/0e03549) feat: install the desktop window from the GitHub release
 - [`43bb5b4`](https://github.com/jasenmichael/stackr/commit/43bb5b4) ci: run short tests on the pull request, Docker E2E on merge
