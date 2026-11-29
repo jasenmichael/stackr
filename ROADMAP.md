@@ -8,14 +8,16 @@ Where stackr is headed. [SPEC.md](SPEC.md) is the source of truth;
 Milestones M0–M4 from SPEC §14: app files and core sync, the runner with PATH refresh,
 plans and locking, version checks and pins, `github-release`, `doctor` and `setup`, external
 stacks, self-update, skills, the release pipeline, and the Docker E2E. Since then: the
-`devbox` source and 44 core apps that persist with `/nix` + `$HOME`.
+`devbox` source, 44 core apps that persist with `/nix` + `$HOME`, minisign-signed
+`SHA256SUMS` (the public key in the repo is still the placeholder), and the Linux
+`stackr-gui` window. `scripts/install-gui.sh` builds that window from a checkout.
 
 ## Next
 
-- **Self-update authenticity.** `stackr update stackr` checks the release's sha256
-  (integrity) but not who built it. Verify the GitHub artifact attestations dist already
-  publishes: shell out to `gh attestation verify` when `gh` exists, embed a Sigstore verifier,
-  or sign with minisign and a pinned key. Needs an owner decision on keys.
+- **Cut `v0.1.0`.** Generate the minisign key, commit `crates/stackr-core/minisign.pub`,
+  put `MINISIGN_SECRET_KEY` and `MINISIGN_PASSWORD` on the `release` environment, then
+  push the tag. Steps: [docs/release.md](docs/release.md). The workflow will not sign
+  a release while the public key is the placeholder.
 - **crates.io name.** `stackr` is taken, so the `stackr` package is `publish = false`. Pick a
   crate name (owner decision) to enable `cargo install <name>`.
 - **First release.** Tag `v0.1.0`, confirm `install.sh`, the npm package
@@ -32,12 +34,12 @@ stacks, self-update, skills, the release pipeline, and the Docker E2E. Since the
 - **`stackr serve`** (SPEC §13.1): a JSON API and an HTMX web UI in the same binary
   (axum, SSE log streaming), bound to `127.0.0.1` with a token when exposed.
 - **`stackr-gui`** (SPEC §13.2): the desktop window is in the repo (`cargo run -p stackr-gui`).
-  It runs the `stackr` CLI and does not link `stackr-core`. Still later: a published GUI
-  binary.
-- **Companion installers** (SPEC §13.3): `scripts/install-webui.sh` and
-  `scripts/install-gui.sh`, `stackr install webui|gui`, and `stackr webui|gui` that offer to
-  install when missing (`--yes`). Scripts are pinned to the running stackr's release tag and
-  checksum-verified. The ids `webui` and `gui` are already reserved.
+  It runs the `stackr` CLI and does not link `stackr-core`. `scripts/install-gui.sh` builds
+  this checkout into `~/.local/bin`. Still later: a published GUI binary.
+- **Companion installers** (SPEC §13.3): `scripts/install-webui.sh`, `stackr install webui|gui`,
+  and `stackr webui|gui` that offer to install when missing (`--yes`). Those scripts would be
+  pinned to the running stackr's release tag and checksum-verified. The checkout builder
+  `scripts/install-gui.sh` is not that release installer. The ids `webui` and `gui` are already reserved.
 - **`stackr-troubleshoot` skill**: reads `doctor --json` and the logs (SPEC §11.2).
 - **More sources:** `deb` and `appimage` (SPEC §4.3).
 

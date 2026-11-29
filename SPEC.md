@@ -465,7 +465,7 @@ The original plan was Bun + Elysia + HTMX-over-WebSocket + vanilla TS + Tailwind
 If you still want Bun/Elysia, keep the Rust JSON API as the only backend and treat the Bun layer purely as an HTML renderer.
 
 ### 13.2 Desktop GUI
-`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io, not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run `sudo` itself. A published installer and `scripts/install-gui.sh` are still later (§13.3).
+`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io, not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run `sudo` itself. `scripts/install-gui.sh` builds this checkout and copies `stackr` and `stackr-gui` to `~/.local/bin`. A published GUI binary, and `stackr install gui`, are still later (§13.3).
 
 What the window does: [docs/spec-gui.md](docs/spec-gui.md).
 

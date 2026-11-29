@@ -36,8 +36,8 @@ prompt there. It sets `STACKR_SUDO_PASSWORD_STDIN=1` on that command and reads
 `sudo needed:` from stderr. The plan on screen is `stackr <command> --dry-run --json`.
 `stackr dir` prints the resolved directory and does not create it, so the window
 can show the path without a first-run sync. `stackr update stackr` replaces
-the CLI binary only. A GUI installer is still
-later (SPEC §13.3). Details: `docs/spec-gui.md`.
+the CLI binary only. `scripts/install-gui.sh` builds a checkout into `~/.local/bin`.
+A published GUI binary is still later (SPEC §13.3). Details: `docs/spec-gui.md`.
 
 ## Implementation choices
 

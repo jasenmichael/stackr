@@ -30,12 +30,60 @@ signature when `minisign` is installed (otherwise just the sha256, with a warnin
 `stackr` in `~/.local/bin`, with no sudo. Set `STACKR_VERSION=v0.1.0` to pin a release, or
 `STACKR_INSTALL_DIR` to install elsewhere.
 
-Other ways:
+Other ways, still the CLI only:
 
 ```sh
 npm i -g @jasenmichael/stackr
 cargo install --git https://github.com/jasenmichael/stackr stackr --locked
 ```
+
+## Install from this repo
+
+```sh
+git clone https://github.com/jasenmichael/stackr.git
+cd stackr
+```
+
+Rust **1.89** or newer (`rustc --version`). <https://rustup.rs>
+
+### CLI
+
+```sh
+cargo build --release -p stackr
+./target/release/stackr --version
+./target/release/stackr list
+install -m 755 target/release/stackr ~/.local/bin/stackr
+```
+
+`cargo build -p stackr` (no `--release`) writes `target/debug/stackr`. `cargo run -p stackr -- list` builds that and runs it. `~/.local/bin` must be on `PATH`.
+
+### Desktop window (Linux)
+
+`stackr-gui` is not in the release archives. `scripts/install-gui.sh` compiles this checkout and copies **both** `stackr` and `stackr-gui` to `~/.local/bin` (or `STACKR_INSTALL_DIR`). The window runs the `stackr` binary sitting next to it. No sudo inside the script. It replaces a `stackr` already in that directory.
+
+Debian or Ubuntu packages the build needs:
+
+```sh
+sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev
+```
+
+A window also needs a Vulkan driver and a display (`WAYLAND_DISPLAY` or `DISPLAY`). On Debian or Ubuntu, `sudo apt install mesa-vulkan-drivers` is the software driver. Other distros need the same libraries: a C compiler, `pkg-config`, `wayland-client`, `libxkbcommon.so.0`, `libxkbcommon-x11.so.0`, and `libvulkan.so.1`.
+
+```sh
+./scripts/install-gui.sh
+stackr-gui
+stackr-gui --dir /path/to/stackr-dir
+```
+
+Use the build without copying it:
+
+```sh
+cargo build --release -p stackr -p stackr-gui
+./target/release/stackr list
+./target/release/stackr-gui
+```
+
+A debug window is `cargo run -p stackr-gui`. That binary uses `target/debug/stackr` when that file exists, otherwise `stackr` on `PATH`. Build the CLI in the same profile, or set `STACKR_BIN` to the `stackr` you want. `cargo run -p stackr-gui -- --dir /path/to/stackr-dir` passes the directory through.
 
 ## Quick start
 
@@ -126,12 +174,8 @@ All ship disabled. Enable what you want.
 
 `stackr-gui` is a Linux window that runs this CLI. It does not install anything
 itself, and it does not link `stackr-core`. `stackr update stackr` replaces the
-CLI only. There is no published GUI installer yet.
-
-```sh
-cargo run -p stackr-gui
-# cargo run -p stackr-gui -- --dir /path/to/stackr-dir
-```
+CLI only. Build and install it from this repo with `./scripts/install-gui.sh`
+(see above). There is no published GUI binary yet.
 
 It needs `WAYLAND_DISPLAY` or `DISPLAY`, and uses Wayland when `WAYLAND_DISPLAY`
 is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or

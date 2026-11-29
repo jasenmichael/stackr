@@ -13,6 +13,14 @@ fn main() {
             "/usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0",
             "libxkbcommon-x11.so",
         ),
+        (
+            "/usr/lib/aarch64-linux-gnu/libxkbcommon.so.0",
+            "libxkbcommon.so",
+        ),
+        (
+            "/usr/lib/aarch64-linux-gnu/libxkbcommon-x11.so.0",
+            "libxkbcommon-x11.so",
+        ),
     ];
     let mut any = false;
     for (src, name) in pairs {

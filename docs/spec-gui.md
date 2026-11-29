@@ -25,7 +25,7 @@ Until the first `stackr list --json` answers, the dashboard and Apps say "Loadin
 
 The sidebar shows the path from `stackr dir` (resolved, not created). The Apps count opens Apps on Updates and clears search and category, so the list matches the count. The Doctor count is the issue total. Settings repeats the directory. Keys only edit a text field that is on screen (search and the pin field on Apps, the Add form on Stacks, the editor on Settings, the sudo password), so typing on Dashboard, Setup, or Doctor does nothing. Ctrl+1 … 6 open Dashboard, Apps, Setup, Stacks, Doctor, Settings. Ctrl+F opens Apps with search focused. Ctrl+R reloads the list. Tab and Shift+Tab move between the page's fields. Escape on search clears it. Settings lists the keys. Below 960 px wide the sidebar, search box, and metrics narrow and the header wraps; the window cannot be made smaller than 640 × 440. Ctrl+V pastes one clipboard line into the focused field. Ctrl+W deletes a word. Ctrl+U clears it. Those keys do nothing while a plan is on screen. The password field appears only after `sudo needed:`. The password is not stored and not written to the log.
 
-`libc` is pinned to `0.2.189` because gpui 0.2.2's xattr names `ENOATTR`, which later libc dropped. There is no `scripts/install-gui.sh` and the binary is not in the musl release archives.
+`libc` is pinned to `0.2.189` because gpui 0.2.2's xattr names `ENOATTR`, which later libc dropped. `scripts/install-gui.sh` builds this checkout into `~/.local/bin`. The binary is not in the musl release archives.
 
 ## Capability note
 
@@ -138,7 +138,7 @@ The snippet is the stdin reply, not a widget tree. Window bootstrap is published
 ## Boundaries
 
 - Always: run the `stackr` CLI for list, enable, disable, install, update, uninstall, and doctor. Show the plan and wait for confirm before starting the command. On `sudo needed:`, ask in the UI and write the password to that process's stdin. Leave `enabled: false` on embedded core apps. Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` before a commit of GUI work.
-- Ask first: any change to `stackr-core`'s public API, exporting core test helpers, raising the workspace `rust-version`, pinning gpui to a git rev or to Zed `main`, adding Linux package names to the README, macOS work, putting `stackr-gui` in the musl dist archives or `scripts/install-gui.sh`, or a dependency other than `gpui` 0.2.2, `anyhow`, `serde`, and `serde_json`.
+- Ask first: any change to `stackr-core`'s public API, exporting core test helpers, raising the workspace `rust-version`, pinning gpui to a git rev or to Zed `main`, macOS work, putting `stackr-gui` in the musl dist archives, or a dependency other than `gpui` 0.2.2, `anyhow`, `serde`, and `serde_json`.
 - Never: link `stackr-core` from the GUI or the web UI. Run `sudo` in the UI. Store the password. Re-serialize app YAML in the GUI. Add install recipes. Treat `gpui-ce` as `gpui`. The window described above is already in the repo. Further GUI behavior still gets written here before it is built.
 
 ## Success Criteria
@@ -152,7 +152,7 @@ The snippet is the stdin reply, not a widget tree. Window bootstrap is published
 7. When the CLI writes `sudo needed: <id>`, the GUI and the web UI show a password field and write the password to that process's stdin. The same CLI process continues. A plan that needs no sudo never shows the field. The password is not stored.
 8. The GUI and the web UI do not link `stackr-core` and do not run `sudo` themselves.
 9. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` pass. `stackr app validate` still passes for every core app. Embedded core apps stay `enabled: false`.
-10. The crate is not in the musl release archives and there is no `scripts/install-gui.sh` in this slice.
+10. The crate is not in the musl release archives. `scripts/install-gui.sh` builds a checkout; it does not download a release.
 
 ## Decided
 

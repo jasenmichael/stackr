@@ -2,9 +2,14 @@
 
 All notable changes to stackr. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/). The first release will be **0.1.0**.
+[Semantic Versioning](https://semver.org/). **0.1.0** is ready to tag once the release
+signing key is in the repo and the `release` environment secrets exist
+([docs/release.md](docs/release.md)). Do not push `v0.1.0` before that: the
+release build refuses the placeholder key.
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-11-29
 
 ### Added
 
@@ -48,6 +53,7 @@ All notable changes to stackr. The format follows
 - The Apps list, dashboard, and doctor scroll inside the main pane. The header, sidebar, and filters stay put.
 - Check stackr and Update stackr are on Settings. They update the CLI, not `stackr-gui`.
 - An installed app can be reinstalled from its card. That runs `stackr install <id> --force` after the plan.
+- `scripts/install-gui.sh` builds this checkout and copies `stackr` and `stackr-gui` to `~/.local/bin`. It does not download a release. The GUI binary is still not in the release archives.
 - The run view stays up after a command exits. It shows the current step out of the
   plan's steps with a progress bar and elapsed time, then Done or Failed with the
   summary, the failed steps, and **Open log**. Done or Escape returns to the page, and
