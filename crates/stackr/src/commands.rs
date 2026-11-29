@@ -233,6 +233,9 @@ fn sync_fetched(
     replace_all: bool,
     keep_all: bool,
 ) -> Result<Option<StackOutcome>> {
+    for w in &f.warnings {
+        ui.warn(w);
+    }
     let pv = sx.stack_preview(f);
     if g.dry_run {
         if ui.json {

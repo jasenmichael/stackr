@@ -12,7 +12,6 @@ use crate::{Stackr, app, registry};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 /// Reserved name of the built-in stack.
 pub const CORE_STACK: &str = "core";
@@ -179,42 +178,87 @@ pub struct Fetched {
     pub commit: Option<String>,
     pub manifest: Manifest,
     pub apps: Vec<BundledApp>,
+    /// Non-fatal problems (insecure transport, …) for the frontend to show.
+    pub warnings: Vec<String>,
 }
 
-fn git(args: &[&str], cwd: Option<&Path>) -> std::result::Result<String, String> {
-    let mut c = Command::new("git");
-    c.args(args)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    if let Some(d) = cwd {
-        c.current_dir(d);
+/// Upper bound for a single git command (clone/checkout).
+pub const GIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Git invocation with hardening: no prompts, batch-mode ssh, protocol allowlist, timeout.
+fn git(
+    url_for_protocols: &str,
+    args: &[&str],
+    cwd: Option<&Path>,
+) -> std::result::Result<String, String> {
+    let mut full: Vec<String> = vec![
+        "-c".into(),
+        "protocol.allow=never".into(),
+        "-c".into(),
+        "protocol.https.allow=always".into(),
+        "-c".into(),
+        "protocol.ssh.allow=always".into(),
+        "-c".into(),
+        "protocol.file.allow=always".into(),
+    ];
+    // http:// and git:// only when the user explicitly asked for them (warned in fetch)
+    if url_for_protocols.starts_with("http://") {
+        full.extend(["-c".into(), "protocol.http.allow=always".into()]);
     }
-    let out = c
-        .output()
+    if url_for_protocols.starts_with("git://") {
+        full.extend(["-c".into(), "protocol.git.allow=always".into()]);
+    }
+    full.extend(args.iter().map(|a| a.to_string()));
+    let mut vars = vec![("GIT_TERMINAL_PROMPT".to_string(), "0".to_string())];
+    if std::env::var_os("GIT_SSH_COMMAND").is_none() {
+        vars.push(("GIT_SSH_COMMAND".into(), "ssh -oBatchMode=yes".into()));
+    }
+    let env = crate::runner::Env {
+        path: std::env::var("PATH").unwrap_or_default(),
+        vars,
+    };
+    let argv: Vec<&str> = full.iter().map(String::as_str).collect();
+    let sub = args.first().copied().unwrap_or("");
+    let out = crate::runner::capture("git", &argv, cwd, &env, Some(GIT_TIMEOUT))
         .map_err(|e| format!("cannot run git ({e}); is git installed?"))?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-    } else {
-        Err(format!(
-            "git {} failed: {}",
-            args.first().copied().unwrap_or(""),
-            String::from_utf8_lossy(&out.stderr).trim()
-        ))
+    if out.timed_out {
+        return Err(format!(
+            "git {sub} timed out after {}s",
+            GIT_TIMEOUT.as_secs()
+        ));
     }
+    if out.success() {
+        Ok(out.stdout.trim().to_string())
+    } else {
+        Err(format!("git {sub} failed: {}", out.stderr.trim()))
+    }
+}
+
+/// Refuse values git could parse as options.
+fn check_not_option(what: &str, v: &str) -> Result<()> {
+    if v.starts_with('-') {
+        return Err(Error::Other(format!(
+            "invalid {what} '{v}': must not start with '-'"
+        )));
+    }
+    Ok(())
 }
 
 /// Fresh clone of `url` at `git_ref` into `dest`; returns the commit.
 pub fn git_fetch(url: &str, git_ref: Option<&str>, dest: &Path) -> Result<String> {
+    check_not_option("git source", url)?;
+    if let Some(r) = git_ref {
+        check_not_option("ref", r)?;
+    }
     let parent = dest.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(parent).at(parent)?;
     let tmp = parent.join(format!(
-        ".{}.tmp-{}",
+        ".{}.tmp-{}-{}",
         dest.file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default(),
-        std::process::id()
+        std::process::id(),
+        chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
     ));
     let _ = std::fs::remove_dir_all(&tmp);
     let tmp_s = tmp.display().to_string();
@@ -222,21 +266,59 @@ pub fn git_fetch(url: &str, git_ref: Option<&str>, dest: &Path) -> Result<String
     if let Some(r) = git_ref {
         args.extend(["--branch", r]);
     }
-    args.extend([url, tmp_s.as_str()]);
-    if git(&args, None).is_err() {
+    args.extend(["--", url, tmp_s.as_str()]);
+    if git(url, &args, None).is_err() {
         let _ = std::fs::remove_dir_all(&tmp);
-        git(&["clone", "--quiet", url, &tmp_s], None).map_err(Error::Other)?;
+        git(url, &["clone", "--quiet", "--", url, &tmp_s], None).map_err(|e| {
+            let _ = std::fs::remove_dir_all(&tmp);
+            Error::Other(e)
+        })?;
         if let Some(r) = git_ref {
-            git(&["checkout", "--quiet", "--detach", r], Some(&tmp)).map_err(|e| {
+            // Resolve the ref with option parsing ended, then check out the bare sha.
+            let spec = format!("{r}^{{commit}}");
+            let sha = git(
+                url,
+                &[
+                    "rev-parse",
+                    "--verify",
+                    "--quiet",
+                    "--end-of-options",
+                    &spec,
+                ],
+                Some(&tmp),
+            )
+            .and_then(|sha| {
+                git(
+                    url,
+                    &["checkout", "--quiet", "--detach", &sha, "--"],
+                    Some(&tmp),
+                )
+                .map(|_| sha)
+            });
+            if let Err(e) = sha {
                 let _ = std::fs::remove_dir_all(&tmp);
-                Error::Other(format!("ref '{r}' not found: {e}"))
-            })?;
+                return Err(Error::Other(format!("ref '{r}' not found: {e}")));
+            }
         }
     }
-    let commit = git(&["rev-parse", "HEAD"], Some(&tmp)).map_err(Error::Other)?;
+    let commit = git(url, &["rev-parse", "HEAD"], Some(&tmp)).map_err(Error::Other)?;
     let _ = std::fs::remove_dir_all(dest);
     std::fs::rename(&tmp, dest).at(dest)?;
     Ok(commit)
+}
+
+/// Warnings about a source (insecure transports).
+pub fn source_warnings(src: &StackSource) -> Vec<String> {
+    let mut w = Vec::new();
+    if src.kind == SourceKind::Git
+        && (src.location.starts_with("http://") || src.location.starts_with("git://"))
+    {
+        w.push(format!(
+            "{} uses an unencrypted, unauthenticated transport; prefer https:// or ssh",
+            src.location
+        ));
+    }
+    w
 }
 
 fn symlink_error(p: &Path) -> Error {
@@ -437,6 +519,7 @@ pub fn fetch(layout: &Layout, src: &StackSource, name_flag: Option<&str>) -> Res
         commit,
         manifest,
         apps,
+        warnings: source_warnings(src),
     })
 }
 
@@ -828,6 +911,32 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         app_dir(t.path(), "ok");
         assert_eq!(read_bundle(t.path()).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn git_rejects_option_like_values() {
+        let t = tempfile::tempdir().unwrap();
+        let e = git_fetch("--upload-pack=touch /tmp/pwned", None, &t.path().join("d")).unwrap_err();
+        assert!(e.to_string().contains("must not start with '-'"));
+        let e = git_fetch("file:///x", Some("--output=/tmp/x"), &t.path().join("d")).unwrap_err();
+        assert!(e.to_string().contains("must not start with '-'"));
+    }
+
+    #[test]
+    fn git_protocol_allowlist_blocks_ext() {
+        let t = tempfile::tempdir().unwrap();
+        let marker = t.path().join("pwned");
+        let url = format!("ext::sh -c touch% {}", marker.display());
+        assert!(git_fetch(&url, None, &t.path().join("d")).is_err());
+        assert!(!marker.exists());
+    }
+
+    #[test]
+    fn insecure_transport_warns() {
+        let s = parse_source("http://h/o/r.git", None, None, Path::new("/"));
+        assert_eq!(source_warnings(&s).len(), 1);
+        let s = parse_source("https://h/o/r.git", None, None, Path::new("/"));
+        assert!(source_warnings(&s).is_empty());
     }
 
     #[test]
