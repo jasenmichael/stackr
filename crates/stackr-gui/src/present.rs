@@ -381,8 +381,33 @@ fn cmd_text(v: &serde_json::Value) -> Option<String> {
     }
 }
 
-/// Cached `latest` differs from the installed version.
+/// Installed version satisfies the pin, so `stackr update` will skip this app.
+pub fn held_by_pin(row: &AppRow) -> bool {
+    let (Some(cur), Some(pin)) = (&row.version, &row.pin) else {
+        return false;
+    };
+    let cur = cur.trim().trim_start_matches('v');
+    let pin = pin.trim().trim_start_matches('v');
+    if cur.is_empty() || pin.is_empty() {
+        return false;
+    }
+    cur == pin || cur.starts_with(&format!("{pin}."))
+}
+
+/// Label for a non-empty pin.
+pub fn pin_label(row: &AppRow) -> Option<String> {
+    row.pin
+        .as_ref()
+        .map(|p| p.trim())
+        .filter(|p| !p.is_empty())
+        .map(|p| format!("pinned {p}"))
+}
+
+/// Cached `latest` differs from the installed version, and the pin is not holding it.
 pub fn update_available(row: &AppRow) -> bool {
+    if held_by_pin(row) {
+        return false;
+    }
     match (&row.version, &row.latest) {
         (Some(cur), Some(latest)) => !latest.is_empty() && cur != latest,
         (None, Some(latest)) => row.installed && !latest.is_empty(),
@@ -841,9 +866,15 @@ mod tests {
         assert!(!update_available(&rows[0]));
         assert_eq!(version_label(&rows[0]), "1.8.2");
         let mut newer = rows[0].clone();
+        newer.pin = None;
         newer.latest = Some("9.9.9".into());
         assert!(update_available(&newer));
         assert_eq!(version_label(&newer), "1.8.2  →  9.9.9");
+        let mut held = rows[0].clone();
+        held.latest = Some("9.9.9".into());
+        assert!(held_by_pin(&held));
+        assert!(!update_available(&held));
+        assert_eq!(pin_label(&held).as_deref(), Some("pinned 1.8.2"));
         assert_eq!(
             card_actions(&rows[0]),
             vec![
@@ -903,11 +934,15 @@ mod tests {
         assert_eq!(categories(&rows), vec!["cli".to_string()]);
         assert_eq!(update_count(&rows), 0);
         let mut newer = rows.clone();
+        newer[0].pin = None;
         newer[0].latest = Some("9.9.9".into());
         let updates = view_rows(&newer, "", StatusFilter::Updates, SortKey::Name, None);
         assert_eq!(updates.len(), 1);
         assert_eq!(updates[0].id, "jq");
         assert_eq!(update_count(&newer), 1);
+        let mut held = rows.clone();
+        held[0].latest = Some("9.9.9".into());
+        assert!(view_rows(&held, "", StatusFilter::Updates, SortKey::Name, None).is_empty());
         assert_eq!(caret_text("", "Search apps", false), "Search apps");
         assert_eq!(caret_text("", "Search apps", true), "|");
         assert_eq!(caret_text("jq", "Search apps", true), "jq|");

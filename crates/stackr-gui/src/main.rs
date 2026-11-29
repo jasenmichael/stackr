@@ -12,8 +12,8 @@ use present::{
     AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention,
     card_actions, caret_text, categories, command_line, counts, detail_lines, editor_program,
     finish_line, info_lines, load_settings, missing_count, one_line, parse_doctor, parse_info,
-    parse_list, plan_lines, progress_lines, save_settings, settings_path, sudo_needed, sudo_reply,
-    update_available, update_count, version_label, view_rows, wants_plan,
+    parse_list, pin_label, plan_lines, progress_lines, save_settings, settings_path, sudo_needed,
+    sudo_reply, update_available, update_count, version_label, view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -1159,9 +1159,23 @@ impl StackrWindow {
                     .child(badge(row))
                     .child(
                         div()
-                            .text_sm()
-                            .text_color(rgb(if fresh { AMBER } else { MUTED }))
-                            .child(version_label(row)),
+                            .flex()
+                            .flex_col()
+                            .items_end()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(rgb(if fresh { AMBER } else { MUTED }))
+                                    .child(version_label(row)),
+                            )
+                            .when(pin_label(row).is_some(), |col| {
+                                col.child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(rgb(AMBER))
+                                        .child(pin_label(row).unwrap_or_default()),
+                                )
+                            }),
                     ),
             )
             .child({
