@@ -476,6 +476,26 @@ pub fn one_line(text: &str, max: usize) -> String {
     format!("{cut}…")
 }
 
+/// First clipboard line, trimmed. Empty is `None`.
+pub fn paste_line(raw: &str) -> Option<String> {
+    let line = raw.lines().next().unwrap_or("").trim();
+    if line.is_empty() {
+        None
+    } else {
+        Some(line.to_string())
+    }
+}
+
+/// Drop the last word, then any spaces before it.
+pub fn delete_word(value: &mut String) {
+    while value.chars().last().is_some_and(char::is_whitespace) {
+        value.pop();
+    }
+    while value.chars().last().is_some_and(|c| !c.is_whitespace()) {
+        value.pop();
+    }
+}
+
 /// Focused field shows a caret. Empty and unfocused shows the placeholder.
 pub fn caret_text(value: &str, placeholder: &str, focused: bool) -> String {
     if value.is_empty() {
@@ -949,6 +969,13 @@ mod tests {
         assert_eq!(caret_text("", "Search apps", true), "|");
         assert_eq!(caret_text("jq", "Search apps", true), "jq|");
         assert_eq!(caret_text("••", "Password", false), "••");
+        assert_eq!(paste_line("  jq \nmore"), Some("jq".into()));
+        assert_eq!(paste_line(" \n"), None);
+        let mut words = "hello world ".to_string();
+        delete_word(&mut words);
+        assert_eq!(words, "hello ");
+        delete_word(&mut words);
+        assert_eq!(words, "");
     }
 
     #[test]

@@ -10,10 +10,11 @@ use gpui::{
 };
 use present::{
     AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention,
-    card_actions, caret_text, categories, command_line, counts, detail_lines, editor_program,
-    finish_line, info_lines, load_settings, missing_count, one_line, parse_doctor, parse_info,
-    parse_list, pin_label, plan_lines, progress_lines, save_settings, settings_path, sudo_needed,
-    sudo_reply, update_available, update_count, version_label, view_rows, wants_plan,
+    card_actions, caret_text, categories, command_line, counts, delete_word, detail_lines,
+    editor_program, finish_line, info_lines, load_settings, missing_count, one_line, parse_doctor,
+    parse_info, parse_list, paste_line, pin_label, plan_lines, progress_lines, save_settings,
+    settings_path, sudo_needed, sudo_reply, update_available, update_count, version_label,
+    view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -455,7 +456,7 @@ impl StackrWindow {
         self.run_confirmed();
     }
 
-    fn on_key(&mut self, ev: &KeyDownEvent) {
+    fn on_key(&mut self, ev: &KeyDownEvent, cx: &mut Cx<Self>) {
         let key = ev.keystroke.key.as_str();
         if key == "escape" && self.sudo_for.is_none() && self.confirm.is_some() {
             self.cancel_confirm();
@@ -487,12 +488,29 @@ impl StackrWindow {
         } else {
             return;
         };
+        let mods = &ev.keystroke.modifiers;
+        if mods.control && !mods.alt && !mods.platform {
+            match key {
+                "v" => {
+                    if let Some(item) = cx.read_from_clipboard()
+                        && let Some(text) = item.text()
+                        && let Some(text) = paste_line(&text)
+                    {
+                        target.push_str(&text);
+                    }
+                }
+                "u" => target.clear(),
+                "w" => delete_word(target),
+                _ => {}
+            }
+            return;
+        }
         match key {
             "backspace" => {
                 target.pop();
             }
             "space" => target.push(' '),
-            other if other.chars().count() == 1 && !ev.keystroke.modifiers.modified() => {
+            other if other.chars().count() == 1 && !mods.modified() => {
                 target.push_str(other);
             }
             _ => {}
@@ -521,7 +539,7 @@ impl Render for StackrWindow {
             .id("shell")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
-                this.on_key(ev);
+                this.on_key(ev, cx);
                 cx.notify();
             }))
             .flex()
