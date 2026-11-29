@@ -1,0 +1,24 @@
+---
+schema: 1
+label: OpenCode
+enabled: false
+description: Open-source terminal coding agent
+category: ai
+tags: [agents]
+repo: https://github.com/anomalyco/opencode
+website: https://opencode.ai
+docs: [https://opencode.ai/docs/]
+platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
+depends: [node]
+exposes: [opencode]
+source: { type: npm, package: opencode-ai }
+purge: rm -rf "$HOME/.local/share/opencode" "$HOME/.cache/opencode"
+---
+# OpenCode
+
+Installed as a global npm package with the `node` app's Node.js. The `node` app
+sets npm's prefix to `~/.npm-global`, so the command lands in `~/.npm-global/bin` and no
+sudo is needed.
+
+`opencode-ai` is the project's official npm package. It ships the native binary for your
+platform, so Node.js is only used to install it.
