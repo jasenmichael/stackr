@@ -13,7 +13,7 @@ use present::{
     card_actions, categories, command_line, counts, detail_lines, editor_program, finish_line,
     info_lines, load_settings, one_line, parse_doctor, parse_info, parse_list, plan_lines,
     progress_lines, save_settings, settings_path, sudo_needed, sudo_reply, update_available,
-    version_label, view_rows, wants_plan,
+    update_count, version_label, view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -507,7 +507,6 @@ impl Render for StackrWindow {
             self.did_focus = true;
             window.focus(&self.focus);
         }
-        let (n, enabled, installed) = counts(&self.rows);
         let mut main = div()
             .flex()
             .flex_col()
@@ -517,7 +516,7 @@ impl Render for StackrWindow {
             .child(self.header(cx));
         if self.running.is_none() && self.confirm.is_none() && matches!(self.page, Page::Dashboard)
         {
-            main = main.child(self.metrics(n, enabled, installed));
+            main = main.child(self.metrics(cx));
         }
         div()
             .id("shell")
@@ -692,15 +691,68 @@ impl StackrWindow {
             .child(query)
     }
 
-    fn metrics(&self, n: usize, enabled: usize, installed: usize) -> impl IntoElement {
+    fn metrics(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let (n, enabled, installed) = counts(&self.rows);
+        let updates = update_count(&self.rows);
         div()
             .flex()
             .gap(px(12.))
             .px(px(32.))
             .py(px(16.))
-            .child(metric(n, "Apps"))
-            .child(metric(enabled, "Enabled"))
-            .child(metric(installed, "Installed"))
+            .child(self.metric_btn(n, "Apps", false, cx, |this, cx| {
+                this.filter = StatusFilter::All;
+                this.go(Page::Apps);
+                cx.notify();
+            }))
+            .child(self.metric_btn(enabled, "Enabled", false, cx, |this, cx| {
+                this.filter = StatusFilter::Enabled;
+                this.go(Page::Apps);
+                cx.notify();
+            }))
+            .child(
+                self.metric_btn(installed, "Installed", false, cx, |this, cx| {
+                    this.filter = StatusFilter::Installed;
+                    this.go(Page::Apps);
+                    cx.notify();
+                }),
+            )
+            .child(
+                self.metric_btn(updates, "Updates", updates > 0, cx, |this, cx| {
+                    this.filter = StatusFilter::Updates;
+                    this.go(Page::Apps);
+                    cx.notify();
+                }),
+            )
+    }
+
+    fn metric_btn(
+        &self,
+        n: usize,
+        label: &'static str,
+        alert: bool,
+        cx: &mut Cx<Self>,
+        on: impl Fn(&mut StackrWindow, &mut Cx<StackrWindow>) + 'static,
+    ) -> impl IntoElement {
+        div()
+            .w(px(160.))
+            .p(px(16.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(if alert { AMBER } else { BORDER }))
+            .rounded(px(10.))
+            .hover(|s| s.bg(rgb(CARD_HOVER)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, cx| on(this, cx)),
+            )
+            .child(
+                div()
+                    .text_3xl()
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .text_color(rgb(if alert { AMBER } else { TEXT }))
+                    .child(n.to_string()),
+            )
+            .child(div().text_xs().text_color(rgb(MUTED)).child(label))
     }
 
     fn body(&self, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -1514,28 +1566,6 @@ fn outline_btn(
             cx.listener(move |this, _, _, cx| on(this, cx)),
         )
         .child(label.into())
-}
-
-fn metric(n: usize, label: &str) -> impl IntoElement {
-    div()
-        .w(px(160.))
-        .p(px(16.))
-        .bg(rgb(CARD))
-        .border_1()
-        .border_color(rgb(BORDER))
-        .rounded(px(10.))
-        .child(
-            div()
-                .text_3xl()
-                .font_weight(gpui::FontWeight::BOLD)
-                .child(n.to_string()),
-        )
-        .child(
-            div()
-                .text_xs()
-                .text_color(rgb(MUTED))
-                .child(label.to_string()),
-        )
 }
 
 fn badge(row: &AppRow) -> impl IntoElement {

@@ -24,6 +24,7 @@ All notable changes to stackr. The format follows
   Each app card shows its description and only the actions that match its state.
   A pending command replaces the page with its plan. Enter runs it. Escape cancels.
   Doctor names each issue and shows the `stackr` command its button will run.
+  Dashboard counts apps with a cached update. Those counts open the matching Apps filter.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with

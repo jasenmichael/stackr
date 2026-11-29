@@ -90,6 +90,7 @@ pub enum StatusFilter {
     Installed,
     Enabled,
     Off,
+    Updates,
 }
 
 impl StatusFilter {
@@ -99,11 +100,18 @@ impl StatusFilter {
             Self::Installed => "Installed",
             Self::Enabled => "Enabled",
             Self::Off => "Off",
+            Self::Updates => "Updates",
         }
     }
 
-    pub fn all() -> [Self; 4] {
-        [Self::All, Self::Installed, Self::Enabled, Self::Off]
+    pub fn all() -> [Self; 5] {
+        [
+            Self::All,
+            Self::Installed,
+            Self::Enabled,
+            Self::Off,
+            Self::Updates,
+        ]
     }
 
     fn matches(self, row: &AppRow) -> bool {
@@ -112,6 +120,7 @@ impl StatusFilter {
             Self::Installed => row.installed,
             Self::Enabled => row.enabled,
             Self::Off => !row.enabled,
+            Self::Updates => update_available(row),
         }
     }
 }
@@ -433,6 +442,11 @@ pub fn one_line(text: &str, max: usize) -> String {
     let keep = max.saturating_sub(1);
     let cut: String = flat.chars().take(keep).collect();
     format!("{cut}…")
+}
+
+/// Apps whose cached latest differs from the installed version.
+pub fn update_count(rows: &[AppRow]) -> usize {
+    rows.iter().filter(|r| update_available(r)).count()
 }
 
 pub fn counts(rows: &[AppRow]) -> (usize, usize, usize) {
@@ -865,6 +879,13 @@ mod tests {
         assert_eq!(cli.len(), 1);
         assert_eq!(cli[0].id, "jq");
         assert_eq!(categories(&rows), vec!["cli".to_string()]);
+        assert_eq!(update_count(&rows), 0);
+        let mut newer = rows.clone();
+        newer[0].latest = Some("9.9.9".into());
+        let updates = view_rows(&newer, "", StatusFilter::Updates, SortKey::Name, None);
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].id, "jq");
+        assert_eq!(update_count(&newer), 1);
     }
 
     #[test]
