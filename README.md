@@ -85,7 +85,7 @@ prints the JSON Schema. stackr only ever edits the `enabled:` and `pin:` lines o
 | `doctor [--fix]`, `setup` | maintain |
 | `core sync [--replace-all\|--keep-all]`, `app diff/reset <id>` | core apps |
 | `stack add/list/sync/remove` | external stacks |
-| `app new/validate/path/edit/pin`, `schema`, `skills install` | authoring |
+| `app new/validate/path/edit/pin`, `schema`, `dir`, `skills install` | authoring |
 
 Global flags: `--dir`, `-y/--yes`, `--dry-run`, `--json`, `-v`, `-q`, `--no-color`.
 Exit codes: 0 ok, 1 error, 2 usage, 3 partial failure, 10 `check --exit-code` found updates.
@@ -155,8 +155,8 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   `sudo needed: <id>`. The window asks for the password and writes one line to
   that process. The password is not stored and not logged.
 - **Keys.** Ctrl+V pastes one line into the focused field. Ctrl+W deletes a word.
-  Ctrl+U clears it. The sidebar shows the cached update count and the doctor
-  issue count.
+  Ctrl+U clears it. The sidebar shows the resolved directory (`stackr dir`),
+  the cached update count, and the doctor issue count.
 
 ## Where things live
 

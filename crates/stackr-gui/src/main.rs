@@ -58,6 +58,7 @@ enum Msg {
     Finished(String, Option<i32>),
     Doctor(u64, Result<String, String>),
     Preview(u64, Result<String, String>),
+    Dir(String),
 }
 
 struct StackrWindow {
@@ -87,6 +88,7 @@ struct StackrWindow {
     settings: GuiSettings,
     settings_path: std::path::PathBuf,
     status: SharedString,
+    stack_dir: String,
     rx: Receiver<Msg>,
     tx: Sender<Msg>,
     stdin: Option<std::process::ChildStdin>,
@@ -127,6 +129,7 @@ impl StackrWindow {
             settings: load_settings(&settings_path),
             settings_path,
             status: "Loading apps…".into(),
+            stack_dir: String::new(),
             rx,
             tx: tx.clone(),
             stdin: None,
@@ -135,8 +138,21 @@ impl StackrWindow {
             output_scroll: ScrollHandle::new(),
         };
         win.refresh(cx);
+        win.load_dir();
         win.arm(cx);
         win
+    }
+
+    fn load_dir(&mut self) {
+        let dir = self.dir.clone();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let msg = match run_collect(&dir, &["dir"]) {
+                Ok(out) => Msg::Dir(out.trim().to_string()),
+                Err(e) => Msg::Line(format!("dir: {e:#}")),
+            };
+            let _ = tx.send(msg);
+        });
     }
 
     fn refresh(&mut self, cx: &mut Cx<Self>) {
@@ -237,6 +253,7 @@ impl StackrWindow {
                         }
                     }
                 }
+                Msg::Dir(path) => self.stack_dir = path,
                 Msg::Preview(ticket, body) => {
                     if ticket == self.plan_ticket && self.confirm.is_some() {
                         self.plan_loading = false;
@@ -567,9 +584,15 @@ impl StackrWindow {
                 div()
                     .text_lg()
                     .font_weight(gpui::FontWeight::BOLD)
-                    .pb(px(16.))
                     .child("stackr"),
             )
+            .child(div().text_xs().text_color(rgb(MUTED)).pb(px(12.)).child(
+                if self.stack_dir.is_empty() {
+                    "Resolving directory…".to_string()
+                } else {
+                    self.stack_dir.clone()
+                },
+            ))
             .child(nav_btn(
                 "Dashboard",
                 matches!(self.page, Page::Dashboard),
@@ -1467,6 +1490,19 @@ impl StackrWindow {
             .gap(px(12.))
             .px(px(32.))
             .pt(px(8.))
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Stack directory"),
+            )
+            .child(div().text_xs().text_color(rgb(MUTED)).child(
+                if self.stack_dir.is_empty() {
+                    "Resolving directory…".to_string()
+                } else {
+                    self.stack_dir.clone()
+                },
+            ))
             .child(
                 div()
                     .text_sm()

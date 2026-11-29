@@ -73,6 +73,34 @@ fn stackr_dir_precedence_flag_env_default() {
 }
 
 #[test]
+fn dir_prints_the_resolved_path_and_does_not_create_it() {
+    let e = Env::bare();
+    let out = e.cmd().arg("dir").output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap().trim(),
+        e.dir().to_str().unwrap()
+    );
+    assert!(!e.dir().exists());
+    let flag = e.tmp.path().join("flagdir");
+    let out = e
+        .cmd()
+        .args(["--dir", flag.to_str().unwrap(), "dir"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap().trim(),
+        flag.to_str().unwrap()
+    );
+    assert!(!flag.exists());
+}
+
+#[test]
 fn list_json_shape_and_filters() {
     let e = Env::new();
     e.fixture_app("alpha", "stackr-fx-alpha", "");

@@ -270,6 +270,7 @@ Global flags: `--dir <path>`, `-y/--yes`, `--dry-run`, `--json` (machine output 
 | `stackr app reset <id>` | Replace the file with the embedded core version, keeping `enabled` and `pin` and writing a `.bak`. Asks for confirmation. |
 | `stackr app edit <id>` / `app path <id>` | Open in `$EDITOR` / print the path. |
 | `stackr schema` | Prints the JSON Schema for app frontmatter (generated from the Rust types with `schemars`). |
+| `stackr dir` | Prints the resolved stackr directory (flag, then `STACKR_DIR`, then `~/.stackr`) and does not create it. |
 | `stackr skills install [--dir <path>]` | Copies the bundled agent skills to `~/.claude/skills` (or the given dir) (§11). |
 
 ### 7.1 `stackr setup` flow

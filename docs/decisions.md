@@ -31,7 +31,9 @@ not run `sudo`. The toolkit is crates.io `gpui` 0.2.2, not Zed's current `main`
 (`gpui_platform` was not published when this was chosen). The window confirms
 first, then passes `--yes`, because its stdin is a pipe and the CLI will not
 prompt there. The plan on screen is `stackr <command> --dry-run --json`.
-`stackr update stackr` replaces the CLI binary only. A GUI installer is still
+`stackr dir` prints the resolved directory and does not create it, so the window
+can show the path without a first-run sync. `stackr update stackr` replaces
+the CLI binary only. A GUI installer is still
 later (SPEC §13.3). Details: `docs/spec-gui.md`.
 
 ## Implementation choices

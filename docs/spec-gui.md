@@ -17,7 +17,7 @@ Pages:
 - **Doctor.** One issue per row from `stackr doctor --json`, with the kind and the `stackr` argv the button will run. **Show app** opens that card. Forget-record has no standalone command, so it stays text.
 - **Settings.** The preferred editor.
 
-The sidebar shows the cached update count and the doctor issue count. Ctrl+V pastes one clipboard line into the focused field. Ctrl+W deletes a word. Ctrl+U clears it. Those keys do nothing while a plan is on screen. The password field appears only after `sudo needed:`. The password is not stored and not written to the log.
+The sidebar shows the path from `stackr dir` (resolved, not created), the cached update count, and the doctor issue count. Settings repeats that path. Ctrl+V pastes one clipboard line into the focused field. Ctrl+W deletes a word. Ctrl+U clears it. Those keys do nothing while a plan is on screen. The password field appears only after `sudo needed:`. The password is not stored and not written to the log.
 
 `libc` is pinned to `0.2.189` because gpui 0.2.2's xattr names `ENOATTR`, which later libc dropped. There is no `scripts/install-gui.sh` and the binary is not in the musl release archives.
 

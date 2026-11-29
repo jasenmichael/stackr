@@ -150,6 +150,8 @@ pub enum Command {
         #[command(subcommand)]
         cmd: AppCmd,
     },
+    /// Print the resolved stackr directory and exit. Does not create it.
+    Dir,
     /// Print the JSON Schema for app frontmatter
     Schema,
     /// Bundled agent skills

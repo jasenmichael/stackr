@@ -69,6 +69,11 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     let g = cli.global.clone();
     // Commands that don't need a stackr dir.
     match &cli.command {
+        Command::Dir => {
+            let dir = resolve_stackr_dir(&DirInputs::from_env(g.dir.clone()));
+            println!("{}", dir.display());
+            return Ok(0);
+        }
         Command::Schema => {
             println!(
                 "{}",
@@ -179,7 +184,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         Command::Doctor { fix } => doctor(&mut sx, &ui, &g, fix),
         Command::Stack { cmd } => stack_cmd(&mut sx, &ui, &g, cmd),
         Command::Setup { apps, purge } => setup(&mut sx, &ui, &g, apps, purge),
-        Command::Schema | Command::Skills { .. } => Ok(0),
+        Command::Dir | Command::Schema | Command::Skills { .. } => Ok(0),
     }
 }
 
