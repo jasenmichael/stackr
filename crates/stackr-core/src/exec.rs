@@ -127,8 +127,49 @@ impl Stackr {
                 step.command.display()
             ));
 
-            let (ok, mut msg, files) =
+            let (mut ok, mut msg, files) =
                 self.run_step(step, sink, &mut log, opts, &mut sudo_validated);
+
+            // env.sh before the PATH refresh, so the refresh sees this app's lines.
+            if ok {
+                let change = match step.action {
+                    Action::Install | Action::Update => Some((step.app.as_str(), true)),
+                    Action::Uninstall => Some((step.app.as_str(), false)),
+                    _ => None,
+                };
+                if let Some(c) = change
+                    && let Err(e) = self.sync_env(Some(c))
+                {
+                    log.line(&format!(
+                        "[{}] warning: could not update env.sh: {e}",
+                        step.app
+                    ));
+                }
+            }
+            if ok
+                && step.action == Action::Install
+                && let Some(post) = self
+                    .app(&step.app)
+                    .ok()
+                    .and_then(|a| a.def.post_install.clone())
+            {
+                if let Err(w) = self.refresh_path() {
+                    log.line(&format!("[{}] warning: {w}", step.app));
+                }
+                log.line(&format!(
+                    "[{}] ==> post_install : {}",
+                    step.app,
+                    post.trim_end()
+                ));
+                let post_step = crate::plan::Step {
+                    command: Cmd::shell(post),
+                    ..step.clone()
+                };
+                let (pok, pmsg, _) =
+                    self.run_step(&post_step, sink, &mut log, opts, &mut sudo_validated);
+                ok = pok;
+                msg = pmsg.map(|m| format!("post_install: {m}"));
+            }
 
             // refresh PATH after every step (§6.3)
             match self.refresh_path() {
@@ -389,6 +430,41 @@ impl Stackr {
             .and_then(|t| crate::settings::parse_duration(t).ok())
             .unwrap_or(self.settings.step_timeout);
         (!t.is_zero()).then_some(t)
+    }
+
+    /// Rewrite `env.sh` (§6.3) from the `env` lines of the apps stackr installed, in
+    /// dependency order. `change` adds (`true`) or drops (`false`) one app first.
+    pub fn sync_env(&self, change: Option<(&str, bool)>) -> Result<bool> {
+        let Some(home) = crate::dirs::home_dir() else {
+            return Ok(false);
+        };
+        let mut ids: std::collections::BTreeSet<String> = self
+            .state
+            .apps
+            .iter()
+            .filter(|(_, r)| r.installed_by_stackr)
+            .map(|(id, _)| id.clone())
+            .collect();
+        match change {
+            Some((id, true)) => {
+                ids.insert(id.to_string());
+            }
+            Some((id, false)) => {
+                ids.remove(id);
+            }
+            None => {}
+        }
+        ids.retain(|id| self.registry.apps.contains_key(id));
+        let order = crate::graph::topo_order(&self.registry.graph(), &ids)
+            .unwrap_or_else(|_| ids.iter().cloned().collect());
+        let apps: Vec<(String, Vec<String>)> = order
+            .into_iter()
+            .filter_map(|id| {
+                let app = self.registry.apps.get(&id)?;
+                Some((id, source::resolve(&app.def).env))
+            })
+            .collect();
+        crate::shellenv::write(&self.layout.root, &home, &crate::shellenv::render(&apps))
     }
 
     /// Take the exclusive lock on `.lock`.

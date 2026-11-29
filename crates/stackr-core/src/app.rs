@@ -70,6 +70,15 @@ pub struct AppDef {
     /// Install command.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub install: Option<String>,
+    /// Shell command run after a successful install (source default or `install`),
+    /// once `env.sh` and PATH are refreshed, so it sees what the install put on PATH.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_install: Option<String>,
+    /// Lines this app needs in new shells (PATH setup, sourcing a profile script).
+    /// stackr keeps them in `$STACKR_DIR/env.sh` while the app is installed; recipes
+    /// never edit shell rc files themselves.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub env: Vec<String>,
     /// Update command; defaults to re-running install.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update: Option<String>,
@@ -107,6 +116,12 @@ pub enum Source {
         #[serde(default = "default_true")]
         locked: bool,
     },
+    /// A nixpkgs package in the Devbox global profile (`devbox global add`).
+    /// Implicitly depends on the `devbox` and `nix` apps, whichever exist.
+    Devbox {
+        /// nixpkgs package name as nixhub.io lists it, e.g. `ripgrep`, `yq-go`.
+        package: String,
+    },
     /// Download a GitHub release asset and place `bin` in ~/.local/bin.
     GithubRelease {
         /// owner/repo.
@@ -129,6 +144,7 @@ impl Source {
             Source::Script => "script",
             Source::Npm { .. } => "npm",
             Source::Cargo { .. } => "cargo",
+            Source::Devbox { .. } => "devbox",
             Source::GithubRelease { .. } => "github-release",
         }
     }

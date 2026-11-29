@@ -42,6 +42,12 @@ pub trait RegistryClient: Send + Sync + std::fmt::Debug {
     fn npm_latest(&self, package: &str) -> std::result::Result<String, String>;
     /// Latest stable version of a crate.
     fn crates_latest(&self, package: &str) -> std::result::Result<String, String>;
+    /// Latest version of a nixpkgs package on nixhub.io.
+    fn nixhub_latest(&self, package: &str) -> std::result::Result<String, String> {
+        Err(format!(
+            "nixhub lookup for '{package}' is not supported here"
+        ))
+    }
     /// Download a (small) URL into memory.
     fn download(&self, url: &str) -> std::result::Result<Vec<u8>, String>;
     /// Stream a URL into `out`; returns the byte count.
@@ -62,6 +68,7 @@ pub struct HttpRegistry {
     pub github_api: String,
     pub npm_registry: String,
     pub crates_api: String,
+    pub nixhub_api: String,
     pub github_token: Option<String>,
     agent: ureq::Agent,
     dl_agent: ureq::Agent,
@@ -73,17 +80,19 @@ fn trim_base(s: &str) -> String {
 
 impl HttpRegistry {
     /// Defaults, overridable with `STACKR_GITHUB_API`, `STACKR_NPM_REGISTRY`,
-    /// `STACKR_CRATES_API`. The token comes from the env var named by `github_token_env`.
+    /// `STACKR_CRATES_API`, `STACKR_NIXHUB_API`. The token comes from the env var named by `github_token_env`.
     pub fn from_env(github_token_env: &str) -> HttpRegistry {
         let var = |k: &str, d: &str| trim_base(&std::env::var(k).unwrap_or_else(|_| d.to_string()));
-        HttpRegistry::new(
+        let mut r = HttpRegistry::new(
             &var("STACKR_GITHUB_API", "https://api.github.com"),
             &var("STACKR_NPM_REGISTRY", "https://registry.npmjs.org"),
             &var("STACKR_CRATES_API", "https://crates.io"),
             std::env::var(github_token_env)
                 .ok()
                 .filter(|t| !t.is_empty()),
-        )
+        );
+        r.nixhub_api = var("STACKR_NIXHUB_API", "https://search.devbox.sh");
+        r
     }
 
     pub fn new(github: &str, npm: &str, crates: &str, token: Option<String>) -> HttpRegistry {
@@ -105,6 +114,7 @@ impl HttpRegistry {
             github_api: trim_base(github),
             npm_registry: trim_base(npm),
             crates_api: trim_base(crates),
+            nixhub_api: "https://search.devbox.sh".into(),
             github_token: token,
             agent: ureq::Agent::new_with_config(config),
             dl_agent: ureq::Agent::new_with_config(dl_config),
@@ -197,6 +207,19 @@ impl RegistryClient for HttpRegistry {
         c.get("max_stable_version")
             .and_then(|x| x.as_str())
             .or_else(|| c.get("newest_version").and_then(|x| x.as_str()))
+            .map(str::to_string)
+            .ok_or_else(|| format!("{url}: no version field"))
+    }
+
+    fn nixhub_latest(&self, package: &str) -> std::result::Result<String, String> {
+        let url = format!(
+            "{}/v2/resolve?name={}&version=latest",
+            self.nixhub_api,
+            url_segment(package)
+        );
+        let v = self.get_json(&url, false)?;
+        v.get("version")
+            .and_then(|x| x.as_str())
             .map(str::to_string)
             .ok_or_else(|| format!("{url}: no version field"))
     }
@@ -315,6 +338,7 @@ pub fn lookup(
             .map(|r| version::from_tag(&r.tag_name)),
         CheckSpec::Npm(p) => client.npm_latest(p).map(|v| version::normalize(&v)),
         CheckSpec::Crates(p) => client.crates_latest(p).map(|v| version::normalize(&v)),
+        CheckSpec::Nixhub(p) => client.nixhub_latest(p).map(|v| version::normalize(&v)),
         CheckSpec::Shell(script) => {
             let (prog, args) = runner::shell_args(shell, script);
             let argv: Vec<&str> = args.iter().map(String::as_str).collect();

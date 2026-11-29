@@ -155,9 +155,9 @@ impl Stackr {
             }
             let r = source::resolve(&app.def);
             let Some(cmd) = r.install else { continue };
-            let after = app
-                .def
-                .depends
+            let after = self
+                .registry
+                .depends_of(app)
                 .iter()
                 .filter_map(|d| step_of.get(d).copied())
                 .collect();

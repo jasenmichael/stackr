@@ -78,6 +78,8 @@ pub enum CheckSpec {
     Github(String),
     Npm(String),
     Crates(String),
+    /// nixhub.io (`nixhub:pkg`), the index `devbox` resolves packages from.
+    Nixhub(String),
     Shell(String),
 }
 
@@ -96,6 +98,9 @@ impl CheckSpec {
             if let Some(r) = t.strip_prefix("crates:") {
                 return CheckSpec::Crates(r.to_string());
             }
+            if let Some(r) = t.strip_prefix("nixhub:") {
+                return CheckSpec::Nixhub(r.to_string());
+            }
         }
         CheckSpec::Shell(s.to_string())
     }
@@ -106,6 +111,7 @@ impl CheckSpec {
             CheckSpec::Github(r) => format!("github:{r}"),
             CheckSpec::Npm(r) => format!("npm:{r}"),
             CheckSpec::Crates(r) => format!("crates:{r}"),
+            CheckSpec::Nixhub(r) => format!("nixhub:{r}"),
             CheckSpec::Shell(s) => format!("shell:{s}"),
         }
     }
@@ -120,6 +126,8 @@ pub struct Resolved {
     pub purge: Option<Cmd>,
     pub version: Option<VersionProbe>,
     pub check: Option<CheckSpec>,
+    /// Lines for `env.sh`: implicit source lines, then the app's `env:`.
+    pub env: Vec<String>,
 }
 
 /// Quote a string for POSIX shells.
@@ -132,6 +140,15 @@ pub fn sh_quote(s: &str) -> String {
     }
     format!("'{}'", s.replace('\'', r"'\''"))
 }
+
+/// The implicit `env:` line of every `source: devbox` app: Devbox's global profile
+/// on PATH. `~/.local/bin` comes first because that's where the `devbox` app puts it.
+pub const DEVBOX_ENV: &str = r#"case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
+if command -v devbox >/dev/null 2>&1; then eval "$(devbox global shellenv)"; fi"#;
+
+/// Devbox 0.23's `global add`/`update`/`rm` only edit the global `devbox.json`; the
+/// profile (what's on PATH) is rebuilt when the environment is recomputed.
+pub const DEVBOX_RECOMPUTE: &str = "devbox global shellenv --recompute >/dev/null";
 
 /// Resolve commands for an app definition.
 pub fn resolve(def: &AppDef) -> Resolved {
@@ -168,6 +185,30 @@ pub fn resolve(def: &AppDef) -> Resolved {
                 package: package.clone(),
             });
             r.check = Some(CheckSpec::Crates(package.clone()));
+        }
+        Source::Devbox { package } => {
+            let p = sh_quote(package);
+            let add = match pin {
+                Some(v) => format!("devbox global add {}", sh_quote(&format!("{package}@{v}"))),
+                None => format!("devbox global add {p}"),
+            };
+            r.install = Some(Cmd::shell(format!("{add}\n{DEVBOX_RECOMPUTE}")));
+            r.env.push(DEVBOX_ENV.to_string());
+            // A pin is re-applied on update (`add` replaces the entry's version).
+            let update = match pin {
+                Some(_) => add,
+                None => format!("devbox global update {p}"),
+            };
+            r.update = Some(Cmd::shell(format!("{update}\n{DEVBOX_RECOMPUTE}")));
+            r.uninstall = Some(Cmd::shell(format!(
+                "devbox global rm {p}\n{DEVBOX_RECOMPUTE}"
+            )));
+            if let Some(b) = def.exposes.first() {
+                r.version = Some(VersionProbe::Shell {
+                    script: format!("{} --version", sh_quote(b)),
+                });
+            }
+            r.check = Some(CheckSpec::Nixhub(package.clone()));
         }
         Source::GithubRelease { repo, asset, bin } => {
             let bins = bin.names();
@@ -211,6 +252,7 @@ pub fn resolve(def: &AppDef) -> Resolved {
     if let Some(s) = &def.check {
         r.check = Some(CheckSpec::parse(s));
     }
+    r.env.extend(def.env.iter().cloned());
     // update falls back to install
     if r.update.is_none() {
         r.update = r.install.clone();
@@ -300,9 +342,60 @@ mod tests {
     }
 
     #[test]
+    fn devbox_defaults() {
+        let r = resolve(&def("{ type: devbox, package: yq-go }", "exposes: [yq]\n"));
+        let Some(Cmd::Shell { script }) = &r.install else {
+            panic!("{:?}", r.install)
+        };
+        assert!(script.starts_with("devbox global add yq-go\n"), "{script}");
+        assert!(
+            script.ends_with(&format!("\n{DEVBOX_RECOMPUTE}")),
+            "{script}"
+        );
+        assert_eq!(r.env, [DEVBOX_ENV]);
+        assert_eq!(
+            r.update,
+            Some(Cmd::shell(format!(
+                "devbox global update yq-go\n{DEVBOX_RECOMPUTE}"
+            )))
+        );
+        assert_eq!(
+            r.uninstall,
+            Some(Cmd::shell(format!(
+                "devbox global rm yq-go\n{DEVBOX_RECOMPUTE}"
+            )))
+        );
+        assert_eq!(r.check, Some(CheckSpec::Nixhub("yq-go".into())));
+        assert_eq!(
+            r.version,
+            Some(VersionProbe::Shell {
+                script: "yq --version".into()
+            })
+        );
+        let r = resolve(&def(
+            "{ type: devbox, package: nodejs }",
+            "exposes: [node]\npin: \"24\"\n",
+        ));
+        let Some(Cmd::Shell { script }) = &r.install else {
+            panic!()
+        };
+        assert!(script.starts_with("devbox global add nodejs@24\n"));
+        assert_eq!(
+            r.update,
+            Some(Cmd::shell(format!(
+                "devbox global add nodejs@24\n{DEVBOX_RECOMPUTE}"
+            )))
+        );
+        // no exposes: no default version
+        let r = resolve(&def("{ type: devbox, package: x }", ""));
+        assert_eq!(r.version, None);
+    }
+
+    #[test]
     fn check_parse() {
         assert_eq!(CheckSpec::parse("npm:x"), CheckSpec::Npm("x".into()));
         assert_eq!(CheckSpec::parse("crates:x"), CheckSpec::Crates("x".into()));
+        assert_eq!(CheckSpec::parse("nixhub:x"), CheckSpec::Nixhub("x".into()));
         assert!(matches!(
             CheckSpec::parse("curl x | jq"),
             CheckSpec::Shell(_)

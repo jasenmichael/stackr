@@ -185,7 +185,7 @@ impl Stackr {
                 _ => {}
             }
             if enabled {
-                for dep in &app.def.depends {
+                for dep in &self.registry.depends_of(app) {
                     if self.registry.apps.get(dep).is_some_and(|d| !d.def.enabled) {
                         v.push(Issue {
                             app: Some(id.clone()),

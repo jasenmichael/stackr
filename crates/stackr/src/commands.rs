@@ -1117,11 +1117,13 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
         }
     };
     show("install", r.install.as_ref().map(|c| c.display()));
+    show("post", app.def.post_install.clone());
     show("update", r.update.as_ref().map(|c| c.display()));
     show("uninstall", r.uninstall.as_ref().map(|c| c.display()));
     show("purge", r.purge.as_ref().map(|c| c.display()));
     show("version", r.version.as_ref().map(|c| c.display()));
     show("check", r.check.as_ref().map(|c| c.key()));
+    show("env", (!r.env.is_empty()).then(|| r.env.join("\n")));
     if !app.body.trim().is_empty() {
         println!();
         println!("{}", render::markdown(ui, &app.body));

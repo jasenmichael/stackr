@@ -51,7 +51,8 @@ impl Env {
             .env("NO_COLOR", "1")
             .env("STACKR_GITHUB_API", "http://127.0.0.1:9/")
             .env("STACKR_NPM_REGISTRY", "http://127.0.0.1:9/")
-            .env("STACKR_CRATES_API", "http://127.0.0.1:9/");
+            .env("STACKR_CRATES_API", "http://127.0.0.1:9/")
+            .env("STACKR_NIXHUB_API", "http://127.0.0.1:9/");
         c
     }
 

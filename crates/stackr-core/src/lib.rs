@@ -26,6 +26,7 @@ pub mod runner;
 pub mod selfupdate;
 pub mod settings;
 pub mod setup;
+pub mod shellenv;
 pub mod skills;
 pub mod source;
 pub mod stacks;

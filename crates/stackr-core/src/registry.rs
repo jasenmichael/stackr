@@ -85,12 +85,27 @@ impl Registry {
         Ok(reg)
     }
 
-    /// The dependency graph of parsed apps.
+    /// The dependency graph of parsed apps (explicit + implicit dependencies).
     pub fn graph(&self) -> Graph {
         self.apps
             .iter()
-            .map(|(id, a)| (id.clone(), a.def.depends.clone()))
+            .map(|(id, a)| (id.clone(), self.depends_of(a)))
             .collect()
+    }
+
+    /// `depends`, plus the implicit dependencies of `source: devbox` apps: the `devbox`
+    /// and `nix` apps, whichever exist (missing ones may come from the system).
+    pub fn depends_of(&self, app: &App) -> Vec<String> {
+        let mut d = app.def.depends.clone();
+        if matches!(app.def.source, Source::Devbox { .. }) {
+            for x in ["devbox", "nix"] {
+                let known = self.apps.contains_key(x) || self.broken.contains_key(x);
+                if known && x != app.id && !d.iter().any(|e| e == x) {
+                    d.push(x.to_string());
+                }
+            }
+        }
+        d
     }
 
     /// Look up an app, with a did-you-mean suggestion on failure.
@@ -193,7 +208,9 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
         e.push("description must not be empty".into());
     }
     match &d.source {
-        Source::Npm { package } | Source::Cargo { package, .. } if package.trim().is_empty() => {
+        Source::Npm { package } | Source::Cargo { package, .. } | Source::Devbox { package }
+            if package.trim().is_empty() =>
+        {
             e.push("source.package must not be empty".into())
         }
         Source::GithubRelease { repo, bin, .. } => {
@@ -216,6 +233,9 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
         _ => {}
     }
     let r = source::resolve(d);
+    if d.env.iter().any(|l| l.trim().is_empty()) {
+        e.push("env lines must not be empty".into());
+    }
     if r.install.is_none() {
         e.push(format!(
             "install is required for source type '{}'",
@@ -257,7 +277,7 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
             CheckSpec::Github(x) if !valid_repo(x) => {
                 e.push(format!("check 'github:{x}' must be github:owner/repo"))
             }
-            CheckSpec::Npm(x) | CheckSpec::Crates(x) if x.is_empty() => {
+            CheckSpec::Npm(x) | CheckSpec::Crates(x) | CheckSpec::Nixhub(x) if x.is_empty() => {
                 e.push("check shorthand needs a package name".into())
             }
             _ => {}
