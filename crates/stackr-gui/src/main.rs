@@ -5,9 +5,14 @@ mod present;
 use anyhow::{Context, Result};
 use gpui::{
     App, Application, Bounds, Context as Cx, FocusHandle, KeyDownEvent, MouseButton, SharedString,
-    Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
 };
-use present::{AppRow, counts, filter_rows, parse_list, sudo_needed, sudo_reply};
+use present::{
+    AppInfo, AppRow, GuiSettings, SortKey, StatusFilter, attention, counts, detail_lines,
+    editor_program, info_lines, load_settings, parse_info, parse_list, save_settings,
+    settings_path, sudo_needed, sudo_reply, view_rows,
+};
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -24,26 +29,47 @@ const GREEN_BG: u32 = 0x052e16;
 const GREEN: u32 = 0x4ade80;
 const AMBER_BG: u32 = 0x422006;
 const AMBER: u32 = 0xfbbf24;
+const RED_BG: u32 = 0x450a0a;
+const RED: u32 = 0xf87171;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
     Dashboard,
     Apps,
     Doctor,
+    Settings,
 }
 
-struct Msg(String);
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Field {
+    Search,
+    Password,
+    Editor,
+}
+
+enum Msg {
+    Line(String),
+    List(String),
+    Info(String, Result<String, String>),
+}
 
 struct StackrWindow {
     dir: Option<String>,
     page: Page,
     rows: Vec<AppRow>,
     query: String,
-    selected: Option<String>,
+    filter: StatusFilter,
+    sort: SortKey,
+    expanded: Option<String>,
+    infos: HashMap<String, Result<AppInfo, String>>,
+    info_loading: HashSet<String>,
     log: Vec<String>,
     confirm: Option<Vec<String>>,
     sudo_for: Option<String>,
     password: String,
-    focus_search: bool,
+    field: Field,
+    settings: GuiSettings,
+    settings_path: std::path::PathBuf,
     status: SharedString,
     rx: Receiver<Msg>,
     tx: Sender<Msg>,
@@ -55,17 +81,24 @@ impl StackrWindow {
     fn new(dir: Option<String>, cx: &mut Cx<Self>) -> Self {
         let (tx, rx) = mpsc::channel();
         let focus = cx.focus_handle();
+        let settings_path = settings_path();
         let mut win = Self {
             dir,
             page: Page::Dashboard,
             rows: Vec::new(),
             query: String::new(),
-            selected: None,
+            filter: StatusFilter::All,
+            sort: SortKey::Name,
+            expanded: None,
+            infos: HashMap::new(),
+            info_loading: HashSet::new(),
             log: Vec::new(),
             confirm: None,
             sudo_for: None,
             password: String::new(),
-            focus_search: true,
+            field: Field::Search,
+            settings: load_settings(&settings_path),
+            settings_path,
             status: "Loading apps…".into(),
             rx,
             tx: tx.clone(),
@@ -78,14 +111,16 @@ impl StackrWindow {
     }
 
     fn refresh(&mut self, cx: &mut Cx<Self>) {
+        self.infos.clear();
+        self.info_loading.clear();
         let dir = self.dir.clone();
         let tx = self.tx.clone();
         std::thread::spawn(move || match run_collect(&dir, &["list", "--json"]) {
             Ok(out) => {
-                let _ = tx.send(Msg(format!("__list__{out}")));
+                let _ = tx.send(Msg::List(out));
             }
             Err(e) => {
-                let _ = tx.send(Msg(format!("list failed: {e:#}")));
+                let _ = tx.send(Msg::Line(format!("list failed: {e:#}")));
             }
         });
         cx.notify();
@@ -112,29 +147,57 @@ impl StackrWindow {
     }
 
     fn drain(&mut self) {
-        while let Ok(Msg(line)) = self.rx.try_recv() {
-            if let Some(json) = line.strip_prefix("__list__") {
-                match parse_list(json) {
+        let mut reload = None;
+        while let Ok(msg) = self.rx.try_recv() {
+            match msg {
+                Msg::List(json) => match parse_list(&json) {
                     Ok(rows) => {
                         let (n, en, ins) = counts(&rows);
                         self.status = format!("{n} apps · {en} enabled · {ins} installed").into();
                         self.rows = rows;
+                        reload = self.expanded.clone();
                     }
                     Err(e) => self.push_log(format!("could not read list: {e:#}")),
+                },
+                Msg::Info(id, body) => {
+                    self.info_loading.remove(&id);
+                    self.infos.insert(
+                        id.clone(),
+                        body.and_then(|json| parse_info(&json).map_err(|e| format!("{e:#}"))),
+                    );
                 }
-                continue;
-            }
-            if let Some(id) = sudo_needed(&line) {
-                self.sudo_for = Some(id.to_string());
-                self.password.clear();
-                self.focus_search = false;
-                self.push_log(format!("sudo needed for {id}"));
-                continue;
-            }
-            if !line.is_empty() {
-                self.push_log(line);
+                Msg::Line(line) => {
+                    if let Some(id) = sudo_needed(&line) {
+                        self.sudo_for = Some(id.to_string());
+                        self.password.clear();
+                        self.field = Field::Password;
+                        self.push_log(format!("sudo needed for {id}"));
+                    } else if !line.is_empty() {
+                        self.push_log(line);
+                    }
+                }
             }
         }
+        if let Some(id) = reload {
+            self.load_info(&id);
+        }
+    }
+
+    fn load_info(&mut self, id: &str) {
+        if self.infos.contains_key(id) || self.info_loading.contains(id) {
+            return;
+        }
+        self.info_loading.insert(id.to_string());
+        let dir = self.dir.clone();
+        let id = id.to_string();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let msg = match run_collect(&dir, &["info", &id, "--json"]) {
+                Ok(out) => Msg::Info(id, Ok(out)),
+                Err(e) => Msg::Info(id, Err(format!("{e:#}"))),
+            };
+            let _ = tx.send(msg);
+        });
     }
 
     fn push_log(&mut self, line: String) {
@@ -164,7 +227,7 @@ impl StackrWindow {
                 let tx = self.tx.clone();
                 std::thread::spawn(move || {
                     while let Ok(line) = rx.recv() {
-                        if tx.send(Msg(line)).is_err() {
+                        if tx.send(Msg::Line(line)).is_err() {
                             break;
                         }
                     }
@@ -185,13 +248,80 @@ impl StackrWindow {
         }
         self.password.clear();
         self.sudo_for = None;
+        self.field = Field::Search;
+    }
+
+    fn save_editor(&mut self) {
+        self.settings.editor = self.settings.editor.trim().to_string();
+        match save_settings(&self.settings_path, &self.settings) {
+            Ok(()) => self.push_log(format!("saved editor ({})", editor_program(&self.settings))),
+            Err(e) => self.push_log(format!("could not save settings: {e:#}")),
+        }
+    }
+
+    fn open_config(&mut self, id: &str) {
+        let dir = self.dir.clone();
+        let editor = editor_program(&self.settings);
+        let tx = self.tx.clone();
+        let id = id.to_string();
+        std::thread::spawn(move || match run_collect(&dir, &["app", "path", &id]) {
+            Ok(path) => {
+                let path = path.trim().to_string();
+                match Command::new("sh")
+                    .arg("-c")
+                    .arg(format!("{editor} \"$1\""))
+                    .arg("sh")
+                    .arg(&path)
+                    .spawn()
+                {
+                    Ok(mut child) => {
+                        let _ = tx.send(Msg::Line(format!("opened {path} with {editor}")));
+                        let _ = child.wait();
+                    }
+                    Err(e) => {
+                        let _ = tx.send(Msg::Line(format!("could not start {editor}: {e}")));
+                    }
+                }
+            }
+            Err(e) => {
+                let _ = tx.send(Msg::Line(format!("app path: {e:#}")));
+            }
+        });
+    }
+
+    fn show_app(&mut self, id: String) {
+        self.go(Page::Apps);
+        self.expanded = Some(id);
+    }
+
+    fn go(&mut self, page: Page) {
+        self.page = page;
+        if self.sudo_for.is_some() {
+            self.field = Field::Password;
+        } else if matches!(page, Page::Settings) {
+            self.field = Field::Editor;
+        } else {
+            self.field = Field::Search;
+        }
     }
 
     fn on_key(&mut self, ev: &KeyDownEvent) {
         let key = ev.keystroke.key.as_str();
-        let target = if self.sudo_for.is_some() {
+        if key == "enter" {
+            if self.field == Field::Editor {
+                self.save_editor();
+                return;
+            }
+            if self.sudo_for.is_some() {
+                self.submit_password();
+                return;
+            }
+        }
+        let target = if self.field == Field::Password && self.sudo_for.is_some() {
             &mut self.password
-        } else if self.focus_search {
+        } else if self.field == Field::Editor {
+            &mut self.settings.editor
+        } else if self.field == Field::Search {
             &mut self.query
         } else {
             return;
@@ -200,7 +330,6 @@ impl StackrWindow {
             "backspace" => {
                 target.pop();
             }
-            "enter" if self.sudo_for.is_some() => self.submit_password(),
             "space" => target.push(' '),
             other if other.chars().count() == 1 && !ev.keystroke.modifiers.modified() => {
                 target.push_str(other);
@@ -212,14 +341,17 @@ impl StackrWindow {
 
 impl Render for StackrWindow {
     fn render(&mut self, _window: &mut Window, cx: &mut Cx<Self>) -> impl IntoElement {
-        let shown = filter_rows(&self.rows, &self.query);
         let (n, enabled, installed) = counts(&self.rows);
-        let page = match self.page {
-            Page::Dashboard => "Dashboard",
-            Page::Apps => "Apps",
-            Page::Doctor => "Doctor",
-        };
-
+        let mut main = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .h_full()
+            .min_w_0()
+            .child(self.header(cx));
+        if matches!(self.page, Page::Dashboard) {
+            main = main.child(self.metrics(n, enabled, installed));
+        }
         div()
             .id("shell")
             .track_focus(&self.focus)
@@ -232,18 +364,7 @@ impl Render for StackrWindow {
             .bg(rgb(BG))
             .text_color(rgb(TEXT))
             .child(self.sidebar(cx))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .h_full()
-                    .min_w_0()
-                    .child(self.header(page, cx))
-                    .child(self.metrics(n, enabled, installed))
-                    .child(self.body(&shown, cx))
-                    .child(self.footer(cx)),
-            )
+            .child(main.child(self.body(cx)).child(self.footer(cx)))
     }
 }
 
@@ -271,7 +392,7 @@ impl StackrWindow {
                 matches!(self.page, Page::Dashboard),
                 cx,
                 |this, cx| {
-                    this.page = Page::Dashboard;
+                    this.go(Page::Dashboard);
                     cx.notify();
                 },
             ))
@@ -280,7 +401,7 @@ impl StackrWindow {
                 matches!(self.page, Page::Apps),
                 cx,
                 |this, cx| {
-                    this.page = Page::Apps;
+                    this.go(Page::Apps);
                     cx.notify();
                 },
             ))
@@ -289,12 +410,20 @@ impl StackrWindow {
                 matches!(self.page, Page::Doctor),
                 cx,
                 |this, cx| {
-                    this.page = Page::Doctor;
-                    this.ask(vec!["doctor".into()]);
+                    this.go(Page::Doctor);
                     cx.notify();
                 },
             ))
             .child(div().flex_1())
+            .child(nav_btn(
+                "Settings",
+                matches!(self.page, Page::Settings),
+                cx,
+                |this, cx| {
+                    this.go(Page::Settings);
+                    cx.notify();
+                },
+            ))
             .child(
                 div()
                     .text_xs()
@@ -303,17 +432,22 @@ impl StackrWindow {
             )
     }
 
-    fn header(&self, title: &str, cx: &mut Cx<Self>) -> impl IntoElement {
-        let query = if self.focus_search {
-            if self.query.is_empty() {
-                "Search apps".to_string()
-            } else {
-                self.query.clone()
-            }
-        } else {
-            self.query.clone()
+    fn header(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let title = match self.page {
+            Page::Dashboard => "Dashboard",
+            Page::Apps => "Apps",
+            Page::Doctor => "Doctor",
+            Page::Settings => "Settings",
         };
-        let placeholder = self.focus_search && self.query.is_empty();
+        let mut actions = div().flex().items_center().gap(px(8.));
+        if matches!(self.page, Page::Apps) {
+            actions = actions.child(self.search_box(cx));
+        }
+        if matches!(self.page, Page::Dashboard | Page::Apps) {
+            actions = actions.child(primary_btn("Refresh", cx, |this, cx| {
+                this.refresh(cx);
+            }));
+        }
         div()
             .flex()
             .items_center()
@@ -326,38 +460,37 @@ impl StackrWindow {
                 div()
                     .text_2xl()
                     .font_weight(gpui::FontWeight::BOLD)
-                    .child(title.to_string()),
+                    .child(title),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(
-                        div()
-                            .w(px(280.))
-                            .px(px(12.))
-                            .py(px(8.))
-                            .border_1()
-                            .border_color(rgb(BORDER))
-                            .rounded(px(8.))
-                            .bg(rgb(CARD))
-                            .text_sm()
-                            .text_color(rgb(if placeholder { MUTED } else { TEXT }))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, window, cx| {
-                                    this.focus_search = true;
-                                    window.focus(&this.focus);
-                                    cx.notify();
-                                }),
-                            )
-                            .child(query),
-                    )
-                    .child(primary_btn("Refresh", cx, |this, cx| {
-                        this.refresh(cx);
-                    })),
+            .child(actions)
+    }
+
+    fn search_box(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let placeholder = self.field == Field::Search && self.query.is_empty();
+        let query = if placeholder {
+            "Search apps".to_string()
+        } else {
+            self.query.clone()
+        };
+        div()
+            .w(px(280.))
+            .px(px(12.))
+            .py(px(8.))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded(px(8.))
+            .bg(rgb(CARD))
+            .text_sm()
+            .text_color(rgb(if placeholder { MUTED } else { TEXT }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    this.field = Field::Search;
+                    window.focus(&this.focus);
+                    cx.notify();
+                }),
             )
+            .child(query)
     }
 
     fn metrics(&self, n: usize, enabled: usize, installed: usize) -> impl IntoElement {
@@ -371,79 +504,337 @@ impl StackrWindow {
             .child(metric(installed, "Installed"))
     }
 
-    fn body(&self, shown: &[&AppRow], cx: &mut Cx<Self>) -> impl IntoElement {
-        if matches!(self.page, Page::Doctor) {
-            return div()
-                .flex_1()
-                .px(px(32.))
-                .child(self.log_panel())
-                .into_any_element();
+    fn body(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        match self.page {
+            Page::Dashboard => self.dashboard(cx).into_any_element(),
+            Page::Apps => self.apps(cx).into_any_element(),
+            Page::Doctor => self.doctor_page(cx).into_any_element(),
+            Page::Settings => self.settings_page(cx).into_any_element(),
         }
-        let mut grid = div()
-            .flex()
-            .flex_wrap()
-            .gap(px(12.))
-            .px(px(32.))
-            .pb(px(16.));
-        if shown.is_empty() {
-            grid = grid.child(div().text_color(rgb(MUTED)).child("No apps match."));
-        }
-        for row in shown {
-            let id = row.id.clone();
-            let selected = self.selected.as_deref() == Some(row.id.as_str());
-            grid = grid.child(self.card(row, selected, cx, id));
-        }
-        div()
-            .id("apps")
-            .flex_1()
-            .overflow_y_scroll()
-            .child(grid)
-            .into_any_element()
     }
 
-    fn card(
-        &self,
-        row: &AppRow,
-        selected: bool,
-        cx: &mut Cx<Self>,
-        id: String,
-    ) -> impl IntoElement {
-        let version = row.version.clone().unwrap_or_else(|| "—".into());
-        div()
-            .w(px(240.))
-            .p(px(16.))
-            .bg(rgb(CARD))
-            .border_1()
-            .border_color(rgb(if selected { TEXT } else { BORDER }))
-            .rounded(px(10.))
-            .hover(|s| s.bg(rgb(CARD_HOVER)).border_color(rgb(0x3f3f46)))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, _, _, cx| {
-                    this.selected = Some(id.clone());
-                    this.page = Page::Apps;
-                    cx.notify();
-                }),
-            )
+    fn dashboard(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let items = attention(&self.rows);
+        let heading = if items.is_empty() {
+            "Nothing waiting. Enabled apps are installed, and app files are valid.".to_string()
+        } else {
+            format!("{} need attention", items.len())
+        };
+        let mut col = div()
+            .id("dash")
+            .flex_1()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .px(px(32.))
+            .gap(px(8.))
+            .pb(px(16.))
             .child(
                 div()
+                    .text_sm()
+                    .text_color(rgb(MUTED))
+                    .pb(px(8.))
+                    .child(heading),
+            );
+        for row in items {
+            let id = row.id.clone();
+            let why = if !row.valid {
+                "invalid app file".to_string()
+            } else {
+                "enabled, not installed".to_string()
+            };
+            col = col.child(
+                div()
                     .flex()
-                    .justify_between()
                     .items_center()
+                    .justify_between()
+                    .px(px(16.))
+                    .py(px(12.))
+                    .bg(rgb(CARD))
+                    .border_1()
+                    .border_color(rgb(BORDER))
+                    .rounded(px(10.))
+                    .hover(|s| s.bg(rgb(CARD_HOVER)))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            this.show_app(id.clone());
+                            cx.notify();
+                        }),
+                    )
                     .child(
                         div()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .child(row.label.clone()),
                     )
-                    .child(badge(row)),
-            )
+                    .child(div().text_xs().text_color(rgb(MUTED)).child(why)),
+            );
+        }
+        col
+    }
+
+    fn apps(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let shown = view_rows(&self.rows, &self.query, self.filter, self.sort);
+        let n = shown.len();
+        let mut list = div().flex().flex_col();
+        if shown.is_empty() {
+            list = list.child(
+                div()
+                    .px(px(32.))
+                    .py(px(16.))
+                    .text_color(rgb(MUTED))
+                    .child("No apps match."),
+            );
+        }
+        for row in shown {
+            list = list.child(self.app_row(row, cx));
+        }
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .child(self.toolbar(n, cx))
+            .child(div().id("apps").flex_1().overflow_y_scroll().child(list))
+    }
+
+    fn toolbar(&self, n: usize, cx: &mut Cx<Self>) -> impl IntoElement {
+        let mut filters = div().flex().items_center().gap(px(8.));
+        for f in StatusFilter::all() {
+            let active = self.filter == f;
+            filters = filters.child(chip(f.label(), active, cx, move |this, cx| {
+                this.filter = f;
+                cx.notify();
+            }));
+        }
+        filters = filters.child(div().flex_1()).child(
+            div()
+                .text_xs()
+                .text_color(rgb(MUTED))
+                .child(format!("{n} shown")),
+        );
+        let mut sorts = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(div().text_xs().text_color(rgb(MUTED)).child("Sort"));
+        for key in SortKey::all() {
+            let active = self.sort == key;
+            sorts = sorts.child(chip(key.label(), active, cx, move |this, cx| {
+                this.sort = key;
+                cx.notify();
+            }));
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .px(px(32.))
+            .pt(px(4.))
+            .pb(px(8.))
+            .child(filters)
+            .child(sorts)
+    }
+
+    fn app_row(&self, row: &AppRow, cx: &mut Cx<Self>) -> impl IntoElement {
+        let id = row.id.clone();
+        let open = self.expanded.as_deref() == Some(row.id.as_str());
+        let version = row.version.clone().unwrap_or_else(|| "—".into());
+        let mut block = div()
+            .flex()
+            .flex_col()
+            .border_b_1()
+            .border_color(rgb(BORDER))
             .child(
                 div()
-                    .pt(px(8.))
-                    .text_xs()
-                    .text_color(rgb(MUTED))
-                    .child(format!("{} · {version}", row.id)),
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .px(px(32.))
+                    .py(px(10.))
+                    .bg(rgb(if open { CARD } else { BG }))
+                    .hover(|s| s.bg(rgb(CARD_HOVER)))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            if this.expanded.as_deref() == Some(id.as_str()) {
+                                this.expanded = None;
+                            } else {
+                                this.expanded = Some(id.clone());
+                                this.load_info(&id);
+                            }
+                            cx.notify();
+                        }),
+                    )
+                    .child(div().w(px(16.)).text_color(rgb(MUTED)).child(if open {
+                        "▾"
+                    } else {
+                        "▸"
+                    }))
+                    .child(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .flex_col()
+                            .child(
+                                div()
+                                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                                    .child(row.label.clone()),
+                            )
+                            .child(div().text_xs().text_color(rgb(MUTED)).child(row.id.clone())),
+                    )
+                    .child(badge(row))
+                    .child(
+                        div()
+                            .w(px(96.))
+                            .text_sm()
+                            .text_color(rgb(MUTED))
+                            .child(version),
+                    ),
+            );
+        if open {
+            block = block.child(self.detail(row, cx));
+        }
+        block
+    }
+
+    fn detail(&self, row: &AppRow, cx: &mut Cx<Self>) -> impl IntoElement {
+        let open_id = row.id.clone();
+        let enable_id = row.id.clone();
+        let install_id = row.id.clone();
+        let mut lines = div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .px(px(60.))
+            .py(px(12.))
+            .bg(rgb(PANEL));
+        for (k, v) in detail_lines(row) {
+            lines = lines.child(kv_line(k, v));
+        }
+        lines = lines.child(
+            div()
+                .pt(px(8.))
+                .text_xs()
+                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .text_color(rgb(MUTED))
+                .child("Config"),
+        );
+        match self.infos.get(&row.id) {
+            Some(Ok(info)) => {
+                for (k, v) in info_lines(info) {
+                    lines = lines.child(kv_line(k, v));
+                }
+            }
+            Some(Err(e)) => {
+                lines = lines.child(div().text_xs().text_color(rgb(RED)).child(e.clone()));
+            }
+            None => {
+                lines = lines.child(
+                    div()
+                        .text_xs()
+                        .text_color(rgb(MUTED))
+                        .child("Loading config…"),
+                );
+            }
+        }
+        let disable_id = row.id.clone();
+        let uninstall_id = row.id.clone();
+        lines.child(
+            div()
+                .flex()
+                .gap(px(8.))
+                .pt(px(8.))
+                .child(outline_btn("Open config", cx, move |this, cx| {
+                    this.open_config(&open_id);
+                    cx.notify();
+                }))
+                .child(outline_btn("Enable", cx, move |this, cx| {
+                    this.ask(vec!["enable".into(), enable_id.clone(), "--yes".into()]);
+                    cx.notify();
+                }))
+                .flex_wrap()
+                .child(primary_btn("Install", cx, move |this, cx| {
+                    this.ask(vec!["install".into(), install_id.clone(), "--yes".into()]);
+                    cx.notify();
+                }))
+                .child(outline_btn("Disable", cx, move |this, cx| {
+                    this.ask(vec!["disable".into(), disable_id.clone(), "--yes".into()]);
+                    cx.notify();
+                }))
+                .child(outline_btn("Uninstall", cx, move |this, cx| {
+                    this.ask(vec![
+                        "uninstall".into(),
+                        uninstall_id.clone(),
+                        "--yes".into(),
+                    ]);
+                    cx.notify();
+                })),
+        )
+    }
+
+    fn doctor_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        div()
+            .id("doctor")
+            .flex_1()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .px(px(32.))
+            .gap(px(12.))
+            .child(primary_btn("Run doctor", cx, |this, cx| {
+                this.ask(vec!["doctor".into()]);
+                cx.notify();
+            }))
+            .child(self.log_panel())
+    }
+
+    fn settings_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let placeholder = self.field != Field::Editor && self.settings.editor.is_empty();
+        let text = if placeholder {
+            "cursor, code, xdg-open".to_string()
+        } else {
+            self.settings.editor.clone()
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .px(px(32.))
+            .pt(px(8.))
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Preferred editor"),
             )
+            .child(div().text_xs().text_color(rgb(MUTED)).child(
+                "Opens an app file from Open config. Blank uses $VISUAL, then $EDITOR, then vi.",
+            ))
+            .child(
+                div()
+                    .w(px(360.))
+                    .px(px(12.))
+                    .py(px(8.))
+                    .border_1()
+                    .border_color(rgb(BORDER))
+                    .rounded(px(8.))
+                    .bg(rgb(CARD))
+                    .text_sm()
+                    .text_color(rgb(if placeholder { MUTED } else { TEXT }))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, window, cx| {
+                            this.field = Field::Editor;
+                            window.focus(&this.focus);
+                            cx.notify();
+                        }),
+                    )
+                    .child(text),
+            )
+            .child(primary_btn("Save", cx, |this, cx| {
+                this.save_editor();
+                cx.notify();
+            }))
     }
 
     fn footer(&self, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -476,7 +867,7 @@ impl StackrWindow {
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, window, cx| {
-                                this.focus_search = false;
+                                this.field = Field::Password;
                                 window.focus(&this.focus);
                                 cx.notify();
                             }),
@@ -504,34 +895,25 @@ impl StackrWindow {
                     this.confirm = None;
                     cx.notify();
                 }));
-        } else if let Some(id) = &self.selected {
-            let install_id = id.clone();
-            let enable_id = id.clone();
-            bar = bar
-                .child(
-                    div()
-                        .flex_1()
-                        .text_sm()
-                        .text_color(rgb(MUTED))
-                        .child(id.clone()),
-                )
-                .child(outline_btn("Enable", cx, move |this, cx| {
-                    this.ask(vec!["enable".into(), enable_id.clone()]);
-                    cx.notify();
-                }))
-                .child(primary_btn("Install", cx, move |this, cx| {
-                    this.ask(vec!["install".into(), install_id.clone(), "--yes".into()]);
-                    cx.notify();
-                }));
         } else {
-            bar = bar.child(
-                div()
-                    .text_sm()
-                    .text_color(rgb(MUTED))
-                    .child("Select an app"),
-            );
+            let hint = match self.page {
+                Page::Apps => "Open a row for config, enable, and install.",
+                Page::Settings => "Enter saves the editor.",
+                Page::Dashboard => "Attention is enabled-but-missing, or an invalid app file.",
+                Page::Doctor => "Run doctor checks the stackr directory.",
+            };
+            bar = bar.child(div().text_sm().text_color(rgb(MUTED)).child(hint));
         }
-        div().flex().flex_col().child(self.log_panel()).child(bar)
+        if matches!(self.page, Page::Doctor) {
+            bar.into_any_element()
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .child(self.log_panel())
+                .child(bar)
+                .into_any_element()
+        }
     }
 
     fn log_panel(&self) -> impl IntoElement {
@@ -556,6 +938,37 @@ impl StackrWindow {
             .text_color(rgb(MUTED))
             .child(text)
     }
+}
+
+fn kv_line(k: String, v: String) -> impl IntoElement {
+    div()
+        .flex()
+        .gap(px(12.))
+        .text_xs()
+        .child(div().w(px(110.)).text_color(rgb(MUTED)).child(k))
+        .child(div().flex_1().child(v))
+}
+
+fn chip(
+    label: &'static str,
+    active: bool,
+    cx: &mut Cx<StackrWindow>,
+    on: impl Fn(&mut StackrWindow, &mut Cx<StackrWindow>) + 'static,
+) -> impl IntoElement {
+    div()
+        .px(px(10.))
+        .py(px(4.))
+        .rounded(px(999.))
+        .text_xs()
+        .border_1()
+        .border_color(rgb(if active { TEXT } else { BORDER }))
+        .bg(rgb(if active { CARD } else { BG }))
+        .hover(|s| s.bg(rgb(CARD_HOVER)))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, cx| on(this, cx)),
+        )
+        .child(label)
 }
 
 fn nav_btn(
@@ -641,12 +1054,14 @@ fn metric(n: usize, label: &str) -> impl IntoElement {
 }
 
 fn badge(row: &AppRow) -> impl IntoElement {
-    let (bg, fg, label) = if row.installed {
+    let (bg, fg, label) = if !row.valid {
+        (RED_BG, RED, "Invalid")
+    } else if row.installed {
         (GREEN_BG, GREEN, "Installed")
     } else if row.enabled {
         (AMBER_BG, AMBER, "Enabled")
     } else {
-        (CARD, MUTED, "Off")
+        (0x27272a, MUTED, "Off")
     };
     div()
         .px(px(8.))
@@ -760,6 +1175,12 @@ fn main() {
         if let Err(e) = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("stackr".into()),
+                    appears_transparent: false,
+                    traffic_light_position: None,
+                }),
+                app_id: Some("stackr-gui".into()),
                 ..Default::default()
             },
             |_, cx| cx.new(|cx| StackrWindow::new(dir.clone(), cx)),

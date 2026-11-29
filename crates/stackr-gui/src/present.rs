@@ -1,24 +1,57 @@
 //! Pure view of `stackr` CLI output. No window, no process.
 
 use anyhow::{Context, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppRow {
     pub id: String,
     pub label: String,
+    pub description: String,
+    pub category: Option<String>,
     pub version: Option<String>,
+    pub pin: Option<String>,
+    pub latest: Option<String>,
     pub enabled: bool,
     pub installed: bool,
+    pub installed_by_stackr: bool,
+    pub platform_ok: bool,
+    pub valid: bool,
+    pub errors: Vec<String>,
+    pub notes: Vec<String>,
 }
 
 #[derive(Deserialize)]
 struct RawStatus {
     id: String,
     label: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    category: Option<String>,
     version: Option<String>,
+    #[serde(default)]
+    pin: Option<String>,
+    #[serde(default)]
+    latest: Option<String>,
     enabled: bool,
     installed: bool,
+    #[serde(default)]
+    installed_by_stackr: bool,
+    #[serde(default = "default_true")]
+    platform_ok: bool,
+    #[serde(default = "default_true")]
+    valid: bool,
+    #[serde(default)]
+    errors: Vec<String>,
+    #[serde(default)]
+    notes: Vec<String>,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// Parse `stackr list --json`.
@@ -29,9 +62,18 @@ pub fn parse_list(json: &str) -> Result<Vec<AppRow>> {
         .map(|r| AppRow {
             id: r.id,
             label: r.label,
+            description: r.description,
+            category: r.category,
             version: r.version,
+            pin: r.pin,
+            latest: r.latest,
             enabled: r.enabled,
             installed: r.installed,
+            installed_by_stackr: r.installed_by_stackr,
+            platform_ok: r.platform_ok,
+            valid: r.valid,
+            errors: r.errors,
+            notes: r.notes,
         })
         .collect())
 }
@@ -42,6 +84,59 @@ pub fn sudo_needed(line: &str) -> Option<&str> {
     if id.is_empty() { None } else { Some(id) }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatusFilter {
+    All,
+    Installed,
+    Enabled,
+    Off,
+}
+
+impl StatusFilter {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Installed => "Installed",
+            Self::Enabled => "Enabled",
+            Self::Off => "Off",
+        }
+    }
+
+    pub fn all() -> [Self; 4] {
+        [Self::All, Self::Installed, Self::Enabled, Self::Off]
+    }
+
+    fn matches(self, row: &AppRow) -> bool {
+        match self {
+            Self::All => true,
+            Self::Installed => row.installed,
+            Self::Enabled => row.enabled,
+            Self::Off => !row.enabled,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortKey {
+    Name,
+    Status,
+    Version,
+}
+
+impl SortKey {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Name => "Name",
+            Self::Status => "Status",
+            Self::Version => "Version",
+        }
+    }
+
+    pub fn all() -> [Self; 3] {
+        [Self::Name, Self::Status, Self::Version]
+    }
+}
+
 pub fn filter_rows<'a>(rows: &'a [AppRow], query: &str) -> Vec<&'a AppRow> {
     let q = query.trim().to_ascii_lowercase();
     if q.is_empty() {
@@ -49,9 +144,211 @@ pub fn filter_rows<'a>(rows: &'a [AppRow], query: &str) -> Vec<&'a AppRow> {
     }
     rows.iter()
         .filter(|r| {
-            r.id.to_ascii_lowercase().contains(&q) || r.label.to_ascii_lowercase().contains(&q)
+            r.id.to_ascii_lowercase().contains(&q)
+                || r.label.to_ascii_lowercase().contains(&q)
+                || r.description.to_ascii_lowercase().contains(&q)
         })
         .collect()
+}
+
+/// Search, status filter, then sort. Installed rows come first for status.
+/// Version sort puts a missing version last.
+pub fn view_rows<'a>(
+    rows: &'a [AppRow],
+    query: &str,
+    filter: StatusFilter,
+    sort: SortKey,
+) -> Vec<&'a AppRow> {
+    let mut out: Vec<_> = filter_rows(rows, query)
+        .into_iter()
+        .filter(|r| filter.matches(r))
+        .collect();
+    out.sort_by(|a, b| cmp_rows(a, b, sort));
+    out
+}
+
+fn cmp_rows(a: &AppRow, b: &AppRow, sort: SortKey) -> Ordering {
+    let name = |r: &AppRow| r.label.to_ascii_lowercase();
+    let by_name = || name(a).cmp(&name(b)).then(a.id.cmp(&b.id));
+    match sort {
+        SortKey::Name => by_name(),
+        SortKey::Status => status_rank(a).cmp(&status_rank(b)).then_with(by_name),
+        SortKey::Version => match (a.version.as_deref(), b.version.as_deref()) {
+            (None, None) => by_name(),
+            (None, Some(_)) => Ordering::Greater,
+            (Some(_), None) => Ordering::Less,
+            (Some(av), Some(bv)) => av.cmp(bv).then_with(by_name),
+        },
+    }
+}
+
+/// Installed, then enabled-but-not-installed, then off.
+fn status_rank(row: &AppRow) -> u8 {
+    if row.installed {
+        0
+    } else if row.enabled {
+        1
+    } else {
+        2
+    }
+}
+
+/// Enabled apps that are not installed, and any invalid app file.
+pub fn attention(rows: &[AppRow]) -> Vec<&AppRow> {
+    rows.iter()
+        .filter(|r| !r.valid || (r.enabled && !r.installed))
+        .collect()
+}
+
+pub fn detail_lines(row: &AppRow) -> Vec<(String, String)> {
+    let dash = |o: &Option<String>| o.clone().unwrap_or_else(|| "—".into());
+    let mut lines = vec![
+        ("id".into(), row.id.clone()),
+        (
+            "description".into(),
+            if row.description.is_empty() {
+                "—".into()
+            } else {
+                row.description.clone()
+            },
+        ),
+        ("enabled".into(), yes_no(row.enabled)),
+        ("installed".into(), yes_no(row.installed)),
+        ("by stackr".into(), yes_no(row.installed_by_stackr)),
+        ("version".into(), dash(&row.version)),
+        ("pin".into(), dash(&row.pin)),
+        ("latest".into(), dash(&row.latest)),
+        (
+            "category".into(),
+            row.category.clone().unwrap_or_else(|| "—".into()),
+        ),
+        (
+            "platform".into(),
+            if row.platform_ok {
+                "ok".into()
+            } else {
+                "not this platform".into()
+            },
+        ),
+        ("valid".into(), yes_no(row.valid)),
+    ];
+    if !row.errors.is_empty() {
+        lines.push(("errors".into(), row.errors.join("; ")));
+    }
+    if !row.notes.is_empty() {
+        lines.push(("notes".into(), row.notes.join("; ")));
+    }
+    lines
+}
+
+fn yes_no(b: bool) -> String {
+    if b { "yes".into() } else { "no".into() }
+}
+
+/// Config from `stackr info <id> --json`. Commands are the resolved ones.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppInfo {
+    pub file: String,
+    pub source: String,
+    pub depends: String,
+    pub exposes: String,
+    pub sudo: bool,
+    pub install: Option<String>,
+    pub update: Option<String>,
+    pub uninstall: Option<String>,
+    pub post_install: Option<String>,
+    pub env: Option<String>,
+}
+
+pub fn parse_info(json: &str) -> Result<AppInfo> {
+    let v: serde_json::Value = serde_json::from_str(json).context("stackr info --json")?;
+    let fm = &v["frontmatter"];
+    let resolved = &v["resolved"];
+    let env = fm["env"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str())
+                .collect::<Vec<_>>()
+                .join(" · ")
+        })
+        .filter(|s| !s.is_empty());
+    Ok(AppInfo {
+        file: v["file"].as_str().unwrap_or("").to_string(),
+        source: source_label(&fm["source"]),
+        depends: join_strings(&fm["depends"]),
+        exposes: join_strings(&fm["exposes"]),
+        sudo: fm["sudo"].as_bool().unwrap_or(false),
+        install: cmd_text(&resolved["install"]),
+        update: cmd_text(&resolved["update"]),
+        uninstall: cmd_text(&resolved["uninstall"]),
+        post_install: fm["post_install"].as_str().map(|s| s.to_string()),
+        env,
+    })
+}
+
+pub fn info_lines(info: &AppInfo) -> Vec<(String, String)> {
+    let mut lines = vec![
+        ("file".into(), info.file.clone()),
+        ("source".into(), info.source.clone()),
+        ("depends".into(), info.depends.clone()),
+        ("exposes".into(), info.exposes.clone()),
+        ("sudo".into(), yes_no(info.sudo)),
+    ];
+    for (k, v) in [
+        ("install", &info.install),
+        ("post install", &info.post_install),
+        ("update", &info.update),
+        ("uninstall", &info.uninstall),
+        ("env", &info.env),
+    ] {
+        if let Some(v) = v {
+            lines.push((k.into(), v.clone()));
+        }
+    }
+    lines
+}
+
+fn source_label(v: &serde_json::Value) -> String {
+    let kind = v["type"].as_str().unwrap_or("unknown");
+    match v["package"].as_str().or_else(|| v["repo"].as_str()) {
+        Some(extra) => format!("{kind} {extra}"),
+        None => kind.to_string(),
+    }
+}
+
+fn join_strings(v: &serde_json::Value) -> String {
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "—".into())
+}
+
+fn cmd_text(v: &serde_json::Value) -> Option<String> {
+    if v.is_null() {
+        return None;
+    }
+    match v.get("kind").and_then(|k| k.as_str()) {
+        Some("shell") => v
+            .get("script")
+            .and_then(|s| s.as_str())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
+        Some("github-install") => Some(format!(
+            "github release {} ({})",
+            v.get("repo").and_then(|s| s.as_str()).unwrap_or("?"),
+            v.get("version")
+                .and_then(|s| s.as_str())
+                .unwrap_or("latest")
+        )),
+        Some("github-uninstall") => Some("remove placed binaries from ~/.local/bin".into()),
+        _ => None,
+    }
 }
 
 pub fn counts(rows: &[AppRow]) -> (usize, usize, usize) {
@@ -65,28 +362,87 @@ pub fn sudo_reply(password: &str) -> String {
     format!("{password}\n")
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct GuiSettings {
+    #[serde(default)]
+    pub editor: String,
+}
+
+pub fn settings_path() -> PathBuf {
+    let base = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var("HOME")
+                .ok()
+                .filter(|s| !s.is_empty())
+                .map(|h| PathBuf::from(h).join(".config"))
+        })
+        .unwrap_or_else(|| PathBuf::from("."));
+    base.join("stackr-gui").join("settings.json")
+}
+
+pub fn load_settings(path: &Path) -> GuiSettings {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_settings(path: &Path, settings: &GuiSettings) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let body = serde_json::to_string_pretty(settings).context("settings json")?;
+    std::fs::write(path, format!("{body}\n"))
+        .with_context(|| format!("write {}", path.display()))?;
+    Ok(())
+}
+
+/// Command that opens a file. A blank setting uses `$VISUAL`, then `$EDITOR`, then `vi`.
+pub fn editor_program(settings: &GuiSettings) -> String {
+    let editor = settings.editor.trim();
+    if !editor.is_empty() {
+        return editor.to_string();
+    }
+    std::env::var("VISUAL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            std::env::var("EDITOR")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+        })
+        .unwrap_or_else(|| "vi".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const LIST: &str = r#"[
-      {"id":"jq","label":"jq","description":"d","category":null,"enabled":true,"installed":true,
-       "installed_by_stackr":true,"version":"1.8.2","pin":null,"latest":null,"platform_ok":true,
-       "valid":true,"errors":[],"notes":[]},
-      {"id":"nix","label":"Nix","description":"d","category":null,"enabled":false,"installed":false,
+      {"id":"jq","label":"jq","description":"json","category":"cli","enabled":true,"installed":true,
+       "installed_by_stackr":true,"version":"1.8.2","pin":"1.8.2","latest":"1.8.2","platform_ok":true,
+       "valid":true,"errors":[],"notes":["cached"]},
+      {"id":"nix","label":"Nix","description":"package manager","category":null,"enabled":false,"installed":false,
        "installed_by_stackr":false,"version":null,"pin":null,"latest":null,"platform_ok":true,
-       "valid":true,"errors":[],"notes":[]}
+       "valid":true,"errors":[],"notes":[]},
+      {"id":"bad","label":"Bad","description":"broken","category":null,"enabled":true,"installed":false,
+       "installed_by_stackr":false,"version":"0.1.0","pin":null,"latest":null,"platform_ok":false,
+       "valid":false,"errors":["no source"],"notes":[]}
     ]"#;
 
     #[test]
     fn list_json_becomes_rows() {
         let rows = parse_list(LIST).unwrap();
-        assert_eq!(rows.len(), 2);
+        assert_eq!(rows.len(), 3);
         assert_eq!(rows[0].id, "jq");
         assert_eq!(rows[0].version.as_deref(), Some("1.8.2"));
+        assert_eq!(rows[0].description, "json");
         assert!(rows[0].installed);
         assert!(!rows[1].enabled);
-        assert_eq!(counts(&rows), (2, 1, 1));
+        assert_eq!(counts(&rows), (3, 2, 1));
     }
 
     #[test]
@@ -94,7 +450,93 @@ mod tests {
         let rows = parse_list(LIST).unwrap();
         assert_eq!(filter_rows(&rows, "ni").len(), 1);
         assert_eq!(filter_rows(&rows, "JQ").len(), 1);
+        assert_eq!(filter_rows(&rows, "package").len(), 1);
         assert!(filter_rows(&rows, "nope").is_empty());
+    }
+
+    #[test]
+    fn filter_and_sort() {
+        let rows = parse_list(LIST).unwrap();
+        let installed = view_rows(&rows, "", StatusFilter::Installed, SortKey::Name);
+        assert_eq!(installed.len(), 1);
+        assert_eq!(installed[0].id, "jq");
+        let off = view_rows(&rows, "", StatusFilter::Off, SortKey::Name);
+        assert_eq!(off.len(), 1);
+        assert_eq!(off[0].id, "nix");
+        let by_status = view_rows(&rows, "", StatusFilter::All, SortKey::Status);
+        assert_eq!(by_status[0].id, "jq");
+        assert_eq!(by_status.last().unwrap().id, "nix");
+        let by_ver = view_rows(&rows, "", StatusFilter::All, SortKey::Version);
+        assert_eq!(by_ver.last().unwrap().id, "nix");
+        assert_eq!(by_ver[0].id, "bad");
+    }
+
+    #[test]
+    fn attention_is_enabled_missing_or_invalid() {
+        let rows = parse_list(LIST).unwrap();
+        let ids: Vec<_> = attention(&rows)
+            .into_iter()
+            .map(|r| r.id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["bad"]);
+        let lines = detail_lines(&rows[0]);
+        assert!(lines.iter().any(|(k, v)| k == "pin" && v == "1.8.2"));
+        assert!(lines.iter().any(|(k, v)| k == "notes" && v == "cached"));
+    }
+
+    #[test]
+    fn settings_roundtrip_and_editor() {
+        let dir = std::env::temp_dir().join(format!(
+            "stackr-gui-settings-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        assert_eq!(load_settings(&path).editor, "");
+        save_settings(
+            &path,
+            &GuiSettings {
+                editor: "cursor".into(),
+            },
+        )
+        .unwrap();
+        assert_eq!(load_settings(&path).editor, "cursor");
+        assert_eq!(
+            editor_program(&GuiSettings {
+                editor: " code ".into()
+            }),
+            "code"
+        );
+        assert!(!editor_program(&GuiSettings::default()).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn info_json_becomes_config_lines() {
+        let info = parse_info(
+            r#"{"file":"/tmp/jq.md","frontmatter":{"source":{"type":"devbox","package":"jq"},
+            "depends":["nix"],"exposes":["jq"],"sudo":true,"post_install":"jq --version",
+            "env":["export A=1"]},"resolved":{"install":{"kind":"shell","script":"devbox global add jq"},
+            "update":{"kind":"github-install","repo":"jqlang/jq","version":null},"uninstall":null}}"#,
+        )
+        .unwrap();
+        assert_eq!(info.source, "devbox jq");
+        assert_eq!(info.depends, "nix");
+        assert!(info.sudo);
+        assert_eq!(info.install.as_deref(), Some("devbox global add jq"));
+        assert!(info.uninstall.is_none());
+        let lines = info_lines(&info);
+        assert!(lines.iter().any(|(k, v)| k == "file" && v == "/tmp/jq.md"));
+        assert!(lines.iter().any(|(k, v)| k == "env" && v == "export A=1"));
+        assert!(
+            lines
+                .iter()
+                .any(|(k, v)| k == "update" && v.contains("jqlang/jq"))
+        );
     }
 
     #[test]
