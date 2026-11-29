@@ -1,0 +1,357 @@
+//! App definition types (§4.2) and loading of a single app file.
+
+use crate::frontmatter;
+use schemars::JsonSchema;
+use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// The current frontmatter schema version.
+pub const SCHEMA_VERSION: u32 = 1;
+/// The reserved id for stackr itself.
+pub const RESERVED_ID: &str = "stackr";
+
+/// YAML frontmatter of an app file.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(title = "stackr app frontmatter")]
+pub struct AppDef {
+    /// Schema version, currently 1.
+    pub schema: u32,
+    /// Display name.
+    pub label: String,
+    /// User intent: true = should be installed.
+    pub enabled: bool,
+    /// Pinned version. Quote it (`pin: "1.10"`) so YAML doesn't read it as a number.
+    #[serde(
+        default,
+        deserialize_with = "de_opt_stringish",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Option<String>")]
+    pub pin: Option<String>,
+    /// One-line description.
+    pub description: String,
+    /// Grouping, e.g. runtime, cli, ai.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    /// Free-form tags.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    /// Source repository URL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+    /// Homepage URL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub website: Option<String>,
+    /// Docs URLs or paths relative to the app dir.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub docs: Vec<String>,
+    /// Supported platforms, e.g. linux-x86_64. Omit for any.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platforms: Vec<String>,
+    /// Other stackr apps needed first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub depends: Vec<String>,
+    /// Commands that must be on PATH once installed (the installed check).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exposes: Vec<String>,
+    /// Install source; determines default commands.
+    pub source: Source,
+    /// Shell command printing the installed version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// Regex with one capture group overriding version extraction.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version_regex: Option<String>,
+    /// Latest-version lookup: shell, or `github:owner/repo`, `npm:pkg`, `crates:pkg`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<String>,
+    /// Install command.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install: Option<String>,
+    /// Update command; defaults to re-running install.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<String>,
+    /// Uninstall command.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uninstall: Option<String>,
+    /// Removes leftover config/data/caches (runs only with --purge).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purge: Option<String>,
+    /// Declares that commands call sudo.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sudo: bool,
+}
+
+/// `source` (§4.3).
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Source {
+    /// All commands explicit.
+    Script,
+    /// Global npm package.
+    Npm {
+        /// npm package name.
+        package: String,
+    },
+    /// `cargo install`.
+    Cargo {
+        /// crate name.
+        package: String,
+        /// Pass --locked (default true).
+        #[serde(default = "default_true")]
+        locked: bool,
+    },
+    /// Download a GitHub release asset and place `bin` in ~/.local/bin.
+    GithubRelease {
+        /// owner/repo.
+        repo: String,
+        /// Asset glob, or a map of platform -> glob.
+        asset: AssetSpec,
+        /// Binary name(s) inside the asset to place in ~/.local/bin.
+        bin: BinSpec,
+    },
+}
+
+fn default_true() -> bool {
+    true
+}
+
+impl Source {
+    /// The `type` string.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Source::Script => "script",
+            Source::Npm { .. } => "npm",
+            Source::Cargo { .. } => "cargo",
+            Source::GithubRelease { .. } => "github-release",
+        }
+    }
+}
+
+/// Asset glob: one for all platforms, or per platform.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum AssetSpec {
+    /// Same glob for every platform (may use `{os}`, `{arch}`).
+    One(String),
+    /// Platform (`linux-x86_64`…) -> glob.
+    PerPlatform(BTreeMap<String, String>),
+}
+
+impl AssetSpec {
+    /// The glob for a platform.
+    pub fn for_platform(&self, platform: &crate::platform::Platform) -> Option<String> {
+        let g = match self {
+            AssetSpec::One(g) => g.clone(),
+            AssetSpec::PerPlatform(m) => m.get(&platform.to_string())?.clone(),
+        };
+        Some(
+            g.replace("{os}", platform.os)
+                .replace("{arch}", platform.arch),
+        )
+    }
+}
+
+/// One or more binary names.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum BinSpec {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl<'de> Deserialize<'de> for BinSpec {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct V;
+        impl<'de> serde::de::Visitor<'de> for V {
+            type Value = BinSpec;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a binary name or a list of names")
+            }
+            fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<BinSpec, E> {
+                Ok(BinSpec::One(v.to_string()))
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut a: A,
+            ) -> Result<BinSpec, A::Error> {
+                let mut v = Vec::new();
+                while let Some(s) = a.next_element::<String>()? {
+                    v.push(s);
+                }
+                Ok(BinSpec::Many(v))
+            }
+        }
+        d.deserialize_any(V)
+    }
+}
+
+impl BinSpec {
+    pub fn names(&self) -> Vec<String> {
+        match self {
+            BinSpec::One(s) => vec![s.clone()],
+            BinSpec::Many(v) => v.clone(),
+        }
+    }
+}
+
+fn de_opt_stringish<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum S {
+        Str(String),
+        U(u64),
+        I(i64),
+        F(f64),
+    }
+    Ok(Option::<S>::deserialize(d)?.map(|s| match s {
+        S::Str(s) => s,
+        S::U(n) => n.to_string(),
+        S::I(n) => n.to_string(),
+        S::F(n) => n.to_string(),
+    }))
+}
+
+/// A loaded, parsed app.
+#[derive(Debug, Clone)]
+pub struct App {
+    pub id: String,
+    pub dir: PathBuf,
+    pub file: PathBuf,
+    /// Raw file contents.
+    pub raw: String,
+    pub def: AppDef,
+    /// Markdown body.
+    pub body: String,
+}
+
+/// Parse app file text.
+pub fn parse_app_text(text: &str) -> Result<(AppDef, String), String> {
+    let sp = frontmatter::split(text)?;
+    let def: AppDef = serde_saphyr::from_str(sp.yaml).map_err(|e| e.to_string())?;
+    Ok((def, sp.body.to_string()))
+}
+
+impl App {
+    /// Load `<dir>/<id>.md` where `id` is the directory name.
+    pub fn load(dir: &Path) -> Result<App, (String, PathBuf, Vec<String>)> {
+        let id = dir
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let file = dir.join(format!("{id}.md"));
+        let raw = match std::fs::read_to_string(&file) {
+            Ok(r) => r,
+            Err(e) => return Err((id, file, vec![format!("cannot read app file: {e}")])),
+        };
+        match parse_app_text(&raw) {
+            Ok((def, body)) => Ok(App {
+                id,
+                dir: dir.to_path_buf(),
+                file,
+                raw,
+                def,
+                body,
+            }),
+            Err(e) => Err((id, file, vec![e])),
+        }
+    }
+}
+
+/// JSON Schema for app frontmatter.
+pub fn json_schema() -> serde_json::Value {
+    serde_json::to_value(schemars::schema_for!(AppDef)).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_minimal_npm_app() {
+        let t = "---\nschema: 1\nlabel: Claude Code\nenabled: false\ndescription: d\ncategory: ai\ndepends: [node]\nexposes: [claude]\nsource: { type: npm, package: \"@anthropic-ai/claude-code\" }\n---\n# Claude\n";
+        let (d, body) = parse_app_text(t).unwrap();
+        assert_eq!(
+            d.source,
+            Source::Npm {
+                package: "@anthropic-ai/claude-code".into()
+            }
+        );
+        assert_eq!(d.depends, vec!["node"]);
+        assert_eq!(body, "# Claude\n");
+    }
+
+    #[test]
+    fn cargo_locked_defaults_true() {
+        let t = "---\nschema: 1\nlabel: rg\nenabled: true\ndescription: d\nsource:\n  type: cargo\n  package: ripgrep\n---\n";
+        let (d, _) = parse_app_text(t).unwrap();
+        assert_eq!(
+            d.source,
+            Source::Cargo {
+                package: "ripgrep".into(),
+                locked: true
+            }
+        );
+    }
+
+    #[test]
+    fn github_release_variants() {
+        let t = "---\nschema: 1\nlabel: x\nenabled: true\ndescription: d\nsource:\n  type: github-release\n  repo: a/b\n  asset:\n    linux-x86_64: \"x-*-linux.tar.gz\"\n  bin: [x, z]\n---\n";
+        let (d, _) = parse_app_text(t).unwrap();
+        match d.source {
+            Source::GithubRelease {
+                asset: AssetSpec::PerPlatform(m),
+                bin,
+                ..
+            } => {
+                assert_eq!(m.len(), 1);
+                assert_eq!(bin.names(), vec!["x", "z"]);
+            }
+            other => panic!("{other:?}"),
+        }
+        let t2 = "---\nschema: 1\nlabel: x\nenabled: true\ndescription: d\nsource: { type: github-release, repo: a/b, asset: \"x-{arch}.tgz\", bin: x }\n---\n";
+        let (d, _) = parse_app_text(t2).unwrap();
+        assert!(matches!(
+            d.source,
+            Source::GithubRelease {
+                asset: AssetSpec::One(_),
+                bin: BinSpec::One(_),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn pin_accepts_numbers_and_strings() {
+        let base =
+            "---\nschema: 1\nlabel: x\nenabled: true\ndescription: d\nsource: { type: script }\n";
+        let (d, _) = parse_app_text(&format!("{base}pin: \"1.10\"\n---\n")).unwrap();
+        assert_eq!(d.pin.as_deref(), Some("1.10"));
+        let (d, _) = parse_app_text(&format!("{base}pin: 14\n---\n")).unwrap();
+        assert_eq!(d.pin.as_deref(), Some("14"));
+        let (d, _) = parse_app_text(&format!("{base}---\n")).unwrap();
+        assert_eq!(d.pin, None);
+    }
+
+    #[test]
+    fn unknown_fields_and_types_rejected() {
+        let base = "---\nschema: 1\nlabel: x\nenabled: true\ndescription: d\n";
+        assert!(
+            parse_app_text(&format!(
+                "{base}source: {{ type: script }}\nbogus: 1\n---\n"
+            ))
+            .is_err()
+        );
+        assert!(parse_app_text(&format!("{base}source: {{ type: deb }}\n---\n")).is_err());
+        assert!(parse_app_text(&format!("{base}source: {{ type: npm }}\n---\n")).is_err());
+        assert!(parse_app_text(&format!("{base}---\n")).is_err());
+    }
+
+    #[test]
+    fn schema_generates() {
+        let s = json_schema();
+        assert!(s.to_string().contains("github-release"));
+    }
+}

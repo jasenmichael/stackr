@@ -1,0 +1,209 @@
+//! M0: dir resolution, first-run sync, list/info/app/schema.
+
+mod common;
+use common::Env;
+use predicates::prelude::*;
+
+#[test]
+fn first_run_copies_core_apps_disabled_and_they_validate() {
+    let e = Env::bare();
+    e.cmd()
+        .arg("list")
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("first run: copied"));
+    let apps = e.dir().join("apps");
+    for id in [
+        "node",
+        "bun",
+        "rust",
+        "ripgrep",
+        "claude-code",
+        "devbox",
+        "nix",
+    ] {
+        let f = e.read(apps.join(id).join(format!("{id}.md")));
+        assert!(f.contains("\nenabled: false\n"), "{id} not disabled");
+    }
+    assert!(
+        e.read(e.dir().join(".core-version"))
+            .starts_with(env!("CARGO_PKG_VERSION"))
+    );
+    let v = e.json(&["app", "validate"]);
+    for item in v.as_array().unwrap() {
+        assert_eq!(item["valid"], true, "{item}");
+    }
+    // second run: no copy message
+    e.cmd()
+        .arg("list")
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("first run").not());
+}
+
+#[test]
+fn stackr_dir_precedence_flag_env_default() {
+    let e = Env::bare();
+    let flag_dir = e.tmp.path().join("flagdir");
+    e.cmd()
+        .args(["--dir", flag_dir.to_str().unwrap(), "list"])
+        .assert()
+        .success();
+    assert!(flag_dir.join("apps").exists());
+    assert!(!e.dir().exists());
+    e.cmd().arg("list").assert().success();
+    assert!(e.dir().join("apps").exists(), "STACKR_DIR env used");
+    e.cmd()
+        .env_remove("STACKR_DIR")
+        .arg("list")
+        .assert()
+        .success();
+    assert!(e.home().join(".stackr/apps").exists(), "default ~/.stackr");
+    // ~ expansion in env value
+    e.cmd()
+        .env("STACKR_DIR", "~/tilde-dir")
+        .arg("list")
+        .assert()
+        .success();
+    assert!(e.home().join("tilde-dir/apps").exists());
+}
+
+#[test]
+fn list_json_shape_and_filters() {
+    let e = Env::new();
+    e.fixture_app("alpha", "stackr-fx-alpha", "");
+    e.fixture_app("beta", "stackr-fx-beta", "");
+    let txt = e
+        .read(e.app_file("beta"))
+        .replace("enabled: false", "enabled: true");
+    std::fs::write(e.app_file("beta"), txt).unwrap();
+    let all = e.json(&["list"]);
+    let arr = all.as_array().unwrap();
+    assert_eq!(arr.len(), 2);
+    for k in [
+        "id",
+        "label",
+        "enabled",
+        "installed",
+        "version",
+        "pin",
+        "latest",
+        "notes",
+        "valid",
+    ] {
+        assert!(arr[0].get(k).is_some(), "missing {k}");
+    }
+    let en = e.json(&["list", "--enabled"]);
+    assert_eq!(en.as_array().unwrap().len(), 1);
+    assert_eq!(en[0]["id"], "beta");
+    let dis = e.json(&["list", "--disabled"]);
+    assert_eq!(dis[0]["id"], "alpha");
+    assert_eq!(
+        e.json(&["list", "--installed"]).as_array().unwrap().len(),
+        0
+    );
+}
+
+#[test]
+fn info_shows_resolved_commands_and_body() {
+    let e = Env::new();
+    e.write_app("rg2", "schema: 1\nlabel: RG\nenabled: false\ndescription: d\nexposes: [stackr-fx-rg]\nsource: { type: cargo, package: ripgrep }\n");
+    e.cmd()
+        .args(["info", "rg2"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("cargo install --locked ripgrep"))
+        .stdout(predicate::str::contains("crates:ripgrep"))
+        .stdout(predicate::str::contains("body"));
+    let j = e.json(&["info", "rg2"]);
+    assert_eq!(
+        j["resolved"]["uninstall"]["script"],
+        "cargo uninstall ripgrep"
+    );
+}
+
+#[test]
+fn unknown_id_suggests() {
+    let e = Env::new();
+    e.fixture_app("ripgrep", "stackr-fx-rg", "");
+    e.cmd()
+        .args(["info", "ripgrp"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("did you mean 'ripgrep'"));
+}
+
+#[test]
+fn app_new_validate_path() {
+    let e = Env::new();
+    e.cmd().args(["app", "new", "mytool"]).assert().success();
+    let f = e.app_file("mytool");
+    assert!(e.read(&f).contains("enabled: false"));
+    e.cmd()
+        .args(["app", "validate", "mytool"])
+        .assert()
+        .success();
+    e.cmd()
+        .args(["app", "path", "mytool"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("mytool.md"));
+    e.cmd().args(["app", "new", "mytool"]).assert().code(1);
+    e.cmd().args(["app", "new", "Bad"]).assert().code(1);
+    e.cmd().args(["app", "new", "stackr"]).assert().code(1);
+}
+
+#[test]
+fn app_validate_reports_errors_json() {
+    let e = Env::new();
+    e.write_app("broken", "schema: 1\nlabel: B\nenabled: false\ndescription: d\nsource: { type: script }\nversion_regex: '('\n");
+    e.write_app("dep", "schema: 1\nlabel: D\nenabled: false\ndescription: d\nexposes: [x]\nsource: { type: npm, package: x }\ndepends: [ghost]\n");
+    let out = e
+        .cmd()
+        .args(["app", "validate", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let errs = |id: &str| -> String {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["id"] == id)
+            .unwrap()["errors"]
+            .to_string()
+    };
+    assert!(errs("broken").contains("install is required"));
+    assert!(errs("broken").contains("does not compile"));
+    assert!(errs("dep").contains("unknown app 'ghost'"));
+}
+
+#[test]
+fn schema_prints_json_schema() {
+    let e = Env::new();
+    let out = e.cmd().arg("schema").output().unwrap();
+    assert!(out.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(v.to_string().contains("exposes"));
+}
+
+#[test]
+fn app_pin_line_edit() {
+    let e = Env::new();
+    e.fixture_app("alpha", "stackr-fx-alpha", "");
+    let before = e.read(e.app_file("alpha"));
+    e.cmd()
+        .args(["app", "pin", "alpha", "1.2.3"])
+        .assert()
+        .success();
+    let pinned = e.read(e.app_file("alpha"));
+    assert_eq!(
+        pinned,
+        before.replace("label: alpha\n", "label: alpha\npin: \"1.2.3\"\n")
+    );
+    e.cmd()
+        .args(["app", "pin", "alpha", "--clear"])
+        .assert()
+        .success();
+    assert_eq!(e.read(e.app_file("alpha")), before);
+}

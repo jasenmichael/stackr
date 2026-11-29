@@ -1,0 +1,58 @@
+# AGENTS.md: working on stackr
+
+stackr is a declarative, user-level tool manager written in Rust. `SPEC.md` is the
+source of truth. `docs/decisions.md` records choices the spec left open.
+
+## Layout
+
+```
+Cargo.toml                    workspace
+crates/stackr-core/           library: ALL behavior
+  src/                        dirs, settings, app, frontmatter, source, registry, graph,
+                              plan, runner, pathenv, probe, version, check, state, doctor,
+                              coresync, events, exec, github, selfupdate, skills, setup, lock
+  core-apps/<id>/<id>.md      embedded core apps (all `enabled: false`)
+  skills/                     bundled agent skills (embedded)
+crates/stackr/                `stackr` binary (package `stackr-cli`): clap, prompts, tables
+  tests/                      integration tests (fixture apps, temp HOME, no network)
+core-apps -> crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
+skills    -> crates/stackr-core/skills
+.agents/skills, .claude/skills -> ../skills
+docs/                         decisions, verify notes, user docs
+e2e/                          Docker E2E (real core apps, needs network)
+```
+
+## Rules
+
+- **Core does no terminal I/O and never prompts.** It returns `Plan`s and reports, and
+  streams progress through an `EventSink`. Prompts, colors and tables live in `crates/stackr`.
+- Errors: `thiserror` (`stackr_core::Error`) in core, `anyhow` in the binary.
+- No `unwrap()`/`expect()` outside tests, except `expect` on compile-time-constant regexes.
+- stackr changes only the `enabled:` and `pin:` lines of an app file, through
+  `frontmatter::set_field`. It never re-serializes YAML.
+- "Installed" is always probed (`exposes` on the fresh-shell PATH), never read from `state.json`.
+- Never hard-code binary locations. The one exception: `github-release` places bins in `~/.local/bin`.
+- Core apps stay user-level: no `sudo` in any core app recipe.
+- Tests never touch the network or run real installers. They use fixture apps in a temp HOME.
+
+## App file schema
+
+Run `stackr schema` (generated from `crates/stackr-core/src/app.rs` with schemars).
+Use `stackr app validate [<id>]` as the feedback loop.
+
+## Commands
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test                      # unit + integration (no network)
+cargo run -q -- --dir "$(mktemp -d)" app validate   # validates all core apps
+```
+
+## Definition of done
+
+1. `cargo fmt --check` is clean
+2. `cargo clippy --all-targets -- -D warnings` is clean
+3. `cargo test` passes
+4. `stackr app validate` passes for every core app (the `core_apps_validate` test covers this)
+5. every core app has `enabled: false` (the `core_apps_embedded_and_disabled` test covers this)

@@ -1,0 +1,372 @@
+//! Loading every app in `apps/` and validating definitions (`stackr app validate`).
+
+use crate::app::{App, RESERVED_ID, SCHEMA_VERSION, Source};
+use crate::error::{Error, Result};
+use crate::graph::{self, Graph};
+use crate::platform::KNOWN_PLATFORMS;
+use crate::source::{self, CheckSpec};
+use regex::Regex;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
+
+static ID_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9-]*$").expect("valid regex"));
+
+/// Whether `id` is a syntactically valid app id.
+pub fn valid_id(id: &str) -> bool {
+    ID_RE.is_match(id)
+}
+
+/// An app file that couldn't be parsed.
+#[derive(Debug, Clone, Serialize)]
+pub struct BrokenApp {
+    pub id: String,
+    pub file: PathBuf,
+    pub errors: Vec<String>,
+}
+
+/// Validation result for one app.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Validation {
+    pub id: String,
+    pub file: PathBuf,
+    pub valid: bool,
+    pub errors: Vec<String>,
+}
+
+/// All apps found in `apps/`.
+#[derive(Debug, Clone, Default)]
+pub struct Registry {
+    pub apps: BTreeMap<String, App>,
+    pub broken: BTreeMap<String, BrokenApp>,
+}
+
+impl Registry {
+    /// Load every `apps/<id>/<id>.md`.
+    pub fn load(apps_dir: &Path) -> Result<Registry> {
+        let mut reg = Registry::default();
+        let rd = match std::fs::read_dir(apps_dir) {
+            Ok(rd) => rd,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(reg),
+            Err(e) => return Err(Error::io(apps_dir, e)),
+        };
+        let mut dirs: Vec<PathBuf> = rd
+            .filter_map(|e| e.ok())
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .filter(|p| {
+                !p.file_name()
+                    .map(|n| n.to_string_lossy().starts_with('.'))
+                    .unwrap_or(true)
+            })
+            .collect();
+        dirs.sort();
+        for dir in dirs {
+            match App::load(&dir) {
+                Ok(app) => {
+                    reg.apps.insert(app.id.clone(), app);
+                }
+                Err((id, file, errors)) => {
+                    reg.broken
+                        .insert(id.clone(), BrokenApp { id, file, errors });
+                }
+            }
+        }
+        Ok(reg)
+    }
+
+    /// The dependency graph of parsed apps.
+    pub fn graph(&self) -> Graph {
+        self.apps
+            .iter()
+            .map(|(id, a)| (id.clone(), a.def.depends.clone()))
+            .collect()
+    }
+
+    /// Look up an app, with a did-you-mean suggestion on failure.
+    pub fn get(&self, id: &str) -> Result<&App> {
+        self.apps.get(id).ok_or_else(|| {
+            if let Some(b) = self.broken.get(id) {
+                return Error::InvalidApp {
+                    id: id.to_string(),
+                    errors: b.errors.clone(),
+                };
+            }
+            Error::UnknownApp {
+                id: id.to_string(),
+                suggestion: self.suggest(id),
+            }
+        })
+    }
+
+    /// Closest known id, if reasonably close.
+    pub fn suggest(&self, id: &str) -> Option<String> {
+        self.apps
+            .keys()
+            .chain(self.broken.keys())
+            .map(|k| (strsim::jaro_winkler(id, k), k))
+            .filter(|(s, _)| *s >= 0.75)
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, k)| k.clone())
+    }
+
+    /// Validate all apps (parsed and broken).
+    pub fn validate_all(&self) -> Vec<Validation> {
+        let mut out: Vec<Validation> = self
+            .broken
+            .values()
+            .map(|b| Validation {
+                id: b.id.clone(),
+                file: b.file.clone(),
+                valid: false,
+                errors: b.errors.clone(),
+            })
+            .collect();
+        let g = self.graph();
+        let cycle = graph::find_cycle(&g);
+        for app in self.apps.values() {
+            let mut errors = validate_app(app, self);
+            if let Some(c) = &cycle
+                && c.contains(&app.id)
+            {
+                errors.push(format!("dependency cycle: {}", c.join(" -> ")));
+            }
+            out.push(Validation {
+                id: app.id.clone(),
+                file: app.file.clone(),
+                valid: errors.is_empty(),
+                errors,
+            });
+        }
+        out.sort_by(|a, b| a.id.cmp(&b.id));
+        out
+    }
+
+    /// Validation errors for a single id (empty = valid).
+    pub fn errors_for(&self, id: &str) -> Vec<String> {
+        self.validate_all()
+            .into_iter()
+            .find(|v| v.id == id)
+            .map(|v| v.errors)
+            .unwrap_or_else(|| vec![format!("unknown app '{id}'")])
+    }
+}
+
+fn is_url(s: &str) -> bool {
+    s.starts_with("http://") || s.starts_with("https://")
+}
+
+/// Semantic checks for one parsed app.
+pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
+    let d = &app.def;
+    let mut e = Vec::new();
+    if !valid_id(&app.id) {
+        e.push(format!("id '{}' must match ^[a-z0-9][a-z0-9-]*$", app.id));
+    }
+    if app.id == RESERVED_ID {
+        e.push("the id 'stackr' is reserved".into());
+    }
+    let expected = app.dir.join(format!("{}.md", app.id));
+    if app.file != expected {
+        e.push(format!("file must be named {}.md", app.id));
+    }
+    if d.schema != SCHEMA_VERSION {
+        e.push(format!(
+            "unsupported schema {} (expected {SCHEMA_VERSION})",
+            d.schema
+        ));
+    }
+    if d.label.trim().is_empty() {
+        e.push("label must not be empty".into());
+    }
+    if d.description.trim().is_empty() {
+        e.push("description must not be empty".into());
+    }
+    match &d.source {
+        Source::Npm { package } | Source::Cargo { package, .. } if package.trim().is_empty() => {
+            e.push("source.package must not be empty".into())
+        }
+        Source::GithubRelease { repo, bin, .. } => {
+            if repo.split('/').filter(|s| !s.is_empty()).count() != 2 {
+                e.push(format!("source.repo '{repo}' must be owner/repo"));
+            }
+            if bin.names().is_empty() || bin.names().iter().any(|b| b.trim().is_empty()) {
+                e.push("source.bin must name at least one binary".into());
+            }
+        }
+        _ => {}
+    }
+    let r = source::resolve(d);
+    if r.install.is_none() {
+        e.push(format!(
+            "install is required for source type '{}'",
+            d.source.kind()
+        ));
+    }
+    if r.uninstall.is_none() {
+        e.push(format!(
+            "uninstall is required for source type '{}'",
+            d.source.kind()
+        ));
+    }
+    if r.version.is_none() {
+        e.push(format!(
+            "version is required for source type '{}'",
+            d.source.kind()
+        ));
+    }
+    if d.exposes.is_empty() && r.version.is_none() {
+        e.push("either exposes or version is required".into());
+    }
+    if d.exposes
+        .iter()
+        .any(|x| x.trim().is_empty() || x.contains('/'))
+    {
+        e.push("exposes entries must be bare command names".into());
+    }
+    if let Some(re) = &d.version_regex {
+        match Regex::new(re) {
+            Ok(r) if r.captures_len() < 2 => {
+                e.push("version_regex must contain a capture group".into())
+            }
+            Ok(_) => {}
+            Err(err) => e.push(format!("version_regex does not compile: {err}")),
+        }
+    }
+    if let Some(c) = &r.check {
+        match c {
+            CheckSpec::Github(x) if x.split('/').filter(|s| !s.is_empty()).count() != 2 => {
+                e.push(format!("check 'github:{x}' must be github:owner/repo"))
+            }
+            CheckSpec::Npm(x) | CheckSpec::Crates(x) if x.is_empty() => {
+                e.push("check shorthand needs a package name".into())
+            }
+            _ => {}
+        }
+    }
+    for dep in &d.depends {
+        if dep == &app.id {
+            e.push("an app cannot depend on itself".into());
+        } else if !reg.apps.contains_key(dep) && !reg.broken.contains_key(dep) {
+            e.push(format!("depends on unknown app '{dep}'"));
+        }
+    }
+    for p in &d.platforms {
+        if !KNOWN_PLATFORMS.contains(&p.as_str()) {
+            e.push(format!(
+                "unknown platform '{p}' (known: {})",
+                KNOWN_PLATFORMS.join(", ")
+            ));
+        }
+    }
+    for doc in &d.docs {
+        if !is_url(doc) && !app.dir.join(doc).exists() {
+            e.push(format!("docs path '{doc}' does not exist in the app dir"));
+        }
+    }
+    for (k, v) in [("repo", &d.repo), ("website", &d.website)] {
+        if let Some(v) = v
+            && !is_url(v)
+        {
+            e.push(format!("{k} must be an http(s) URL"));
+        }
+    }
+    e
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write_app(root: &Path, id: &str, fm: &str) {
+        let d = root.join(id);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join(format!("{id}.md")), format!("---\n{fm}---\nbody\n")).unwrap();
+    }
+
+    const OK: &str = "schema: 1\nlabel: A\nenabled: false\ndescription: d\nexposes: [a]\nsource: { type: script }\nversion: a --version\ninstall: i\nuninstall: u\n";
+
+    #[test]
+    fn loads_and_validates() {
+        let t = tempfile::tempdir().unwrap();
+        write_app(t.path(), "a", OK);
+        write_app(
+            t.path(),
+            "b",
+            &format!("{OK}depends: [a, nope]\n").replace("exposes: [a]", "exposes: [b]"),
+        );
+        write_app(t.path(), "c", "schema: 1\n");
+        write_app(t.path(), "Bad_Id", OK);
+        let reg = Registry::load(t.path()).unwrap();
+        let v = reg.validate_all();
+        let get = |id: &str| v.iter().find(|x| x.id == id).unwrap().clone();
+        assert!(get("a").valid, "{:?}", get("a"));
+        assert!(
+            get("b")
+                .errors
+                .iter()
+                .any(|e| e.contains("unknown app 'nope'"))
+        );
+        assert!(!get("c").valid);
+        assert!(
+            get("Bad_Id")
+                .errors
+                .iter()
+                .any(|e| e.contains("must match"))
+        );
+    }
+
+    #[test]
+    fn script_requires_commands_and_regex_group() {
+        let t = tempfile::tempdir().unwrap();
+        write_app(
+            t.path(),
+            "s",
+            "schema: 1\nlabel: S\nenabled: false\ndescription: d\nsource: { type: script }\nversion_regex: 'v\\d+'\n",
+        );
+        let reg = Registry::load(t.path()).unwrap();
+        let errs = reg.errors_for("s");
+        for needle in [
+            "install is required",
+            "uninstall is required",
+            "version is required",
+            "capture group",
+        ] {
+            assert!(
+                errs.iter().any(|e| e.contains(needle)),
+                "{needle}: {errs:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn cycles_are_invalid() {
+        let t = tempfile::tempdir().unwrap();
+        write_app(t.path(), "a", &format!("{OK}depends: [b]\n"));
+        write_app(t.path(), "b", &format!("{OK}depends: [a]\n"));
+        let reg = Registry::load(t.path()).unwrap();
+        assert!(reg.errors_for("a").iter().any(|e| e.contains("cycle")));
+    }
+
+    #[test]
+    fn reserved_id_and_suggestion() {
+        let t = tempfile::tempdir().unwrap();
+        write_app(t.path(), "stackr", OK);
+        write_app(t.path(), "ripgrep", OK);
+        let reg = Registry::load(t.path()).unwrap();
+        assert!(
+            reg.errors_for("stackr")
+                .iter()
+                .any(|e| e.contains("reserved"))
+        );
+        assert_eq!(reg.suggest("ripgre"), Some("ripgrep".into()));
+        match reg.get("ripgrp") {
+            Err(Error::UnknownApp { suggestion, .. }) => {
+                assert_eq!(suggestion.as_deref(), Some("ripgrep"))
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+}

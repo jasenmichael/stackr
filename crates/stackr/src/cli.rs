@@ -1,0 +1,191 @@
+//! Command-line definition.
+
+use clap::{Args, Parser, Subcommand};
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "stackr",
+    version,
+    about = "Declarative, user-level tool manager",
+    long_about = "stackr installs, updates, checks, diagnoses and removes tools (\"apps\") described by one Markdown file each in $STACKR_DIR/apps/<id>/<id>.md."
+)]
+pub struct Cli {
+    #[command(flatten)]
+    pub global: Global,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Args, Clone, Default)]
+pub struct Global {
+    /// stackr directory (default: $STACKR_DIR, then ~/.stackr). For `skills install`: the skills destination.
+    #[arg(long, global = true, value_name = "PATH")]
+    pub dir: Option<String>,
+    /// Assume yes for every prompt
+    #[arg(short = 'y', long, global = true)]
+    pub yes: bool,
+    /// Print the plan and exit without changing anything
+    #[arg(long, global = true)]
+    pub dry_run: bool,
+    /// Machine-readable JSON output
+    #[arg(long, global = true)]
+    pub json: bool,
+    /// More output
+    #[arg(short, long, global = true)]
+    pub verbose: bool,
+    /// Less output
+    #[arg(short, long, global = true)]
+    pub quiet: bool,
+    /// Disable colors (also respects NO_COLOR)
+    #[arg(long, global = true)]
+    pub no_color: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// List apps with probed status
+    List {
+        #[arg(long, group = "filter")]
+        enabled: bool,
+        #[arg(long, group = "filter")]
+        disabled: bool,
+        #[arg(long, group = "filter")]
+        installed: bool,
+    },
+    /// Show an app: summary, resolved commands, path and docs
+    Info { id: String },
+    /// Enable apps (and their dependencies)
+    Enable {
+        #[arg(required = true)]
+        ids: Vec<String>,
+        /// Install right away
+        #[arg(long)]
+        install: bool,
+    },
+    /// Disable apps
+    Disable {
+        #[arg(required = true)]
+        ids: Vec<String>,
+        /// Also uninstall now
+        #[arg(long)]
+        uninstall: bool,
+        /// Also purge data (implies --uninstall)
+        #[arg(long)]
+        purge: bool,
+        /// Include enabled apps that depend on these
+        #[arg(long)]
+        cascade: bool,
+        /// Uninstall even if stackr didn't install it
+        #[arg(long)]
+        force: bool,
+    },
+    /// Interactive setup wizard
+    Setup,
+    /// Install enabled apps (or the given apps, enabling them)
+    Install {
+        ids: Vec<String>,
+        /// Reinstall even if already installed
+        #[arg(long)]
+        force: bool,
+    },
+    /// Uninstall apps and disable them
+    Uninstall {
+        #[arg(required = true)]
+        ids: Vec<String>,
+        /// Also run the purge command
+        #[arg(long)]
+        purge: bool,
+        /// Include enabled apps that depend on these
+        #[arg(long)]
+        cascade: bool,
+        /// Uninstall even if stackr didn't install it
+        #[arg(long)]
+        force: bool,
+    },
+    /// Compare installed versions with the latest
+    Check {
+        ids: Vec<String>,
+        /// Ignore the cache
+        #[arg(long)]
+        refresh: bool,
+        /// Exit 10 when updates are available
+        #[arg(long)]
+        exit_code: bool,
+    },
+    /// Update apps that have newer versions
+    Update {
+        ids: Vec<String>,
+        /// Update pinned apps too
+        #[arg(long)]
+        ignore_pin: bool,
+        /// Ignore the check cache
+        #[arg(long)]
+        refresh: bool,
+    },
+    /// Diagnose problems (read-only unless --fix)
+    Doctor {
+        /// Offer/apply fixes
+        #[arg(long)]
+        fix: bool,
+    },
+    /// Core app management
+    Core {
+        #[command(subcommand)]
+        cmd: CoreCmd,
+    },
+    /// App file helpers
+    App {
+        #[command(subcommand)]
+        cmd: AppCmd,
+    },
+    /// Print the JSON Schema for app frontmatter
+    Schema,
+    /// Bundled agent skills
+    Skills {
+        #[command(subcommand)]
+        cmd: SkillsCmd,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CoreCmd {
+    /// Sync embedded core apps into apps/
+    Sync {
+        /// Replace every changed core app
+        #[arg(long, conflicts_with = "keep_all")]
+        replace_all: bool,
+        /// Keep every changed core app
+        #[arg(long)]
+        keep_all: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AppCmd {
+    /// Scaffold a new app file
+    New { id: String },
+    /// Validate app files
+    Validate { ids: Vec<String> },
+    /// Diff against the embedded core version (ignores enabled/pin)
+    Diff { id: String },
+    /// Replace with the embedded core version (keeps enabled/pin, writes .bak)
+    Reset { id: String },
+    /// Open in $EDITOR
+    Edit { id: String },
+    /// Print the app file path
+    Path { id: String },
+    /// Set or clear the pinned version
+    Pin {
+        id: String,
+        /// Version to pin; omit with --clear
+        version: Option<String>,
+        #[arg(long, conflicts_with = "version")]
+        clear: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SkillsCmd {
+    /// Copy bundled skills to ~/.claude/skills (or --dir)
+    Install,
+}
