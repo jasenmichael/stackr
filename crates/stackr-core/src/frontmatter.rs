@@ -107,6 +107,32 @@ fn detect_eol(text: &str) -> &'static str {
     if text.contains("\r\n") { "\r\n" } else { "\n" }
 }
 
+/// A top-level line that YAML reads as `key` but stackr's line edit wouldn't
+/// recognize: `key :`, `"key":`, `'key':`.
+fn find_variant<'a>(text: &'a str, range: &std::ops::Range<usize>, key: &str) -> Option<&'a str> {
+    let yaml = &text[range.clone()];
+    lines_with_offsets(yaml).map(|(_, l)| l).find(|l| {
+        if is_key_line(l, key) {
+            return false;
+        }
+        let t = trim_eol(l);
+        let rest = if let Some(r) = t.strip_prefix(&format!("\"{key}\"")) {
+            r
+        } else if let Some(r) = t.strip_prefix(&format!("'{key}'")) {
+            r
+        } else if let Some(r) = t.strip_prefix(key) {
+            if !r.starts_with([' ', '\t']) {
+                return false;
+            }
+            r
+        } else {
+            return false;
+        };
+        let rest = rest.trim_start_matches([' ', '\t']);
+        rest.starts_with(':') && (rest.len() == 1 || rest[1..].starts_with([' ', '\t']))
+    })
+}
+
 /// Set (`Some`) or remove (`None`) a top-level scalar frontmatter field.
 ///
 /// `value` is the already-formatted YAML scalar (e.g. `true`, `"1.2.3"`).
@@ -115,6 +141,12 @@ fn detect_eol(text: &str) -> &'static str {
 pub fn set_field(text: &str, key: &str, value: Option<&str>) -> Result<String, String> {
     let sp = split(text)?;
     let range = sp.yaml_range.clone();
+    if let Some(v) = find_variant(text, &range, key) {
+        return Err(format!(
+            "can't edit '{key}': the file has a non-standard line `{}`; rewrite it as `{key}: <value>` (no quotes, no space before ':')",
+            trim_eol(v)
+        ));
+    }
     let eol = detect_eol(text);
     match (find_key(text, &range, key), value) {
         (Some((start, line)), Some(v)) => {
@@ -152,7 +184,7 @@ pub fn set_field(text: &str, key: &str, value: Option<&str>) -> Result<String, S
     }
 }
 
-/// Format a string as a double-quoted YAML scalar.
+/// Format a string as a double-quoted YAML scalar (all C0 controls and DEL escaped).
 pub fn yaml_quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
@@ -161,6 +193,11 @@ pub fn yaml_quote(s: &str) -> String {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 || c as u32 == 0x7f => {
+                out.push_str(&format!("\\x{:02x}", c as u32))
+            }
             c => out.push(c),
         }
     }
@@ -317,6 +354,36 @@ mod tests {
             normalize_ignoring_user_fields(a),
             normalize_ignoring_user_fields(c)
         );
+    }
+
+    #[test]
+    fn spaced_or_quoted_variants_are_refused() {
+        for v in [
+            "enabled : false",
+            "\"enabled\": false",
+            "'enabled': false",
+            "enabled\t: false",
+        ] {
+            let doc = format!("---\nlabel: X\n{v}\n---\n");
+            let e = set_enabled(&doc, true).unwrap_err();
+            assert!(e.contains("non-standard line"), "{v}: {e}");
+        }
+        // similar-looking but different keys are fine
+        let doc = "---\nlabel: X\nenabled_x : 1\nenabled: false\n---\n";
+        assert!(set_enabled(doc, true).unwrap().contains("enabled: true"));
+        // and the normal case still works with a quoted variant of another key absent
+        let doc = "---\nlabel: X\n\"pin\": 1\n---\n";
+        assert!(set_pin(doc, Some("2")).is_err());
+        assert!(set_enabled(doc, true).is_ok());
+    }
+
+    #[test]
+    fn yaml_quote_escapes_controls() {
+        assert_eq!(yaml_quote("a\tb\rc\u{1}\u{7f}"), "\"a\\tb\\rc\\x01\\x7f\"");
+        // round-trips through the YAML parser
+        let q = yaml_quote("x\u{0}\u{1b}[31m\"\\");
+        let v: String = serde_saphyr::from_str(&q).unwrap();
+        assert_eq!(v, "x\u{0}\u{1b}[31m\"\\");
     }
 
     #[test]
