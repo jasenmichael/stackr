@@ -938,11 +938,25 @@ impl StackrWindow {
                 cx.notify();
             }));
         }
+        let pending = update_count(&self.rows);
         filters = filters
             .child(outline_btn("Refresh versions", cx, |this, cx| {
                 this.ask(vec!["check".into(), "--refresh".into()]);
                 cx.notify();
             }))
+            .child(if pending > 0 {
+                primary_btn("Update all", cx, |this, cx| {
+                    this.ask(vec!["update".into(), "--refresh".into(), "--yes".into()]);
+                    cx.notify();
+                })
+                .into_any_element()
+            } else {
+                outline_btn("Update all", cx, |this, cx| {
+                    this.ask(vec!["update".into(), "--refresh".into(), "--yes".into()]);
+                    cx.notify();
+                })
+                .into_any_element()
+            })
             .child(div().flex_1())
             .child(
                 div()
@@ -1008,12 +1022,37 @@ impl StackrWindow {
                     .child("Versions"),
             )
             .child(div().text_xs().text_color(rgb(MUTED)).child(
-                "Look up the latest version of every enabled app. The Updates count uses that cache. This does not install anything.",
+                "Refresh versions looks up every enabled app and does not install. Update all installs the ones that are behind, after the plan.",
             ))
-            .child(outline_btn("Refresh versions", cx, |this, cx| {
-                this.ask(vec!["check".into(), "--refresh".into()]);
-                cx.notify();
-            }))
+            .child({
+                let pending = update_count(&self.rows);
+                let mut row = div().flex().flex_wrap().gap(px(8.)).child(outline_btn(
+                    "Refresh versions",
+                    cx,
+                    |this, cx| {
+                        this.ask(vec!["check".into(), "--refresh".into()]);
+                        cx.notify();
+                    },
+                ));
+                row = if pending > 0 {
+                    row.child(
+                        primary_btn("Update all", cx, |this, cx| {
+                            this.ask(vec!["update".into(), "--refresh".into(), "--yes".into()]);
+                            cx.notify();
+                        })
+                        .into_any_element(),
+                    )
+                } else {
+                    row.child(
+                        outline_btn("Update all", cx, |this, cx| {
+                            this.ask(vec!["update".into(), "--refresh".into(), "--yes".into()]);
+                            cx.notify();
+                        })
+                        .into_any_element(),
+                    )
+                };
+                row
+            })
     }
 
     fn stackr_panel(&self, cx: &mut Cx<Self>) -> impl IntoElement {

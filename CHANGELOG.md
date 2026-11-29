@@ -26,6 +26,7 @@ All notable changes to stackr. The format follows
   Doctor names each issue and shows the `stackr` command its button will run.
   Dashboard counts apps with a cached update. Those counts open the matching Apps filter.
   Refresh versions runs `stackr check --refresh` for every enabled app, then reloads that count.
+  Update all runs `stackr update --refresh` for those apps and shows the plan before it installs.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with
