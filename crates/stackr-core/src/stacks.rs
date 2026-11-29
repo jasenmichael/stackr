@@ -302,9 +302,27 @@ pub fn git_fetch(url: &str, git_ref: Option<&str>, dest: &Path) -> Result<String
         }
     }
     let commit = git(url, &["rev-parse", "HEAD"], Some(&tmp)).map_err(Error::Other)?;
-    let _ = std::fs::remove_dir_all(dest);
-    std::fs::rename(&tmp, dest).at(dest)?;
+    replace_dir(&tmp, dest)?;
     Ok(commit)
+}
+
+/// Move `tmp` over `dest`. Callers hold the stackr lock; if something re-created `dest`
+/// between the remove and the rename anyway, remove it and retry a few times instead of
+/// failing (and clean up `tmp` if it still can't be moved).
+fn replace_dir(tmp: &Path, dest: &Path) -> Result<()> {
+    let mut last = None;
+    for _ in 0..3 {
+        let _ = std::fs::remove_dir_all(dest);
+        match std::fs::rename(tmp, dest) {
+            Ok(()) => return Ok(()),
+            Err(e) => last = Some(e),
+        }
+    }
+    let _ = std::fs::remove_dir_all(tmp);
+    Err(Error::io(
+        dest,
+        last.unwrap_or_else(|| std::io::Error::other("rename failed")),
+    ))
 }
 
 /// Warnings about a source (insecure transports).
@@ -640,8 +658,15 @@ impl Stackr {
         Some(Owner::User)
     }
 
-    /// Fetch a stack source and preview syncing it.
-    pub fn stack_fetch(&self, src: &StackSource, name: Option<&str>) -> Result<Fetched> {
+    /// Fetch a stack source. Takes the lock: `cache/stacks/<key>` is shared, and a git
+    /// fetch replaces it (remove + rename), so a concurrent fetch or a reader of the old
+    /// checkout would race. Keep the guard while using the returned `root`.
+    pub fn stack_fetch(
+        &self,
+        _lock: &crate::lock::LockGuard,
+        src: &StackSource,
+        name: Option<&str>,
+    ) -> Result<Fetched> {
         fetch(&self.layout, src, name)
     }
 
@@ -946,6 +971,20 @@ mod tests {
         assert!(e.to_string().contains("must not start with '-'"));
         let e = git_fetch("file:///x", Some("--output=/tmp/x"), &t.path().join("d")).unwrap_err();
         assert!(e.to_string().contains("must not start with '-'"));
+    }
+
+    #[test]
+    fn replace_dir_replaces_an_existing_checkout() {
+        let t = tempfile::tempdir().unwrap();
+        let (tmp, dest) = (t.path().join("tmp"), t.path().join("dest"));
+        std::fs::create_dir_all(dest.join("old")).unwrap();
+        std::fs::create_dir_all(&tmp).unwrap();
+        std::fs::write(tmp.join("new"), "x").unwrap();
+        replace_dir(&tmp, &dest).unwrap();
+        assert!(dest.join("new").exists() && !dest.join("old").exists());
+        assert!(!tmp.exists());
+        // tmp gone (lost it): error, nothing left behind.
+        assert!(replace_dir(&tmp, &dest).is_err());
     }
 
     #[test]

@@ -385,7 +385,7 @@ fn stack_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: StackCmd) -> Result<i32>
             let src = parse_source(&source, git_ref.as_deref(), subdir.as_deref(), &cwd);
             // Fetch under the lock: the cache/stacks/<key> checkout is shared state.
             let lock = sx.lock_checked()?;
-            let f = sx.stack_fetch(&src, name.as_deref())?;
+            let f = sx.stack_fetch(&lock, &src, name.as_deref())?;
             if sx.stacks().stacks.contains_key(&f.name) {
                 bail!(
                     "stack '{}' is already added; use `stackr stack sync {}`",
@@ -463,7 +463,7 @@ fn stack_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: StackCmd) -> Result<i32>
                 }
                 let src = sx.stack_source(&n)?;
                 let lock = sx.lock_checked()?;
-                let f = sx.stack_fetch(&src, Some(&n))?;
+                let f = sx.stack_fetch(&lock, &src, Some(&n))?;
                 if f.name != n {
                     bail!(
                         "stack '{n}' now names itself '{}' in stack.yml; remove and re-add it",
