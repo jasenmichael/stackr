@@ -889,6 +889,15 @@ fn lines_from_self(value: &serde_json::Value) -> Option<Vec<String>> {
     Some(vec![line])
 }
 
+/// `stackr install x --dry-run --json failed: error: no such app` -> `no such app`.
+pub fn preview_error(msg: &str) -> String {
+    let tail = msg.split_once(" failed: ").map_or(msg, |(_, t)| t).trim();
+    tail.strip_prefix("error:")
+        .unwrap_or(tail)
+        .trim()
+        .to_string()
+}
+
 /// Steps in a `--dry-run --json` plan, so the run view can say "Step 2 of 5".
 pub fn plan_step_count(text: &str) -> Option<usize> {
     let value: serde_json::Value = serde_json::from_str(text.trim()).ok()?;
@@ -1202,6 +1211,20 @@ mod tests {
         assert_eq!(
             plan_lines(self_update),
             vec!["update the stackr CLI via release (/home/me/.local/bin/stackr)".to_string()]
+        );
+    }
+
+    #[test]
+    fn preview_error_drops_the_command_prefix() {
+        assert_eq!(
+            preview_error(
+                "stackr stack add /x --dry-run failed: error: stack directory /x does not exist"
+            ),
+            "stack directory /x does not exist"
+        );
+        assert_eq!(
+            preview_error("run stackr: not found"),
+            "run stackr: not found"
         );
     }
 

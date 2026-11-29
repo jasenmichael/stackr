@@ -16,9 +16,9 @@ use present::{
     can_install, card_actions, card_error, caret_text, categories, command_line, confirm_blurb,
     counts, delete_word, detail_lines, editor_program, finish_line, info_lines, load_settings,
     missing_count, one_line, parse_doctor, parse_info, parse_list, paste_line, pin_button,
-    pin_label, pin_version_arg, plan_lines, plan_step_count, platform_note, progress_lines,
-    save_settings, settings_path, sudo_needed, sudo_reply, update_available, update_count,
-    version_label, view_rows, wants_plan,
+    pin_label, pin_version_arg, plan_lines, plan_step_count, platform_note, preview_error,
+    progress_lines, save_settings, settings_path, sudo_needed, sudo_reply, update_available,
+    update_count, version_label, view_rows, wants_plan,
 };
 use run::{LineKind, Outcome, Run, elapsed_label};
 use stacks::{AddForm, Conflict, EnableChoice, StackRow, add_args, parse_stacks, stack_lines};
@@ -111,6 +111,8 @@ struct StackrWindow {
     confirm: Option<Vec<String>>,
     plan_ticket: u64,
     plan_loading: bool,
+    /// The dry run failed. The command cannot run from this plan.
+    plan_error: Option<String>,
     plan_preview: Option<Vec<String>>,
     sudo_for: Option<String>,
     password: String,
@@ -171,6 +173,7 @@ impl StackrWindow {
             confirm: None,
             plan_ticket: 0,
             plan_loading: false,
+            plan_error: None,
             plan_preview: None,
             sudo_for: None,
             password: String::new(),
@@ -382,7 +385,10 @@ impl StackrWindow {
                                 lines.extend(followup);
                                 lines
                             }
-                            Err(e) => vec![e],
+                            Err(e) => {
+                                self.plan_error = Some(preview_error(&e));
+                                Vec::new()
+                            }
                         });
                         if refresh_versions {
                             self.start_list_load();
@@ -495,6 +501,7 @@ impl StackrWindow {
         self.plan_preview = None;
         self.plan_loading = false;
         self.plan_steps = None;
+        self.plan_error = None;
         if !wants_plan(&args) {
             return;
         }
@@ -655,6 +662,7 @@ impl StackrWindow {
 
     fn cancel_confirm(&mut self) {
         self.confirm = None;
+        self.plan_error = None;
         self.plan_preview = None;
         self.plan_loading = false;
     }
@@ -669,7 +677,15 @@ impl StackrWindow {
         self.ask(vec!["app".into(), "pin".into(), id, version]);
     }
 
+    /// Run is offered once the plan is on screen and the dry run did not fail.
+    fn can_accept(&self) -> bool {
+        self.confirm.is_some() && !self.plan_loading && self.plan_error.is_none()
+    }
+
     fn accept_confirm(&mut self) {
+        if !self.can_accept() {
+            return;
+        }
         self.plan_preview = None;
         self.plan_loading = false;
         self.run_confirmed();
@@ -951,10 +967,14 @@ impl StackrWindow {
                 format!("stackr {cmd}. Escape or Done goes back.")
             }
         } else if let Some(args) = &pending {
-            format!(
-                "stackr {}. Enter runs it. Escape cancels.",
-                one_line(&args.join(" "), 90)
-            )
+            let what = if self.plan_error.is_some() {
+                "Escape goes back."
+            } else if self.plan_loading {
+                "Reading the plan. Escape cancels."
+            } else {
+                "Enter runs it. Escape cancels."
+            };
+            format!("stackr {}. {what}", one_line(&args.join(" "), 90))
         } else {
             match self.page {
                 Page::Dashboard => "Overview of this machine.".to_string(),
@@ -1164,6 +1184,25 @@ impl StackrWindow {
         } else {
             Vec::new()
         };
+        let mut buttons = div().flex().gap(px(8.));
+        if self.can_accept() {
+            buttons = buttons.child(primary_btn("Run", cx, |this, cx| {
+                this.accept_confirm();
+                cx.notify();
+            }));
+        }
+        buttons = buttons.child(outline_btn(
+            if self.plan_error.is_some() {
+                "Back"
+            } else {
+                "Cancel"
+            },
+            cx,
+            |this, cx| {
+                this.cancel_confirm();
+                cx.notify();
+            },
+        ));
         let mut col = div()
             .id("plan")
             .absolute()
@@ -1174,19 +1213,28 @@ impl StackrWindow {
             .px(px(32.))
             .py(px(8.))
             .gap(px(8.))
-            .child(
+            .child(buttons);
+        if let Some(err) = &self.plan_error {
+            return col.child(
                 div()
                     .flex()
-                    .gap(px(8.))
-                    .child(primary_btn("Run", cx, |this, cx| {
-                        this.accept_confirm();
-                        cx.notify();
-                    }))
-                    .child(outline_btn("Cancel", cx, |this, cx| {
-                        this.cancel_confirm();
-                        cx.notify();
-                    })),
+                    .flex_col()
+                    .gap(px(6.))
+                    .p(px(16.))
+                    .bg(rgb(RED_BG))
+                    .border_1()
+                    .border_color(rgb(RED))
+                    .rounded(px(10.))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(rgb(RED))
+                            .child("The dry run failed. Nothing was started."),
+                    )
+                    .child(div().text_sm().child(err.clone())),
             );
+        }
         for line in lines {
             col = col.child(div().text_sm().child(line));
         }
@@ -2746,23 +2794,34 @@ impl StackrWindow {
             )));
         } else if let Some(args) = &self.confirm {
             let label = args.join(" ");
-            let prompt = if self.plan_preview.is_some() {
-                "Run this plan?".to_string()
+            let prompt = if self.plan_error.is_some() {
+                "This cannot run until the dry run passes. Escape goes back.".to_string()
             } else if self.plan_loading {
-                format!("Run stackr {label}? Reading the plan…")
+                format!("Reading the plan for stackr {}…", one_line(&label, 70))
+            } else if self.plan_preview.is_some() {
+                "Run this plan?".to_string()
             } else {
-                format!("Run stackr {label}?")
+                format!("Run stackr {}?", one_line(&label, 70))
             };
-            bar = bar
-                .child(div().flex_1().text_sm().child(prompt))
-                .child(primary_btn("Run", cx, |this, cx| {
+            bar = bar.child(div().flex_1().text_sm().child(prompt));
+            if self.can_accept() {
+                bar = bar.child(primary_btn("Run", cx, |this, cx| {
                     this.accept_confirm();
                     cx.notify();
-                }))
-                .child(outline_btn("Cancel", cx, |this, cx| {
+                }));
+            }
+            bar = bar.child(outline_btn(
+                if self.plan_error.is_some() {
+                    "Back"
+                } else {
+                    "Cancel"
+                },
+                cx,
+                |this, cx| {
                     this.cancel_confirm();
                     cx.notify();
-                }));
+                },
+            ));
         } else if let Some(cmd) = &self.running {
             bar = bar.child(div().text_sm().child(format!("Running stackr {cmd}")));
         } else if self.run_visible() {

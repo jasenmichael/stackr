@@ -60,6 +60,8 @@ All notable changes to stackr. The format follows
   remove with or without the app files. Each shows the `--dry-run --json` preview first.
   A stack's app ids open their cards. Opening a card from elsewhere searches for its id,
   so a filter cannot hide it. A failed run's status line names the first error.
+- A plan whose dry run fails shows the CLI's error with only Back. Run (and Enter) wait
+  until the plan has loaded.
 - When `stackr list --json` fails (for example, no `stackr` on `PATH`), the dashboard and
   Apps say so, name the binary the window runs, and offer Retry. Before the first list
   they say "Loading apps…" instead of reporting zero apps.
