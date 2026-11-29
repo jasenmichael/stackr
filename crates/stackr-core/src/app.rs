@@ -10,6 +10,14 @@ use std::path::{Path, PathBuf};
 pub const SCHEMA_VERSION: u32 = 1;
 /// The reserved id for stackr itself.
 pub const RESERVED_ID: &str = "stackr";
+/// Ids no app may use: stackr itself and its future companions
+/// (`stackr install webui` / `gui`, see SPEC §13.3).
+pub const RESERVED_IDS: &[&str] = &[RESERVED_ID, "webui", "gui"];
+
+/// Whether `id` is reserved.
+pub fn is_reserved(id: &str) -> bool {
+    RESERVED_IDS.contains(&id)
+}
 
 /// YAML frontmatter of an app file.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]

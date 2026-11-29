@@ -184,3 +184,37 @@ async fn update_stackr_dry_run_plans_self_update() {
     .unwrap();
 }
 
+#[test]
+fn npm_package_name_matches_dist_config() {
+    let dist = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dist-workspace.toml"),
+    )
+    .unwrap();
+    let get = |k: &str| {
+        dist.lines()
+            .find_map(|l| {
+                let (key, v) = l.split_once('=')?;
+                (key.trim() == k).then(|| v.trim().trim_matches('"').to_string())
+            })
+            .unwrap_or_default()
+    };
+    let name = format!("{}/{}", get("npm-scope"), get("npm-package"));
+    assert_eq!(name, stackr_core::selfupdate::NPM_PACKAGE);
+}
+
+#[test]
+fn reserved_ids_rejected_for_user_apps() {
+    let e = Env::new();
+    for id in ["stackr", "webui", "gui"] {
+        e.write_app(
+            id,
+            &format!("schema: 1\nlabel: {id}\nenabled: false\ndescription: d\nexposes: [{id}x]\nsource: {{ type: script }}\nversion: v\ninstall: i\nuninstall: u\n"),
+        );
+        e.cmd()
+            .args(["app", "validate", id])
+            .assert()
+            .failure()
+            .stdout(predicate::str::contains("reserved"));
+        e.cmd().args(["app", "new", id]).assert().failure();
+    }
+}

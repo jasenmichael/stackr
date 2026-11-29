@@ -8,7 +8,8 @@ cargo-dist-version = "0.34.0"
 # CI backends to support
 ci = "github"
 # The installers to generate for each app
-installers = ["shell", "npm"]
+# Shell installs use our own scripts/install.sh (published as the `install.sh` asset).
+installers = ["npm"]
 # Target platforms to build apps for (Rust target-triple syntax)
 targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-apple-darwin", "x86_64-unknown-linux-musl"]
 # Path that installers should place binaries in
@@ -20,9 +21,17 @@ hosting = "github"
 install-updater = false
 # stackr's self-update and docs expect .tar.gz archives (no xz dependency)
 unix-archive = ".tar.gz"
-# `stackr` is taken on npm; see docs/decisions.md
-npm-package = "stackr-cli"
+# npm: `stackr` is taken, so the package is `@jasenmichael/stackr` (installs `stackr`).
+# Change it here AND in selfupdate::NPM_PACKAGE (a test keeps them in sync).
+npm-scope = "@jasenmichael"
+npm-package = "stackr"
 # Per-archive sha256 files, used by `stackr update stackr`
 checksum = "sha256"
 # GitHub artifact attestations (build provenance) for every release artifact
 github-attestations = true
+
+# Our POSIX installer, published as the `install.sh` release asset:
+#   curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh
+[[dist.extra-artifacts]]
+artifacts = ["install.sh"]
+build = ["cp", "scripts/install.sh", "install.sh"]

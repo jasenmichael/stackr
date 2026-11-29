@@ -1,5 +1,6 @@
 [package]
-name = "stackr-cli"
+name = "stackr"
+publish = false
 description = "stackr: a declarative, user-level tool manager (CLI)"
 version.workspace = true
 edition.workspace = true
@@ -36,3 +37,7 @@ tokio.workspace = true
 flate2.workspace = true
 tar.workspace = true
 sha2.workspace = true
+
+[package.metadata.dist]
+# publish = false (crates.io name taken) hides it from dist by default
+dist = true

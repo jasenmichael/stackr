@@ -368,7 +368,7 @@ pub fn read_bundle(root: &Path) -> Result<Vec<BundledApp>> {
         if !md_meta.is_file() {
             continue;
         }
-        if !registry::valid_id(&id) || id == app::RESERVED_ID {
+        if !registry::valid_id(&id) || app::is_reserved(&id) {
             errors.push(format!("{id}: invalid app id"));
             continue;
         }
@@ -809,7 +809,7 @@ impl Stackr {
             for id in &rec.apps {
                 // ids come from stacks.json, which could be edited by hand: never let
                 // one become a path like "../.." before remove_dir_all.
-                if !registry::valid_id(id) || id == app::RESERVED_ID {
+                if !registry::valid_id(id) || app::is_reserved(id) {
                     out.kept.push(id.clone());
                     continue;
                 }

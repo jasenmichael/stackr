@@ -7,10 +7,15 @@ use crate::platform::Platform;
 use serde::Serialize;
 use std::path::{Component, Path, PathBuf};
 
-/// npm package name (see docs/decisions.md: `stackr` is taken on npm).
-pub const NPM_PACKAGE: &str = "stackr-cli";
-/// crates.io package that installs the `stackr` binary.
-pub const CRATE: &str = "stackr-cli";
+/// npm package that installs the `stackr` binary (`stackr` itself is taken on npm).
+/// Must match `npm-scope`/`npm-package` in dist-workspace.toml (a test checks it).
+pub const NPM_PACKAGE: &str = "@jasenmichael/stackr";
+/// How a cargo-installed stackr updates itself (`stackr` is taken on crates.io,
+/// so the binary package isn't published there; see docs/decisions.md).
+pub const CARGO_INSTALL: &str =
+    "cargo install --git https://github.com/jasenmichael/stackr stackr --locked";
+/// Release archives are `<ARCHIVE_PREFIX>-<target>.tar.gz` (the bin package name).
+pub const ARCHIVE_PREFIX: &str = "stackr";
 
 /// How the running binary was installed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -62,7 +67,7 @@ pub fn plan() -> Result<SelfUpdatePlan> {
     );
     let command = match method {
         InstallMethod::Npm => Some(format!("npm i -g {NPM_PACKAGE}@latest")),
-        InstallMethod::Cargo => Some(format!("cargo install {CRATE} --locked")),
+        InstallMethod::Cargo => Some(format!("{CARGO_INSTALL} --force")),
         InstallMethod::Release => None,
     };
     Ok(SelfUpdatePlan {
@@ -84,7 +89,7 @@ pub fn update_release_binary(
     let release = client
         .github_release(STACKR_REPO, None)
         .map_err(Error::Network)?;
-    let glob = format!("{CRATE}-{}.tar.gz", platform.release_target());
+    let glob = format!("{ARCHIVE_PREFIX}-{}.tar.gz", platform.release_target());
     let asset = github::select_asset(&release, &glob)?;
     out(&format!(
         "downloading {} ({})",
@@ -192,7 +197,9 @@ mod tests {
         let home = Path::new("/home/u");
         assert_eq!(
             detect(
-                Path::new("/home/u/.nvm/versions/node/v22/lib/node_modules/stackr-cli/bin/stackr"),
+                Path::new(
+                    "/home/u/.nvm/versions/node/v22/lib/node_modules/@jasenmichael/stackr/bin/stackr"
+                ),
                 None,
                 Some(home)
             ),
@@ -221,7 +228,7 @@ mod tests {
             os: "linux",
             arch: "x86_64",
         };
-        let name = format!("stackr-cli-{}.tar.gz", p.release_target());
+        let name = format!("stackr-{}.tar.gz", p.release_target());
         let mut assets = vec![Asset {
             name: name.clone(),
             browser_download_url: "mem://a".into(),
@@ -251,7 +258,7 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let target = t.path().join("stackr");
         std::fs::write(&target, b"old").unwrap();
-        let archive = tar_gz(&[("stackr-cli-x86_64-unknown-linux-musl/stackr", b"new-binary")]);
+        let archive = tar_gz(&[("stackr-x86_64-unknown-linux-musl/stackr", b"new-binary")]);
         let reg = fake(archive.clone(), Some(github::sha256_hex(&archive)));
         let p = Platform {
             os: "linux",

@@ -8,7 +8,7 @@
 FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY . .
-RUN cargo build --release --locked -p stackr-cli && cp target/release/stackr /stackr
+RUN cargo build --release --locked -p stackr && cp target/release/stackr /stackr
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git \

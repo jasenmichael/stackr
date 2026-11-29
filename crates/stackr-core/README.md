@@ -6,4 +6,4 @@ plans, execution, PATH refresh, version checks, core sync, stacks, doctor) and d
 terminal I/O. Frontends get back plans and reports, and stream progress through an
 `EventSink`.
 
-The CLI lives in [`stackr-cli`](https://crates.io/crates/stackr-cli).
+The `stackr` CLI lives in the same repository: [jasenmichael/stackr](https://github.com/jasenmichael/stackr).

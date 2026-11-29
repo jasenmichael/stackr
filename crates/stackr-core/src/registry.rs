@@ -1,6 +1,6 @@
 //! Loading every app in `apps/` and validating definitions (`stackr app validate`).
 
-use crate::app::{App, RESERVED_ID, SCHEMA_VERSION, Source};
+use crate::app::{App, SCHEMA_VERSION, Source};
 use crate::error::{Error, Result};
 use crate::graph::{self, Graph};
 use crate::platform::KNOWN_PLATFORMS;
@@ -188,8 +188,12 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
     if !valid_id(&app.id) {
         e.push(format!("id '{}' must match ^[a-z0-9][a-z0-9-]*$", app.id));
     }
-    if app.id == RESERVED_ID {
-        e.push("the id 'stackr' is reserved".into());
+    if crate::app::is_reserved(&app.id) {
+        e.push(format!(
+            "the id '{}' is reserved (reserved: {})",
+            app.id,
+            crate::app::RESERVED_IDS.join(", ")
+        ));
     }
     let expected = app.dir.join(format!("{}.md", app.id));
     if app.file != expected {

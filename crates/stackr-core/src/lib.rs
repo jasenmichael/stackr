@@ -356,8 +356,8 @@ impl Stackr {
                 "invalid id '{id}': must match ^[a-z0-9][a-z0-9-]*$"
             )));
         }
-        if id == app::RESERVED_ID {
-            return Err(Error::Other("the id 'stackr' is reserved".into()));
+        if app::is_reserved(id) {
+            return Err(Error::Other(format!("the id '{id}' is reserved")));
         }
         let file = self.layout.app_file(id);
         if file.exists() {

@@ -14,7 +14,7 @@ crates/stackr-core/           library: ALL behavior
                               selfupdate, skills, lock, platform
   core-apps/<id>/<id>.md      embedded core apps (all `enabled: false`)
   skills/                     bundled agent skills (embedded)
-crates/stackr/                `stackr` binary (package `stackr-cli`): clap, prompts, tables
+crates/stackr/                `stackr` binary (package `stackr`, not published): clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
 core-apps -> crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
 skills    -> crates/stackr-core/skills
