@@ -22,7 +22,7 @@ Build and review in that order. Do not write a second spec for each row.
 
 The reserved app id `gui` stays reserved (`app::RESERVED_IDS`). The GUI is a frontend, not an app file.
 
-Out of this draft: `stackr serve` and the web UI (SPEC §13.1), companion installers (SPEC §13.3), macOS, new install recipes, a sudo password dialog, the setup wizard, self-update of the `stackr` binary, stacks, skills, and app authoring (`app new` / `edit` / `validate`).
+Out of this draft: `stackr serve` and the web UI (SPEC §13.1), companion installers (SPEC §13.3), macOS, new install recipes, the setup wizard, self-update of the `stackr` binary, stacks, skills, and app authoring (`app new` / `edit` / `validate`).
 
 ## Tech Stack
 
@@ -55,7 +55,7 @@ These types and methods already exist. This spec does not add core APIs.
 - Plans: `plan::Plan` (`enable`, `disable`, `steps`, `notes`, `sudo_apps`, `is_empty`). Steps use `Action` (`Install`, `Update`, `Uninstall`, `Purge`). The GUI renders these fields. It does not build its own install order.
 - `runner` stays inside core. The GUI does not call `runner::run_streaming` or shell out. `registry` is reached through `Stackr` (`status`, `app`, `validation_errors`), not by reimplementing load or probe.
 
-`Plan.sudo_apps` is the only sudo surface. Core already runs `sudo -v` / `sudo -k` when it executes a plan. This slice does not add a password field. `ExecOpts.interactive` is `false` (no terminal stdin). The confirm screen shows the same fact the CLI states for a non-interactive run: a cached sudo ticket has to exist before the run, and that ticket covers every later step.
+`Plan.sudo_apps` names the apps whose commands call sudo (`nix`, `docker`, `ollama`, `tailscale`). In a terminal, core runs `sudo -v`, sudo asks for the password there, that one ticket covers every later step, and core runs `sudo -k` at the end. A window has no terminal, so `sudo -v` has nowhere to ask. The GUI asks once, in a password field, only when `sudo_apps` is not empty. It passes that password to `sudo -S -v` (sudo reads it from stdin) and does not write it to disk or to the log. `execute` then runs with `ExecOpts.interactive` false, so core sees the ticket and does not ask again. After the run the GUI runs `sudo -k`. Apps that do not declare `sudo: true` never prompt.
 
 ## Commands
 
@@ -124,7 +124,7 @@ fn run_confirmed(sx: &mut stackr_core::Stackr, plan: &stackr_core::plan::Plan) -
 ## Boundaries
 
 - Always: call `stackr-core` in-process for list, enable, disable, install, update, uninstall, and doctor. Show the `Plan` and wait for an explicit confirm before `lock_checked`. Render `Event`s as they arrive. Keep gpui and every prompt out of core. Leave `enabled: false` on embedded core apps. Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` before a commit of GUI work.
-- Ask first: any change to `stackr-core`'s public API, exporting core test helpers, raising the workspace `rust-version`, pinning gpui to a git rev or to Zed `main`, adding Linux package names to the README, macOS work, putting `stackr-gui` in the musl dist archives or `scripts/install-gui.sh`, a sudo password UI, or a dependency other than `gpui` 0.2.2 and `anyhow`.
+- Ask first: any change to `stackr-core`'s public API, exporting core test helpers, raising the workspace `rust-version`, pinning gpui to a git rev or to Zed `main`, adding Linux package names to the README, macOS work, putting `stackr-gui` in the musl dist archives or `scripts/install-gui.sh`, or a dependency other than `gpui` 0.2.2 and `anyhow`.
 - Never: shell out to the `stackr` binary for the jobs in this spec. Require `stackr serve`. Re-serialize app YAML in the GUI. Add install recipes. Implement from this draft before it is approved. Treat `gpui-ce` as `gpui`.
 
 ## Success Criteria
@@ -137,7 +137,7 @@ fn run_confirmed(sx: &mut stackr_core::Stackr, plan: &stackr_core::plan::Plan) -
 6. Update calls `check` with `refresh: true`, lists `CheckResult` rows, defaults the selection to `has_update()`, and plans with `plan_update` and `ignore_pin: false`. An "ignore pin" control on that confirm screen is the only way to pass `true`. Pinned behavior stays whatever core already does.
 7. During `execute`, each `Output` line is visible in the window before `PlanFinished`. The summary shows `RunReport` counts for ok, failed, and skipped, plus `log_file` when core set one. A session test records that order on a fixture app.
 8. Doctor lists each `Issue.message` and each `FixChoice::label`. The path-refresh warning from `Stackr::doctor` is visible when present. Choosing a choice calls `fix_plan`. A `Plan` reuses criteria 4 and 7. `ForgetRecord` calls `forget_record` only after confirm. `CoreSync` shows `CoreSyncReport` (new, changed, `removed_upstream`, `owned_by_stack`) and applies only the replace set the user picked. `recipe_changed` asks separately before `plan_reinstall_after_replace`. `Nothing` and `Leave` change nothing.
-9. If `sudo_apps` is non-empty, the confirm screen shows those ids and states that this run will not prompt for a password. There is no password widget. `ExecOpts.interactive` is false.
+9. If `sudo_apps` is non-empty, the confirm screen names those ids. After accept, one password field is shown. The GUI runs `sudo -S -v` with that password, then `execute` with `ExecOpts.interactive` false, then `sudo -k`. Wrong password fails the run before any step. The password is not stored. A plan with no sudo apps shows no password field.
 10. The GUI process does not spawn `stackr` for these jobs. A test can assert the session type has no `std::process::Command` program named `stackr`.
 11. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` pass. `stackr app validate` still passes for every core app. Embedded core apps stay `enabled: false`.
 12. The crate is not in the musl release archives and there is no `scripts/install-gui.sh` in this slice.
@@ -150,6 +150,6 @@ No open product questions. The success criteria above are the choices.
 - Rust stays 1.89 unless a compile of this crate fails.
 - Linux package names are written down only after a compile asks for them.
 - The window shows the app list. There is no setup wizard.
-- There is no sudo password box.
+- Sudo apps ask for the password once. stackr does not save it.
 - Doctor lists problems and runs the fix core returns.
 - A GUI installer is out of this slice. It stays on the roadmap.
