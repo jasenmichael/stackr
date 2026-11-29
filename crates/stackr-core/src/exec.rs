@@ -396,6 +396,13 @@ impl Stackr {
         std::fs::create_dir_all(&self.layout.root).at(&self.layout.root)?;
         crate::lock::acquire(&self.layout.lock())
     }
+
+    /// Take the lock, then make sure nothing changed since this `Stackr` was loaded.
+    pub fn lock_checked(&self) -> Result<LockGuard> {
+        let g = self.lock()?;
+        self.ensure_unchanged()?;
+        Ok(g)
+    }
 }
 
 impl Stackr {

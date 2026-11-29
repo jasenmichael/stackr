@@ -500,3 +500,34 @@ fn stopped_recipe_is_killed_in_non_interactive_run() {
         ));
     assert!(t.elapsed() < std::time::Duration::from_secs(30));
 }
+
+#[test]
+fn app_pin_takes_the_lock() {
+    // a concurrent `enable`/`install` holds the lock: pin must not race it
+    let e = Env::new();
+    e.fixture_app("alpha", "stackr-fx-alpha", "");
+    let before = e.read(e.app_file("alpha"));
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .open(e.dir().join(".lock"))
+        .unwrap();
+    f.try_lock().unwrap();
+    e.cmd()
+        .args(["app", "pin", "alpha", "1.0.0"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("another stackr is running"));
+    e.cmd()
+        .args(["enable", "alpha"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("another stackr is running"));
+    assert_eq!(e.read(e.app_file("alpha")), before);
+    drop(f);
+    e.cmd()
+        .args(["app", "pin", "alpha", "1.0.0"])
+        .assert()
+        .success();
+}

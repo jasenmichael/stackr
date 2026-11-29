@@ -63,6 +63,8 @@ pub struct Stackr {
     /// The user's `$SHELL` (for PATH refresh).
     user_shell: Option<String>,
     client: std::sync::Arc<dyn check::RegistryClient>,
+    /// Fingerprint of apps/ + state.json + stacks.json when last loaded.
+    loaded_fp: String,
 }
 
 /// Probed status of one app.
@@ -93,7 +95,9 @@ impl Stackr {
         let registry = Registry::load(&layout.apps())?;
         let state = State::load(&layout.state())?;
         let path = std::env::var("PATH").unwrap_or_default();
+        let loaded_fp = disk_fingerprint(&layout);
         Ok(Stackr {
+            loaded_fp,
             layout,
             registry,
             state,
@@ -118,8 +122,21 @@ impl Stackr {
 
     /// Re-read apps and state from disk.
     pub fn reload(&mut self) -> Result<()> {
+        self.loaded_fp = disk_fingerprint(&self.layout);
         self.registry = Registry::load(&self.layout.apps())?;
         self.state = State::load(&self.layout.state())?;
+        Ok(())
+    }
+
+    /// Call right after taking the lock: errors if app files, state.json or
+    /// stacks.json changed on disk since this `Stackr` loaded them (so a plan built
+    /// before the lock was taken is stale).
+    pub fn ensure_unchanged(&self) -> Result<()> {
+        if disk_fingerprint(&self.layout) != self.loaded_fp {
+            return Err(Error::Other(
+                "app files or stackr state changed while this command was planning (another stackr run?); nothing was done, re-run it".into(),
+            ));
+        }
         Ok(())
     }
 
@@ -390,6 +407,35 @@ impl Stackr {
     }
 }
 
+/// Hash of every `apps/<id>/<id>.md` plus state.json and stacks.json.
+fn disk_fingerprint(layout: &Layout) -> String {
+    use sha2::Digest;
+    let mut h = sha2::Sha256::new();
+    let mut files: Vec<PathBuf> = std::fs::read_dir(layout.apps())
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| {
+                    let id = e.file_name().to_string_lossy().into_owned();
+                    e.path().join(format!("{id}.md"))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    files.push(layout.state());
+    files.push(layout.root.join("stacks.json"));
+    for f in files {
+        h.update(f.to_string_lossy().as_bytes());
+        h.update([0]);
+        match std::fs::read(&f) {
+            Ok(b) => h.update(&b),
+            Err(_) => h.update(b"<missing>"),
+        }
+        h.update([0]);
+    }
+    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
 /// Map over items with at most `jobs` threads, preserving order.
 pub fn parallel_map<T: Sync, R: Send>(
     items: &[T],
@@ -473,4 +519,31 @@ pub fn unique(ids: &[String]) -> Vec<String> {
         .filter(|i| seen.insert((*i).clone()))
         .cloned()
         .collect()
+}
+
+#[cfg(test)]
+mod fingerprint_tests {
+    use crate::testutil::Fx;
+
+    #[test]
+    fn stale_plan_detected_after_lock() {
+        let fx = Fx::new();
+        fx.app("a", false, "");
+        let sx = fx.open();
+        let plan = sx.plan_enable(&["a".to_string()]).unwrap();
+        assert_eq!(plan.enable, vec!["a"]);
+        // another process pins / enables while we were waiting for confirmation
+        let f = fx.tmp.path().join("s/apps/a/a.md");
+        let t = std::fs::read_to_string(&f).unwrap();
+        std::fs::write(&f, crate::frontmatter::set_pin(&t, Some("1.0")).unwrap()).unwrap();
+        let e = sx.lock_checked().unwrap_err();
+        assert!(
+            e.to_string()
+                .contains("changed while this command was planning"),
+            "{e}"
+        );
+        let mut sx = sx;
+        sx.reload().unwrap();
+        assert!(sx.lock_checked().is_ok());
+    }
 }

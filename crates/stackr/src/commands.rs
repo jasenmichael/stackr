@@ -179,7 +179,7 @@ fn offer_reinstalls(
         }
         let old = std::fs::read_to_string(bak)?;
         let plan = sx.plan_reinstall_after_replace(id, &old)?;
-        let lock = sx.lock()?;
+        let lock = sx.lock_checked()?;
         let json = ui.json;
         let quiet = ui.quiet;
         let mut sink = |e: &Event| print_event(e, json, quiet);
@@ -224,11 +224,13 @@ fn print_stack_outcome(ui: &Ui, o: &StackOutcome) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn sync_fetched(
     sx: &mut Stackr,
     ui: &Ui,
     g: &Global,
     f: &stackr_core::stacks::Fetched,
+    lock: stackr_core::lock::LockGuard,
     on_conflict: OnConflict,
     replace_all: bool,
     keep_all: bool,
@@ -259,7 +261,6 @@ fn sync_fetched(
         .map(changed_label)
         .collect();
     let replace = choose_replace(ui, &changed, replace_all, keep_all)?;
-    let lock = sx.lock()?;
     let out = sx.stack_apply(f, &CoreSyncChoices { replace }, on_conflict)?;
     drop(lock);
     print_stack_outcome(ui, &out);
@@ -325,6 +326,8 @@ fn stack_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: StackCmd) -> Result<i32>
         } => {
             let cwd = std::env::current_dir()?;
             let src = parse_source(&source, git_ref.as_deref(), subdir.as_deref(), &cwd);
+            // Fetch under the lock: the cache/stacks/<key> checkout is shared state.
+            let lock = sx.lock_checked()?;
             let f = sx.stack_fetch(&src, name.as_deref())?;
             if sx.stacks().stacks.contains_key(&f.name) {
                 bail!(
@@ -333,8 +336,16 @@ fn stack_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: StackCmd) -> Result<i32>
                     f.name
                 );
             }
-            let Some(out) =
-                sync_fetched(sx, ui, g, &f, conflict(on_conflict), replace_all, keep_all)?
+            let Some(out) = sync_fetched(
+                sx,
+                ui,
+                g,
+                &f,
+                lock,
+                conflict(on_conflict),
+                replace_all,
+                keep_all,
+            )?
             else {
                 return Ok(0);
             };
@@ -394,6 +405,7 @@ fn stack_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: StackCmd) -> Result<i32>
                     continue;
                 }
                 let src = sx.stack_source(&n)?;
+                let lock = sx.lock_checked()?;
                 let f = sx.stack_fetch(&src, Some(&n))?;
                 if f.name != n {
                     bail!(
@@ -401,9 +413,16 @@ fn stack_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: StackCmd) -> Result<i32>
                         f.name
                     );
                 }
-                if let Some(o) =
-                    sync_fetched(sx, ui, g, &f, conflict(on_conflict), replace_all, keep_all)?
-                {
+                if let Some(o) = sync_fetched(
+                    sx,
+                    ui,
+                    g,
+                    &f,
+                    lock,
+                    conflict(on_conflict),
+                    replace_all,
+                    keep_all,
+                )? {
                     if o.sync.added.is_empty()
                         && o.sync.replaced.is_empty()
                         && o.sync.kept.is_empty()
@@ -425,7 +444,7 @@ fn stack_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: StackCmd) -> Result<i32>
                 return Ok(0);
             }
             refresh_path(sx, ui);
-            let _lock = sx.lock()?;
+            let _lock = sx.lock_checked()?;
             let out = sx.stack_remove(&name, purge_files)?;
             if ui.json {
                 println!("{}", serde_json::to_string_pretty(&out)?);
@@ -868,7 +887,7 @@ pub fn run_plan(sx: &mut Stackr, ui: &Ui, g: &Global, plan: Plan, label: &str) -
         ui.info("aborted");
         return Ok(1);
     }
-    let lock = sx.lock()?;
+    let lock = sx.lock_checked()?;
     let json = ui.json;
     let quiet = ui.quiet;
     let mut sink = |e: &Event| print_event(e, json, quiet);
@@ -1159,6 +1178,7 @@ fn app_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: AppCmd) -> Result<i32> {
             if version.is_none() && !clear {
                 bail!(UsageError("give a version or --clear".into()));
             }
+            let _lock = sx.lock_checked()?;
             sx.set_pin(&id, if clear { None } else { version.clone() })?;
             ui.info(&match version {
                 Some(v) if !clear => format!("{id}: pinned to {v}"),
@@ -1193,7 +1213,7 @@ fn app_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: AppCmd) -> Result<i32> {
             )? {
                 return Ok(1);
             }
-            let _lock = sx.lock()?;
+            let _lock = sx.lock_checked()?;
             let bak = sx.app_reset(&id)?;
             ui.info(&format!(
                 "{id}: reset to core version (backup: {})",
@@ -1257,7 +1277,7 @@ fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Res
         ));
     }
     let replace = choose_replace(ui, &changed, replace_all, keep_all)?;
-    let lock = sx.lock()?;
+    let lock = sx.lock_checked()?;
     let out = sx.apply_core_sync(&CoreSyncChoices { replace })?;
     drop(lock);
     if ui.json {
