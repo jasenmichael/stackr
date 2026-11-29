@@ -3,11 +3,12 @@
 #   e2e/core-apps/run.sh ubuntu:24.04
 ARG BASE=debian:bookworm
 FROM rust:1-bookworm AS build
-RUN rustup target add x86_64-unknown-linux-musl && apt-get update && apt-get install -y musl-tools
+RUN rustup target add "$(uname -m)-unknown-linux-musl" && apt-get update && apt-get install -y musl-tools
 WORKDIR /src
 COPY . .
-RUN cargo build --release --locked -p stackr-cli --target x86_64-unknown-linux-musl \
-    && cp target/x86_64-unknown-linux-musl/release/stackr /stackr
+# Static musl build: the same kind of binary the release ships.
+RUN t="$(uname -m)-unknown-linux-musl" && cargo build --release --locked -p stackr-cli --target "$t" \
+    && cp "target/$t/release/stackr" /stackr
 
 FROM ${BASE}
 RUN apt-get update && apt-get install -y --no-install-recommends \

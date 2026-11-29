@@ -89,6 +89,7 @@ npm installs, where the `stackr` on PATH is a shim. Use `STACKR_DIR` or `--dir` 
 - [SPEC.md](SPEC.md) and [docs/spec-stacks.md](docs/spec-stacks.md): the specification
 - [docs/docker.md](docs/docker.md): using stackr in container images
 - [docs/decisions.md](docs/decisions.md): choices the spec left open
+- [docs/testing.md](docs/testing.md): test tiers and what each one needs
 - [AGENTS.md](AGENTS.md): working on stackr
 - `stackr skills install`: agent skills for adding and improving apps
 

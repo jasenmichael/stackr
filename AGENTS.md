@@ -46,7 +46,7 @@ Use `stackr app validate [<id>]` as the feedback loop.
 ```sh
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                      # unit + integration (no network)
+cargo test                      # unit + integration (no network); host needs: see docs/testing.md
 cargo run -q -- --dir "$(mktemp -d)" app validate   # validates all core apps
 ```
 
