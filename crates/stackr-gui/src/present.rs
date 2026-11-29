@@ -450,6 +450,7 @@ pub fn sudo_reply(password: &str) -> String {
 /// choice that has no single `stackr` command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DoctorIssue {
+    pub kind: String,
     pub message: String,
     pub detail: String,
     pub fixes: Vec<DoctorFix>,
@@ -470,6 +471,7 @@ pub fn parse_doctor(json: &str) -> Result<Vec<DoctorIssue>> {
 fn doctor_issue(v: serde_json::Value) -> DoctorIssue {
     let app = v["app"].as_str();
     let dependency = v["dependency"].as_str();
+    let kind = kind_name(&v);
     let message = v["message"].as_str().unwrap_or("issue").to_string();
     let mut detail = v["errors"]
         .as_array()
@@ -499,10 +501,26 @@ fn doctor_issue(v: serde_json::Value) -> DoctorIssue {
         detail.push_str("Forgetting the install record has no separate stackr command.");
     }
     DoctorIssue {
+        kind,
         message,
         detail,
         fixes,
     }
+}
+
+/// `enabled-not-installed` or `{"kind":"enabled-not-installed"}` becomes words.
+fn kind_name(v: &serde_json::Value) -> String {
+    let kind = &v["kind"];
+    let raw = kind
+        .as_str()
+        .or_else(|| kind.get("kind").and_then(|k| k.as_str()))
+        .unwrap_or("issue");
+    raw.replace('-', " ")
+}
+
+/// What the button will run, shown on the issue before confirm.
+pub fn command_line(args: &[String]) -> String {
+    format!("stackr {}", args.join(" "))
 }
 
 /// The `stackr` argv for one doctor choice. `None` means the window cannot run it alone.
@@ -994,6 +1012,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(issues.len(), 5);
+        assert_eq!(issues[0].kind, "enabled not installed");
+        assert_eq!(
+            command_line(&issues[0].fixes[0].args),
+            "stackr install jq --yes"
+        );
         assert_eq!(issues[0].fixes[0].args, vec!["install", "jq", "--yes"]);
         assert_eq!(issues[1].fixes[0].args, vec!["enable", "dep", "--yes"]);
         assert_eq!(issues[2].fixes[0].args, vec!["core", "sync", "--yes"]);
@@ -1012,5 +1035,10 @@ mod tests {
             again[0].fixes[1].args,
             vec!["uninstall", "nix", "--force", "--yes"]
         );
+        let nested = parse_doctor(
+            r#"[{"app":null,"kind":{"kind":"core-version-behind","running":"0.1.0"},"message":"behind","choices":["core-sync"]}]"#,
+        )
+        .unwrap();
+        assert_eq!(nested[0].kind, "core version behind");
     }
 }

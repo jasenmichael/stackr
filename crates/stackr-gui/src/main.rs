@@ -10,10 +10,10 @@ use gpui::{
 };
 use present::{
     AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention,
-    card_actions, categories, counts, detail_lines, editor_program, finish_line, info_lines,
-    load_settings, one_line, parse_doctor, parse_info, parse_list, plan_lines, progress_lines,
-    save_settings, settings_path, sudo_needed, sudo_reply, update_available, version_label,
-    view_rows, wants_plan,
+    card_actions, categories, command_line, counts, detail_lines, editor_program, finish_line,
+    info_lines, load_settings, one_line, parse_doctor, parse_info, parse_list, plan_lines,
+    progress_lines, save_settings, settings_path, sudo_needed, sudo_reply, update_available,
+    version_label, view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -1217,11 +1217,21 @@ impl StackrWindow {
             .p(px(16.))
             .bg(rgb(CARD))
             .border_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(if issue.fixes.is_empty() {
+                BORDER
+            } else {
+                AMBER
+            }))
             .rounded(px(10.))
             .flex()
             .flex_col()
             .gap(px(8.))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(AMBER))
+                    .child(issue.kind.clone()),
+            )
             .child(div().text_sm().child(issue.message.clone()));
         if !issue.detail.is_empty() {
             card = card.child(
@@ -1235,6 +1245,7 @@ impl StackrWindow {
         for (j, fix) in issue.fixes.iter().enumerate() {
             let args = fix.args.clone();
             let label = fix.label.clone();
+            let shown = command_line(&args);
             let button = if j == 0 {
                 primary_btn(label, cx, move |this, cx| {
                     this.ask(args.clone());
@@ -1248,7 +1259,14 @@ impl StackrWindow {
                 })
                 .into_any_element()
             };
-            actions = actions.child(button);
+            actions = actions.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(button)
+                    .child(div().text_xs().text_color(rgb(MUTED)).child(shown)),
+            );
         }
         if !issue.fixes.is_empty() {
             card = card.child(actions);

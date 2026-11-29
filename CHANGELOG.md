@@ -23,6 +23,7 @@ All notable changes to stackr. The format follows
   That output stays scrolled to the latest line. App cards can uninstall without purging.
   Each app card shows its description and only the actions that match its state.
   A pending command replaces the page with its plan. Enter runs it. Escape cancels.
+  Doctor names each issue and shows the `stackr` command its button will run.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with
