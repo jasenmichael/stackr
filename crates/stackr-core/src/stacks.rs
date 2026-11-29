@@ -450,6 +450,35 @@ fn derive_name(src: &StackSource) -> String {
     sanitize_name(&base)
 }
 
+/// Resolve `subdir` inside `checkout`: relative, normal components only, and the
+/// canonical result must stay inside the canonical checkout (no `..`, no symlink escape).
+pub fn resolve_subdir(checkout: &Path, sd: &str, location: &str) -> Result<PathBuf> {
+    let p = Path::new(sd);
+    let ok = !sd.is_empty()
+        && p.components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)));
+    if !ok {
+        return Err(Error::Other(format!(
+            "invalid subdir '{sd}': must be a relative path without '..', '.' or a leading '/'"
+        )));
+    }
+    let r = checkout.join(p);
+    if !r.is_dir() {
+        return Err(Error::Other(format!(
+            "subdir '{sd}' not found in {location}"
+        )));
+    }
+    let base = checkout.canonicalize().at(checkout)?;
+    let real = r.canonicalize().at(&r)?;
+    if !real.starts_with(&base) {
+        return Err(Error::Other(format!(
+            "subdir '{sd}' resolves outside the stack source ({})",
+            real.display()
+        )));
+    }
+    Ok(real)
+}
+
 /// Fetch a stack (clone or read in place) and its manifest.
 pub fn fetch(layout: &Layout, src: &StackSource, name_flag: Option<&str>) -> Result<Fetched> {
     let (checkout, commit) = match src.kind {
@@ -478,16 +507,7 @@ pub fn fetch(layout: &Layout, src: &StackSource, name_flag: Option<&str>) -> Res
         }
     };
     let root = match &src.subdir {
-        Some(sd) => {
-            let r = checkout.join(sd);
-            if !r.is_dir() {
-                return Err(Error::Other(format!(
-                    "subdir '{sd}' not found in {}",
-                    src.location
-                )));
-            }
-            r
-        }
+        Some(sd) => resolve_subdir(&checkout, sd, &src.location)?,
         None => checkout,
     };
     let manifest = match std::fs::read_to_string(root.join("stack.yml")) {
@@ -937,6 +957,32 @@ mod tests {
         assert_eq!(source_warnings(&s).len(), 1);
         let s = parse_source("https://h/o/r.git", None, None, Path::new("/"));
         assert!(source_warnings(&s).is_empty());
+    }
+
+    #[test]
+    fn subdir_must_stay_inside() {
+        let t = tempfile::tempdir().unwrap();
+        let co = t.path().join("co");
+        std::fs::create_dir_all(co.join("stacks/dev")).unwrap();
+        std::fs::create_dir_all(t.path().join("outside")).unwrap();
+        assert!(resolve_subdir(&co, "stacks/dev", "x").is_ok());
+        for bad in [
+            "../outside",
+            "stacks/../../outside",
+            "/etc",
+            ".",
+            "./stacks",
+            "",
+        ] {
+            let e = resolve_subdir(&co, bad, "x").unwrap_err().to_string();
+            assert!(e.contains("invalid subdir"), "{bad}: {e}");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(t.path().join("outside"), co.join("link")).unwrap();
+            let e = resolve_subdir(&co, "link", "x").unwrap_err().to_string();
+            assert!(e.contains("outside the stack source"), "{e}");
+        }
     }
 
     #[test]
