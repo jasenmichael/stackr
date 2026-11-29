@@ -11,7 +11,8 @@
 set -euo pipefail
 dir="$1"
 tag="$2"
-pub="$(pwd)/crates/stackr-core/minisign.pub"
+repo="$(pwd)"
+pub="$repo/crates/stackr-core/minisign.pub"
 die() { printf 'sign-release: error: %s\n' "$*" >&2; exit 1; }
 
 [ -n "${MINISIGN_SECRET_KEY:-}" ] || die "the MINISIGN_SECRET_KEY secret is not set (see docs/release.md)"
@@ -24,6 +25,7 @@ chmod 600 "$key"
 printf '%s\n' "$MINISIGN_SECRET_KEY" >"$key"
 
 cd "$dir"
+out="$(pwd)"
 rm -f SHA256SUMS SHA256SUMS.minisig
 # Every file we publish, except per-file .sha256 sidecars and dist manifests.
 files=()
@@ -44,4 +46,9 @@ printf '%s\n' "${MINISIGN_PASSWORD:-}" |
   minisign -S -s "$key" -m SHA256SUMS -x SHA256SUMS.minisig -t "stackr-release $tag" >/dev/null
 minisign -V -p "$pub" -m SHA256SUMS -x SHA256SUMS.minisig -q ||
   die "the signature doesn't verify with crates/stackr-core/minisign.pub: MINISIGN_SECRET_KEY doesn't match the embedded public key"
+# Same verifier and rules as the clients (minisign-verify, no legacy signatures,
+# trusted comment = "stackr-release <tag>"), so CI can't ship a signature they'd refuse.
+(cd "$repo" && cargo run -q --locked -p stackr-core --example verify_release -- \
+  "$pub" "$out/SHA256SUMS" "$out/SHA256SUMS.minisig" "$tag") ||
+  die "stackr's own verifier rejects the signature (see above)"
 printf 'signed SHA256SUMS for %s\n' "$tag"

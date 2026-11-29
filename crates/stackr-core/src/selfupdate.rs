@@ -234,6 +234,46 @@ pub fn verified_latest_tag_with_key(
     Ok(release.tag_name)
 }
 
+/// Verify `sig` (a `.minisig`) over `sums` with `key`, exactly as self-update does:
+/// prehashed signatures only (no legacy), and the trusted comment must be
+/// `stackr-release <tag>`. The release workflow runs this too (example
+/// `verify_release`), so a signature clients would reject can't ship.
+pub fn check_signature(
+    key: &minisign_verify::PublicKey,
+    sums: &[u8],
+    sig: &[u8],
+    tag: &str,
+) -> std::result::Result<(), String> {
+    let sig_text =
+        std::str::from_utf8(sig).map_err(|_| format!("{SIGNATURE_ASSET} is not text"))?;
+    let sig = minisign_verify::Signature::decode(sig_text)
+        .map_err(|e| format!("{SIGNATURE_ASSET} is malformed ({e})"))?;
+    key.verify(sums, &sig, false).map_err(|e| match e {
+        minisign_verify::Error::UnexpectedKeyId => {
+            "it was signed by a different key than the one built into this stackr".to_string()
+        }
+        minisign_verify::Error::UnexpectedAlgorithm => {
+            "it is a legacy (non-prehashed) signature; sign with minisign -S (prehashed)"
+                .to_string()
+        }
+        other => other.to_string(),
+    })?;
+    // The trusted comment is covered by the signature: it binds SHA256SUMS to this tag.
+    let want = trusted_comment(tag);
+    if sig.trusted_comment() != want {
+        return Err(format!(
+            "it was signed for '{}', not '{want}'",
+            sig.trusted_comment()
+        ));
+    }
+    Ok(())
+}
+
+/// Parse a minisign.pub (or bare base64 key); refuses the placeholder.
+pub fn parse_public_key(text: &str) -> Result<minisign_verify::PublicKey> {
+    release_key(text)
+}
+
 /// Download and verify `SHA256SUMS` of `release`; returns its bytes.
 fn verified_sums(
     key: &minisign_verify::PublicKey,
@@ -262,31 +302,11 @@ fn verified_sums(
     let sig_bytes = client
         .download(&sig_asset.browser_download_url)
         .map_err(Error::Network)?;
-    let bad = |why: String| {
+    check_signature(key, &sums, &sig_bytes, tag).map_err(|why| {
         Error::Other(format!(
             "refusing to update: bad signature on {CHECKSUMS_ASSET} of release {tag}: {why}"
         ))
-    };
-    let sig_text = std::str::from_utf8(&sig_bytes)
-        .map_err(|_| bad(format!("{SIGNATURE_ASSET} is not text")))?;
-    let sig = minisign_verify::Signature::decode(sig_text)
-        .map_err(|e| bad(format!("{SIGNATURE_ASSET} is malformed ({e})")))?;
-    key.verify(&sums, &sig, false).map_err(|e| {
-        bad(match e {
-            minisign_verify::Error::UnexpectedKeyId => {
-                "it was signed by a different key than the one built into this stackr".into()
-            }
-            other => other.to_string(),
-        })
     })?;
-    // The trusted comment is covered by the signature: it binds SHA256SUMS to this tag.
-    let want = trusted_comment(tag);
-    if sig.trusted_comment() != want {
-        return Err(bad(format!(
-            "it was signed for '{}', not '{want}'",
-            sig.trusted_comment()
-        )));
-    }
     // Anti-downgrade: both versions must parse, or we can't tell, so refuse.
     let signed_v = semver::Version::parse(tag.trim_start_matches('v')).map_err(|_| {
         Error::Other(format!(
@@ -713,6 +733,59 @@ mod tests {
         .to_string();
         assert!(e.contains("older than the running"), "{e}");
         assert_untouched(&t);
+    }
+
+    #[test]
+    fn legacy_signature_is_refused() {
+        let kp = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+        let pk = release_key(&kp.pk.to_base64()).unwrap();
+        let sums = b"x  y\n";
+        let good = sign(&kp.sk, sums, &trusted_comment("v1.0.0"));
+        check_signature(&pk, sums, &good, "v1.0.0").unwrap();
+        // A legacy signature has algorithm "Ed" instead of the prehashed "ED".
+        let text = String::from_utf8(good).unwrap();
+        let mut lines: Vec<String> = text.lines().map(String::from).collect();
+        let mut raw = base64_decode(&lines[1]);
+        raw[1] = b'd';
+        lines[1] = base64_encode(&raw);
+        let legacy = lines.join("\n");
+        let e = check_signature(&pk, sums, legacy.as_bytes(), "v1.0.0").unwrap_err();
+        assert!(e.contains("legacy"), "{e}");
+    }
+
+    const B64: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+    fn base64_decode(s: &str) -> Vec<u8> {
+        let mut out = Vec::new();
+        let (mut buf, mut bits) = (0u32, 0);
+        for c in s.bytes().filter(|&c| c != b'=') {
+            let v = B64.iter().position(|&b| b == c).unwrap() as u32;
+            buf = (buf << 6) | v;
+            bits += 6;
+            if bits >= 8 {
+                bits -= 8;
+                out.push((buf >> bits) as u8);
+                buf &= (1 << bits) - 1;
+            }
+        }
+        out
+    }
+
+    fn base64_encode(b: &[u8]) -> String {
+        let mut out = String::new();
+        for ch in b.chunks(3) {
+            let n = (ch[0] as u32) << 16
+                | (*ch.get(1).unwrap_or(&0) as u32) << 8
+                | *ch.get(2).unwrap_or(&0) as u32;
+            for i in 0..4 {
+                if i <= ch.len() {
+                    out.push(B64[((n >> (18 - 6 * i)) & 63) as usize] as char);
+                } else {
+                    out.push('=');
+                }
+            }
+        }
+        out
     }
 
     #[test]
