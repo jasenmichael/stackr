@@ -22,7 +22,7 @@ All notable changes to stackr. The format follows
   under Settings. A blank editor uses `$VISUAL`, `$EDITOR`, then a desktop editor on `PATH`.
   When a command exits, the window reloads the app list.
   Doctor lists each `stackr doctor --json` issue and runs the matching fix command.
-  Apps are cards with config, enable, disable, purge, check, and update. Dashboard
+  Apps are cards with config, enable, disable, purge, check, and update.
   Settings checks and updates the stackr CLI. The GUI binary is not part of that release.
   Confirm shows the dry-run plan before enable, disable, install, uninstall, and update.
   A running command replaces the page with its live output, then reloads the list.
@@ -47,6 +47,11 @@ All notable changes to stackr. The format follows
 - An app that is not for this OS shows "not this platform" on the card and on the dashboard.
 - The Apps list, dashboard, and doctor scroll inside the main pane. The header, sidebar, and filters stay put.
 - Check stackr and Update stackr are on Settings. They update the CLI, not `stackr-gui`.
+- The run view stays up after a command exits. It shows the current step out of the
+  plan's steps with a progress bar and elapsed time, then Done or Failed with the
+  summary, the failed steps, and **Open log**. Done or Escape returns to the page, and
+  **Show output** reopens it. Output is monospace, with steps, warnings, and errors
+  marked. The sudo password field sits in that view.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with

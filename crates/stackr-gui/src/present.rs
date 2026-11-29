@@ -844,6 +844,12 @@ fn lines_from_self(value: &serde_json::Value) -> Option<Vec<String>> {
     Some(vec![line])
 }
 
+/// Steps in a `--dry-run --json` plan, so the run view can say "Step 2 of 5".
+pub fn plan_step_count(text: &str) -> Option<usize> {
+    let value: serde_json::Value = serde_json::from_str(text.trim()).ok()?;
+    value.get("steps")?.as_array().map(Vec::len)
+}
+
 /// Tail of a command log, oldest line first.
 pub fn progress_lines(log: &[String], limit: usize) -> Vec<String> {
     if limit == 0 || log.is_empty() {
@@ -1149,6 +1155,16 @@ mod tests {
             plan_lines(self_update),
             vec!["update the stackr CLI via release (/home/me/.local/bin/stackr)".to_string()]
         );
+    }
+
+    #[test]
+    fn plan_step_count_reads_the_steps_array() {
+        assert_eq!(
+            plan_step_count(r#"{"enable":["jq"],"steps":[{"app":"jq"},{"app":"fd"}]}"#),
+            Some(2)
+        );
+        assert_eq!(plan_step_count(r#"{"enable":["jq"],"steps":[]}"#), Some(0));
+        assert_eq!(plan_step_count("nothing to do"), None);
     }
 
     #[test]

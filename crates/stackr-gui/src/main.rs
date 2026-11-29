@@ -1,6 +1,7 @@
 //! stackr desktop window. It runs the `stackr` CLI. It does not link stackr-core.
 
 mod present;
+mod run;
 
 use anyhow::{Context, Result};
 use gpui::{
@@ -13,15 +14,16 @@ use present::{
     can_install, card_actions, card_error, caret_text, categories, command_line, confirm_blurb,
     counts, delete_word, detail_lines, editor_program, finish_line, info_lines, load_settings,
     missing_count, one_line, parse_doctor, parse_info, parse_list, paste_line, pin_button,
-    pin_label, pin_version_arg, plan_lines, platform_note, progress_lines, save_settings,
-    settings_path, sudo_needed, sudo_reply, update_available, update_count, version_label,
-    view_rows, wants_plan,
+    pin_label, pin_version_arg, plan_lines, plan_step_count, platform_note, progress_lines,
+    save_settings, settings_path, sudo_needed, sudo_reply, update_available, update_count,
+    version_label, view_rows, wants_plan,
 };
+use run::{LineKind, Outcome, Run, elapsed_label};
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const BG: u32 = 0x09090b;
 const PANEL: u32 = 0x0c0c0e;
@@ -54,7 +56,10 @@ enum Field {
 }
 
 enum Msg {
+    /// A note for the footer log (not process output).
     Line(String),
+    /// One line from the running stackr process.
+    Out(String),
     List(String),
     Info(String, Result<String, String>),
     Finished(String, Option<i32>),
@@ -76,6 +81,14 @@ struct StackrWindow {
     info_loading: HashSet<String>,
     log: Vec<String>,
     running: Option<String>,
+    /// The running process, or the last one, as the run view shows it.
+    run: Option<Run>,
+    /// The run view replaces the page until the user closes it.
+    show_run: bool,
+    run_started: Option<Instant>,
+    run_elapsed: Option<Duration>,
+    /// Steps in the plan on screen, handed to the run when it starts.
+    plan_steps: Option<usize>,
     issues: Vec<DoctorIssue>,
     doctor_loading: bool,
     doctor_error: Option<String>,
@@ -118,6 +131,11 @@ impl StackrWindow {
             info_loading: HashSet::new(),
             log: Vec::new(),
             running: None,
+            run: None,
+            show_run: false,
+            run_started: None,
+            run_elapsed: None,
+            plan_steps: None,
             issues: Vec::new(),
             doctor_loading: false,
             doctor_error: None,
@@ -221,18 +239,35 @@ impl StackrWindow {
                     );
                 }
                 Msg::Line(line) => {
+                    if !line.is_empty() {
+                        self.push_log(line);
+                    }
+                }
+                Msg::Out(line) => {
                     if let Some(id) = sudo_needed(&line) {
                         self.sudo_for = Some(id.to_string());
                         self.password.clear();
                         self.field = Field::Password;
-                        self.push_log(format!("sudo needed for {id}"));
+                        let note = format!("sudo needed for {id}");
+                        if let Some(run) = self.run.as_mut() {
+                            run.push(&note);
+                        }
+                        self.push_log(note);
                     } else if !line.is_empty() {
+                        if let Some(run) = self.run.as_mut() {
+                            run.push(&line);
+                        }
                         self.push_log(line);
                     }
                     self.output_scroll.scroll_to_bottom();
                 }
                 Msg::Finished(cmd, code) => {
                     self.running = None;
+                    if let Some(run) = self.run.as_mut() {
+                        run.finish(code);
+                    }
+                    self.run_elapsed = self.run_started.take().map(|t| t.elapsed());
+                    self.output_scroll.scroll_to_bottom();
                     self.stdin = None;
                     self.sudo_for = None;
                     self.password.clear();
@@ -265,6 +300,7 @@ impl StackrWindow {
                             .confirm
                             .as_ref()
                             .is_some_and(|args| args.first().is_some_and(|a| a == "update"));
+                        self.plan_steps = body.as_ref().ok().and_then(|t| plan_step_count(t));
                         self.plan_preview = Some(match body {
                             Ok(text) => plan_lines(&text),
                             Err(e) => vec![e],
@@ -327,6 +363,7 @@ impl StackrWindow {
         self.sudo_for = None;
         self.plan_preview = None;
         self.plan_loading = false;
+        self.plan_steps = None;
         if !wants_plan(&args) {
             return;
         }
@@ -362,6 +399,10 @@ impl StackrWindow {
         match start_command(&self.dir, args) {
             Ok((stdin, mut child, stdout, stderr)) => {
                 self.running = Some(label.clone());
+                self.run = Some(Run::new(args.to_vec(), self.plan_steps.take()));
+                self.show_run = true;
+                self.run_started = Some(Instant::now());
+                self.run_elapsed = None;
                 self.stdin = Some(stdin);
                 self.push_log(format!("$ stackr {label}"));
                 self.output_scroll.scroll_to_bottom();
@@ -370,7 +411,7 @@ impl StackrWindow {
                     let tx_out = tx.clone();
                     let stdout_thread = std::thread::spawn(move || {
                         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                            if tx_out.send(Msg::Line(line)).is_err() {
+                            if tx_out.send(Msg::Out(line)).is_err() {
                                 break;
                             }
                         }
@@ -378,7 +419,7 @@ impl StackrWindow {
                     let tx_err = tx.clone();
                     let stderr_thread = std::thread::spawn(move || {
                         for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-                            if tx_err.send(Msg::Line(line)).is_err() {
+                            if tx_err.send(Msg::Out(line)).is_err() {
                                 break;
                             }
                         }
@@ -421,28 +462,27 @@ impl StackrWindow {
         let tx = self.tx.clone();
         let id = id.to_string();
         std::thread::spawn(move || match run_collect(&dir, &["app", "path", &id]) {
-            Ok(path) => {
-                let path = path.trim().to_string();
-                match Command::new("sh")
-                    .arg("-c")
-                    .arg(format!("{editor} \"$1\""))
-                    .arg("sh")
-                    .arg(&path)
-                    .spawn()
-                {
-                    Ok(mut child) => {
-                        let _ = tx.send(Msg::Line(format!("opened {path} with {editor}")));
-                        let _ = child.wait();
-                    }
-                    Err(e) => {
-                        let _ = tx.send(Msg::Line(format!("could not start {editor}: {e}")));
-                    }
-                }
-            }
+            Ok(path) => open_in_editor(&editor, path.trim(), &tx),
             Err(e) => {
                 let _ = tx.send(Msg::Line(format!("app path: {e:#}")));
             }
         });
+    }
+
+    fn open_log(&mut self) {
+        let Some(path) = self.run.as_ref().and_then(|r| r.log_file.clone()) else {
+            return;
+        };
+        let editor = editor_program(&self.settings);
+        let tx = self.tx.clone();
+        std::thread::spawn(move || open_in_editor(&editor, &path, &tx));
+    }
+
+    /// Leave the run view for the page underneath. A running process keeps it up.
+    fn close_run(&mut self) {
+        if self.running.is_none() {
+            self.show_run = false;
+        }
     }
 
     fn show_app(&mut self, id: String) {
@@ -460,6 +500,7 @@ impl StackrWindow {
 
     fn go(&mut self, page: Page) {
         self.page = page;
+        self.close_run();
         if matches!(page, Page::Doctor) {
             self.load_doctor();
         }
@@ -498,6 +539,10 @@ impl StackrWindow {
         let key = ev.keystroke.key.as_str();
         if key == "escape" && self.sudo_for.is_none() && self.confirm.is_some() {
             self.cancel_confirm();
+            return;
+        }
+        if key == "escape" && self.show_run && self.running.is_none() {
+            self.close_run();
             return;
         }
         if key == "enter" {
@@ -575,8 +620,7 @@ impl Render for StackrWindow {
             .min_h_0()
             .overflow_hidden()
             .child(self.header(cx));
-        if self.running.is_none() && self.confirm.is_none() && matches!(self.page, Page::Dashboard)
-        {
+        if !self.run_visible() && self.confirm.is_none() && matches!(self.page, Page::Dashboard) {
             main = main.child(self.metrics(cx));
         }
         div()
@@ -692,11 +736,21 @@ impl StackrWindow {
             )
     }
 
+    /// The run view is up: a process is running, or the last one has not been closed.
+    fn run_visible(&self) -> bool {
+        self.run.is_some() && (self.running.is_some() || self.show_run)
+    }
+
     fn header(&self, cx: &mut Cx<Self>) -> impl IntoElement {
-        let running = self.running.clone();
+        let showing_run = self.run_visible();
+        let running = if showing_run {
+            self.run.as_ref().map(Run::label)
+        } else {
+            None
+        };
         let pending = self.confirm.clone();
-        let title = if running.is_some() {
-            "Running"
+        let title = if let Some(run) = self.run.as_ref().filter(|_| showing_run) {
+            run.title()
         } else if pending.is_some() {
             "Plan"
         } else {
@@ -708,7 +762,11 @@ impl StackrWindow {
             }
         };
         let blurb = if let Some(cmd) = &running {
-            format!("stackr {cmd}. Output is below. The list reloads when it finishes.")
+            if self.running.is_some() {
+                format!("stackr {cmd}. The list reloads when it finishes.")
+            } else {
+                format!("stackr {cmd}. Escape or Done goes back.")
+            }
         } else if let Some(args) = &pending {
             format!("stackr {}. Enter runs it. Escape cancels.", args.join(" "))
         } else {
@@ -722,6 +780,18 @@ impl StackrWindow {
             }
         };
         let mut actions = div().flex().items_center().gap(px(8.));
+        if showing_run && self.running.is_none() {
+            if self.run.as_ref().is_some_and(|r| r.log_file.is_some()) {
+                actions = actions.child(outline_btn("Open log", cx, |this, cx| {
+                    this.open_log();
+                    cx.notify();
+                }));
+            }
+            actions = actions.child(primary_btn("Done", cx, |this, cx| {
+                this.close_run();
+                cx.notify();
+            }));
+        }
         if running.is_none() && pending.is_none() && matches!(self.page, Page::Apps) {
             actions = actions.child(self.search_box(cx));
         }
@@ -851,8 +921,8 @@ impl StackrWindow {
     }
 
     fn body(&self, cx: &mut Cx<Self>) -> impl IntoElement {
-        if self.running.is_some() {
-            return self.progress().into_any_element();
+        if self.run_visible() {
+            return self.run_view(cx).into_any_element();
         }
         if self.confirm.is_some() {
             return self.plan_view(cx).into_any_element();
@@ -908,31 +978,200 @@ impl StackrWindow {
         col
     }
 
-    fn progress(&self) -> impl IntoElement {
-        let lines = progress_lines(&self.log, 120);
+    fn run_view(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let mut col = div()
-            .id("progress")
             .absolute()
             .inset_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.output_scroll)
             .flex()
             .flex_col()
-            .px(px(32.))
-            .py(px(8.))
-            .gap(px(2.));
-        if lines.is_empty() {
-            col = col.child(
+            .gap(px(12.))
+            .pb(px(12.));
+        let Some(run) = &self.run else {
+            return col;
+        };
+        let outcome = run.outcome();
+        let tone = match outcome {
+            Outcome::Running => TEXT,
+            Outcome::Ok => GREEN,
+            Outcome::Failed(_) => RED,
+        };
+        let elapsed = match (self.run_started, self.run_elapsed) {
+            (Some(t), _) => elapsed_label(t.elapsed()),
+            (None, Some(d)) => elapsed_label(d),
+            (None, None) => String::new(),
+        };
+        let mut strip = div()
+            .flex()
+            .flex_col()
+            .flex_shrink_0()
+            .gap(px(8.))
+            .mx(px(32.))
+            .p(px(12.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(match outcome {
+                Outcome::Running => BORDER,
+                Outcome::Ok => GREEN,
+                Outcome::Failed(_) => RED,
+            }))
+            .rounded(px(10.))
+            .child(
                 div()
-                    .text_sm()
-                    .text_color(rgb(MUTED))
-                    .child("Waiting for output…"),
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_sm()
+                            .text_color(rgb(tone))
+                            .child(run.status()),
+                    )
+                    .child(div().text_xs().text_color(rgb(MUTED)).child(elapsed)),
+            );
+        if let Some(frac) = run.fraction() {
+            strip = strip.child(
+                div()
+                    .h(px(4.))
+                    .w_full()
+                    .rounded(px(2.))
+                    .bg(rgb(BORDER))
+                    .child(
+                        div()
+                            .h_full()
+                            .w(gpui::relative(frac.clamp(0.0, 1.0)))
+                            .rounded(px(2.))
+                            .bg(rgb(tone)),
+                    ),
             );
         }
-        for line in lines {
-            col = col.child(div().text_xs().text_color(rgb(TEXT)).child(line));
+        col = col.child(strip);
+        if let Some(id) = &self.sudo_for {
+            col = col.child(self.sudo_card(id, cx));
         }
-        col
+        if !run.is_running() && !run.failed.is_empty() {
+            let mut failed = div()
+                .flex()
+                .flex_col()
+                .flex_shrink_0()
+                .gap(px(4.))
+                .mx(px(32.))
+                .p(px(12.))
+                .bg(rgb(RED_BG))
+                .rounded(px(10.))
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .text_color(rgb(RED))
+                        .child("Failed steps"),
+                );
+            for line in &run.failed {
+                failed = failed.child(div().text_xs().text_color(rgb(TEXT)).child(line.clone()));
+            }
+            col = col.child(failed);
+        }
+        let mut lines = div().flex().flex_col().gap(px(2.)).p(px(12.));
+        for line in &run.lines {
+            let color = match line.kind {
+                LineKind::Command => MUTED,
+                LineKind::Step => TEXT,
+                LineKind::Output => 0xd4d4d8,
+                LineKind::Warning => AMBER,
+                LineKind::Error => RED,
+                LineKind::Summary => tone,
+            };
+            let mut el = div()
+                .text_xs()
+                .font_family(mono_font())
+                .text_color(rgb(color))
+                .child(line.text.clone());
+            if line.kind == LineKind::Step {
+                el = el.pt(px(6.)).font_weight(gpui::FontWeight::SEMIBOLD);
+            }
+            lines = lines.child(el);
+        }
+        col.child(
+            div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .mx(px(32.))
+                .bg(rgb(PANEL))
+                .border_1()
+                .border_color(rgb(BORDER))
+                .rounded(px(10.))
+                .child(
+                    div()
+                        .id("output")
+                        .absolute()
+                        .inset_0()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.output_scroll)
+                        .child(lines),
+                ),
+        )
+    }
+
+    fn sudo_card(&self, id: &str, cx: &mut Cx<Self>) -> impl IntoElement {
+        let focused = self.field == Field::Password;
+        let secret = "•".repeat(self.password.chars().count());
+        let shown = caret_text(&secret, "Password", focused);
+        div()
+            .flex()
+            .flex_col()
+            .flex_shrink_0()
+            .gap(px(8.))
+            .mx(px(32.))
+            .p(px(12.))
+            .bg(rgb(AMBER_BG))
+            .border_1()
+            .border_color(rgb(AMBER))
+            .rounded(px(10.))
+            .child(div().text_sm().text_color(rgb(AMBER)).child(format!(
+                "{id} needs sudo. Enter your password to continue this run."
+            )))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(MUTED))
+                    .child("It goes to this stackr process once. It is not stored or logged."),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .w(px(260.))
+                            .px(px(12.))
+                            .py(px(8.))
+                            .border_1()
+                            .border_color(rgb(if focused { TEXT } else { BORDER }))
+                            .rounded(px(8.))
+                            .bg(rgb(CARD))
+                            .text_sm()
+                            .text_color(rgb(if focused || !self.password.is_empty() {
+                                TEXT
+                            } else {
+                                MUTED
+                            }))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, window, cx| {
+                                    this.field = Field::Password;
+                                    window.focus(&this.focus);
+                                    cx.notify();
+                                }),
+                            )
+                            .child(shown),
+                    )
+                    .child(primary_btn("Continue", cx, |this, cx| {
+                        this.submit_password();
+                        cx.notify();
+                    })),
+            )
     }
 
     fn dashboard(&self, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -1730,40 +1969,9 @@ impl StackrWindow {
             .border_t_1()
             .border_color(rgb(BORDER));
         if let Some(id) = &self.sudo_for {
-            let focused = self.field == Field::Password;
-            let secret = "•".repeat(self.password.chars().count());
-            let shown = caret_text(&secret, "Password", focused);
-            bar = bar
-                .child(div().text_sm().child(format!("{id} needs sudo")))
-                .child(
-                    div()
-                        .w(px(220.))
-                        .px(px(12.))
-                        .py(px(8.))
-                        .border_1()
-                        .border_color(rgb(if focused { TEXT } else { BORDER }))
-                        .rounded(px(8.))
-                        .bg(rgb(CARD))
-                        .text_sm()
-                        .text_color(rgb(if focused || !self.password.is_empty() {
-                            TEXT
-                        } else {
-                            MUTED
-                        }))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, window, cx| {
-                                this.field = Field::Password;
-                                window.focus(&this.focus);
-                                cx.notify();
-                            }),
-                        )
-                        .child(shown),
-                )
-                .child(primary_btn("Continue", cx, |this, cx| {
-                    this.submit_password();
-                    cx.notify();
-                }));
+            bar = bar.child(div().text_sm().text_color(rgb(AMBER)).child(format!(
+                "Waiting for the sudo password for {id}. Enter sends it."
+            )));
         } else if let Some(args) = &self.confirm {
             let label = args.join(" ");
             let prompt = if self.plan_preview.is_some() {
@@ -1785,6 +1993,13 @@ impl StackrWindow {
                 }));
         } else if let Some(cmd) = &self.running {
             bar = bar.child(div().text_sm().child(format!("Running stackr {cmd}")));
+        } else if self.run_visible() {
+            bar = bar.child(
+                div()
+                    .text_sm()
+                    .text_color(rgb(MUTED))
+                    .child("Escape or Done goes back. The app list has been reloaded."),
+            );
         } else {
             let hint = match self.page {
                 Page::Apps => {
@@ -1796,21 +2011,25 @@ impl StackrWindow {
             };
             bar = bar.child(div().text_sm().text_color(rgb(MUTED)).child(hint));
         }
-        let mut col = div().flex().flex_col();
-        if self.running.is_none() && self.confirm.is_none() {
-            col = col.child(self.log_panel());
+        let mut col = div().flex().flex_col().flex_shrink_0();
+        if !self.run_visible() && self.confirm.is_none() {
+            col = col.child(self.log_panel(cx));
         }
         col.child(bar)
     }
 
-    fn log_panel(&self) -> impl IntoElement {
-        let lines = progress_lines(&self.log, 12);
+    /// The last few notes and output lines. Show output reopens the last run.
+    fn log_panel(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let lines = progress_lines(&self.log, 3);
         let text = if lines.is_empty() {
             "Output from stackr shows up here.".to_string()
         } else {
             lines.join("\n")
         };
-        div()
+        let mut panel = div()
+            .flex()
+            .items_start()
+            .gap(px(12.))
             .mx(px(32.))
             .mb(px(4.))
             .px(px(12.))
@@ -1819,9 +2038,25 @@ impl StackrWindow {
             .border_1()
             .border_color(rgb(BORDER))
             .rounded(px(8.))
-            .text_xs()
-            .text_color(rgb(MUTED))
-            .child(text)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_xs()
+                    .text_color(rgb(MUTED))
+                    .child(text),
+            );
+        if let Some(run) = &self.run {
+            let label = match run.outcome() {
+                Outcome::Failed(_) => "Show failed output",
+                _ => "Show output",
+            };
+            panel = panel.child(outline_btn(label, cx, |this, cx| {
+                this.show_run = true;
+                cx.notify();
+            }));
+        }
+        panel
     }
 }
 
@@ -2062,6 +2297,46 @@ fn start_command(
     let stdout = child.stdout.take().context("stdout")?;
     let stderr = child.stderr.take().context("stderr")?;
     Ok((stdin, child, stdout, stderr))
+}
+
+/// gpui on Linux does not resolve the generic `monospace` family, so ask fontconfig once.
+fn mono_font() -> SharedString {
+    static FONT: std::sync::OnceLock<SharedString> = std::sync::OnceLock::new();
+    FONT.get_or_init(|| {
+        Command::new("fc-match")
+            .args(["-f", "%{family}", "monospace"])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .and_then(|o| {
+                String::from_utf8_lossy(&o.stdout)
+                    .split(',')
+                    .next()
+                    .map(|f| f.trim().to_string())
+            })
+            .filter(|f| !f.is_empty())
+            .unwrap_or_else(|| "DejaVu Sans Mono".to_string())
+            .into()
+    })
+    .clone()
+}
+
+fn open_in_editor(editor: &str, path: &str, tx: &Sender<Msg>) {
+    match Command::new("sh")
+        .arg("-c")
+        .arg(format!("{editor} \"$1\""))
+        .arg("sh")
+        .arg(path)
+        .spawn()
+    {
+        Ok(mut child) => {
+            let _ = tx.send(Msg::Line(format!("opened {path} with {editor}")));
+            let _ = child.wait();
+        }
+        Err(e) => {
+            let _ = tx.send(Msg::Line(format!("could not start {editor}: {e}")));
+        }
+    }
 }
 
 fn parse_dir() -> Option<String> {
