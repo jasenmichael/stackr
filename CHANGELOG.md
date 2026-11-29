@@ -15,6 +15,9 @@ release build refuses the placeholder key.
   when that pull request is merged into `main` (the quick set, not every app).
   `actions/checkout` is v6, which runs on Node.js 24. The release workflow does not
   run on a pull request.
+- **The window ships in the release.** `stackr gui` downloads
+  `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` for this CLI's version, checks the
+  release signature, and opens it. Users do not compile the window.
 
 ## [0.0.1] - 2026-11-29
 

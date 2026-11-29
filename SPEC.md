@@ -465,20 +465,16 @@ The original plan was Bun + Elysia + HTMX-over-WebSocket + vanilla TS + Tailwind
 If you still want Bun/Elysia, keep the Rust JSON API as the only backend and treat the Bun layer purely as an HTML renderer.
 
 ### 13.2 Desktop GUI
-`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io, not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run `sudo` itself. `scripts/install-gui.sh` builds this checkout and copies `stackr` and `stackr-gui` to `~/.local/bin`. On Linux every `stackr` command installs `stackr-gui` when that binary is missing, warns on failure, and continues. `stackr gui` launches that binary and retries a failed install. When it is not installed, the installer is `scripts/install-gui.sh` from the checkout that contains the running `stackr`, or a clone of tag `v` plus this stackr version. `--dry-run` prints the path or the install and does not build or launch. A published GUI binary, and `stackr install gui`, are still later (§13.3).
+`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io, not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run `sudo` itself. The release builds it as `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` and uploads it next to the musl CLI archives. `stackr gui` downloads that archive for the running CLI's version, checks the release signature, installs `stackr-gui` to `~/.local/bin`, and opens it. `--dry-run` prints the URL and does not download. `scripts/install-gui.sh` only builds a git checkout (see docs/development.md).
 
 What the window does: [docs/spec-gui.md](docs/spec-gui.md).
 
 ### 13.3 Companion installers: `webui` and `gui`
 `stackr-webui` (§13.1) and `stackr-gui` (§13.2) ship separately, each with its own installer
 (`scripts/install-webui.sh`, `scripts/install-gui.sh`) that can also be curl'd directly.
-- `stackr gui` is implemented as in §13.2: it launches `stackr-gui` and installs it when
-  missing by running `scripts/install-gui.sh` (checkout, or a clone of the matching tag).
-  `stackr install gui`, `stackr webui`, and `stackr install webui` are still later.
-- When a GUI binary is published, stackr downloads that installer with curl (or wget), pinned
-  to the **same release tag as the running stackr**, verifies it against that release's
-  checksums, then runs it. That download is not built yet. `stackr gui` clones the tag
-  instead, and does not checksum-verify the git checkout.
+- `stackr gui` is implemented as in §13.2: it downloads the published window for this
+  CLI's version and opens it. `stackr install gui`, `stackr webui`, and `stackr install webui`
+  are still later.
 - The ids `webui` and `gui` are reserved like `stackr`, so user apps can't take them.
 
 ---

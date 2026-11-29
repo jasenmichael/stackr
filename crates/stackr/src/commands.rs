@@ -71,9 +71,6 @@ fn feed_sudo_password(id: &str) -> Result<()> {
 
 pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     let g = cli.global.clone();
-    if !matches!(cli.command, Command::Gui) {
-        ensure_gui_installed(g.dry_run);
-    }
     // Commands that don't need a stackr dir.
     match &cli.command {
         Command::Dir => {
@@ -247,21 +244,6 @@ fn path_dirs() -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-/// `scripts/install-gui.sh` next to this checkout, walking up from the running binary.
-fn checkout_install_script(exe: &Path) -> Option<PathBuf> {
-    let mut dir = exe.parent()?.to_path_buf();
-    for _ in 0..8 {
-        let script = dir.join("scripts").join("install-gui.sh");
-        if script.is_file() {
-            return Some(script);
-        }
-        if !dir.pop() {
-            break;
-        }
-    }
-    None
-}
-
 fn run_install_script(script: &Path) -> Result<()> {
     let status = std::process::Command::new("sh")
         .arg(script)
@@ -271,31 +253,6 @@ fn run_install_script(script: &Path) -> Result<()> {
         Ok(())
     } else {
         bail!("{} failed", script.display())
-    }
-}
-
-/// Clone the tag that matches this binary and return its `scripts/install-gui.sh`.
-fn clone_install_script(version: &str) -> Result<PathBuf> {
-    let tag = format!("v{version}");
-    let url = "https://github.com/jasenmichael/stackr.git";
-    let dest =
-        std::env::temp_dir().join(format!("stackr-gui-src-{version}-{}", std::process::id()));
-    if dest.exists() {
-        std::fs::remove_dir_all(&dest).with_context(|| format!("clearing {}", dest.display()))?;
-    }
-    let status = std::process::Command::new("git")
-        .args(["clone", "--depth", "1", "--branch", &tag, url])
-        .arg(&dest)
-        .status()
-        .context("git clone of the stackr checkout")?;
-    if !status.success() {
-        bail!("could not clone {url} at {tag}. From a git checkout, run ./scripts/install-gui.sh");
-    }
-    let script = dest.join("scripts").join("install-gui.sh");
-    if script.is_file() {
-        Ok(script)
-    } else {
-        bail!("cloned {tag} but {} is missing", script.display())
     }
 }
 
@@ -317,20 +274,18 @@ fn find_installed_gui() -> Option<PathBuf> {
     })
 }
 
-fn gui_fail_stamp() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    Some(
-        PathBuf::from(home)
-            .join(".cache")
-            .join("stackr")
-            .join(format!("gui-install-failed-{GUI_VERSION}")),
-    )
+fn gui_release_url() -> Result<String> {
+    let name = stackr_core::selfupdate::gui_archive_name(std::env::consts::ARCH)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    Ok(format!(
+        "https://github.com/jasenmichael/stackr/releases/download/v{GUI_VERSION}/{name}"
+    ))
 }
 
-/// Build and copy `stackr-gui` with `scripts/install-gui.sh`.
+/// Download the released `stackr-gui` for this CLI version into the install dir.
+/// `STACKR_GUI_INSTALL` runs that script instead (tests).
 fn install_gui_now() -> Result<PathBuf> {
-    let exe = std::env::current_exe().ok();
-    let script = if let Some(path) = std::env::var_os("STACKR_GUI_INSTALL") {
+    if let Some(path) = std::env::var_os("STACKR_GUI_INSTALL") {
         let path = PathBuf::from(path);
         if !path.is_file() {
             bail!(
@@ -338,58 +293,31 @@ fn install_gui_now() -> Result<PathBuf> {
                 path.display()
             );
         }
-        path
-    } else if let Some(script) = exe.as_deref().and_then(checkout_install_script) {
-        script
-    } else {
-        clone_install_script(GUI_VERSION)?
-    };
-    eprintln!("stackr-gui is not installed; running {}", script.display());
-    run_install_script(&script)?;
-    let sibling = exe
-        .as_ref()
-        .and_then(|exe| exe.parent().map(|parent| parent.join(GUI_BIN)));
-    let path = path_dirs();
+        eprintln!("stackr-gui is not installed; running {}", path.display());
+        run_install_script(&path)?;
+        let install_dir = gui_install_dir();
+        let path_dirs = path_dirs();
+        return lookup_gui(&GuiLookup {
+            explicit: None,
+            sibling: None,
+            install_dir: &install_dir,
+            path_dirs: &path_dirs,
+        })
+        .with_context(|| {
+            format!(
+                "install finished but {GUI_BIN} is not in {}",
+                install_dir.display()
+            )
+        });
+    }
     let install_dir = gui_install_dir();
-    lookup_gui(&GuiLookup {
-        explicit: None,
-        sibling: sibling.as_deref(),
-        install_dir: &install_dir,
-        path_dirs: &path,
+    std::fs::create_dir_all(&install_dir)
+        .with_context(|| format!("creating {}", install_dir.display()))?;
+    let client = stackr_core::check::HttpRegistry::from_env("GITHUB_TOKEN");
+    stackr_core::selfupdate::install_gui_release(&client, &install_dir, GUI_VERSION, &mut |l| {
+        eprintln!("{l}")
     })
-    .with_context(|| {
-        format!(
-            "install finished but {GUI_BIN} is not in {} or on PATH",
-            install_dir.display()
-        )
-    })
-}
-
-/// Linux CLI commands install `stackr-gui` when it is missing, then continue.
-/// A failure is a warning. The next command does not retry until `stackr gui`.
-fn ensure_gui_installed(dry_run: bool) {
-    if dry_run
-        || std::env::var_os("STACKR_SKIP_GUI_INSTALL").is_some()
-        || std::env::consts::OS != "linux"
-    {
-        return;
-    }
-    if find_installed_gui().is_some() {
-        return;
-    }
-    let stamp = gui_fail_stamp();
-    if stamp.as_ref().is_some_and(|path| path.is_file()) {
-        return;
-    }
-    if let Err(e) = install_gui_now() {
-        if let Some(path) = &stamp {
-            if let Some(parent) = path.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            let _ = std::fs::write(path, e.to_string());
-        }
-        eprintln!("warning: could not install stackr-gui: {e:#}");
-    }
+    .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 fn launch_gui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
@@ -399,26 +327,13 @@ fn launch_gui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
     {
         bail!("STACKR_GUI is set but {} is not a file", path.display());
     }
-    let exe = std::env::current_exe().ok();
     if dry_run {
         if let Some(bin) = find_installed_gui() {
             println!("{}", bin.display());
             return Ok(0);
         }
-        let script = std::env::var_os("STACKR_GUI_INSTALL")
-            .map(PathBuf::from)
-            .or_else(|| exe.as_deref().and_then(checkout_install_script));
-        if let Some(script) = script {
-            println!("would run {}", script.display());
-        } else {
-            println!(
-                "would clone https://github.com/jasenmichael/stackr tag v{GUI_VERSION} and run scripts/install-gui.sh"
-            );
-        }
+        println!("would download {}", gui_release_url()?);
         return Ok(0);
-    }
-    if let Some(path) = gui_fail_stamp() {
-        let _ = std::fs::remove_file(path);
     }
     let bin = if let Some(bin) = find_installed_gui() {
         bin
@@ -1761,15 +1676,5 @@ mod gui_lookup_tests {
         })
         .unwrap();
         assert_eq!(found, install.join(GUI_BIN));
-    }
-
-    #[test]
-    fn checkout_script_walks_up_from_the_binary() {
-        let tmp = tempfile::tempdir().unwrap();
-        let script = tmp.path().join("scripts").join("install-gui.sh");
-        touch(&script);
-        let exe = tmp.path().join("target").join("release").join("stackr");
-        touch(&exe);
-        assert_eq!(checkout_install_script(&exe).unwrap(), script);
     }
 }

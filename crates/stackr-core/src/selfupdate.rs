@@ -171,6 +171,109 @@ pub fn update_release_binary_with_key(
     Ok(release.tag_name)
 }
 
+/// Linux GUI release archive: `stackr-gui-<arch>-unknown-linux-gnu.tar.gz`.
+/// The CLI archives are musl. The window links the desktop libraries, so it ships
+/// as a glibc build beside them.
+pub fn gui_archive_name(arch: &str) -> Result<String> {
+    match arch {
+        "x86_64" | "aarch64" => Ok(format!("stackr-gui-{arch}-unknown-linux-gnu.tar.gz")),
+        other => Err(Error::Other(format!("stackr-gui has no build for {other}"))),
+    }
+}
+
+/// Download the `stackr-gui` archive for `version` (`0.0.1` or `v0.0.1`), verify it
+/// with the embedded release key, and write `dest_dir/stackr-gui`.
+pub fn install_gui_release(
+    client: &dyn RegistryClient,
+    dest_dir: &Path,
+    version: &str,
+    out: &mut dyn FnMut(&str),
+) -> Result<PathBuf> {
+    if std::env::consts::OS != "linux" {
+        return Err(Error::Other(
+            "stackr-gui is a Linux window. This machine is not Linux.".into(),
+        ));
+    }
+    install_gui_release_for_arch(
+        RELEASE_PUBLIC_KEY,
+        version,
+        client,
+        std::env::consts::ARCH,
+        dest_dir,
+        out,
+    )
+}
+
+/// [`install_gui_release`] with an explicit key and CPU arch (tests).
+pub fn install_gui_release_for_arch(
+    public_key: &str,
+    version: &str,
+    client: &dyn RegistryClient,
+    arch: &str,
+    dest_dir: &Path,
+    out: &mut dyn FnMut(&str),
+) -> Result<PathBuf> {
+    let archive_name = gui_archive_name(arch)?;
+    let tag = if version.starts_with('v') {
+        version.to_string()
+    } else {
+        format!("v{version}")
+    };
+    let key = release_key(public_key)?;
+    let release = client
+        .github_release(STACKR_REPO, Some(&tag))
+        .map_err(Error::Network)?;
+    if release.tag_name != tag {
+        return Err(Error::Other(format!(
+            "release {} is not {tag}",
+            release.tag_name
+        )));
+    }
+    let asset = github::select_asset(&release, &archive_name)?;
+    let expected = verified_checksum(&key, version, client, &release, &asset.name)?;
+    out(&format!(
+        "signature ok: {CHECKSUMS_ASSET} of {tag} signed by the stackr release key"
+    ));
+    out(&format!("downloading {} ({tag})", asset.name));
+    let work = crate::fsutil::unique_temp_dir(dest_dir, "gui-install")?;
+    let unpacked = work.join("x");
+    let got = (|| {
+        let archive = github::download_expected(client, asset, &work, Some(expected), out)?;
+        github::extract_file(&asset.name, &archive, &unpacked)?;
+        find_named(&unpacked, "stackr-gui")
+            .ok_or_else(|| Error::Other(format!("no 'stackr-gui' binary inside {}", asset.name)))
+    })();
+    let new_bin = match got {
+        Ok(p) => p,
+        Err(e) => {
+            let _ = std::fs::remove_dir_all(&work);
+            return Err(e);
+        }
+    };
+    std::fs::create_dir_all(dest_dir).at(dest_dir)?;
+    let target = dest_dir.join("stackr-gui");
+    let (mut f, tmp) = crate::fsutil::unique_temp_file(dest_dir, "stackr-gui-new")?;
+    let copied = std::fs::File::open(&new_bin)
+        .and_then(|mut s| std::io::copy(&mut s, &mut f))
+        .and_then(|_| f.sync_all());
+    drop(f);
+    if let Err(e) = copied {
+        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_dir_all(&work);
+        return Err(Error::io(&tmp, e));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755)).at(&tmp)?;
+    }
+    let saved = crate::fsutil::persist(&tmp, &target);
+    let _ = std::fs::remove_dir_all(&work);
+    saved?;
+    out(&format!("installed {}", target.display()));
+    Ok(target)
+}
+
 /// Parse the embedded public key; refuse while the placeholder is in place.
 fn release_key(text: &str) -> Result<minisign_verify::PublicKey> {
     if text.contains(PLACEHOLDER_MARKER) {
@@ -556,6 +659,44 @@ mod tests {
         std::fs::write(t.path().join("stackr"), b"old").unwrap();
         let archive = tar_gz(&[("stackr-x86_64-unknown-linux-musl/stackr", b"new-binary")]);
         (t, archive)
+    }
+
+    #[test]
+    fn gui_release_installs_the_verified_binary() {
+        let (pk, sk) = keypair();
+        let archive = tar_gz(&[("stackr-gui", b"gui-bin")]);
+        let name = gui_archive_name("x86_64").unwrap();
+        let sums = format!("{}  {name}\n", github::sha256_hex(&archive));
+        let sig = sign(&sk, sums.as_bytes(), &trusted_comment("v0.0.1"));
+        let mut reg = FakeRegistry::default();
+        reg.files.insert("mem://a".into(), archive);
+        reg.files.insert("mem://sums".into(), sums.into_bytes());
+        reg.files.insert("mem://sig".into(), sig);
+        reg.releases.insert(
+            format!("{STACKR_REPO}@v0.0.1"),
+            Release {
+                tag_name: "v0.0.1".into(),
+                assets: vec![
+                    Asset {
+                        name: name.clone(),
+                        browser_download_url: "mem://a".into(),
+                    },
+                    Asset {
+                        name: CHECKSUMS_ASSET.into(),
+                        browser_download_url: "mem://sums".into(),
+                    },
+                    Asset {
+                        name: SIGNATURE_ASSET.into(),
+                        browser_download_url: "mem://sig".into(),
+                    },
+                ],
+            },
+        );
+        let t = tempfile::tempdir().unwrap();
+        let bin = install_gui_release_for_arch(&pk, "0.0.1", &reg, "x86_64", t.path(), &mut |_| {})
+            .unwrap();
+        assert_eq!(std::fs::read(&bin).unwrap(), b"gui-bin");
+        assert_eq!(bin, t.path().join("stackr-gui"));
     }
 
     fn assert_untouched(t: &tempfile::TempDir) {

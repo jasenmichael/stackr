@@ -124,4 +124,5 @@ so in the release notes.
 ("Install minisign" and "Sign release checksums (minisign)" in the `host` job, before
 "Create GitHub Release", plus `environment: release` on that job). After any
 `dist generate`, put those back. Also delete the `pull_request:` trigger `dist`
-adds under `on:`. A pull request must not start the release builders.
+adds under `on:`. A pull request must not start the release builders. Keep the
+`build-gui` job: it packs the Linux window and the host job uploads it with the CLI.

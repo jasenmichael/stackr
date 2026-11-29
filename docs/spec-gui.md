@@ -25,7 +25,7 @@ Until the first `stackr list --json` answers, the dashboard and Apps say "Loadin
 
 The sidebar shows the path from `stackr dir` (resolved, not created). The Apps count opens Apps on Updates and clears search and category, so the list matches the count. The Doctor count is the issue total. Settings repeats the directory. Keys only edit a text field that is on screen (search and the pin field on Apps, the Add form on Stacks, the editor on Settings, the sudo password), so typing on Dashboard, Setup, or Doctor does nothing. Ctrl+1 … 6 open Dashboard, Apps, Setup, Stacks, Doctor, Settings. Ctrl+F opens Apps with search focused. Ctrl+R reloads the list. Tab and Shift+Tab move between the page's fields. Escape on search clears it. Settings lists the keys. Below 960 px wide the sidebar, search box, and metrics narrow and the header wraps; the window cannot be made smaller than 640 × 440. Ctrl+V pastes one clipboard line into the focused field. Ctrl+W deletes a word. Ctrl+U clears it. Those keys do nothing while a plan is on screen. The password field appears only after `sudo needed:`. The password is not stored and not written to the log.
 
-`libc` is pinned to `0.2.189` because gpui 0.2.2's xattr names `ENOATTR`, which later libc dropped. `scripts/install-gui.sh` builds this checkout into `~/.local/bin`. `stackr gui` runs that script when `stackr-gui` is not installed, then launches the window. The binary is not in the musl release archives.
+`libc` is pinned to `0.2.189` because gpui 0.2.2's xattr names `ENOATTR`, which later libc dropped. The release uploads a glibc `stackr-gui` archive next to the musl CLI archives. `stackr gui` downloads that archive. `scripts/install-gui.sh` is only the from-source build.
 
 ## Capability note
 
@@ -152,7 +152,7 @@ The snippet is the stdin reply, not a widget tree. Window bootstrap is published
 7. When the CLI writes `sudo needed: <id>`, the GUI and the web UI show a password field and write the password to that process's stdin. The same CLI process continues. A plan that needs no sudo never shows the field. The password is not stored.
 8. The GUI and the web UI do not link `stackr-core` and do not run `sudo` themselves.
 9. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` pass. `stackr app validate` still passes for every core app. Embedded core apps stay `enabled: false`.
-10. The crate is not in the musl release archives. `scripts/install-gui.sh` builds a checkout; it does not download a release.
+10. The crate is not inside the musl CLI archive. The release uploads `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` beside it. `stackr gui` downloads that file.
 
 ## Decided
 
