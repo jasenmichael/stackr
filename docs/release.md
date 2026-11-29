@@ -152,23 +152,33 @@ has `id-token: write` and no GitHub environment. Do not create an npm token and
 do not add `NPM_TOKEN`. `npm/package.json` already sets `publishConfig.access`
 to `public`.
 
-On npmjs.com, before the release runs:
+The trusted-publisher form is on the package. The package has to exist first.
+There is no Integrations page for this.
 
-1. Open your user settings.
-2. Select **Integrations**, then **Trusted Publishers**.
-3. **Add Publisher**, then **GitHub Actions**.
-4. Fill in:
+Once, from a normal `npm login` (browser, 2FA). Do not create a token.
+
+```sh
+cd npm
+npm publish
+```
+
+That publishes `0.0.1`. Its installer looks for GitHub release `v0.0.1`, which
+does not exist, so do not install that version. The merge publishes `0.1.0`
+and that becomes `latest`.
+
+Then open the package on npmjs.com: **Packages → @jasenmichael/stackr → Settings → Trusted publishing**. Choose **GitHub Actions** and fill in:
 
 | Field | Value |
 | --- | --- |
-| GitHub Organization/User | `jasenmichael` |
+| Organization or user | `jasenmichael` |
 | Repository | `stackr` |
-| Workflow Name | `release.yml` |
-| Environment | leave blank |
+| Workflow filename | `release.yml` |
+| Environment name | leave blank |
 
 Turn on direct `npm publish`. A publisher created after 3 Sep 2026 allows only
-`npm stage publish` until that box is checked. The workflow name is the file
-name only. The first Actions publish has to succeed within 2 days of saving
+`npm stage publish` until that box is checked. The filename is the file name
+only. Leave Environment blank, because the `npm` job does not use a GitHub
+environment. The first Actions publish has to succeed within 2 days of saving
 this form, or npm expires the publisher and you create it again.
 
 `npm publish --provenance` runs when the repository is public. This repository
