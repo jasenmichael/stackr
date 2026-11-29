@@ -8,9 +8,9 @@ use gpui::{
     TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
 };
 use present::{
-    AppInfo, AppRow, GuiSettings, SortKey, StatusFilter, attention, categories, counts,
-    detail_lines, editor_program, finish_line, info_lines, load_settings, parse_info, parse_list,
-    save_settings, settings_path, sudo_needed, sudo_reply, view_rows,
+    AppInfo, AppRow, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention, categories,
+    counts, detail_lines, editor_program, finish_line, info_lines, load_settings, parse_doctor,
+    parse_info, parse_list, save_settings, settings_path, sudo_needed, sudo_reply, view_rows,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -52,6 +52,7 @@ enum Msg {
     List(String),
     Info(String, Result<String, String>),
     Finished(String, Option<i32>),
+    Doctor(u64, Result<String, String>),
 }
 
 struct StackrWindow {
@@ -67,6 +68,10 @@ struct StackrWindow {
     info_loading: HashSet<String>,
     log: Vec<String>,
     running: Option<String>,
+    issues: Vec<DoctorIssue>,
+    doctor_loading: bool,
+    doctor_error: Option<String>,
+    doctor_gen: u64,
     confirm: Option<Vec<String>>,
     sudo_for: Option<String>,
     password: String,
@@ -98,6 +103,10 @@ impl StackrWindow {
             info_loading: HashSet::new(),
             log: Vec::new(),
             running: None,
+            issues: Vec::new(),
+            doctor_loading: false,
+            doctor_error: None,
+            doctor_gen: 0,
             confirm: None,
             sudo_for: None,
             password: String::new(),
@@ -195,12 +204,45 @@ impl StackrWindow {
                     }
                     self.push_log(finish_line(&cmd, code));
                     self.start_list_load();
+                    if matches!(self.page, Page::Doctor) {
+                        self.load_doctor();
+                    }
+                }
+                Msg::Doctor(ticket, body) => {
+                    if ticket == self.doctor_gen {
+                        self.doctor_loading = false;
+                        match body
+                            .and_then(|json| parse_doctor(&json).map_err(|e| format!("{e:#}")))
+                        {
+                            Ok(issues) => {
+                                self.issues = issues;
+                                self.doctor_error = None;
+                            }
+                            Err(e) => self.doctor_error = Some(e),
+                        }
+                    }
                 }
             }
         }
         if let Some(id) = reload {
             self.load_info(&id);
         }
+    }
+
+    fn load_doctor(&mut self) {
+        self.doctor_gen = self.doctor_gen.wrapping_add(1);
+        let ticket = self.doctor_gen;
+        self.doctor_loading = true;
+        self.doctor_error = None;
+        let dir = self.dir.clone();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let msg = match run_collect(&dir, &["doctor", "--json"]) {
+                Ok(out) => Msg::Doctor(ticket, Ok(out)),
+                Err(e) => Msg::Doctor(ticket, Err(format!("{e:#}"))),
+            };
+            let _ = tx.send(msg);
+        });
     }
 
     fn load_info(&mut self, id: &str) {
@@ -339,6 +381,9 @@ impl StackrWindow {
 
     fn go(&mut self, page: Page) {
         self.page = page;
+        if matches!(page, Page::Doctor) {
+            self.load_doctor();
+        }
         if self.sudo_for.is_some() {
             self.field = Field::Password;
         } else if matches!(page, Page::Settings) {
@@ -867,19 +912,90 @@ impl StackrWindow {
     }
 
     fn doctor_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
-        div()
+        let heading = if self.doctor_loading {
+            "Checking…".to_string()
+        } else {
+            format!("{} issues", self.issues.len())
+        };
+        let mut col = div()
             .id("doctor")
             .flex_1()
             .overflow_y_scroll()
             .flex()
             .flex_col()
             .px(px(32.))
-            .gap(px(12.))
-            .child(primary_btn("Run doctor", cx, |this, cx| {
-                this.ask(vec!["doctor".into()]);
-                cx.notify();
-            }))
-            .child(self.log_panel())
+            .gap(px(8.))
+            .pb(px(16.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(div().text_sm().text_color(rgb(MUTED)).child(heading))
+                    .child(outline_btn("Check", cx, |this, cx| {
+                        this.load_doctor();
+                        cx.notify();
+                    })),
+            );
+        if let Some(err) = &self.doctor_error {
+            col = col.child(div().text_sm().text_color(rgb(RED)).child(err.clone()));
+        }
+        if self.issues.is_empty() && !self.doctor_loading && self.doctor_error.is_none() {
+            col = col.child(
+                div()
+                    .text_sm()
+                    .text_color(rgb(MUTED))
+                    .child("No issues found."),
+            );
+        }
+        for issue in &self.issues {
+            col = col.child(self.issue_card(issue, cx));
+        }
+        col
+    }
+
+    fn issue_card(&self, issue: &DoctorIssue, cx: &mut Cx<Self>) -> impl IntoElement {
+        let mut card = div()
+            .p(px(16.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded(px(10.))
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(div().text_sm().child(issue.message.clone()));
+        if !issue.detail.is_empty() {
+            card = card.child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(MUTED))
+                    .child(issue.detail.clone()),
+            );
+        }
+        let mut actions = div().flex().flex_wrap().gap(px(8.));
+        for (j, fix) in issue.fixes.iter().enumerate() {
+            let args = fix.args.clone();
+            let label = fix.label.clone();
+            let button = if j == 0 {
+                primary_btn(label, cx, move |this, cx| {
+                    this.ask(args.clone());
+                    cx.notify();
+                })
+                .into_any_element()
+            } else {
+                outline_btn(label, cx, move |this, cx| {
+                    this.ask(args.clone());
+                    cx.notify();
+                })
+                .into_any_element()
+            };
+            actions = actions.child(button);
+        }
+        if !issue.fixes.is_empty() {
+            card = card.child(actions);
+        }
+        card
     }
 
     fn settings_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -996,20 +1112,11 @@ impl StackrWindow {
                 Page::Apps => "Open a row for config, enable, and install.",
                 Page::Settings => "Enter saves the editor.",
                 Page::Dashboard => "Attention is enabled-but-missing, or an invalid app file.",
-                Page::Doctor => "Run doctor checks the stackr directory.",
+                Page::Doctor => "Check reloads issues. A fix asks before it runs.",
             };
             bar = bar.child(div().text_sm().text_color(rgb(MUTED)).child(hint));
         }
-        if matches!(self.page, Page::Doctor) {
-            bar.into_any_element()
-        } else {
-            div()
-                .flex()
-                .flex_col()
-                .child(self.log_panel())
-                .child(bar)
-                .into_any_element()
-        }
+        div().flex().flex_col().child(self.log_panel()).child(bar)
     }
 
     fn log_panel(&self) -> impl IntoElement {
@@ -1094,7 +1201,7 @@ fn nav_btn(
 }
 
 fn primary_btn(
-    label: &'static str,
+    label: impl Into<SharedString>,
     cx: &mut Cx<StackrWindow>,
     on: impl Fn(&mut StackrWindow, &mut Cx<StackrWindow>) + 'static,
 ) -> impl IntoElement {
@@ -1110,11 +1217,11 @@ fn primary_btn(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| on(this, cx)),
         )
-        .child(label)
+        .child(label.into())
 }
 
 fn outline_btn(
-    label: &'static str,
+    label: impl Into<SharedString>,
     cx: &mut Cx<StackrWindow>,
     on: impl Fn(&mut StackrWindow, &mut Cx<StackrWindow>) + 'static,
 ) -> impl IntoElement {
@@ -1130,7 +1237,7 @@ fn outline_btn(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| on(this, cx)),
         )
-        .child(label)
+        .child(label.into())
 }
 
 fn metric(n: usize, label: &str) -> impl IntoElement {

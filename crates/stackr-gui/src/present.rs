@@ -376,6 +376,106 @@ pub fn sudo_reply(password: &str) -> String {
     format!("{password}\n")
 }
 
+/// One doctor finding the window can act on. `fixes` omits `leave` and any
+/// choice that has no single `stackr` command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DoctorIssue {
+    pub message: String,
+    pub detail: String,
+    pub fixes: Vec<DoctorFix>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DoctorFix {
+    pub label: String,
+    pub args: Vec<String>,
+}
+
+/// Parse `stackr doctor --json`.
+pub fn parse_doctor(json: &str) -> Result<Vec<DoctorIssue>> {
+    let raw: Vec<serde_json::Value> = serde_json::from_str(json).context("stackr doctor --json")?;
+    Ok(raw.into_iter().map(doctor_issue).collect())
+}
+
+fn doctor_issue(v: serde_json::Value) -> DoctorIssue {
+    let app = v["app"].as_str();
+    let dependency = v["dependency"].as_str();
+    let message = v["message"].as_str().unwrap_or("issue").to_string();
+    let mut detail = v["errors"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|e| e.as_str())
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .unwrap_or_default();
+    let mut fixes = Vec::new();
+    let mut skipped_forget = false;
+    if let Some(choices) = v["choices"].as_array() {
+        for choice in choices.iter().filter_map(|c| c.as_str()) {
+            if choice == "forget-record" {
+                skipped_forget = true;
+            }
+            if let Some((label, args)) = choice_command(choice, app, dependency) {
+                fixes.push(DoctorFix { label, args });
+            }
+        }
+    }
+    if skipped_forget {
+        if !detail.is_empty() {
+            detail.push('\n');
+        }
+        detail.push_str("Forgetting the install record has no separate stackr command.");
+    }
+    DoctorIssue {
+        message,
+        detail,
+        fixes,
+    }
+}
+
+/// The `stackr` argv for one doctor choice. `None` means the window cannot run it alone.
+fn choice_command(
+    choice: &str,
+    app: Option<&str>,
+    dependency: Option<&str>,
+) -> Option<(String, Vec<String>)> {
+    match choice {
+        "core-sync" => Some((
+            "Core sync".into(),
+            vec!["core".into(), "sync".into(), "--yes".into()],
+        )),
+        "enable-dependency" => {
+            let dep = dependency?;
+            Some((
+                "Enable dependency".into(),
+                vec!["enable".into(), dep.into(), "--yes".into()],
+            ))
+        }
+        "install" | "reinstall" | "uninstall" | "uninstall-anyway" | "enable" => {
+            let app = app?;
+            let (label, mut args) = match choice {
+                "install" => ("Install", vec!["install".into(), app.into()]),
+                "reinstall" => (
+                    "Reinstall",
+                    vec!["install".into(), app.into(), "--force".into()],
+                ),
+                "uninstall" => ("Uninstall", vec!["uninstall".into(), app.into()]),
+                "uninstall-anyway" => (
+                    "Uninstall anyway",
+                    vec!["uninstall".into(), app.into(), "--force".into()],
+                ),
+                "enable" => ("Enable", vec!["enable".into(), app.into()]),
+                _ => return None,
+            };
+            args.push("--yes".into());
+            Some((label.into(), args))
+        }
+        _ => None,
+    }
+}
+
 /// What the log says when a `stackr` process exits.
 pub fn finish_line(cmd: &str, code: Option<i32>) -> String {
     match code {
@@ -605,5 +705,38 @@ mod tests {
             "stackr install jq --yes exited 3"
         );
         assert_eq!(finish_line("doctor", None), "stackr doctor stopped");
+    }
+
+    #[test]
+    fn doctor_json_becomes_fix_commands() {
+        let issues = parse_doctor(
+            r#"[
+              {"app":"jq","kind":"enabled-not-installed","message":"jq: enabled, not installed","choices":["install","leave"]},
+              {"app":"top","kind":"disabled-dependency","dependency":"dep","message":"top needs dep","choices":["enable-dependency","leave"]},
+              {"app":null,"kind":"core-version-behind","message":"core behind","choices":["core-sync","leave"]},
+              {"app":"gone","kind":"recorded-but-missing","enabled":false,"message":"gone missing","choices":["forget-record","leave"]},
+              {"app":"broken","kind":"invalid-app","message":"broken","errors":["bad pin"],"choices":["leave"]}
+            ]"#,
+        )
+        .unwrap();
+        assert_eq!(issues.len(), 5);
+        assert_eq!(issues[0].fixes[0].args, vec!["install", "jq", "--yes"]);
+        assert_eq!(issues[1].fixes[0].args, vec!["enable", "dep", "--yes"]);
+        assert_eq!(issues[2].fixes[0].args, vec!["core", "sync", "--yes"]);
+        assert!(issues[3].fixes.is_empty());
+        assert!(issues[3].detail.contains("no separate stackr command"));
+        assert_eq!(issues[4].detail, "bad pin");
+        let again = parse_doctor(
+            r#"[{"app":"nix","kind":"enabled-not-installed","message":"re","choices":["reinstall","uninstall-anyway"]}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            again[0].fixes[0].args,
+            vec!["install", "nix", "--force", "--yes"]
+        );
+        assert_eq!(
+            again[0].fixes[1].args,
+            vec!["uninstall", "nix", "--force", "--yes"]
+        );
     }
 }

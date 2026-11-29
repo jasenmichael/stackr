@@ -15,6 +15,7 @@ All notable changes to stackr. The format follows
   a row expands to the `stackr info` config and can open that file in the editor saved
   under Settings. A blank editor uses `$VISUAL`, `$EDITOR`, then a desktop editor on `PATH`.
   When a command exits, the window reloads the app list.
+  Doctor lists each `stackr doctor --json` issue and runs the matching fix command.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with
