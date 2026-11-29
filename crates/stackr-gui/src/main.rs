@@ -1882,7 +1882,11 @@ fn start_command(
     std::process::ChildStderr,
 )> {
     let mut cmd = Command::new(stackr_bin());
-    cmd.env("NO_COLOR", "1");
+    cmd.env("NO_COLOR", "1")
+        // Opt in to the password handshake. The CLI prints `sudo needed:` on
+        // stderr and reads one line from this stdin. Without the variable a
+        // pipe is never a password.
+        .env("STACKR_SUDO_PASSWORD_STDIN", "1");
     if let Some(d) = dir {
         cmd.arg("--dir").arg(d);
     }

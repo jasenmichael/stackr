@@ -152,9 +152,10 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   is its output.
 - **Doctor** lists issues, shows the `stackr` command a fix will run, and can open
   that app's card.
-- **Sudo.** When stdin is a pipe and a step needs sudo, the CLI prints
-  `sudo needed: <id>`. The window asks for the password and writes one line to
-  that process. The password is not stored and not logged.
+- **Sudo.** The window sets `STACKR_SUDO_PASSWORD_STDIN=1`. When a step needs
+  sudo, the CLI prints `sudo needed: <id>` on stderr. The window asks for the
+  password and writes one line to that process. The password is not stored and
+  not logged.
 - **Keys.** Ctrl+V pastes one line into the focused field. Ctrl+W deletes a word.
   Ctrl+U clears it. The sidebar and Settings show the resolved directory
   (`stackr dir`). The Apps count opens the Updates filter and clears search

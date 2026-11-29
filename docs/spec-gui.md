@@ -1,6 +1,6 @@
 # Spec: stackr-gui
 
-The window is in `crates/stackr-gui` (`cargo run -p stackr-gui`). This file started as the M5+ draft SPEC §14 asked for. SPEC.md stays the source of truth for the CLI and for `stackr-core`. The CLI behavior this window depends on is shipped: when stdin is a FIFO and a plan needs sudo, the CLI prints `sudo needed: <id>`, reads one password line, passes it to `sudo -S -v`, and continues that same run. An empty read falls through to the old non-interactive preflight.
+The window is in `crates/stackr-gui` (`cargo run -p stackr-gui`). This file started as the M5+ draft SPEC §14 asked for. SPEC.md stays the source of truth for the CLI and for `stackr-core`. The CLI behavior this window depends on is shipped: the window sets `STACKR_SUDO_PASSWORD_STDIN=1`. When that is set, stdin is a FIFO, and a plan needs sudo, the CLI prints `sudo needed: <id>` on stderr, reads one password line, passes it to the system `sudo -S -v`, and continues that same run. An empty read falls through to the old non-interactive preflight. Without the variable a pipe is never a password.
 
 Checked against crates.io and the Zed repo on 2026-11-28. The crate links crates.io `gpui` 0.2.2, not Zed `main`.
 
@@ -67,7 +67,7 @@ List, enable, disable, install, update, uninstall, and doctor are the same CLI c
 Sudo, for both UIs:
 
 - In a terminal, `stackr` runs `sudo -v` and sudo asks there. That stays as it is.
-- When stdin is a FIFO and a step needs sudo, the CLI writes one line, `sudo needed: <id>`, then reads one line from stdin. That line is the password. The CLI passes it to `sudo -S -v` and continues the same run. It does not start a second install. An empty read falls through to the non-interactive preflight.
+- When the front end sets `STACKR_SUDO_PASSWORD_STDIN=1`, stdin is a FIFO, and a step needs sudo, the CLI writes `sudo needed: <id>` on stderr, then reads one line from stdin. That line is the password. The CLI passes it to the system `sudo -S -v` and continues the same run. It does not start a second install. An empty read falls through to the non-interactive preflight. The window sets the variable on the command it runs.
 - The UI shows a password field when it sees `sudo needed:`. It writes the password and a newline to the CLI's stdin. The web UI does the same: the page collects it, the server writes it to the CLI process.
 - A wrong password fails that step. The password is not stored and not written to the log.
 - Apps that do not declare `sudo: true` never produce that line. The handshake is shipped. Stdin must be a FIFO (`stdin_is_pipe`). An empty read falls through to the non-interactive preflight. A terminal is unchanged.

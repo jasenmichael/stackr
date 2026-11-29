@@ -16,6 +16,7 @@ All notable changes to stackr. The format follows
   link stackr-core. When a piped run needs sudo, the CLI prints `sudo needed: <id>`
   and reads one password line from stdin (`sudo -S -v`), then the same install continues.
   The CLI does this only when `STACKR_SUDO_PASSWORD_STDIN=1` is set, and prints the line on stderr.
+  The window sets that variable on the command it runs.
   Dashboard is the overview. Apps is a filterable, sortable list (status and category);
   a row expands to the `stackr info` config and can open that file in the editor saved
   under Settings. A blank editor uses `$VISUAL`, `$EDITOR`, then a desktop editor on `PATH`.
