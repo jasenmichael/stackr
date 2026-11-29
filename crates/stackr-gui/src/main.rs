@@ -858,6 +858,7 @@ impl StackrWindow {
             .gap(px(8.))
             .pb(px(16.))
             .child(self.stackr_panel(cx))
+            .child(self.versions_panel(cx))
             .child(
                 div()
                     .text_sm()
@@ -904,12 +905,17 @@ impl StackrWindow {
         let n = shown.len();
         let mut list = div().flex().flex_col();
         if shown.is_empty() {
+            let msg = if self.filter == StatusFilter::Updates {
+                "No cached updates. Refresh versions looks up every enabled app."
+            } else {
+                "No apps match."
+            };
             list = list.child(
                 div()
                     .px(px(32.))
                     .py(px(16.))
                     .text_color(rgb(MUTED))
-                    .child("No apps match."),
+                    .child(msg),
             );
         }
         for row in shown {
@@ -932,12 +938,18 @@ impl StackrWindow {
                 cx.notify();
             }));
         }
-        filters = filters.child(div().flex_1()).child(
-            div()
-                .text_xs()
-                .text_color(rgb(MUTED))
-                .child(format!("{n} shown")),
-        );
+        filters = filters
+            .child(outline_btn("Refresh versions", cx, |this, cx| {
+                this.ask(vec!["check".into(), "--refresh".into()]);
+                cx.notify();
+            }))
+            .child(div().flex_1())
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(MUTED))
+                    .child(format!("{n} shown")),
+            );
         let mut cats = div()
             .flex()
             .flex_wrap()
@@ -978,6 +990,30 @@ impl StackrWindow {
             .child(filters)
             .child(cats)
             .child(sorts)
+    }
+
+    fn versions_panel(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        div()
+            .p(px(16.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded(px(10.))
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(
+                div()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Versions"),
+            )
+            .child(div().text_xs().text_color(rgb(MUTED)).child(
+                "Look up the latest version of every enabled app. The Updates count uses that cache. This does not install anything.",
+            ))
+            .child(outline_btn("Refresh versions", cx, |this, cx| {
+                this.ask(vec!["check".into(), "--refresh".into()]);
+                cx.notify();
+            }))
     }
 
     fn stackr_panel(&self, cx: &mut Cx<Self>) -> impl IntoElement {
