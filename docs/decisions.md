@@ -10,9 +10,14 @@ Choices the spec left open (§16), or places where the implementation departs fr
    named app is an error, and an app pulled in by `--cascade` is skipped with a note.
    `doctor --fix` never uninstalls these unless chosen at its prompt ("run uninstall anyway").
 3. **Core-app list:** the §10.6 list (node via fnm, bun, rust, ripgrep, claude-code,
-   devbox, nix). Every core app is user-level with no sudo: devbox uses the
-   `github-release` source into `~/.local/bin` instead of Jetify's script, which writes
-   to `/usr/local/bin` through sudo.
+   devbox, nix). Every core app is user-level, with one exception:
+   - devbox uses the `github-release` source into `~/.local/bin` instead of Jetify's
+     script, which writes to `/usr/local/bin` through sudo.
+   - nix is the only core app with `sudo: true`, because creating `/nix` needs root even for
+     a single-user install. The owner approved this exception.
+   - For `sudo: true` apps in a non-interactive run (`--yes` or no TTY), stackr runs
+     `sudo -n true` before the step. If that fails, the step fails right away with
+     "sudo needs a password … run `sudo -v` first" instead of hanging at a password prompt.
 4. **Running as root:** stackr warns and continues.
 
 ## Implementation choices

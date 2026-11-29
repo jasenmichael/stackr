@@ -1,11 +1,15 @@
 //! Command implementations.
 
-use crate::cli::{AppCmd, Cli, Command, CoreCmd, SkillsCmd};
+use crate::cli::{AppCmd, Cli, Command, CoreCmd, Global, SkillsCmd};
 use crate::render;
 use crate::ui::{Ui, UsageError};
 use anyhow::{Context, Result, bail};
 use stackr_core::coresync::{CoreStatus, CoreSyncChoices};
 use stackr_core::dirs::{DirInputs, resolve_stackr_dir};
+use stackr_core::events::Event;
+use stackr_core::exec::ExecOpts;
+use stackr_core::plan::{Plan, RunReport, StepStatus};
+use stackr_core::planner::{InstallOpts, UninstallOpts};
 use stackr_core::{Stackr, source};
 
 pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
@@ -45,22 +49,231 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
                     keep_all,
                 },
         } => core_sync(&mut sx, &ui, replace_all, keep_all),
+        Command::Enable { ids, install } => {
+            if install {
+                refresh(&mut sx, &ui);
+                let plan = sx.plan_install(&ids, &InstallOpts::default())?;
+                run_plan(&mut sx, &ui, &g, plan, "install")
+            } else {
+                let plan = sx.plan_enable(&ids)?;
+                let code = run_plan(&mut sx, &ui, &g, plan, "enable")?;
+                if !g.dry_run {
+                    ui.info("run: stackr install");
+                }
+                Ok(code)
+            }
+        }
+        Command::Disable {
+            ids,
+            uninstall,
+            purge,
+            cascade,
+            force,
+        } => {
+            let plan = if uninstall || purge {
+                refresh(&mut sx, &ui);
+                sx.plan_uninstall(
+                    &ids,
+                    &UninstallOpts {
+                        purge,
+                        cascade,
+                        force,
+                    },
+                )?
+            } else {
+                sx.plan_disable(&ids, cascade)?
+            };
+            run_plan(&mut sx, &ui, &g, plan, "disable")
+        }
+        Command::Install { ids, force } => {
+            refresh(&mut sx, &ui);
+            let plan = sx.plan_install(&ids, &InstallOpts { force })?;
+            run_plan(&mut sx, &ui, &g, plan, "install")
+        }
+        Command::Uninstall {
+            ids,
+            purge,
+            cascade,
+            force,
+        } => {
+            refresh(&mut sx, &ui);
+            let plan = sx.plan_uninstall(
+                &ids,
+                &UninstallOpts {
+                    purge,
+                    cascade,
+                    force,
+                },
+            )?;
+            run_plan(&mut sx, &ui, &g, plan, "uninstall")
+        }
         _ => bail!("not implemented yet"),
     }
 }
 
-fn warn_if_root(ui: &Ui) {
-    #[cfg(unix)]
-    // SAFETY: geteuid has no preconditions.
-    if unsafe { libc_geteuid() } == 0 {
-        ui.warn("running as root: stackr is a user-level tool and app commands will run as root");
+/// Refresh PATH once so probes match a new terminal.
+fn refresh(sx: &mut Stackr, ui: &Ui) {
+    if let Err(w) = sx.refresh_path()
+        && ui.verbose
+    {
+        ui.warn(&w);
     }
 }
 
-#[cfg(unix)]
-unsafe extern "C" {
-    #[link_name = "geteuid"]
-    fn libc_geteuid() -> u32;
+pub fn print_plan(ui: &Ui, plan: &Plan) {
+    if !plan.enable.is_empty() {
+        ui.info(&format!("enable:  {}", plan.enable.join(", ")));
+    }
+    if !plan.disable.is_empty() {
+        ui.info(&format!("disable: {}", plan.disable.join(", ")));
+    }
+    for (i, st) in plan.steps.iter().enumerate() {
+        let cmd = st.command.display();
+        let first = cmd.lines().next().unwrap_or("");
+        let more = if cmd.lines().count() > 1 { " …" } else { "" };
+        ui.info(&format!(
+            "  {}. {} {} {}",
+            i + 1,
+            ui.bold(&st.action.to_string()),
+            ui.bold(&st.app),
+            ui.dim_text(&format!("({}) — {first}{more}", st.reason))
+        ));
+    }
+    for n in &plan.notes {
+        ui.info(&format!("note: {n}"));
+    }
+    if !plan.sudo_apps.is_empty() {
+        ui.warn(&format!(
+            "these apps' commands call sudo and may ask for your password: {}",
+            plan.sudo_apps.join(", ")
+        ));
+    }
+}
+
+/// Print, confirm and execute a plan; prints the summary. Returns the exit code.
+pub fn run_plan(sx: &mut Stackr, ui: &Ui, g: &Global, plan: Plan, label: &str) -> Result<i32> {
+    if g.dry_run {
+        if ui.json {
+            println!("{}", serde_json::to_string_pretty(&plan)?);
+        } else {
+            print_plan(ui, &plan);
+            if plan.is_empty() {
+                ui.info("nothing to do");
+            }
+            ui.info("(dry run: nothing changed)");
+        }
+        return Ok(0);
+    }
+    if plan.is_empty() {
+        for n in &plan.notes {
+            ui.info(&format!("note: {n}"));
+        }
+        ui.info("nothing to do");
+        return Ok(0);
+    }
+    print_plan(ui, &plan);
+    if !plan.steps.is_empty() && !ui.confirm("Proceed?", true)? {
+        ui.info("aborted");
+        return Ok(1);
+    }
+    let lock = sx.lock()?;
+    let json = ui.json;
+    let quiet = ui.quiet;
+    let mut sink = |e: &Event| print_event(e, json, quiet);
+    let report = sx.execute(
+        &plan,
+        &lock,
+        &mut sink,
+        &ExecOpts {
+            interactive: ui.interactive,
+            label: label.to_string(),
+        },
+    )?;
+    drop(lock);
+    if ui.json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        print_summary(ui, &report);
+    }
+    if report.path_changed && !plan.steps.is_empty() {
+        ui.info("PATH changed — open a new terminal or run: exec $SHELL");
+    }
+    Ok(if report.any_failed() { 3 } else { 0 })
+}
+
+fn print_event(e: &Event, json: bool, quiet: bool) {
+    match e {
+        Event::StepStarted { app, action, .. } if !quiet => eprintln!("==> {action} {app}"),
+        Event::Output { app, line, .. } if !quiet => {
+            if json {
+                eprintln!("[{app}] {line}");
+            } else {
+                println!("[{app}] {line}");
+            }
+        }
+        Event::PathRefreshed {
+            warning: Some(w), ..
+        } => eprintln!("warning: {w}"),
+        Event::StepFinished {
+            app,
+            action,
+            status: StepStatus::Failed,
+            message,
+            ..
+        } => {
+            eprintln!(
+                "{app}: {action} failed{}",
+                message
+                    .as_ref()
+                    .map(|m| format!(": {m}"))
+                    .unwrap_or_default()
+            )
+        }
+        _ => {}
+    }
+}
+
+fn print_summary(ui: &Ui, r: &RunReport) {
+    if r.results.is_empty() {
+        if !r.enabled.is_empty() {
+            ui.info(&format!("enabled: {}", r.enabled.join(", ")));
+        }
+        if !r.disabled.is_empty() {
+            ui.info(&format!("disabled: {}", r.disabled.join(", ")));
+        }
+        return;
+    }
+    let mut t = ui.table();
+    t.set_header(vec!["APP", "ACTION", "RESULT", "TIME", "MESSAGE"]);
+    for x in &r.results {
+        t.add_row(vec![
+            x.app.clone(),
+            x.action.to_string(),
+            match x.status {
+                StepStatus::Ok => "ok".to_string(),
+                StepStatus::Failed => "FAILED".to_string(),
+                StepStatus::Skipped => "skipped".to_string(),
+            },
+            format!("{:.1}s", x.duration_ms as f64 / 1000.0),
+            x.message.clone().unwrap_or_default(),
+        ]);
+    }
+    eprintln!("{t}");
+    eprintln!(
+        "{} ok, {} failed, {} skipped",
+        r.count(StepStatus::Ok),
+        r.count(StepStatus::Failed),
+        r.count(StepStatus::Skipped)
+    );
+    if let Some(l) = &r.log_file {
+        eprintln!("log: {}", l.display());
+    }
+}
+
+fn warn_if_root(ui: &Ui) {
+    if stackr_core::exec::is_root() {
+        ui.warn("running as root: stackr is a user-level tool and app commands will run as root");
+    }
 }
 
 /// First run: copy core apps in. Version mismatch: sync when interactive, else notice.

@@ -1,0 +1,395 @@
+//! Executing plans (§6.1, §6.3–6.6).
+
+use crate::error::{IoContext, Result};
+use crate::events::{Event, EventSink, Stream};
+use crate::lock::LockGuard;
+use crate::plan::{Action, Plan, RunReport, StepResult, StepStatus};
+use crate::source::Cmd;
+use crate::{Stackr, probe, runner, source};
+use std::io::Write;
+use std::path::PathBuf;
+use std::time::Instant;
+
+/// Options for [`Stackr::execute`].
+#[derive(Debug, Clone, Default)]
+pub struct ExecOpts {
+    /// Inherit stdin (interactive terminal).
+    pub interactive: bool,
+    /// Used in the log file name, e.g. `install`.
+    pub label: String,
+}
+
+struct Log {
+    file: Option<std::fs::File>,
+}
+
+impl Log {
+    fn line(&mut self, s: &str) {
+        if let Some(f) = self.file.as_mut() {
+            let _ = writeln!(f, "{s}");
+        }
+    }
+}
+
+impl Stackr {
+    fn open_log(&self, label: &str) -> (Log, Option<PathBuf>) {
+        let dir = self.layout.logs();
+        if std::fs::create_dir_all(&dir).is_err() {
+            return (Log { file: None }, None);
+        }
+        let ts = chrono::Utc::now().format("%Y%m%dT%H%M%S%.3fZ");
+        let label: String = label
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        let path = dir.join(format!("{ts}-{label}.log"));
+        match std::fs::File::create(&path) {
+            Ok(f) => (Log { file: Some(f) }, Some(path)),
+            Err(_) => (Log { file: None }, None),
+        }
+    }
+
+    /// Execute a plan. The caller must hold the lock (`Stackr::lock`).
+    pub fn execute(
+        &mut self,
+        plan: &Plan,
+        _lock: &LockGuard,
+        sink: &mut dyn EventSink,
+        opts: &ExecOpts,
+    ) -> Result<RunReport> {
+        let mut report = RunReport::default();
+        let (mut log, log_path) = self.open_log(if opts.label.is_empty() {
+            "run"
+        } else {
+            &opts.label
+        });
+        report.log_file = log_path.clone();
+        log.line(&format!(
+            "stackr {} — {}",
+            crate::coresync::STACKR_VERSION,
+            opts.label
+        ));
+
+        // 1. enabled lines first
+        if !plan.enable.is_empty() {
+            self.set_enabled(&plan.enable, true)?;
+            log.line(&format!("enabled: {}", plan.enable.join(", ")));
+            report.enabled = plan.enable.clone();
+        }
+        if !plan.disable.is_empty() {
+            self.set_enabled(&plan.disable, false)?;
+            log.line(&format!("disabled: {}", plan.disable.join(", ")));
+            report.disabled = plan.disable.clone();
+        }
+
+        let mut statuses: Vec<StepStatus> = Vec::with_capacity(plan.steps.len());
+        for (i, step) in plan.steps.iter().enumerate() {
+            let started = Instant::now();
+            if let Some(&j) = step
+                .after
+                .iter()
+                .find(|&&j| statuses.get(j) != Some(&StepStatus::Ok))
+            {
+                let msg = format!(
+                    "skipped: {} {} did not succeed",
+                    plan.steps[j].app, plan.steps[j].action
+                );
+                log.line(&format!("[{}] {msg}", step.app));
+                statuses.push(StepStatus::Skipped);
+                self.finish(
+                    sink,
+                    &mut report,
+                    i,
+                    step,
+                    StepStatus::Skipped,
+                    Some(msg),
+                    started,
+                );
+                continue;
+            }
+            sink.event(&Event::StepStarted {
+                index: i,
+                app: step.app.clone(),
+                action: step.action,
+                command: step.command.display(),
+            });
+            log.line(&format!(
+                "[{}] ==> {} : {}",
+                step.app,
+                step.action,
+                step.command.display()
+            ));
+
+            let (ok, mut msg, files) = self.run_step(step, sink, &mut log, opts);
+
+            // refresh PATH after every step (§6.3)
+            match self.refresh_path() {
+                Ok(changed) => {
+                    sink.event(&Event::PathRefreshed {
+                        changed,
+                        warning: None,
+                    });
+                    if changed {
+                        log.line(&format!("[{}] PATH refreshed (changed)", step.app));
+                    }
+                }
+                Err(w) => {
+                    log.line(&format!("[{}] warning: {w}", step.app));
+                    sink.event(&Event::PathRefreshed {
+                        changed: false,
+                        warning: Some(w),
+                    });
+                }
+            }
+
+            let mut status = if ok {
+                StepStatus::Ok
+            } else {
+                StepStatus::Failed
+            };
+            if let Ok(app) = self.app(&step.app).cloned() {
+                let resolved = source::resolve(&app.def);
+                let ctx = self.probe_ctx();
+                match step.action {
+                    Action::Install | Action::Update if ok => {
+                        if probe::is_installed(&app, &resolved, &ctx) {
+                            if step.action == Action::Install {
+                                self.state.record_install(&step.app, files);
+                            } else if !files.is_empty()
+                                && let Some(r) = self.state.apps.get_mut(&step.app)
+                            {
+                                r.files = files;
+                            }
+                        } else {
+                            status = StepStatus::Failed;
+                            msg = Some(match probe::first_missing(&app, self.path()) {
+                                Some(cmd) => format!(
+                                    "{} command succeeded, but '{cmd}' is not on PATH in a new shell — the installer didn't add it to your shell config.",
+                                    step.action
+                                ),
+                                None => format!(
+                                    "{} command succeeded, but the version command failed afterwards",
+                                    step.action
+                                ),
+                            });
+                        }
+                    }
+                    Action::Uninstall if ok => {
+                        let rec = self.state.forget(&step.app);
+                        if !app.def.exposes.is_empty() && probe::is_installed(&app, &resolved, &ctx)
+                        {
+                            if let Some(rec) = rec {
+                                self.state.apps.insert(step.app.clone(), rec);
+                            }
+                            status = StepStatus::Failed;
+                            let still = app
+                                .def
+                                .exposes
+                                .iter()
+                                .find(|c| probe::which_in(c, self.path()).is_some());
+                            msg = Some(format!(
+                                "uninstall command succeeded, but '{}' is still on PATH",
+                                still.cloned().unwrap_or_default()
+                            ));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            self.state.save(&self.layout.state())?;
+            if let Some(m) = &msg {
+                log.line(&format!("[{}] {m}", step.app));
+            }
+            log.line(&format!("[{}] <== {:?}", step.app, status));
+            statuses.push(status);
+            self.finish(sink, &mut report, i, step, status, msg, started);
+        }
+        report.path_changed = self.path_changed();
+        let (ok, failed, skipped) = (
+            report.count(StepStatus::Ok),
+            report.count(StepStatus::Failed),
+            report.count(StepStatus::Skipped),
+        );
+        log.line(&format!(
+            "done: {ok} ok, {failed} failed, {skipped} skipped"
+        ));
+        sink.event(&Event::PlanFinished {
+            ok,
+            failed,
+            skipped,
+        });
+        Ok(report)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn finish(
+        &self,
+        sink: &mut dyn EventSink,
+        report: &mut RunReport,
+        index: usize,
+        step: &crate::plan::Step,
+        status: StepStatus,
+        message: Option<String>,
+        started: Instant,
+    ) {
+        let duration = started.elapsed();
+        sink.event(&Event::StepFinished {
+            index,
+            app: step.app.clone(),
+            action: step.action,
+            status,
+            message: message.clone(),
+            duration,
+        });
+        report.results.push(StepResult {
+            app: step.app.clone(),
+            action: step.action,
+            status,
+            message,
+            duration_ms: duration.as_millis() as u64,
+        });
+    }
+
+    /// Run one step's command. Returns (ok, message, placed files).
+    fn run_step(
+        &mut self,
+        step: &crate::plan::Step,
+        sink: &mut dyn EventSink,
+        log: &mut Log,
+        opts: &ExecOpts,
+    ) -> (bool, Option<String>, Vec<PathBuf>) {
+        let Ok(app) = self.app(&step.app).cloned() else {
+            return (false, Some("app disappeared".into()), vec![]);
+        };
+        let env = runner::Env {
+            path: self.path().to_string(),
+            vars: runner::app_env(
+                &self.layout.root,
+                &app.id,
+                &app.dir,
+                app.def.pin.as_deref(),
+                step.target_version.as_deref(),
+            ),
+        };
+        let id = app.id.clone();
+        if app.def.sudo
+            && !opts.interactive
+            && !is_root()
+            && let Err(msg) = sudo_preflight(&env)
+        {
+            return (false, Some(msg), vec![]);
+        }
+        match &step.command {
+            Cmd::Shell { script } => {
+                let mut on_line = |s: Stream, l: &str| {
+                    log.line(&format!("[{id}] {l}"));
+                    sink.event(&Event::Output {
+                        app: id.clone(),
+                        line: l.to_string(),
+                        stream: s,
+                    });
+                };
+                match runner::run_streaming(
+                    &self.settings.shell,
+                    script,
+                    &app.dir,
+                    &env,
+                    opts.interactive,
+                    None,
+                    &mut on_line,
+                ) {
+                    Ok((Some(0), _)) => (true, None, vec![]),
+                    Ok((Some(c), _)) => (
+                        false,
+                        Some(format!("{} command exited with {c}", step.action)),
+                        vec![],
+                    ),
+                    Ok((None, _)) => (
+                        false,
+                        Some(format!("{} command was killed", step.action)),
+                        vec![],
+                    ),
+                    Err(e) => (
+                        false,
+                        Some(format!("could not run '{}': {e}", self.settings.shell)),
+                        vec![],
+                    ),
+                }
+            }
+            builtin => {
+                let mut out = |l: &str| {
+                    log.line(&format!("[{id}] {l}"));
+                    sink.event(&Event::Output {
+                        app: id.clone(),
+                        line: l.to_string(),
+                        stream: Stream::Stdout,
+                    });
+                };
+                match self.run_builtin(&id, builtin, &mut out) {
+                    Ok(files) => (true, None, files),
+                    Err(e) => (false, Some(e.to_string()), vec![]),
+                }
+            }
+        }
+    }
+
+    /// Take the exclusive lock on `.lock`.
+    pub fn lock(&self) -> Result<LockGuard> {
+        std::fs::create_dir_all(&self.layout.root).at(&self.layout.root)?;
+        crate::lock::acquire(&self.layout.lock())
+    }
+}
+
+impl Stackr {
+    /// Run a built-in command (github-release). Returns files placed.
+    fn run_builtin(
+        &mut self,
+        id: &str,
+        cmd: &Cmd,
+        out: &mut dyn FnMut(&str),
+    ) -> Result<Vec<PathBuf>> {
+        let _ = (id, out);
+        match cmd {
+            Cmd::Shell { .. } => Ok(vec![]),
+            _ => Err(crate::Error::Other(
+                "github-release is not supported yet".into(),
+            )),
+        }
+    }
+}
+
+/// Whether the process runs as root.
+pub fn is_root() -> bool {
+    #[cfg(unix)]
+    {
+        // SAFETY: geteuid has no preconditions and cannot fail.
+        unsafe { libc::geteuid() == 0 }
+    }
+    #[cfg(not(unix))]
+    false
+}
+
+/// Non-interactive runs must not hang at a sudo password prompt: require
+/// cached credentials (`sudo -n true`).
+fn sudo_preflight(env: &runner::Env) -> std::result::Result<(), String> {
+    let hint = "this app's commands need sudo, and this run is non-interactive. Run `sudo -v` first to cache your credentials, or run stackr in a terminal without --yes";
+    if probe::which_in("sudo", &env.path).is_none() {
+        return Err(format!("sudo is not available: {hint}"));
+    }
+    match runner::capture(
+        "sudo",
+        &["-n", "true"],
+        None,
+        env,
+        Some(std::time::Duration::from_secs(10)),
+    ) {
+        Ok(c) if c.success() => Ok(()),
+        _ => Err(format!("sudo needs a password: {hint}")),
+    }
+}

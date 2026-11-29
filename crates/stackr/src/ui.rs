@@ -3,7 +3,6 @@
 use std::io::IsTerminal;
 
 #[derive(Debug, Clone, Copy)]
-#[allow(dead_code)] // `yes`/`confirm` are used by mutating commands (M1)
 pub struct Ui {
     pub color: bool,
     pub quiet: bool,
@@ -48,6 +47,10 @@ impl Ui {
         self.paint("33", s)
     }
 
+    pub fn dim_text(&self, s: &str) -> String {
+        self.paint("2", s)
+    }
+
     /// Informational line (stderr unless quiet). Keeps stdout clean for --json.
     pub fn info(&self, s: &str) {
         if !self.quiet {
@@ -67,7 +70,6 @@ impl Ui {
         t
     }
 
-    #[allow(dead_code)]
     /// Ask y/N. Non-interactive: true only with --yes, otherwise an error.
     pub fn confirm(&self, question: &str, default: bool) -> anyhow::Result<bool> {
         if self.yes {

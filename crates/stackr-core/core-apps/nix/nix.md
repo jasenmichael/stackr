@@ -18,18 +18,22 @@ uninstall: |
   # Single-user Nix removal (see the Nix manual's uninstall page).
   # Multi-user (daemon) installs need the manual's multi-user steps instead.
   rm -rf "$HOME/.nix-profile" "$HOME/.nix-defexpr" "$HOME/.nix-channels" "$HOME/.local/state/nix" "$HOME/.cache/nix"
-  # Single-user /nix is owned by you. If it isn't writable, stackr won't escalate:
-  # remove it yourself (see the body).
-  if [ -w /nix ]; then rm -rf /nix; else echo "/nix is not writable by $USER; remove it manually" >&2; exit 1; fi
+  if [ -w /nix ]; then rm -rf /nix; else sudo rm -rf /nix; fi
+sudo: true
 ---
 # Nix
 
 Installed by Devbox (`devbox setup nix`). On Linux as a non-root user this is a
 single-user install; as root Devbox picks multi-user mode.
 
-stackr never calls sudo. Nix itself needs `/nix` to exist: on a machine where
-you can't create it, Nix's installer may ask for elevated rights once. That
-happens inside the installer, outside stackr's control.
+**Needs sudo.** Nix keeps its store in `/nix`, and creating that directory
+needs root, even for a single-user install. Uninstalling needs sudo too, unless
+`/nix` is owned by you. This is the only core app that uses sudo.
+
+In an interactive run, sudo asks for your password as usual. In a `--yes` or
+non-interactive run, stackr first checks `sudo -n true` and fails with a clear
+error instead of hanging at a password prompt. Run `sudo -v` beforehand to cache
+your credentials, or install from a terminal.
 
 After uninstalling, remove the Nix lines the installer added to your shell rc.
 

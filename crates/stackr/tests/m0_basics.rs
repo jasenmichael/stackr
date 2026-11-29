@@ -8,7 +8,7 @@ use predicates::prelude::*;
 fn first_run_copies_core_apps_disabled_and_they_validate() {
     let e = Env::bare();
     e.cmd()
-        .arg("list")
+        .args(["app", "validate"])
         .assert()
         .success()
         .stderr(predicate::str::contains("first run: copied"));
@@ -35,7 +35,7 @@ fn first_run_copies_core_apps_disabled_and_they_validate() {
     }
     // second run: no copy message
     e.cmd()
-        .arg("list")
+        .args(["app", "validate"])
         .assert()
         .success()
         .stderr(predicate::str::contains("first run").not());
@@ -46,23 +46,23 @@ fn stackr_dir_precedence_flag_env_default() {
     let e = Env::bare();
     let flag_dir = e.tmp.path().join("flagdir");
     e.cmd()
-        .args(["--dir", flag_dir.to_str().unwrap(), "list"])
+        .args(["--dir", flag_dir.to_str().unwrap(), "app", "validate"])
         .assert()
         .success();
     assert!(flag_dir.join("apps").exists());
     assert!(!e.dir().exists());
-    e.cmd().arg("list").assert().success();
+    e.cmd().args(["app", "validate"]).assert().success();
     assert!(e.dir().join("apps").exists(), "STACKR_DIR env used");
     e.cmd()
         .env_remove("STACKR_DIR")
-        .arg("list")
+        .args(["app", "validate"])
         .assert()
         .success();
     assert!(e.home().join(".stackr/apps").exists(), "default ~/.stackr");
     // ~ expansion in env value
     e.cmd()
         .env("STACKR_DIR", "~/tilde-dir")
-        .arg("list")
+        .args(["app", "validate"])
         .assert()
         .success();
     assert!(e.home().join("tilde-dir/apps").exists());
