@@ -57,6 +57,25 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
   `@anthropic-ai/claude-code`).
 - **crates.io API** needs a User-Agent; `crate.max_stable_version` is the field used.
 
+## Real core-apps E2E (Docker), 2026-11-28
+
+`e2e/core-apps/run.sh` on **debian:bookworm** and **ubuntu:24.04**, at commit `4e8e946`
+(static musl stackr build): **17/17 phases green on both**.
+- One `stackr install --yes` installed node 26.13.1 (fnm), bun 1.4.5, rust 1.100.1,
+  ripgrep 16.0.0 (`cargo install`, built in the same run right after rust: the §6.3 PATH
+  refresh works end to end), Claude Code 2.1.332 (npm on the fnm node), and devbox 0.23.0
+  (github-release into `~/.local/bin`, sha256 checked against `checksums.txt`).
+- nix 2.35.4 installed via `devbox setup nix` with passwordless sudo, and `nix` resolved in a
+  fresh login shell.
+- `doctor` was clean after install and after nix. `uninstall --purge` of everything left
+  nothing installed and nothing on PATH, and `doctor` was clean again.
+- Finding: tools that installers add to `~/.bashrc` (fnm) are visible to interactive login
+  shells only (Debian/Ubuntu `.bashrc` returns early otherwise). stackr's refresh uses
+  `bash -lic`, so it's correct. The first harness run used `bash -lc` and was a false failure.
+  docs/docker.md now warns about this for Docker `RUN` steps.
+- Commits after `4e8e946` (step timeout, sudo -v/-k, lock re-check, attestations) are covered
+  by unit and integration tests but weren't re-run through this E2E.
+
 ## Later phases (§13), not built
 
 - Tailwind Play CDN, shadcn alternatives, gpui status: not investigated (M5+ is out of scope).
