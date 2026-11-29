@@ -88,7 +88,7 @@ cargo test -p stackr-gui
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo run -q -- --dir "$(mktemp -d)" app validate
+cargo run -q -p stackr-cli -- --dir "$(mktemp -d)" app validate
 ```
 
 `--dir` is the only argument. It is the same flag the CLI already understands. The window has no `--json`, `--yes`, or `--dry-run` of its own. Closing the plan without accepting starts nothing.
@@ -104,7 +104,7 @@ crates/stackr-gui/
   build.rs                         # Linux: link the versioned libxkbcommon sonames
   src/main.rs                      # gpui window, CLI processes, --dir
   src/present.rs                   # CLI JSON to rows; unit tests, no window
-docs/spec-gui.md                   # this file
+.agents/docs/spec-gui.md            # this file
 ```
 
 `crates/stackr-core` stays as it is. The CLI adds `stackr dir`, which prints the resolved directory (§2.2) and does not create it, so the window can show the path without a first-run sync. Prompts, colors, and gpui views live only in `crates/stackr-gui`. Core still returns `Plan`s and reports and still streams through `EventSink`.

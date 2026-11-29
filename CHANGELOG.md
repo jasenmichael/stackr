@@ -31,8 +31,14 @@ tests. Docker E2E stays on the merge into `main`.
 - **A merge to `main` publishes the next version.** `fix:` and `perf:` raise the
   patch. `feat:` raises the minor. A breaking commit raises the major, or the
   minor while the version is `0.x`. `docs:`, `ci:`, `chore:`, `test:`, `style:`,
-  and `refactor:` do not publish. The workflow writes `Cargo.toml` and
-  `Cargo.lock`, tags `vX.Y.Z`, and starts the release build.
+  and `refactor:` do not publish. The workflow writes `Cargo.toml`,
+  `Cargo.lock`, and `npm/package.json`, tags `vX.Y.Z`, and starts the release build.
+- **crates.io and npm.** The published crates are `stackr-core` and `stackr-cli`
+  (the binary is still `stackr`). `@jasenmichael/stackr` lives in `npm/` and downloads
+  the matching GitHub release archive. The release job publishes all three after the
+  GitHub Release exists.
+- **Docs site.** Human pages stay in `docs/`. The spec, roadmap, and decisions live in
+  `.agents/docs/`. A merge to `main` publishes the site.
 - **The window ships in the release.** `stackr gui` downloads
   `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` for this CLI's version, checks the
   release signature, installs it, and opens it. Other commands do not install it.

@@ -1,43 +1,56 @@
 # stackr
 
-stackr installs and updates the tools on your machine from a folder of small Markdown files. You say which tools you want. stackr installs them into your home directory, keeps them up to date, and can remove them. Nothing is stored as "installed" unless the tool is actually on your PATH.
+**Install, update, and remove the tools on your machine from a folder of Markdown files.**
 
-There is a command line, `stackr`, and a Linux desktop window, `stackr-gui`. The window is a view of the same commands. It does not install tools by itself.
+One command line tool. A Linux window that runs that same tool. Nothing is installed as root except when an app file says it needs `sudo`.
 
-## Install the CLI
+Docs: **[jasenmichael.github.io/stackr](https://jasenmichael.github.io/stackr/)**
 
-Linux (x86_64 and aarch64) and macOS (Intel and Apple silicon):
+## Install
+
+Shell:
 
 ```sh
 curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh
 ```
 
-That puts `stackr` in `~/.local/bin`. No sudo. `~/.local/bin` needs to be on your PATH.
+npm:
 
 ```sh
 npm i -g @jasenmichael/stackr
 ```
 
-## Open the desktop window
+Cargo:
 
-On Linux, after the CLI is installed:
+```sh
+cargo install stackr-cli
+```
+
+The program you run is `stackr`. `stackr-cli` is only the Cargo package name, because `stackr` is already a different crate.
+
+Open the window on Linux:
 
 ```sh
 stackr gui
 ```
 
-That downloads `stackr-gui` from the same GitHub release as the CLI, puts it in `~/.local/bin`, and opens the window. The next `stackr gui` just opens it.
+## What you get
 
-`stackr gui --dry-run` prints the download and does not install or open a window.
+| | |
+| --- | --- |
+| `stackr` | the CLI. Lists apps, installs, updates, removes, and checks versions. |
+| `stackr gui` | downloads the Linux window from the same release and opens it. |
+| App files | one Markdown file per tool, in `~/.stackr/apps`. Enable a line and the tool is installed into your home directory. |
+| Stacks | a directory or a git repo of app files you sync on top of the built-in set. |
 
-The window needs a normal Linux desktop (Wayland or X11). It does not need a compiler.
+The window is the CLI with a screen. It does not install tools on its own, and it does not run `sudo` itself.
 
-## Learn more
+## Docs
 
-- [docs/guide.md](docs/guide.md): day-to-day commands, app files, and what the window shows
-- [docs/development.md](docs/development.md): build from this git checkout
-- [SPEC.md](SPEC.md): the specification
-- [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md)
+- [Guide](https://jasenmichael.github.io/stackr/guide.html)
+- [Desktop](https://jasenmichael.github.io/stackr/desktop.html)
+- [Development](docs/development.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 

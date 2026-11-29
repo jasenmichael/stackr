@@ -39,21 +39,21 @@ can show the path without a first-run sync. `stackr update stackr` replaces
 the CLI binary only. `stackr gui` downloads `stackr-gui` from the same release tag
 as the running CLI, verifies the release signature, and opens it. The window is a
 glibc build because it links the desktop libraries. The CLI archives stay musl.
-Details: `docs/spec-gui.md`.
+Details: `spec-gui.md`.
 
 ## Implementation choices
 
 - **YAML:** `serde-saphyr` (maintained, panic-free, deserialize-first). `serde_yaml` is
-  archived. See `docs/verify-notes.md`.
+  archived. See `verify-notes.md`.
 - **Names: `stackr` everywhere users look.** `stackr` is taken on crates.io (an unrelated
   2023 crate) and npm (an unrelated old module). So:
-  - The binary crate is the package `stackr` (`crates/stackr`), marked `publish = false`.
-    Install from git: `cargo install --git https://github.com/jasenmichael/stackr stackr --locked`.
-    **Owner decision pending:** publishing to crates.io needs a different crate name.
-    `stackr-core` (the library) keeps its name.
-  - npm: the scoped package `@jasenmichael/stackr` (installs `stackr`). The name lives in
-    `dist-workspace.toml` (`npm-scope`/`npm-package`) and `selfupdate::NPM_PACKAGE`; a test
-    keeps the two in sync. Confirmed by the owner (2026-11-28).
+  - The binary crate is `stackr-cli` (`crates/stackr`). The binary name is still `stackr`.
+    `cargo install stackr-cli` installs that binary. The library is `stackr-core`.
+    Both are published. `stackr` on crates.io is a different crate, so it stays unused.
+  - npm: the scoped package `@jasenmichael/stackr` (installs `stackr`). The files live in
+    `npm/`. The name lives in `dist-workspace.toml` (`npm-scope`/`npm-package`) and
+    `selfupdate::NPM_PACKAGE`; a test keeps the two in sync. Confirmed by the owner
+    (2026-11-28). The release job publishes `npm/`. dist does not generate a second package.
   - Shell installs use our own POSIX `scripts/install.sh`, published as the `install.sh`
     release asset (dist `extra-artifacts`). It replaces dist's generated
     `stackr-cli-installer.sh`. It picks the Linux musl or macOS archive, verifies its sha256,
@@ -85,7 +85,7 @@ Details: `docs/spec-gui.md`.
   removes exactly those files.
 - **Exit code 3** whenever any step failed or was skipped because a dependency failed.
 
-## Stacks (M3b, docs/spec-stacks.md)
+## Stacks (M3b, spec-stacks.md)
 
 - **Tracking file:** `$STACKR_DIR/stacks.json` (machine-managed JSON, written atomically), not
   `apps/.stacks.yml`. Reasons: stackr never writes YAML (§3, §4.1); bookkeeping stays out of a

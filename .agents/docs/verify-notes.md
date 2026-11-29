@@ -80,7 +80,7 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
 
 ## Later phases (§13)
 
-- The desktop window is in the repo. The toolkit is crates.io gpui 0.2.2. See `docs/spec-gui.md`.
+- The desktop window is in the repo. The toolkit is crates.io gpui 0.2.2. See `spec-gui.md`.
 - `stackr serve` and the web UI are not built. Tailwind Play CDN and shadcn alternatives were not investigated.
 
 ## npm `--allow-scripts` (checked 2026-11-29, npm 11.19.0)

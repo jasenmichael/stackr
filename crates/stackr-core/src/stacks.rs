@@ -1,4 +1,4 @@
-//! External stacks (docs/spec-stacks.md §17): directories of app definitions
+//! External stacks (.agents/docs/spec-stacks.md §17): directories of app definitions
 //! from a local path or a git repository, synced into `apps/` with the
 //! core-sync machinery.
 

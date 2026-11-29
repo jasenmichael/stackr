@@ -1,4 +1,4 @@
-# Core-apps E2E. Use run.sh, which sets the variables below. See docs/testing.md.
+# Core-apps E2E. Use run.sh, which sets the variables below. See .agents/docs/testing.md.
 services:
   # Long-running dev box. Its home and /nix are host directories, so stackr and the apps
   # it installed survive `down`, image rebuilds and new containers.

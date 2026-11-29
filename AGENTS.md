@@ -1,7 +1,8 @@
 # AGENTS.md: working on stackr
 
-stackr is a declarative, user-level tool manager written in Rust. `SPEC.md` is the
-source of truth. `docs/decisions.md` records choices the spec left open.
+stackr is a declarative, user-level tool manager written in Rust. `.agents/docs/SPEC.md`
+is the source of truth. `.agents/docs/decisions.md` records choices the spec left open.
+`docs/` is the human guide and the docs website. Agent notes live in `.agents/docs/`.
 
 ## Layout
 
@@ -14,13 +15,14 @@ crates/stackr-core/           library: ALL behavior
                               selfupdate, skills, lock, platform
   core-apps/<id>/<id>.md      embedded core apps (all `enabled: false`)
   skills/                     bundled agent skills (embedded)
-crates/stackr/                `stackr` binary (package `stackr`, not published): clap, prompts, tables
+crates/stackr/                `stackr` binary (package `stackr-cli`, published): clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
 crates/stackr-gui/            `stackr-gui` binary (not published): gpui window, runs the `stackr` CLI, no `stackr-core`
 core-apps -> crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
 skills    -> crates/stackr-core/skills
 .agents/skills, .claude/skills -> ../skills
-docs/                         decisions, verify notes, user docs
+docs/                         human guide and the docs website (guide, desktop, development, release, docker)
+.agents/docs/                 spec, decisions, roadmap, testing notes, GUI spec
 e2e/                          Docker E2E (real core apps, needs network)
 ```
 
@@ -49,8 +51,8 @@ Use `stackr app validate [<id>]` as the feedback loop.
 ```sh
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                      # unit + integration (no network); host needs: see docs/testing.md
-cargo run -q -- --dir "$(mktemp -d)" app validate   # validates all core apps
+cargo test                      # unit + integration (no network); host needs: see .agents/docs/testing.md
+cargo run -q -p stackr-cli -- --dir "$(mktemp -d)" app validate   # validates all core apps
 ```
 
 Day-to-day loop is `cargo test`. It uses fixture apps and does not touch the network.

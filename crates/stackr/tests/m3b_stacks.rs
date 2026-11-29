@@ -1,4 +1,4 @@
-//! M3b: external stacks (docs/spec-stacks.md).
+//! M3b: external stacks (.agents/docs/spec-stacks.md).
 
 mod common;
 use common::Env;

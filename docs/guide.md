@@ -68,8 +68,6 @@ stackr stack add https://github.com/me/dotstack#v1.2:stacks/dev --enable default
 stackr stack sync
 ```
 
-See [spec-stacks.md](spec-stacks.md).
-
 ## Docker and VMs
 
 Mount **`/nix` and `$HOME`** and a fresh container sees every tool as installed. With

@@ -163,7 +163,7 @@ pub fn resolve(def: &AppDef) -> Resolved {
             // `strict-allow-scripts` they fail the install. `--allow-scripts=<package>`
             // approves the named package's own scripts only, not its dependencies'.
             // Claude Code's `claude` command is created by its install script, so name it.
-            // Older npm ignores the flag. See docs/verify-notes.md.
+            // Older npm ignores the flag. See .agents/docs/verify-notes.md.
             let allow = sh_quote(&format!("--allow-scripts={package}"));
             r.install = Some(Cmd::shell(match pin {
                 Some(v) => format!("npm i -g {allow} {}", sh_quote(&format!("{package}@{v}"))),
