@@ -365,6 +365,27 @@ fn cmd_text(v: &serde_json::Value) -> Option<String> {
     }
 }
 
+/// Cached `latest` differs from the installed version.
+pub fn update_available(row: &AppRow) -> bool {
+    match (&row.version, &row.latest) {
+        (Some(cur), Some(latest)) => !latest.is_empty() && cur != latest,
+        (None, Some(latest)) => row.installed && !latest.is_empty(),
+        _ => false,
+    }
+}
+
+/// Installed version, and the cached latest when it differs.
+pub fn version_label(row: &AppRow) -> String {
+    match (&row.version, &row.latest) {
+        (Some(cur), Some(latest)) if !latest.is_empty() && cur != latest => {
+            format!("{cur}  →  {latest}")
+        }
+        (Some(cur), _) => cur.clone(),
+        (None, Some(latest)) if !latest.is_empty() => format!("latest {latest}"),
+        _ => "—".into(),
+    }
+}
+
 pub fn counts(rows: &[AppRow]) -> (usize, usize, usize) {
     let enabled = rows.iter().filter(|r| r.enabled).count();
     let installed = rows.iter().filter(|r| r.installed).count();
@@ -587,6 +608,12 @@ mod tests {
         assert!(rows[0].installed);
         assert!(!rows[1].enabled);
         assert_eq!(counts(&rows), (3, 2, 1));
+        assert!(!update_available(&rows[0]));
+        assert_eq!(version_label(&rows[0]), "1.8.2");
+        let mut newer = rows[0].clone();
+        newer.latest = Some("9.9.9".into());
+        assert!(update_available(&newer));
+        assert_eq!(version_label(&newer), "1.8.2  →  9.9.9");
     }
 
     #[test]

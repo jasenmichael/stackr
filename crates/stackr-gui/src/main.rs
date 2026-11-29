@@ -10,7 +10,8 @@ use gpui::{
 use present::{
     AppInfo, AppRow, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention, categories,
     counts, detail_lines, editor_program, finish_line, info_lines, load_settings, parse_doctor,
-    parse_info, parse_list, save_settings, settings_path, sudo_needed, sudo_reply, view_rows,
+    parse_info, parse_list, save_settings, settings_path, sudo_needed, sudo_reply,
+    update_available, version_label, view_rows,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -527,6 +528,12 @@ impl StackrWindow {
             Page::Doctor => "Doctor",
             Page::Settings => "Settings",
         };
+        let blurb = match self.page {
+            Page::Dashboard => "Overview of this machine, plus stackr itself.",
+            Page::Apps => "Each app: config, enable, purge, check, and update.",
+            Page::Doctor => "Problems only. One fix at a time.",
+            Page::Settings => "Editor used when you open an app file.",
+        };
         let mut actions = div().flex().items_center().gap(px(8.));
         if matches!(self.page, Page::Apps) {
             actions = actions.child(self.search_box(cx));
@@ -546,9 +553,16 @@ impl StackrWindow {
             .gap(px(16.))
             .child(
                 div()
-                    .text_2xl()
-                    .font_weight(gpui::FontWeight::BOLD)
-                    .child(title),
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .text_2xl()
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .child(title),
+                    )
+                    .child(div().text_xs().text_color(rgb(MUTED)).child(blurb)),
             )
             .child(actions)
     }
@@ -617,11 +631,12 @@ impl StackrWindow {
             .px(px(32.))
             .gap(px(8.))
             .pb(px(16.))
+            .child(self.stackr_panel(cx))
             .child(
                 div()
                     .text_sm()
                     .text_color(rgb(MUTED))
-                    .pb(px(8.))
+                    .pt(px(8.))
                     .child(heading),
             );
         for row in items {
@@ -636,12 +651,7 @@ impl StackrWindow {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .px(px(16.))
-                    .py(px(12.))
-                    .bg(rgb(CARD))
-                    .border_1()
-                    .border_color(rgb(BORDER))
-                    .rounded(px(10.))
+                    .py(px(6.))
                     .hover(|s| s.bg(rgb(CARD_HOVER)))
                     .on_mouse_down(
                         MouseButton::Left,
@@ -650,11 +660,7 @@ impl StackrWindow {
                             cx.notify();
                         }),
                     )
-                    .child(
-                        div()
-                            .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .child(row.label.clone()),
-                    )
+                    .child(div().text_sm().child(row.label.clone()))
                     .child(div().text_xs().text_color(rgb(MUTED)).child(why)),
             );
         }
@@ -746,44 +752,70 @@ impl StackrWindow {
             .child(filters)
             .child(cats)
             .child(sorts)
-            .child(self.column_head())
+    }
+
+    fn stackr_panel(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        div()
+            .p(px(16.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded(px(10.))
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(
+                div()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("stackr"),
+            )
+            .child(
+                div().text_xs().text_color(rgb(MUTED)).child(
+                    "Check or update the stackr CLI. This window is stackr-gui; the CLI release does not replace it.",
+                ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(8.))
+                    .child(outline_btn("Check CLI", cx, |this, cx| {
+                        this.ask(vec!["check".into(), "stackr".into()]);
+                        cx.notify();
+                    }))
+                    .child(primary_btn("Update CLI", cx, |this, cx| {
+                        this.ask(vec!["update".into(), "stackr".into(), "--yes".into()]);
+                        cx.notify();
+                    })),
+            )
     }
 
     fn app_row(&self, row: &AppRow, cx: &mut Cx<Self>) -> impl IntoElement {
-        let id = row.id.clone();
         let open = self.expanded.as_deref() == Some(row.id.as_str());
-        let version = row.version.clone().unwrap_or_else(|| "—".into());
-        let mut block = div()
+        let id = row.id.clone();
+        let enable_id = row.id.clone();
+        let disable_id = row.id.clone();
+        let purge_id = row.id.clone();
+        let check_id = row.id.clone();
+        let update_id = row.id.clone();
+        let install_id = row.id.clone();
+        let fresh = update_available(row);
+        let mut card = div()
+            .mx(px(32.))
+            .mb(px(8.))
+            .p(px(16.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(if fresh { AMBER } else { BORDER }))
+            .rounded(px(10.))
             .flex()
             .flex_col()
-            .border_b_1()
-            .border_color(rgb(BORDER))
+            .gap(px(8.))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(px(12.))
-                    .px(px(32.))
-                    .py(px(10.))
-                    .bg(rgb(if open { CARD } else { BG }))
-                    .hover(|s| s.bg(rgb(CARD_HOVER)))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, _, _, cx| {
-                            if this.expanded.as_deref() == Some(id.as_str()) {
-                                this.expanded = None;
-                            } else {
-                                this.expanded = Some(id.clone());
-                                this.load_info(&id);
-                            }
-                            cx.notify();
-                        }),
-                    )
-                    .child(div().w(px(16.)).text_color(rgb(MUTED)).child(if open {
-                        "▾"
-                    } else {
-                        "▸"
-                    }))
                     .child(
                         div()
                             .flex_1()
@@ -804,22 +836,86 @@ impl StackrWindow {
                     .child(badge(row))
                     .child(
                         div()
-                            .w(px(96.))
                             .text_sm()
-                            .text_color(rgb(MUTED))
-                            .child(version),
+                            .text_color(rgb(if fresh { AMBER } else { MUTED }))
+                            .child(version_label(row)),
                     ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(8.))
+                    .child(outline_btn(
+                        if open { "Hide config" } else { "Config" },
+                        cx,
+                        move |this, cx| {
+                            if this.expanded.as_deref() == Some(id.as_str()) {
+                                this.expanded = None;
+                            } else {
+                                this.expanded = Some(id.clone());
+                                this.load_info(&id);
+                            }
+                            cx.notify();
+                        },
+                    ))
+                    .child(outline_btn("Enable", cx, move |this, cx| {
+                        this.ask(vec!["enable".into(), enable_id.clone(), "--yes".into()]);
+                        cx.notify();
+                    }))
+                    .child(outline_btn("Disable", cx, move |this, cx| {
+                        this.ask(vec!["disable".into(), disable_id.clone(), "--yes".into()]);
+                        cx.notify();
+                    }))
+                    .child(outline_btn("Purge", cx, move |this, cx| {
+                        this.ask(vec![
+                            "disable".into(),
+                            purge_id.clone(),
+                            "--purge".into(),
+                            "--yes".into(),
+                        ]);
+                        cx.notify();
+                    }))
+                    .child(outline_btn("Check", cx, move |this, cx| {
+                        this.ask(vec!["check".into(), check_id.clone(), "--refresh".into()]);
+                        cx.notify();
+                    }))
+                    .child(if fresh {
+                        primary_btn("Update", cx, move |this, cx| {
+                            this.ask(vec![
+                                "update".into(),
+                                update_id.clone(),
+                                "--refresh".into(),
+                                "--yes".into(),
+                            ]);
+                            cx.notify();
+                        })
+                        .into_any_element()
+                    } else {
+                        outline_btn("Update", cx, move |this, cx| {
+                            this.ask(vec![
+                                "update".into(),
+                                update_id.clone(),
+                                "--refresh".into(),
+                                "--yes".into(),
+                            ]);
+                            cx.notify();
+                        })
+                        .into_any_element()
+                    })
+                    .child(primary_btn("Install", cx, move |this, cx| {
+                        this.ask(vec!["install".into(), install_id.clone(), "--yes".into()]);
+                        cx.notify();
+                    })),
             );
         if open {
-            block = block.child(self.detail(row, cx));
+            card = card.child(self.detail(row, cx));
         }
-        block
+        card
     }
 
     fn detail(&self, row: &AppRow, cx: &mut Cx<Self>) -> impl IntoElement {
         let open_id = row.id.clone();
-        let enable_id = row.id.clone();
-        let install_id = row.id.clone();
         let mut lines = div()
             .flex()
             .flex_col()
@@ -856,66 +952,21 @@ impl StackrWindow {
                 );
             }
         }
-        let disable_id = row.id.clone();
-        let uninstall_id = row.id.clone();
-        let update_id = row.id.clone();
         lines.child(
             div()
-                .flex()
-                .gap(px(8.))
                 .pt(px(8.))
-                .child(outline_btn("Open config", cx, move |this, cx| {
+                .child(outline_btn("Open file", cx, move |this, cx| {
                     this.open_config(&open_id);
-                    cx.notify();
-                }))
-                .child(outline_btn("Enable", cx, move |this, cx| {
-                    this.ask(vec!["enable".into(), enable_id.clone(), "--yes".into()]);
-                    cx.notify();
-                }))
-                .flex_wrap()
-                .child(primary_btn("Install", cx, move |this, cx| {
-                    this.ask(vec!["install".into(), install_id.clone(), "--yes".into()]);
-                    cx.notify();
-                }))
-                .child(outline_btn("Update", cx, move |this, cx| {
-                    this.ask(vec!["update".into(), update_id.clone(), "--yes".into()]);
-                    cx.notify();
-                }))
-                .child(outline_btn("Disable", cx, move |this, cx| {
-                    this.ask(vec!["disable".into(), disable_id.clone(), "--yes".into()]);
-                    cx.notify();
-                }))
-                .child(outline_btn("Uninstall", cx, move |this, cx| {
-                    this.ask(vec![
-                        "uninstall".into(),
-                        uninstall_id.clone(),
-                        "--yes".into(),
-                    ]);
                     cx.notify();
                 })),
         )
     }
 
-    fn column_head(&self) -> impl IntoElement {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(12.))
-            .px(px(32.))
-            .pt(px(4.))
-            .text_xs()
-            .text_color(rgb(MUTED))
-            .child(div().w(px(16.)))
-            .child(div().flex_1().child("App"))
-            .child(div().w(px(88.)).child("Status"))
-            .child(div().w(px(96.)).child("Version"))
-    }
-
     fn doctor_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let heading = if self.doctor_loading {
-            "Checking…".to_string()
+            "Checking the stack…".to_string()
         } else {
-            format!("{} issues", self.issues.len())
+            format!("Diagnosis · {} issues", self.issues.len())
         };
         let mut col = div()
             .id("doctor")
