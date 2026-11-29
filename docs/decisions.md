@@ -135,6 +135,13 @@ later (SPEC §13.3). Details: `docs/spec-gui.md`.
 - **sudo:** the plan states that one cached ticket covers every step of the run. Interactive
   runs call `sudo -v` before the first sudo step and `sudo -k` at the end. Non-interactive runs
   require an existing ticket (`sudo -n true`) and never drop the user's own ticket.
+  stackr runs only the system sudo: the first of `/usr/bin/sudo`, `/bin/sudo`,
+  `/run/wrappers/bin/sudo` (Linux, NixOS) or `/usr/local/bin/sudo` (macOS only) that exists,
+  and it must be root-owned and not group/other-writable, or stackr refuses. It is never
+  looked up on stackr's augmented PATH, where installers write. A `github-release` app may not
+  place a bin named `sudo`, `su` or `doas`. A piped stdin is read as the sudo password only
+  when the front end sets `STACKR_SUDO_PASSWORD_STDIN=1`; the `sudo needed: <id>` line goes to
+  stderr, so `--json` stdout stays clean. (Debug builds honour `STACKR_TEST_SUDO` for tests.)
 - **git:** sources and refs starting with `-` are rejected; `--` separates the url and dest;
   refs are resolved with `rev-parse --end-of-options`. The protocol allowlist is https, ssh and
   file; http/git are enabled only when the source itself uses them, with a warning.

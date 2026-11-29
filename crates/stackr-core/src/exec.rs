@@ -255,10 +255,9 @@ impl Stackr {
         }
         if sudo_validated {
             // stackr created this sudo ticket (sudo -v); drop it again.
-            let _ = std::process::Command::new("sudo")
-                .arg("-k")
-                .env("PATH", self.path())
-                .status();
+            if let Ok(sudo) = crate::sudo::resolve() {
+                let _ = std::process::Command::new(sudo).arg("-k").status();
+            }
             log.line("sudo -k (dropped the sudo ticket stackr created)");
         }
         report.path_changed = self.path_changed();
@@ -337,11 +336,11 @@ impl Stackr {
                 }
             } else if !*sudo_validated {
                 // One prompt up front; the ticket then covers every later step in this run.
-                match std::process::Command::new("sudo")
-                    .arg("-v")
-                    .env("PATH", &env.path)
-                    .status()
-                {
+                let sudo = match crate::sudo::resolve() {
+                    Ok(p) => p,
+                    Err(e) => return (false, Some(e), vec![]),
+                };
+                match std::process::Command::new(sudo).arg("-v").status() {
                     Ok(st) if st.success() => *sudo_validated = true,
                     Ok(_) => return (false, Some("sudo authentication failed".into()), vec![]),
                     Err(e) => return (false, Some(format!("could not run sudo: {e}")), vec![]),
@@ -550,11 +549,9 @@ pub fn is_root() -> bool {
 /// cached credentials (`sudo -n true`).
 fn sudo_preflight(env: &runner::Env) -> std::result::Result<(), String> {
     let hint = "this app's commands need sudo, and this run is non-interactive. Run `sudo -v` first to cache your credentials, or run stackr in a terminal without --yes";
-    if probe::which_in("sudo", &env.path).is_none() {
-        return Err(format!("sudo is not available: {hint}"));
-    }
+    let sudo = crate::sudo::resolve().map_err(|e| format!("{e}: {hint}"))?;
     match runner::capture(
-        "sudo",
+        &sudo.to_string_lossy(),
         &["-n", "true"],
         None,
         env,

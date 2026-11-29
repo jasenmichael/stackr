@@ -29,12 +29,16 @@ fn stdin_is_pipe() -> bool {
         .unwrap_or(false)
 }
 
-/// Tell the UI which app needs sudo, read one line, pass it to `sudo -S -v`.
-/// `path` is the fresh-shell PATH (same one later steps use), so a test double
-/// on that PATH is the sudo that runs. The password is not logged.
-fn feed_sudo_password(id: &str, path: &str) -> Result<()> {
-    println!("sudo needed: {id}");
-    let _ = std::io::stdout().flush();
+/// Env var a front end (stackr-gui) sets to say "I'll answer the sudo password on
+/// stdin". Without it a piped stdin is never read as a password.
+pub const SUDO_STDIN_ENV: &str = "STACKR_SUDO_PASSWORD_STDIN";
+
+/// Tell the UI which app needs sudo (on stderr, so `--json` stdout stays clean), read
+/// one line, pass it to the resolved system `sudo -S -v`. The password is not logged.
+fn feed_sudo_password(id: &str) -> Result<()> {
+    let sudo = stackr_core::sudo::resolve().map_err(|e| anyhow::anyhow!(e))?;
+    eprintln!("sudo needed: {id}");
+    let _ = std::io::stderr().flush();
     let mut line = String::new();
     let n = std::io::stdin()
         .read_line(&mut line)
@@ -44,9 +48,8 @@ fn feed_sudo_password(id: &str, path: &str) -> Result<()> {
     if n == 0 {
         return Ok(());
     }
-    let mut child = std::process::Command::new("sudo")
+    let mut child = std::process::Command::new(sudo)
         .args(["-S", "-v"])
-        .env("PATH", path)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -954,11 +957,15 @@ pub fn run_plan(sx: &mut Stackr, ui: &Ui, g: &Global, plan: Plan, label: &str) -
         ui.info("aborted");
         return Ok(1);
     }
-    // A window has no terminal. It reads `sudo needed: <id>` and writes the password
-    // back on this process's stdin. A real terminal still lets `sudo -v` ask itself.
-    if stdin_is_pipe() && !plan.sudo_apps.is_empty() {
+    // A window has no terminal. When it opts in (SUDO_STDIN_ENV=1) it reads
+    // `sudo needed: <id>` from stderr and writes the password back on stdin. A plain
+    // pipe is never read as a password. A real terminal still lets `sudo -v` ask.
+    if std::env::var(SUDO_STDIN_ENV).as_deref() == Ok("1")
+        && stdin_is_pipe()
+        && !plan.sudo_apps.is_empty()
+    {
         let id = plan.sudo_apps.join(",");
-        feed_sudo_password(&id, sx.path())?;
+        feed_sudo_password(&id)?;
     }
     let lock = sx.lock_checked()?;
     let json = ui.json;

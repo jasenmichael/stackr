@@ -31,6 +31,7 @@ pub mod skills;
 pub mod source;
 pub mod stacks;
 pub mod state;
+pub mod sudo;
 mod testutil;
 pub mod version;
 

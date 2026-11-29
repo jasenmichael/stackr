@@ -229,7 +229,7 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
             for b in bin.names() {
                 if !crate::github::valid_bin_name(&b) {
                     e.push(format!(
-                        "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.')"
+                        "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.'), and not sudo/su/doas"
                     ));
                 }
             }

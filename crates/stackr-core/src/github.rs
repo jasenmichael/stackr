@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 /// `..`, leading `.`, NUL or control characters.
 pub fn valid_bin_name(b: &str) -> bool {
     !b.is_empty()
+        && !crate::sudo::RESERVED_BINS.contains(&b)
         && !b.starts_with('.')
         && !b.starts_with('-')
         && !b.chars().any(|c| c == '/' || c == '\\' || c.is_control())
@@ -22,7 +23,7 @@ pub fn valid_bin_name(b: &str) -> bool {
 fn check_bins(bins: &[String]) -> Result<()> {
     match bins.iter().find(|b| !valid_bin_name(b)) {
         Some(b) => Err(Error::Other(format!(
-            "invalid bin name '{b}': must be a plain file name (no '/', '\\', '..' or leading '.')"
+            "invalid bin name '{b}': must be a plain file name (no '/', '\\', '..' or leading '.'), and not sudo/su/doas"
         ))),
         None => Ok(()),
     }
@@ -826,7 +827,9 @@ pub(crate) mod tests {
         for ok in ["rg", "tool-x", "a.b"] {
             assert!(valid_bin_name(ok), "{ok}");
         }
-        for bad in ["", "../x", "a/b", "a\\b", ".hidden", "..", "-x", "a\nb"] {
+        for bad in [
+            "", "../x", "a/b", "a\\b", ".hidden", "..", "-x", "a\nb", "sudo", "su", "doas",
+        ] {
             assert!(!valid_bin_name(bad), "{bad:?}");
         }
         let t = tempfile::tempdir().unwrap();

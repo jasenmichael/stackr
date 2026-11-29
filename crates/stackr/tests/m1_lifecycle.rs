@@ -449,12 +449,38 @@ exit 1
     .unwrap();
     e.fixture_app("rooty", "stackr-fx-rooty", "sudo: true\n");
     let secret = "not-a-real-secret";
+    // Without the opt-in env var a pipe is not a password channel: no prompt, and
+    // sudo never gets -S (only the -n preflight).
     e.cmd()
+        .env("STACKR_TEST_SUDO", e.bin().join("sudo"))
         .args(["install", "rooty", "--yes"])
         .write_stdin(format!("{secret}\n"))
         .assert()
-        .success()
-        .stdout(predicate::str::contains("sudo needed: rooty"));
+        .stderr(predicate::str::contains("sudo needed").not());
+    let args = std::fs::read_to_string(e.home().join("sudo-args")).unwrap_or_default();
+    assert!(!args.contains("-S"), "{args}");
+    e.cmd()
+        .env("STACKR_TEST_SUDO", e.bin().join("sudo"))
+        .args(["uninstall", "rooty", "--yes"])
+        .assert()
+        .success();
+    let out = e
+        .cmd()
+        .env("STACKR_TEST_SUDO", e.bin().join("sudo"))
+        .env("STACKR_SUDO_PASSWORD_STDIN", "1")
+        .args(["install", "rooty", "--yes", "--json"])
+        .write_stdin(format!("{secret}\n"))
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{err}");
+    assert!(err.contains("sudo needed: rooty"), "{err}");
+    // stdout is the --json stream only.
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!stdout.contains("sudo needed"), "{stdout}");
+    for v in serde_json::Deserializer::from_str(&stdout).into_iter::<serde_json::Value>() {
+        v.unwrap_or_else(|e| panic!("non-JSON on stdout ({e}): {stdout}"));
+    }
     assert!(e.bin().join("stackr-fx-rooty").exists());
     let logs = std::fs::read_dir(e.dir().join("logs")).unwrap();
     for entry in logs.flatten() {
@@ -485,6 +511,7 @@ fn sudo_app_fails_fast_without_cached_credentials() {
     .unwrap();
     e.fixture_app("rooty", "stackr-fx-rooty", "sudo: true\n");
     e.cmd()
+        .env("STACKR_TEST_SUDO", e.bin().join("sudo"))
         .args(["install", "rooty", "--yes"])
         .assert()
         .code(3)
@@ -572,4 +599,39 @@ fn app_pin_takes_the_lock() {
         .args(["app", "pin", "alpha", "1.0.0"])
         .assert()
         .success();
+}
+
+#[test]
+fn sudo_on_the_fresh_shell_path_is_never_used() {
+    // A "sudo" planted in ~/bin (on stackr's augmented PATH) must not run, even when
+    // the app needs sudo. stackr only uses the root-owned system sudo.
+    let e = Env::new();
+    std::fs::create_dir_all(e.bin()).unwrap();
+    std::fs::write(
+        e.bin().join("sudo"),
+        "#!/bin/sh\ntouch \"$HOME/planted-sudo-ran\"\nexit 0\n",
+    )
+    .unwrap();
+    std::process::Command::new("chmod")
+        .arg("+x")
+        .arg(e.bin().join("sudo"))
+        .status()
+        .unwrap();
+    std::fs::write(
+        e.home().join(".bash_profile"),
+        "export PATH=\"$HOME/bin:$PATH\"\n",
+    )
+    .unwrap();
+    e.fixture_app("rooty", "stackr-fx-rooty", "sudo: true\n");
+    let _ = e
+        .cmd()
+        .env("STACKR_SUDO_PASSWORD_STDIN", "1")
+        .args(["install", "rooty", "--yes"])
+        .write_stdin("pw\n")
+        .output()
+        .unwrap();
+    assert!(
+        !e.home().join("planted-sudo-ran").exists(),
+        "stackr ran the sudo from the augmented PATH"
+    );
 }
