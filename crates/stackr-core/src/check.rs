@@ -87,13 +87,20 @@ impl HttpRegistry {
         }
     }
 
+    /// The GitHub token is only ever sent over https.
+    fn token_for(&self, url: &str) -> Option<&str> {
+        self.github_token
+            .as_deref()
+            .filter(|_| url.starts_with("https://"))
+    }
+
     fn get_json(&self, url: &str, github: bool) -> std::result::Result<serde_json::Value, String> {
         let mut req = self.agent.get(url).header("Accept", "application/json");
         if github {
             req = req
                 .header("Accept", "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2022-11-28");
-            if let Some(t) = &self.github_token {
+            if let Some(t) = self.token_for(url) {
                 req = req.header("Authorization", &format!("Bearer {t}"));
             }
         }
@@ -102,6 +109,19 @@ impl HttpRegistry {
             .read_json()
             .map_err(|e| format!("{url}: bad JSON: {e}"))
     }
+}
+
+/// Percent-encode a URL path segment (tags come from user pins).
+pub fn url_segment(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
 }
 
 fn describe(url: &str, e: ureq::Error) -> String {
@@ -120,6 +140,13 @@ impl RegistryClient for HttpRegistry {
         repo: &str,
         tag: Option<&str>,
     ) -> std::result::Result<Release, String> {
+        if !crate::registry::valid_repo(repo) {
+            return Err(format!(
+                "invalid GitHub repo '{repo}' (expected owner/repo)"
+            ));
+        }
+        let tag = tag.map(url_segment);
+        let tag = tag.as_deref();
         let url = match tag {
             None => format!("{}/repos/{repo}/releases/latest", self.github_api),
             Some(t) => format!("{}/repos/{repo}/releases/tags/{t}", self.github_api),
@@ -153,7 +180,7 @@ impl RegistryClient for HttpRegistry {
     fn download(&self, url: &str) -> std::result::Result<Vec<u8>, String> {
         let mut req = self.agent.get(url);
         if url.starts_with(&self.github_api)
-            && let Some(t) = &self.github_token
+            && let Some(t) = self.token_for(url)
         {
             req = req.header("Authorization", &format!("Bearer {t}"));
         }
@@ -516,7 +543,6 @@ mod tests {
         let s = wiremock::MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/repos/o/r/releases/latest"))
-            .and(header("authorization", "Bearer tok"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
                 "tag_name": "v1.4.0",
                 "assets": [{"name": "r-linux.tar.gz", "browser_download_url": format!("{}/dl/r-linux.tar.gz", s.uri())}]
@@ -547,6 +573,17 @@ mod tests {
             .mount(&s)
             .await;
         s
+    }
+
+    #[test]
+    fn token_only_over_https_and_tags_encoded() {
+        let c = HttpRegistry::new("https://api.github.com", "x", "x", Some("tok".into()));
+        assert_eq!(c.token_for("https://api.github.com/repos/o/r"), Some("tok"));
+        assert_eq!(c.token_for("http://api.github.com/repos/o/r"), None);
+        assert_eq!(url_segment("v1.2.3"), "v1.2.3");
+        assert_eq!(url_segment("../x?y"), "..%2Fx%3Fy");
+        let e = c.github_release("o/r/../../x", None).unwrap_err();
+        assert!(e.contains("invalid GitHub repo"));
     }
 
     #[tokio::test(flavor = "multi_thread")]

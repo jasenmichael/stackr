@@ -14,6 +14,14 @@ use std::sync::LazyLock;
 static ID_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9-]*$").expect("valid regex"));
 
+static REPO_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").expect("valid regex"));
+
+/// Whether `repo` is a valid GitHub `owner/repo` (no `..` segments).
+pub fn valid_repo(repo: &str) -> bool {
+    REPO_RE.is_match(repo) && repo.split('/').all(|p| p != "." && p != "..")
+}
+
 /// Whether `id` is a syntactically valid app id.
 pub fn valid_id(id: &str) -> bool {
     ID_RE.is_match(id)
@@ -189,8 +197,10 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
             e.push("source.package must not be empty".into())
         }
         Source::GithubRelease { repo, bin, .. } => {
-            if repo.split('/').filter(|s| !s.is_empty()).count() != 2 {
-                e.push(format!("source.repo '{repo}' must be owner/repo"));
+            if !valid_repo(repo) {
+                e.push(format!(
+                    "source.repo '{repo}' must be owner/repo (letters, digits, '_', '.', '-')"
+                ));
             }
             if bin.names().is_empty() {
                 e.push("source.bin must name at least one binary".into());
@@ -244,7 +254,7 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
     }
     if let Some(c) = &r.check {
         match c {
-            CheckSpec::Github(x) if x.split('/').filter(|s| !s.is_empty()).count() != 2 => {
+            CheckSpec::Github(x) if !valid_repo(x) => {
                 e.push(format!("check 'github:{x}' must be github:owner/repo"))
             }
             CheckSpec::Npm(x) | CheckSpec::Crates(x) if x.is_empty() => {
@@ -363,6 +373,29 @@ mod tests {
                 .any(|e| e.contains("plain file name")),
             "{:?}",
             reg.errors_for("g")
+        );
+    }
+
+    #[test]
+    fn repo_strings_validated() {
+        for ok in ["o/r", "jetify-com/devbox", "a_b/c.d"] {
+            assert!(valid_repo(ok), "{ok}");
+        }
+        for bad in ["o", "o/r/x", "../r", "o/..", "o/r?x=1", "o r/x", "/r", "o/"] {
+            assert!(!valid_repo(bad), "{bad}");
+        }
+        let t = tempfile::tempdir().unwrap();
+        write_app(
+            t.path(),
+            "g",
+            "schema: 1\nlabel: G\nenabled: false\ndescription: d\nexposes: [g]\nsource: { type: github-release, repo: \"o/r/../../x\", asset: \"*.tgz\", bin: g }\ncheck: \"github:o/r?x\"\n",
+        );
+        let reg = Registry::load(t.path()).unwrap();
+        let errs = reg.errors_for("g");
+        assert!(errs.iter().any(|e| e.contains("source.repo")), "{errs:?}");
+        assert!(
+            errs.iter().any(|e| e.contains("check 'github:")),
+            "{errs:?}"
         );
     }
 
