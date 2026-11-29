@@ -9,8 +9,9 @@ source of truth. `docs/decisions.md` records choices the spec left open.
 Cargo.toml                    workspace
 crates/stackr-core/           library: ALL behavior
   src/                        dirs, settings, app, frontmatter, source, registry, graph,
-                              plan, runner, pathenv, probe, version, check, state, doctor,
-                              coresync, events, exec, github, selfupdate, skills, setup, lock
+                              plan, planner, runner, pathenv, probe, version, check, state,
+                              doctor, setup, coresync, stacks, events, exec, github,
+                              selfupdate, skills, lock, platform
   core-apps/<id>/<id>.md      embedded core apps (all `enabled: false`)
   skills/                     bundled agent skills (embedded)
 crates/stackr/                `stackr` binary (package `stackr-cli`): clap, prompts, tables
@@ -54,5 +55,5 @@ cargo run -q -- --dir "$(mktemp -d)" app validate   # validates all core apps
 1. `cargo fmt --check` is clean
 2. `cargo clippy --all-targets -- -D warnings` is clean
 3. `cargo test` passes
-4. `stackr app validate` passes for every core app (the `core_apps_validate` test covers this)
+4. `stackr app validate` passes for every core app (`first_run_copies_core_apps_disabled_and_they_validate` covers this)
 5. every core app has `enabled: false` (the `core_apps_embedded_and_disabled` test covers this)
