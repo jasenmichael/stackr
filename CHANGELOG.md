@@ -49,6 +49,10 @@ All notable changes to stackr. The format follows
   comes from nixpkgs with npm's prefix in `~/.npm-global` (was fnm). `nix` installs single-user
   with the official installer instead of through Devbox.
 
+- **CI no longer runs Docker on every push.** A push runs fmt, clippy, and `cargo test`
+  with a crate cache. The fixture-stack image and the real-installer E2E run on manual
+  dispatch or a `v*` tag. The full app set runs only on a tag, or a manual run with `full`.
+
 ### Fixed
 
 - **Stacks:** refuse symlinks, confine `subdir` to the checkout, validate ids from

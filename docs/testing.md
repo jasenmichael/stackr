@@ -8,6 +8,11 @@ There are three tiers. Only the first runs on every `cargo test`.
 | Fixture-stack Docker E2E | `docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
 | Real core-apps E2E | `e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (a throwaway container) |
 
+A push runs `cargo test` only. Both Docker tiers run on manual dispatch or a `v*` tag.
+The full core-app set runs on a `v*` tag, or a manual run with `full`. Day to day, do not
+run them. They rebuild stackr in Docker or download Nix.
+
+
 ## 1. `cargo test` (unit + integration)
 
 What it needs on the host:
@@ -39,7 +44,7 @@ doesn't probe, because probing core apps would run e.g. a real `devbox version`.
 Needs Docker and network access for the build only: `rust:1-bookworm` and `debian:bookworm-slim`
 images, plus crates. It builds stackr from the checkout, then runs
 `stackr stack add … --enable default --install --yes` with a local fixture stack and checks
-`doctor`. No real installers run. CI runs it on every push.
+`doctor`. No real installers run. CI runs this Docker build only on manual dispatch or a `v*` tag.
 
 ## 3. Real core-apps E2E (`e2e/core-apps/`)
 

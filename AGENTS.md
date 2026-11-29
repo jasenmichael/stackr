@@ -50,6 +50,14 @@ cargo test                      # unit + integration (no network); host needs: s
 cargo run -q -- --dir "$(mktemp -d)" app validate   # validates all core apps
 ```
 
+Day-to-day loop is `cargo test`. It uses fixture apps and does not touch the network.
+Do not run `e2e/core-apps/run.sh` or the `e2e/stack-example` Docker build while iterating.
+Those download Nix or rebuild stackr inside Docker (many minutes). Run the quick
+core-apps set only when install or persistence behavior changes, and reuse `e2e/.data`
+(no `--fresh`). `E2E_FULL=1` only before a release tag. CI matches this: a push runs
+fmt, clippy, and `cargo test` with a crate cache. Both Docker jobs run on manual
+dispatch or a `v*` tag, and the full app set only on a tag or a manual run with `full`.
+
 ## Definition of done
 
 1. `cargo fmt --check` is clean
