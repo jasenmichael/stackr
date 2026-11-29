@@ -102,3 +102,25 @@ Needs:
 `$USER` is deliberately left unset in the image, as in most images: the `nix` app's `env.sh`
 line sets it. To remove the data, run `chmod -R u+w e2e/.data && rm -rf e2e/.data`; the Nix
 store is read-only.
+
+## 4. `stackr-gui` window checks (manual, no desktop needed)
+
+`cargo test -p stackr-gui` covers the presenters only. To see the real window without
+touching your desktop session, run it in a nested Wayland compositor inside Xvfb:
+
+- Xvfb alone gives black frames (no Vulkan present path), and gpui needs a `wl_seat`, so
+  weston's headless backend panics. Weston's **x11 backend inside Xvfb** works.
+- Force Mesa's software Vulkan: `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`.
+  The pixman renderer only takes shm buffers.
+- Without sudo, `apt-get download weston libweston-13-0 xdotool libxdo3` and `dpkg -x` them into
+  a scratch dir. Point `LD_LIBRARY_PATH` at its `usr/lib/x86_64-linux-gnu` (and `…/weston`), and
+  set `WESTON_MODULE_MAP="x11-backend.so=…;kiosk-shell.so=…;color-lcms.so=…"`.
+- `Xvfb :97 -screen 0 1100x720x24`, then
+  `DISPLAY=:97 weston --backend=x11 --renderer=pixman --shell=kiosk --socket=wl-test --width=1100 --height=720 --debug`,
+  then `env -u DISPLAY WAYLAND_DISPLAY=wl-test stackr-gui --dir <scratch dir>`.
+- `DISPLAY=:97 xdotool mousemove X Y click 1` / `type` / `key` drive it (weston forwards X input to
+  its seat). `WAYLAND_DISPLAY=wl-test weston-screenshooter` writes a PNG (needs `--debug`).
+- Use a scratch `HOME` and `--dir`, and fixture apps (`source: { type: script }`) whose install
+  only echoes and writes into `$HOME`. Never press Install on a real core app there.
+  `STACKR_TEST_SUDO=<fake sudo>` (debug builds) exercises the password prompt: a fake that
+  accepts `-S` with a known line and then passes `-n` covers the whole handshake.
