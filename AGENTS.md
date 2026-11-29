@@ -22,7 +22,8 @@ core-apps -> crates/stackr-core/core-apps    (symlink; real files live in the cr
 skills    -> crates/stackr-core/skills
 .agents/skills, .claude/skills -> ../skills
 docs/                         human guide and the docs website (guide, desktop, development, release, docker)
-.agents/docs/                 spec, decisions, roadmap, testing notes, GUI spec
+ROADMAP.md                    where stackr is headed
+.agents/docs/                 spec, decisions, testing notes, GUI spec
 e2e/                          Docker E2E (real core apps, needs network)
 ```
 

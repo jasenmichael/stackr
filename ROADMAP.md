@@ -1,7 +1,7 @@
 # Roadmap
 
-Where stackr is headed. [SPEC.md](SPEC.md) is the source of truth;
-[decisions.md](decisions.md) records why things are the way they are.
+Where stackr is headed. [SPEC.md](.agents/docs/SPEC.md) is the source of truth;
+[decisions.md](.agents/docs/decisions.md) records why things are the way they are.
 
 ## Done (through 0.0.1)
 
@@ -16,7 +16,7 @@ key, and the Linux `stackr-gui` window. Tag `v0.0.1` exists. GitHub has no Relea
 - **Publish `v0.1.0`.** Merging into `main` writes the version, tags `v0.1.0`, and starts
   the release build. That publishes the GitHub Release, `stackr-core` and `stackr-cli` on
   crates.io, and `@jasenmichael/stackr` from `npm/`. The docs site publishes from `main`.
-  Steps and secrets: [docs/release.md](../../docs/release.md).
+  Steps and secrets: [docs/release.md](docs/release.md).
 - **macOS in CI.** Linux is the tested path today. Run the core-apps E2E on macOS too.
 - **fish support for `env.sh`.** Only POSIX shells (bash, zsh, sh) source it today.
 - **Shadowing in `doctor`.** Warn when an app's command is shadowed by another one earlier
@@ -42,4 +42,4 @@ key, and the Linux `stackr-gui` window. Tag `v0.0.1` exists. GitHub has no Relea
 - Should stackr refuse to run as root, or only warn? (It warns today.)
 - Apps researched but not added, waiting on the owner: `openbot` (several unrelated projects
   share the name), `grokbot` (only an unofficial npm CLI), `pi-durable` (a library, not a
-  CLI). Details in decisions.md.
+  CLI). Details in [.agents/docs/decisions.md](.agents/docs/decisions.md).

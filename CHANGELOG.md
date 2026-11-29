@@ -39,8 +39,8 @@ tests. Docker E2E stays on the merge into `main`.
   (the binary is still `stackr`). `@jasenmichael/stackr` lives in `npm/` and downloads
   the matching GitHub release archive. The release job publishes all three after the
   GitHub Release exists.
-- **Docs site.** Human pages stay in `docs/`. The spec, roadmap, and decisions live in
-  `.agents/docs/`. A merge to `main` publishes the site.
+- **Docs site.** Human pages stay in `docs/`. The spec and decisions live in
+  `.agents/docs/`. `ROADMAP.md` stays at the repo root. A merge to `main` publishes the site.
 - **The window ships in the release.** `stackr gui` downloads
   `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` for this CLI's version, checks the
   release signature, installs it, and opens it. Other commands do not install it.
