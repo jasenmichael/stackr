@@ -17,6 +17,8 @@ Pages:
 - **Doctor.** One issue per row from `stackr doctor --json`, with the kind and the `stackr` argv the button will run. **Show app** opens that card. Forget-record has no standalone command, so it stays text.
 - **Settings.** The resolved directory, the preferred editor, and the stackr CLI. **Check stackr** is `stackr check stackr`. **Update stackr** is `stackr update stackr --yes`. That release does not replace `stackr-gui`.
 
+Until the first `stackr list --json` answers, the dashboard and Apps say "Loading apps…". When it fails, both show the error, the binary the window runs, and **Retry**; the metrics are hidden, so the window never reports zero apps it did not see. An empty `apps/` says so on Apps.
+
 The sidebar shows the path from `stackr dir` (resolved, not created). The Apps count opens Apps on Updates and clears search and category, so the list matches the count. The Doctor count is the issue total. Settings repeats the directory. Ctrl+V pastes one clipboard line into the focused field. Ctrl+W deletes a word. Ctrl+U clears it. Those keys do nothing while a plan is on screen. The password field appears only after `sudo needed:`. The password is not stored and not written to the log.
 
 `libc` is pinned to `0.2.189` because gpui 0.2.2's xattr names `ENOATTR`, which later libc dropped. There is no `scripts/install-gui.sh` and the binary is not in the musl release archives.

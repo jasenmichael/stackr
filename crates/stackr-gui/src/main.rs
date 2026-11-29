@@ -61,6 +61,7 @@ enum Msg {
     /// One line from the running stackr process.
     Out(String),
     List(String),
+    ListFailed(String),
     Info(String, Result<String, String>),
     Finished(String, Option<i32>),
     Doctor(u64, Result<String, String>),
@@ -72,6 +73,10 @@ struct StackrWindow {
     dir: Option<String>,
     page: Page,
     rows: Vec<AppRow>,
+    /// `stackr list --json` has answered at least once.
+    list_loaded: bool,
+    /// Why the last `stackr list --json` failed, shown in place of the list.
+    list_error: Option<String>,
     query: String,
     filter: StatusFilter,
     sort: SortKey,
@@ -122,6 +127,8 @@ impl StackrWindow {
             dir,
             page: Page::Dashboard,
             rows: Vec::new(),
+            list_loaded: false,
+            list_error: None,
             query: String::new(),
             filter: StatusFilter::All,
             sort: SortKey::Name,
@@ -171,7 +178,10 @@ impl StackrWindow {
         std::thread::spawn(move || {
             let msg = match run_collect(&dir, &["dir"]) {
                 Ok(out) => Msg::Dir(out.trim().to_string()),
-                Err(e) => Msg::Line(format!("dir: {e:#}")),
+                Err(e) => {
+                    let _ = tx.send(Msg::Line(format!("dir: {e:#}")));
+                    Msg::Dir("Directory unknown: stackr dir failed".into())
+                }
             };
             let _ = tx.send(msg);
         });
@@ -193,7 +203,7 @@ impl StackrWindow {
                 let _ = tx.send(Msg::List(out));
             }
             Err(e) => {
-                let _ = tx.send(Msg::Line(format!("list failed: {e:#}")));
+                let _ = tx.send(Msg::ListFailed(format!("{e:#}")));
             }
         });
     }
@@ -227,10 +237,21 @@ impl StackrWindow {
                         let (n, en, ins) = counts(&rows);
                         self.status = format!("{n} apps · {en} enabled · {ins} installed").into();
                         self.rows = rows;
+                        self.list_loaded = true;
+                        self.list_error = None;
                         reload = self.expanded.clone();
                     }
-                    Err(e) => self.push_log(format!("could not read list: {e:#}")),
+                    Err(e) => {
+                        self.list_loaded = true;
+                        self.list_error = Some(format!("could not read stackr list --json: {e:#}"));
+                        self.status = "App list unavailable".into();
+                    }
                 },
+                Msg::ListFailed(e) => {
+                    self.list_loaded = true;
+                    self.list_error = Some(e);
+                    self.status = "App list unavailable".into();
+                }
                 Msg::Info(id, body) => {
                     self.info_loading.remove(&id);
                     self.infos.insert(
@@ -620,7 +641,11 @@ impl Render for StackrWindow {
             .min_h_0()
             .overflow_hidden()
             .child(self.header(cx));
-        if !self.run_visible() && self.confirm.is_none() && matches!(self.page, Page::Dashboard) {
+        if !self.run_visible()
+            && self.confirm.is_none()
+            && self.list_error.is_none()
+            && matches!(self.page, Page::Dashboard)
+        {
             main = main.child(self.metrics(cx));
         }
         div()
@@ -1174,6 +1199,50 @@ impl StackrWindow {
             )
     }
 
+    /// In place of the list: still loading, or `stackr list` failed. `None` when rows are good.
+    fn list_state(&self, cx: &mut Cx<Self>) -> Option<gpui::AnyElement> {
+        if let Some(err) = &self.list_error {
+            return Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(16.))
+                    .bg(rgb(RED_BG))
+                    .border_1()
+                    .border_color(rgb(RED))
+                    .rounded(px(10.))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(rgb(RED))
+                            .child("Could not list apps"),
+                    )
+                    .child(div().text_xs().text_color(rgb(TEXT)).child(err.clone()))
+                    .child(div().text_xs().text_color(rgb(MUTED)).child(format!(
+                        "The window runs `{}`. Set STACKR_BIN, or put stackr on PATH, then retry.",
+                        stackr_bin()
+                    )))
+                    .child(div().flex().child(primary_btn("Retry", cx, |this, cx| {
+                        this.refresh(cx);
+                        this.load_dir();
+                    })))
+                    .into_any_element(),
+            );
+        }
+        if !self.list_loaded {
+            return Some(
+                div()
+                    .text_sm()
+                    .text_color(rgb(MUTED))
+                    .child("Loading apps…")
+                    .into_any_element(),
+            );
+        }
+        None
+    }
+
     fn dashboard(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let items = attention(&self.rows);
         let heading = if items.is_empty() {
@@ -1190,24 +1259,26 @@ impl StackrWindow {
             .flex_col()
             .px(px(32.))
             .gap(px(8.))
-            .pb(px(16.))
-            .child(self.versions_panel(cx))
-            .child({
-                let missing = missing_count(&self.rows);
-                let mut head = div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .pt(px(8.))
-                    .child(div().text_sm().text_color(rgb(MUTED)).child(heading));
-                if missing > 0 {
-                    head = head.child(primary_btn("Install missing", cx, |this, cx| {
-                        this.ask(vec!["install".into(), "--yes".into()]);
-                        cx.notify();
-                    }));
-                }
-                head
-            });
+            .pb(px(16.));
+        if let Some(state) = self.list_state(cx) {
+            return col.child(state);
+        }
+        col = col.child(self.versions_panel(cx)).child({
+            let missing = missing_count(&self.rows);
+            let mut head = div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .pt(px(8.))
+                .child(div().text_sm().text_color(rgb(MUTED)).child(heading));
+            if missing > 0 {
+                head = head.child(primary_btn("Install missing", cx, |this, cx| {
+                    this.ask(vec!["install".into(), "--yes".into()]);
+                    cx.notify();
+                }));
+            }
+            head
+        });
         for row in items {
             let id = row.id.clone();
             let install_id = id.clone();
@@ -1286,7 +1357,14 @@ impl StackrWindow {
         );
         let n = shown.len();
         let mut list = div().flex().flex_col();
-        if shown.is_empty() {
+        if let Some(state) = self.list_state(cx) {
+            list = list.child(div().px(px(32.)).py(px(8.)).child(state));
+        } else if self.rows.is_empty() {
+            list =
+                list.child(div().px(px(32.)).py(px(16.)).text_color(rgb(MUTED)).child(
+                    "No app files yet. Add a stack on the Stacks page, or run stackr app new.",
+                ));
+        } else if shown.is_empty() {
             let msg = match self.filter {
                 StatusFilter::Updates => {
                     "No cached updates. Refresh versions looks up every enabled app."
@@ -1880,6 +1958,7 @@ impl StackrWindow {
                 div()
                     .flex()
                     .flex_col()
+                    .items_start()
                     .gap(px(4.))
                     .child(button)
                     .child(div().text_xs().text_color(rgb(MUTED)).child(shown)),
@@ -1952,10 +2031,10 @@ impl StackrWindow {
                     )
                     .child(text),
             )
-            .child(primary_btn("Save", cx, |this, cx| {
+            .child(div().flex().child(primary_btn("Save", cx, |this, cx| {
                 this.save_editor();
                 cx.notify();
-            }))
+            })))
     }
 
     fn footer(&self, cx: &mut Cx<Self>) -> impl IntoElement {

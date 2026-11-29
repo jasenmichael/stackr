@@ -52,6 +52,9 @@ All notable changes to stackr. The format follows
   summary, the failed steps, and **Open log**. Done or Escape returns to the page, and
   **Show output** reopens it. Output is monospace, with steps, warnings, and errors
   marked. The sudo password field sits in that view.
+- When `stackr list --json` fails (for example, no `stackr` on `PATH`), the dashboard and
+  Apps say so, name the binary the window runs, and offer Retry. Before the first list
+  they say "Loading apps…" instead of reporting zero apps.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with
