@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Real core-apps E2E. Runs inside the container as user `dev` (see Dockerfile).
-#   e2e.sh install   install + check a representative set (run 1)
-#   e2e.sh persist   fresh container, same /nix + $HOME volumes: still installed? then uninstall (run 2)
+# Real core-apps E2E. Runs inside the compose `stackr` container as `dev` (see run.sh).
+#   e2e.sh install   install stackr (scripts/install.sh) and the app set; skips what's there
+#   e2e.sh persist   new container, same /home/dev + /nix: all still there?
+#                    E2E_UNINSTALL=1: then uninstall everything
 # Every phase is checked; the script prints a summary and exits non-zero if any
 # required phase failed. Informational phases (`0`) only warn.
 set -uo pipefail
 mode="${1:-install}"
+export PATH="$HOME/.local/bin:$PATH"
 
 results=()
 failed=0
@@ -60,11 +62,13 @@ expected_count() { echo $(( ${#APPS[@]} + 2 )); }  # + devbox + nix
 installed_count() { stackr list --installed --json | grep -c '"installed": true'; }
 
 if [ "$mode" = install ]; then
+  # An empty bind-mounted home has no dotfiles; give it the distro's defaults, like a new user.
+  phase "seed home from /etc/skel"  1 bash -c 'cp -rn /etc/skel/. "$HOME"/'
+  phase "install stackr (install.sh)" 1 env STACKR_INSTALL_BASE_URL=file:///release STACKR_VERSION=local sh /opt/install.sh
   phase "version"                  1 stackr --version
   phase "core apps validate"       1 stackr app validate
-  # /nix is a fresh (root-owned) volume here; hand it to dev like the single-user
-  # installer would. stackr still preflights sudo for the nix app (`sudo -n true`).
-  phase "prepare /nix volume"      1 sudo chown dev /nix
+  # /nix is a host dir owned by dev, so the single-user installer needs no sudo for it;
+  # stackr still preflights sudo for the nix app (`sudo -n true`).
   phase "nix (sudo)"               1 stackr install nix --yes
   phase "nix on fresh-shell PATH"  1 login 'nix --version'
   phase "enable apps"              1 stackr enable "${APPS[@]}"
@@ -118,20 +122,19 @@ APP
     echo "$out"; echo "took $((SECONDS - t0))s"
     [ $rc -ne 0 ] && echo "$out" | grep -q "timed out after" && [ $((SECONDS - t0)) -lt 60 ]
   }
-  sudo_test() { # nix is sudo: true; with a cached (NOPASSWD) ticket, --yes passes the preflight
-    stackr install nix --yes --force 2>&1 | tee /tmp/sudo.log; grep -qi "sudo" /tmp/sudo.log
-  }
   phase "lock: second run refused" 1 lock_test
   phase "step timeout kills hang"  1 timeout_test
-  phase "sudo preflight (nix)"     0 sudo_test
   phase "cleanup e2e apps"         1 bash -c 'stackr disable e2e-slow e2e-hang && rm -rf ~/.stackr/apps/e2e-slow ~/.stackr/apps/e2e-hang'
   phase "doctor clean at end"      1 doctor_clean
 else
-  phase "fresh container: same apps installed" 1 bash -c "n=\$(stackr list --installed --json | grep -c '\"installed\": true'); echo \"\$n installed, want $(expected_count)\"; [ \"\$n\" -ge $(expected_count) ]"
-  phase "fresh container: doctor clean"        1 doctor_clean
-  phase "fresh container: tools on PATH"       1 login "$TOOLS"
-  phase "install --yes is a no-op"             1 bash -c 'out=$(stackr install --yes 2>&1); echo "$out"; ! echo "$out" | grep -q "==> install"'
-  phase "uninstall npm + others (--purge)"     1 stackr uninstall "${NPM_APPS[@]}" cargo --purge --yes
+  phase "new container: stackr on PATH"    1 login 'stackr --version'
+  phase "new container: apps installed"    1 bash -c "n=\$(stackr list --installed --json | grep -c '\"installed\": true'); echo \"\$n installed, want $(expected_count)\"; [ \"\$n\" -ge $(expected_count) ]"
+  phase "new container: doctor clean"      1 doctor_clean
+  phase "new container: tools on PATH"     1 login "$TOOLS"
+  phase "install --yes is a no-op"         1 bash -c 'out=$(stackr install --yes 2>&1); echo "$out"; ! echo "$out" | grep -q "==> install"'
+fi
+if [ "$mode" = persist ] && [ "${E2E_UNINSTALL:-0}" = 1 ]; then
+  phase "uninstall npm + others (--purge)"     1 stackr uninstall "${NPM_APPS[@]}" "${OTHER_APPS[@]}" --purge --yes
   phase "uninstall devbox apps (--purge)"      1 stackr uninstall "${DEVBOX_APPS[@]}" --purge --yes
   phase "uninstall nix, devbox"                1 stackr uninstall nix devbox --purge --yes
   phase "nothing installed"                    1 bash -c 'out=$(stackr list --installed --json); echo "$out"; [ "$out" = "[]" ] || ! echo "$out" | grep -q "\"installed_by_stackr\": true"'

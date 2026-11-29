@@ -6,12 +6,11 @@ There are three tiers. Only the first runs on every `cargo test`.
 |---|---|---|---|---|
 | Unit + integration | `cargo test` | no (loopback only) | no, fixture apps in a temp HOME | your machine, CI |
 | Fixture-stack Docker E2E | `docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
-| Real core-apps E2E | `e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (a throwaway container) |
+| Real core-apps E2E | `e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (`/home/dev` and `/nix` under `e2e/.data/`) |
 
 A push runs `cargo test` only. Both Docker tiers run on manual dispatch or a `v*` tag.
 The full core-app set runs on a `v*` tag, or a manual run with `full`. Day to day, do not
 run them. They rebuild stackr in Docker or download Nix.
-
 
 ## 1. `cargo test` (unit + integration)
 
@@ -48,23 +47,49 @@ images, plus crates. It builds stackr from the checkout, then runs
 
 ## 3. Real core-apps E2E (`e2e/core-apps/`)
 
-**Run it only in a container or VM.** It installs and then uninstalls real core apps for user
-`dev`, which has passwordless sudo inside the image (nix needs it for `/nix`).
+**Run it only in Docker.** It installs real core apps for user `dev`, which has passwordless
+sudo inside the image (nix declares `sudo: true`).
+
+It's a `docker compose` setup (`compose.yml`) with two services:
+
+- `build` (one-shot): compiles a static musl stackr from the checkout and lays it out like a
+  GitHub release under `e2e/.data/release/`. Crates and build output live in named volumes,
+  so a code change only recompiles stackr.
+- `stackr`: the base OS (`debian:bookworm` by default) plus a `dev` user with your uid/gid.
+  **The image holds no stackr and no apps.** `/home/dev` and `/nix` are host directories under
+  `e2e/.data/<base>/`, and the test scripts are mounted read-only.
+
+`run.sh` does:
+
+1. Builds the release with the `build` service.
+2. Builds the image, runs `up`, then `e2e.sh install` in the container. That seeds the
+   empty home from `/etc/skel`, installs stackr with `scripts/install.sh` from the local
+   release, and installs the app set. Apps that are already installed are skipped.
+3. Runs `down`, rebuilds the image, and runs `up` again: a new container on the same
+   directories. Then it runs `e2e.sh persist`: stackr and every app must resolve in a fresh login
+   shell, `doctor` must be clean, and `install --yes` must be a no-op. This proves the
+   `/nix` + `$HOME` persistence claim (SPEC §12).
+
+The data directories are kept between runs, so a rerun only reinstalls stackr (cheap) and
+whatever is missing. `--fresh` wipes them first.
 
 Two sizes:
-- **Quick (default, a few minutes):** `nix`, `devbox`, `jq`, `node` and `claude-code`. That
-  covers every path that matters: a plain devbox app, `post_install` + `env.sh`, npm on
-  Nix's node, the PATH refresh, persistence and uninstall. Run it when you change install
-  behavior.
-- **Full (`E2E_FULL=1`, 20–40 minutes):** every sudo-free core app. Run it before a release;
-  CI runs it on `v*` tags (and on manual dispatch with `full`).
+- **Quick (default):** `nix`, `devbox`, `jq`, `node` and `claude-code`. That covers a plain
+  devbox app, `post_install` + `env.sh`, npm on Nix's node, the PATH refresh and persistence.
+  The lock and step-timeout checks run too (fixture apps, a few seconds).
+- **Full (`E2E_FULL=1`, 20–40 minutes from empty):** every sudo-free core app. It starts
+  fresh and ends with `uninstall --purge` of everything (nothing installed, nothing on PATH,
+  `doctor` clean). Run it before a release; CI runs it on `v*` tags (and on manual dispatch
+  with `full`). `E2E_UNINSTALL=1` adds the uninstall phase to a quick run.
 
-The stackr build uses BuildKit cache mounts, so after the first run a code change only
-recompiles stackr itself.
+```sh
+e2e/core-apps/run.sh                         # quick, reuses e2e/.data/debian-bookworm
+e2e/core-apps/run.sh --fresh ubuntu:24.04    # quick, from empty dirs
+E2E_FULL=1 e2e/core-apps/run.sh              # full (releases)
+```
 
 Needs:
-- Docker and up to 10 GB of free disk for the full run (two named volumes, `/nix` and
-  `/home/dev`, removed at the end).
+- Docker with Compose v2, and up to 10 GB of free disk for the full set.
 - Outbound HTTPS to: `github.com`, `api.github.com`, `objects.githubusercontent.com` (devbox
   release), `nixos.org`, `releases.nixos.org`, `cache.nixos.org` (Nix and nixpkgs),
   `search.devbox.sh` (nixhub), `nodejs.org`, `registry.npmjs.org`, `static.rust-lang.org`,
@@ -72,30 +97,6 @@ Needs:
 - Optional: `GITHUB_TOKEN`. Without it, `stackr check --refresh` can hit GitHub's unauthenticated
   rate limit. That phase is informational only.
 
-Image contents (`e2e/core-apps/Dockerfile`): a static musl stackr build, then
-`ca-certificates curl git unzip xz-utils sudo` on the base image. `$USER` is deliberately
-left unset, as in most images: the `nix` app's `env.sh` line sets it.
-
-`run.sh` runs two containers on the same `/nix` and `/home/dev` volumes.
-
-Run 1 (`e2e.sh install`), failing if any required phase fails:
-1. Core apps validate. `nix` installs (single-user) and resolves in a fresh login shell.
-2. One `install --yes` of the app set (full: 24 devbox apps, 6 npm apps and `cargo`), with the
-   `nix` → `devbox` → `node` → npm PATH refreshes.
-3. `doctor` is clean, every tool resolves in a fresh `bash -lic`, npm globals are in `$HOME`.
-4. `check --refresh` and `update node` (informational).
-5. Lock: a second stackr run is refused while one holds the lock. Step timeout kills a hanging
-   step. sudo preflight fails fast without a cached ticket.
-
-Run 2 (`e2e.sh persist`), a fresh container:
-1. Every app from run 1 is still detected as installed, `doctor` is clean, tools are on PATH,
-   and `install --yes` is a no-op. This proves the `/nix` + `$HOME` persistence claim (§12).
-2. `uninstall --purge` of everything (npm, then devbox apps, then nix and devbox), then nothing
-   installed, nothing left on PATH, `doctor` clean.
-
-```sh
-e2e/core-apps/run.sh debian:bookworm               # quick
-E2E_FULL=1 e2e/core-apps/run.sh ubuntu:24.04       # full (releases)
-```
-
-CI runs the quick set on manual dispatch and the full set on `v*` tags.
+`$USER` is deliberately left unset in the image, as in most images: the `nix` app's `env.sh`
+line sets it. To remove the data, run `chmod -R u+w e2e/.data && rm -rf e2e/.data`; the Nix
+store is read-only.

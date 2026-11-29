@@ -34,9 +34,11 @@ All notable changes to stackr. The format follows
 - **`scripts/install.sh`**, our own POSIX installer, also published as the `install.sh`
   release asset. GitHub artifact attestations for every release artifact.
 - Reserved app ids `webui` and `gui` for the planned companions.
-- A real core-apps Docker E2E on Debian and Ubuntu that also proves persistence across
-  containers: a quick set by default (a few minutes), every sudo-free app with
-  `E2E_FULL=1` and on release tags.
+- A real core-apps Docker Compose E2E on Debian and Ubuntu. The image is only the base
+  OS; `/home/dev` and `/nix` are host directories. It installs stackr with `install.sh`,
+  rebuilds the image, and checks that stackr and the apps still work in the new container
+  without being reinstalled. A quick set by default; every sudo-free app with `E2E_FULL=1`
+  and on release tags.
 - CHANGELOG, ROADMAP and a new README.
 
 ### Changed
@@ -48,7 +50,6 @@ All notable changes to stackr. The format follows
   toolchain). `ripgrep` is a devbox app and no longer needs a Rust toolchain. `node`
   comes from nixpkgs with npm's prefix in `~/.npm-global` (was fnm). `nix` installs single-user
   with the official installer instead of through Devbox.
-
 - **CI no longer runs Docker on every push.** A push runs fmt, clippy, and `cargo test`
   with a crate cache. The fixture-stack image and the real-installer E2E run on manual
   dispatch or a `v*` tag. The full app set runs only on a tag, or a manual run with `full`.

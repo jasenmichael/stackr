@@ -1,27 +1,21 @@
-# E2E with the REAL core apps (needs network). Not run automatically.
-#   e2e/core-apps/run.sh debian:bookworm
-#   e2e/core-apps/run.sh ubuntu:24.04
+# Core-apps E2E image: the base OS and a `dev` user, nothing else. stackr and every app
+# live in the bind-mounted /home/dev and /nix (see compose.yml), so rebuilding this image
+# keeps them. Driven by run.sh.
 ARG BASE=debian:bookworm
-FROM rust:1-bookworm AS build
-RUN rustup target add "$(uname -m)-unknown-linux-musl" && apt-get update && apt-get install -y musl-tools
-WORKDIR /src
-COPY . .
-# Static musl build: the same kind of binary the release ships.
-# Cache mounts keep crates and build output between runs: a code change recompiles stackr only.
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/src/target \
-    t="$(uname -m)-unknown-linux-musl" && cargo build --release --locked -p stackr --target "$t" \
-    && cp "target/$t/release/stackr" /stackr
-
 FROM ${BASE}
+ARG E2E_UID=1000
+ARG E2E_GID=1000
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git unzip xz-utils sudo \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=build /stackr /usr/local/bin/stackr
-RUN useradd -m -s /bin/bash dev && echo 'dev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/dev
+# Same uid/gid as the host user, so the bind-mounted dirs stay writable on both sides.
+# Ubuntu images ship a `ubuntu` user with uid 1000.
+RUN (userdel -r ubuntu 2>/dev/null || true) \
+    && groupadd -g "$E2E_GID" dev \
+    && useradd -m -u "$E2E_UID" -g "$E2E_GID" -s /bin/bash dev \
+    && echo 'dev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/dev
 USER dev
 # $USER stays unset, like most images: the nix app's env.sh line sets it.
 ENV HOME=/home/dev SHELL=/bin/bash
-RUN echo 'export PATH="$HOME/.local/bin:$PATH"' >> /home/dev/.profile
-COPY e2e/core-apps/e2e.sh /opt/e2e.sh
-CMD ["bash", "/opt/e2e.sh", "install"]
+WORKDIR /home/dev
+CMD ["sleep", "infinity"]
