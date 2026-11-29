@@ -158,12 +158,16 @@ pub fn resolve(def: &AppDef) -> Resolved {
         Source::Script => {}
         Source::Npm { package } => {
             let p = sh_quote(package);
+            // npm 11 blocks install scripts unless the package is named. Claude Code's
+            // `claude` command is created by that script, so a plain `npm i -g` leaves a
+            // package that does not run.
+            let allow = sh_quote(&format!("--allow-scripts={package}"));
             r.install = Some(Cmd::shell(match pin {
-                Some(v) => format!("npm i -g {}", sh_quote(&format!("{package}@{v}"))),
-                None => format!("npm i -g {p}"),
+                Some(v) => format!("npm i -g {allow} {}", sh_quote(&format!("{package}@{v}"))),
+                None => format!("npm i -g {allow} {p}"),
             }));
             r.update = Some(Cmd::shell(format!(
-                "npm i -g {}",
+                "npm i -g {allow} {}",
                 sh_quote(&format!("{package}@latest"))
             )));
             r.uninstall = Some(Cmd::shell(format!("npm rm -g {p}")));
@@ -275,8 +279,11 @@ mod tests {
     #[test]
     fn npm_defaults() {
         let r = resolve(&def("{ type: npm, package: \"@a/b\" }", ""));
-        assert_eq!(r.install, Some(Cmd::shell("npm i -g @a/b")));
-        assert_eq!(r.update, Some(Cmd::shell("npm i -g @a/b@latest")));
+        assert_eq!(r.install, Some(Cmd::shell("npm i -g --allow-scripts=@a/b @a/b")));
+        assert_eq!(
+            r.update,
+            Some(Cmd::shell("npm i -g --allow-scripts=@a/b @a/b@latest"))
+        );
         assert_eq!(r.uninstall, Some(Cmd::shell("npm rm -g @a/b")));
         assert_eq!(r.check, Some(CheckSpec::Npm("@a/b".into())));
         assert_eq!(
@@ -286,7 +293,10 @@ mod tests {
             })
         );
         let r = resolve(&def("{ type: npm, package: \"@a/b\" }", "pin: \"1.2.3\"\n"));
-        assert_eq!(r.install, Some(Cmd::shell("npm i -g @a/b@1.2.3")));
+        assert_eq!(
+            r.install,
+            Some(Cmd::shell("npm i -g --allow-scripts=@a/b @a/b@1.2.3"))
+        );
     }
 
     #[test]
@@ -322,7 +332,7 @@ mod tests {
         assert_eq!(r.check, Some(CheckSpec::Github("o/r".into())));
         let r = resolve(&def("{ type: npm, package: p }", "uninstall: custom\n"));
         assert_eq!(r.uninstall, Some(Cmd::shell("custom")));
-        assert_eq!(r.install, Some(Cmd::shell("npm i -g p")));
+        assert_eq!(r.install, Some(Cmd::shell("npm i -g --allow-scripts=p p")));
     }
 
     #[test]

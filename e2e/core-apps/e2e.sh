@@ -27,7 +27,14 @@ phase() { # phase <name> <required:1|0> <cmd...>
 # A new terminal is an interactive login shell, and that's what stackr's PATH refresh
 # reads (`bash -lic`). Debian/Ubuntu's .bashrc returns early in non-interactive shells.
 login() { bash -lic "$*" </dev/null 2>/dev/null; }
-doctor_clean() { local out; out=$(stackr doctor 2>&1); echo "$out"; echo "$out" | grep -q "no issues found"; }
+doctor_clean() {
+  local out; out=$(stackr doctor 2>&1); echo "$out"
+  echo "$out" | grep -q "no issues found" && return 0
+  # The image installs git. Doctor reports that disabled core app and nothing else.
+  local other
+  other=$(echo "$out" | grep -E '^- ' | grep -v '^- git: disabled, installed outside stackr')
+  [ -z "$other" ]
+}
 
 # Quick set (default, a few minutes): one app per path that matters. jq = plain devbox app,
 # node = devbox + post_install + env.sh, claude-code = npm on Nix's node.
