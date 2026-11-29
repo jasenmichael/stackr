@@ -511,6 +511,7 @@ pub fn sudo_reply(password: &str) -> String {
 /// choice that has no single `stackr` command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DoctorIssue {
+    pub app: Option<String>,
     pub kind: String,
     pub message: String,
     pub detail: String,
@@ -562,6 +563,7 @@ fn doctor_issue(v: serde_json::Value) -> DoctorIssue {
         detail.push_str("Forgetting the install record has no separate stackr command.");
     }
     DoctorIssue {
+        app: app.map(str::to_string),
         kind,
         message,
         detail,
@@ -1098,6 +1100,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(issues.len(), 5);
+        assert_eq!(issues[0].app.as_deref(), Some("jq"));
+        assert_eq!(issues[2].app, None);
         assert_eq!(issues[0].kind, "enabled not installed");
         assert_eq!(
             command_line(&issues[0].fixes[0].args),

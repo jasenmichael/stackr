@@ -1386,6 +1386,19 @@ impl StackrWindow {
                     .child(issue.kind.clone()),
             )
             .child(div().text_sm().child(issue.message.clone()));
+        if let Some(app) = issue.app.clone() {
+            card = card.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(div().text_xs().text_color(rgb(MUTED)).child(app.clone()))
+                    .child(outline_btn("Show app", cx, move |this, cx| {
+                        this.show_app(app.clone());
+                        cx.notify();
+                    })),
+            );
+        }
         if !issue.detail.is_empty() {
             card = card.child(
                 div()

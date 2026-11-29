@@ -30,6 +30,7 @@ All notable changes to stackr. The format follows
   The sidebar counts cached updates and doctor issues. The focused field shows a caret.
   Install missing runs `stackr install` for every enabled app that is not installed, after the plan.
   A pin that matches the installed version is shown on the card and is not counted as an update.
+  Doctor issues that name an app can open that app's card.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with
