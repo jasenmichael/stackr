@@ -476,21 +476,36 @@ pub enum CardAction {
     Install,
 }
 
-pub fn card_actions(row: &AppRow) -> Vec<CardAction> {
+/// Buttons for one card. `has_purge` is whether the app has a purge command (from
+/// `stackr info --json`); Purge is hidden until that is known to be true. An invalid
+/// file, or one for another platform, offers only what cannot run its recipe wrongly:
+/// config, disable, and uninstall.
+pub fn card_actions(row: &AppRow, has_purge: bool) -> Vec<CardAction> {
     let mut out = vec![CardAction::Config];
+    let runnable = row.valid && row.platform_ok;
     if row.enabled {
         out.push(CardAction::Disable);
-    } else {
+    } else if runnable {
         out.push(CardAction::Enable);
+    }
+    if !runnable {
+        if row.installed {
+            out.push(CardAction::Uninstall);
+        }
+        return out;
     }
     if row.installed {
         out.push(CardAction::Uninstall);
-        out.push(CardAction::Purge);
+        if has_purge {
+            out.push(CardAction::Purge);
+        }
         out.push(CardAction::Check);
         out.push(CardAction::Update);
     } else {
         if row.enabled {
-            out.push(CardAction::Purge);
+            if has_purge {
+                out.push(CardAction::Purge);
+            }
             out.push(CardAction::Check);
         }
         out.push(CardAction::Install);
@@ -1037,7 +1052,7 @@ mod tests {
         assert!(!update_available(&held));
         assert_eq!(pin_label(&held).as_deref(), Some("pinned 1.8.2"));
         assert_eq!(
-            card_actions(&rows[0]),
+            card_actions(&rows[0], true),
             vec![
                 CardAction::Config,
                 CardAction::Disable,
@@ -1047,12 +1062,21 @@ mod tests {
                 CardAction::Update,
             ]
         );
+        assert!(!card_actions(&rows[0], false).contains(&CardAction::Purge));
         assert_eq!(
-            card_actions(&rows[1]),
+            card_actions(&rows[1], false),
             vec![CardAction::Config, CardAction::Enable, CardAction::Install]
         );
+        // Invalid and enabled: no install, purge, or check.
         assert_eq!(
-            card_actions(&rows[2]),
+            card_actions(&rows[2], true),
+            vec![CardAction::Config, CardAction::Disable]
+        );
+        let mut ok = rows[2].clone();
+        ok.valid = true;
+        ok.platform_ok = true;
+        assert_eq!(
+            card_actions(&ok, true),
             vec![
                 CardAction::Config,
                 CardAction::Disable,

@@ -22,7 +22,9 @@ use present::{
     update_count, version_label, view_rows, wants_plan,
 };
 use run::{LineKind, Outcome, Run, elapsed_label};
-use stacks::{AddForm, Conflict, EnableChoice, StackRow, add_args, parse_stacks, stack_lines};
+use stacks::{
+    AddForm, Conflict, EnableChoice, StackFilter, StackRow, add_args, parse_stacks, stack_lines,
+};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
@@ -95,6 +97,9 @@ struct StackrWindow {
     expanded: Option<String>,
     infos: HashMap<String, Result<AppInfo, String>>,
     info_loading: HashSet<String>,
+    /// Whether each app has a purge command, from `stackr info --json`. Kept across list
+    /// reloads; cleared by Refresh.
+    has_purge: HashMap<String, bool>,
     log: Vec<String>,
     running: Option<String>,
     /// pid of the running stackr, for Stop.
@@ -132,6 +137,7 @@ struct StackrWindow {
     did_focus: bool,
     output_scroll: ScrollHandle,
     stacks: Vec<StackRow>,
+    stack_filter: StackFilter,
     stacks_loading: bool,
     stacks_error: Option<String>,
     stacks_gen: u64,
@@ -162,6 +168,7 @@ impl StackrWindow {
             expanded: None,
             infos: HashMap::new(),
             info_loading: HashSet::new(),
+            has_purge: HashMap::new(),
             log: Vec::new(),
             running: None,
             child_pid: None,
@@ -194,6 +201,7 @@ impl StackrWindow {
             did_focus: false,
             output_scroll: ScrollHandle::new(),
             stacks: Vec::new(),
+            stack_filter: StackFilter::All,
             stacks_loading: false,
             stacks_error: None,
             stacks_gen: 0,
@@ -205,6 +213,7 @@ impl StackrWindow {
         };
         win.refresh(cx);
         win.load_dir();
+        win.load_stacks();
         win.arm(cx);
         win
     }
@@ -224,7 +233,33 @@ impl StackrWindow {
         });
     }
 
+    /// Learn which enabled or installed apps have a purge command, one `stackr info` at a
+    /// time in the background, so cards only offer Purge when it does something.
+    fn scan_purge(&mut self) {
+        let ids: Vec<String> = self
+            .rows
+            .iter()
+            .filter(|r| (r.enabled || r.installed) && !self.has_purge.contains_key(&r.id))
+            .map(|r| r.id.clone())
+            .collect();
+        if ids.is_empty() {
+            return;
+        }
+        let dir = self.dir.clone();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            for id in ids {
+                let body =
+                    run_collect(&dir, &["info", &id, "--json"]).map_err(|e| format!("{e:#}"));
+                if tx.send(Msg::Info(id, body)).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
     fn refresh(&mut self, cx: &mut Cx<Self>) {
+        self.has_purge.clear();
         self.start_list_load();
         self.load_doctor();
         cx.notify();
@@ -280,6 +315,7 @@ impl StackrWindow {
                         if !self.setup_dirty {
                             self.reset_setup();
                         }
+                        self.scan_purge();
                     }
                     Err(e) => {
                         self.list_loaded = true;
@@ -294,6 +330,11 @@ impl StackrWindow {
                 }
                 Msg::Info(id, body) => {
                     self.info_loading.remove(&id);
+                    if let Ok(json) = &body
+                        && let Ok(info) = parse_info(json)
+                    {
+                        self.has_purge.insert(id.clone(), info.purge.is_some());
+                    }
                     self.infos.insert(
                         id.clone(),
                         body.and_then(|json| parse_info(&json).map_err(|e| format!("{e:#}"))),
@@ -342,9 +383,7 @@ impl StackrWindow {
                     self.push_log(finish_line(&cmd, code));
                     self.start_list_load();
                     self.load_doctor();
-                    if matches!(self.page, Page::Stacks) {
-                        self.load_stacks();
-                    }
+                    self.load_stacks();
                 }
                 Msg::Doctor(ticket, body) => {
                     if ticket == self.doctor_gen {
@@ -652,6 +691,7 @@ impl StackrWindow {
     /// Open one app's card on Apps. Search is set to its id so a filter cannot hide it.
     fn show_app(&mut self, id: String) {
         self.filter = StatusFilter::All;
+        self.stack_filter = StackFilter::All;
         self.category = None;
         self.query = id.clone();
         self.go(Page::Apps);
@@ -661,6 +701,7 @@ impl StackrWindow {
 
     fn show_updates(&mut self) {
         self.filter = StatusFilter::Updates;
+        self.stack_filter = StackFilter::All;
         self.category = None;
         self.query.clear();
         self.go(Page::Apps);
@@ -1135,17 +1176,20 @@ impl StackrWindow {
             .py(px(16.))
             .child(self.metric_btn(n, "Apps", false, cx, |this, cx| {
                 this.filter = StatusFilter::All;
+                this.stack_filter = StackFilter::All;
                 this.go(Page::Apps);
                 cx.notify();
             }))
             .child(self.metric_btn(enabled, "Enabled", false, cx, |this, cx| {
                 this.filter = StatusFilter::Enabled;
+                this.stack_filter = StackFilter::All;
                 this.go(Page::Apps);
                 cx.notify();
             }))
             .child(
                 self.metric_btn(installed, "Installed", false, cx, |this, cx| {
                     this.filter = StatusFilter::Installed;
+                    this.stack_filter = StackFilter::All;
                     this.go(Page::Apps);
                     cx.notify();
                 }),
@@ -1623,13 +1667,14 @@ impl StackrWindow {
     }
 
     fn apps(&self, cx: &mut Cx<Self>) -> impl IntoElement {
-        let shown = view_rows(
+        let mut shown = view_rows(
             &self.rows,
             &self.query,
             self.filter,
             self.sort,
             self.category.as_deref(),
         );
+        shown.retain(|r| self.stack_filter.matches(&self.stacks, &r.id));
         let n = shown.len();
         let mut list = div().flex().flex_col();
         if let Some(state) = self.list_state(cx) {
@@ -1645,6 +1690,9 @@ impl StackrWindow {
                     "No cached updates. Refresh versions looks up every enabled app."
                 }
                 StatusFilter::Pinned => "No pinned apps.",
+                _ if self.stack_filter == StackFilter::User => {
+                    "No apps outside a stack. Apps you add with stackr app new show up here."
+                }
                 _ => "No apps match.",
             };
             list = list.child(
@@ -1732,6 +1780,7 @@ impl StackrWindow {
         }
         let mut sorts = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(px(8.))
             .child(div().text_xs().text_color(rgb(MUTED)).child("Sort"));
@@ -1741,6 +1790,37 @@ impl StackrWindow {
                 this.sort = key;
                 cx.notify();
             }));
+        }
+        if !self.stacks.is_empty() {
+            sorts = sorts
+                .child(div().w(px(16.)))
+                .child(div().text_xs().text_color(rgb(MUTED)).child("Stack"))
+                .child(chip(
+                    "All",
+                    self.stack_filter == StackFilter::All,
+                    cx,
+                    |this, cx| {
+                        this.stack_filter = StackFilter::All;
+                        cx.notify();
+                    },
+                ));
+            for row in &self.stacks {
+                let f = StackFilter::Stack(row.name.clone());
+                let active = self.stack_filter == f;
+                sorts = sorts.child(chip(row.name.clone(), active, cx, move |this, cx| {
+                    this.stack_filter = f.clone();
+                    cx.notify();
+                }));
+            }
+            sorts = sorts.child(chip(
+                "Yours",
+                self.stack_filter == StackFilter::User,
+                cx,
+                |this, cx| {
+                    this.stack_filter = StackFilter::User;
+                    cx.notify();
+                },
+            ));
         }
         div()
             .flex()
@@ -1851,7 +1931,7 @@ impl StackrWindow {
         let update_id = row.id.clone();
         let install_id = row.id.clone();
         let fresh = update_available(row);
-        let show = card_actions(row);
+        let show = card_actions(row, self.has_purge.get(&row.id).copied().unwrap_or(false));
         let mut card = div()
             .mx(px(32.))
             .mb(px(8.))
@@ -2381,8 +2461,8 @@ impl StackrWindow {
                     .child("Also purge data for"),
             );
             for id in &d.uninstall {
-                let label = match self.infos.get(id) {
-                    Some(Ok(info)) if info.purge.is_none() => {
+                let label = match self.has_purge.get(id) {
+                    Some(false) => {
                         purges = purges.child(
                             div()
                                 .text_xs()
@@ -2391,8 +2471,8 @@ impl StackrWindow {
                         );
                         continue;
                     }
-                    Some(Ok(_)) => id.clone(),
-                    _ => format!("{id}…"),
+                    Some(true) => id.clone(),
+                    None => format!("{id}…"),
                 };
                 let on = self.setup_purge.contains(id);
                 let key = id.clone();

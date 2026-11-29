@@ -145,7 +145,8 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   installed. Each of those rows has its own Install button. An invalid file
   does not.
 - **Apps** keeps the filters on screen and scrolls the cards. Filters are All,
-  Installed, Enabled, Off, Updates, Pinned, and category. A card
+  Installed, Enabled, Off, Updates, Pinned, category, and stack (core, each
+  stack, or yours). A card
   shows the description, the first validation error, a platform mismatch, and
   only the actions that apply. A pin that matches the installed version is
   labeled and is not counted as an update. **Pin current** writes that version.

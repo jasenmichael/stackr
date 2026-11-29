@@ -60,6 +60,9 @@ All notable changes to stackr. The format follows
   remove with or without the app files. Each shows the `--dry-run --json` preview first.
   A stack's app ids open their cards. Opening a card from elsewhere searches for its id,
   so a filter cannot hide it. A failed run's status line names the first error.
+- Apps can be filtered by stack: core, each external stack, or Yours (no stack owns it).
+- Purge shows on a card only when the app has a purge command. Invalid or other-platform
+  apps no longer offer Enable, Install, Check, or Update.
 - **Stop** in the run view ends the running stackr and its whole process tree (steps run in
   their own process groups), releases the lock, and shows the run as Stopped with the
   interrupted step.

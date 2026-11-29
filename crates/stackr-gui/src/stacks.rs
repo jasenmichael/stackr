@@ -338,6 +338,35 @@ pub fn add_args(form: &AddForm) -> Result<Vec<String>, &'static str> {
     Ok(args)
 }
 
+/// Which stack owns an app id: core, an external stack, or none (a user app).
+pub fn owner_of<'a>(stacks: &'a [StackRow], id: &str) -> Option<&'a str> {
+    stacks
+        .iter()
+        .find(|s| s.apps.iter().any(|a| a == id))
+        .map(|s| s.name.as_str())
+}
+
+/// The Apps page stack filter.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum StackFilter {
+    #[default]
+    All,
+    /// Apps owned by this stack (`core` included).
+    Stack(String),
+    /// Apps no stack owns: files the user wrote or copied in.
+    User,
+}
+
+impl StackFilter {
+    pub fn matches(&self, stacks: &[StackRow], id: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::Stack(name) => owner_of(stacks, id) == Some(name.as_str()),
+            Self::User => owner_of(stacks, id).is_none(),
+        }
+    }
+}
+
 /// The dry run of `stack add` only previews the copy. Say what `--enable` / `--install`
 /// do after it, so the plan on screen is the whole run.
 pub fn add_followup(args: &[String]) -> Option<String> {
@@ -473,6 +502,19 @@ mod tests {
             Some("then: enable every app in the stack and their dependencies (no install)")
         );
         assert_eq!(add_followup(&a("stack sync --enable all")), None);
+    }
+
+    #[test]
+    fn stack_filter_uses_ownership() {
+        let rows = parse_stacks(LIST).unwrap();
+        assert_eq!(owner_of(&rows, "bun"), Some("core"));
+        assert_eq!(owner_of(&rows, "zz"), Some("zeta"));
+        assert_eq!(owner_of(&rows, "mine"), None);
+        assert!(StackFilter::All.matches(&rows, "mine"));
+        assert!(StackFilter::Stack("core".into()).matches(&rows, "age"));
+        assert!(!StackFilter::Stack("core".into()).matches(&rows, "zz"));
+        assert!(StackFilter::User.matches(&rows, "mine"));
+        assert!(!StackFilter::User.matches(&rows, "age"));
     }
 
     #[test]
