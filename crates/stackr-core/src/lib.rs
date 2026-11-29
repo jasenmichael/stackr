@@ -12,6 +12,7 @@ pub mod events;
 pub mod exec;
 pub mod frontmatter;
 mod fsutil;
+pub mod github;
 pub mod graph;
 pub mod lock;
 pub mod pathenv;

@@ -31,3 +31,6 @@ tempfile.workspace = true
 serde_json.workspace = true
 wiremock.workspace = true
 tokio.workspace = true
+flate2.workspace = true
+tar.workspace = true
+sha2.workspace = true

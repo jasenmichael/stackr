@@ -354,12 +354,43 @@ impl Stackr {
         cmd: &Cmd,
         out: &mut dyn FnMut(&str),
     ) -> Result<Vec<PathBuf>> {
-        let _ = (id, out);
+        let home = crate::dirs::home_dir()
+            .ok_or_else(|| crate::Error::Other("cannot determine the home directory".into()))?;
         match cmd {
             Cmd::Shell { .. } => Ok(vec![]),
-            _ => Err(crate::Error::Other(
-                "github-release is not supported yet".into(),
-            )),
+            Cmd::GithubInstall {
+                repo,
+                asset,
+                bins,
+                version,
+            } => {
+                let work = self.layout.cache().join("downloads");
+                std::fs::create_dir_all(&work).at(&work)?;
+                let client = self.client();
+                crate::github::install(
+                    client.as_ref(),
+                    &crate::github::InstallSpec {
+                        repo,
+                        asset,
+                        bins,
+                        version: version.as_deref(),
+                        platform: self.platform,
+                        home: &home,
+                        work_dir: &work,
+                    },
+                    out,
+                )
+            }
+            Cmd::GithubUninstall { bins } => {
+                let recorded = self
+                    .state
+                    .apps
+                    .get(id)
+                    .map(|r| r.files.clone())
+                    .unwrap_or_default();
+                crate::github::uninstall(bins, &recorded, &home, out)?;
+                Ok(vec![])
+            }
         }
     }
 }
