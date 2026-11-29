@@ -2,33 +2,33 @@
 schema: 1
 label: Node.js
 enabled: false
-description: Node.js LTS via fnm (user-level, so `npm -g` stays in $HOME)
+description: Node.js via devbox global, with a user-level npm prefix
 category: runtime
-tags: [javascript, fnm]
-repo: https://github.com/Schniz/fnm
+tags: [javascript, devbox]
+repo: https://github.com/nodejs/node
 website: https://nodejs.org
-docs: [https://github.com/Schniz/fnm#installation]
-exposes: [fnm, node, npm]
-source: { type: script }
+docs: [https://www.jetify.com/docs/devbox/devbox-global/, https://nodejs.org/en/about/previous-releases, https://docs.npmjs.com/cli/configuring-npm/folders]
+platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
+exposes: [node, npm]
+source: { type: devbox, package: nodejs }
 version: node --version
-install: |
-  # Official fnm installer (needs curl + unzip). It adds fnm to your shell rc.
-  FNM_DIR="$HOME/.local/share/fnm"
-  curl -fsSL https://fnm.vercel.app/install | bash -s -- --install-dir "$FNM_DIR"
-  "$FNM_DIR/fnm" install --lts
-  "$FNM_DIR/fnm" default "$("$FNM_DIR/fnm" list | grep -o 'v[0-9][0-9.]*' | tail -n 1)"
-update: |
-  fnm install --lts
-  fnm default "$(fnm list | grep -o 'v[0-9][0-9.]*' | tail -n 1)"
-uninstall: rm -rf "$HOME/.local/share/fnm"
-purge: rm -rf "$HOME/.npm" "$HOME/.local/state/fnm_multishells"
+# Nix's default npm prefix is the read-only store. Global packages go to ~/.npm-global
+# instead (kept if you already set a prefix outside /nix).
+post_install: |
+  case "$(npm config get prefix)" in /nix/*) npm config set prefix "$HOME/.npm-global" ;; esac
+env:
+  - export PATH="$HOME/.npm-global/bin:$PATH"
+purge: rm -rf "$HOME/.npm"
 ---
-# Node.js (via fnm)
+# Node.js (via devbox global)
 
-Installs [fnm](https://github.com/Schniz/fnm) into `~/.local/share/fnm`, then the
-current Node.js LTS, and makes it fnm's default. Global npm packages
-(`npm i -g …`) live inside the fnm node version directory, so they stay in `$HOME`.
+Installs Node.js from nixpkgs into your Devbox global profile (`devbox global add nodejs`).
+It depends on `nix`, which needs sudo once to create `/nix`. Pin a version with
+`stackr app pin node 24` (installs `nodejs@24`).
 
-The fnm installer appends an `fnm env` block to your shell rc. Uninstalling removes
-fnm and every Node version it installed, but leaves that rc block in place — delete
-it by hand.
+**Global npm packages:** the Nix store is read-only, so after installing, stackr sets
+`npm config set prefix ~/.npm-global` (in `~/.npmrc`) unless you already use a prefix
+outside `/nix`. `npm i -g` then needs no sudo, and its commands land in
+`~/.npm-global/bin`, which stackr puts on PATH. The `claude-code`, `codex`, `gemini-cli`,
+`pi`, `pnpm` and other npm apps rely on this. Uninstalling node leaves `~/.npmrc` and
+your global packages alone.

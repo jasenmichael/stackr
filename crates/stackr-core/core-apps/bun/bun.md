@@ -2,22 +2,21 @@
 schema: 1
 label: Bun
 enabled: false
-description: Fast all-in-one JavaScript runtime and toolkit
+description: Fast all-in-one JavaScript runtime, bundler and package manager
 category: runtime
 tags: [javascript]
 repo: https://github.com/oven-sh/bun
 website: https://bun.sh
-docs: [https://bun.sh/docs/installation]
-exposes: [bun]
-source: { type: script }
-version: bun --version
-check: github:oven-sh/bun
-install: curl -fsSL https://bun.sh/install | bash
-update: bun upgrade
-uninstall: rm -rf "$HOME/.bun"
-purge: rm -rf "$HOME/.cache/.bun"
+docs: [https://bun.sh/docs/installation, https://www.nixhub.io/packages/bun]
+platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
+exposes: [bun, bunx]
+source: { type: devbox, package: bun }
+purge: rm -rf "$HOME/.bun" "$HOME/.cache/.bun"
 ---
 # Bun
 
-The official installer puts Bun in `~/.bun/bin` and adds it to your shell rc.
-It needs `unzip`. Uninstalling leaves the rc lines in place.
+Installed from nixpkgs into your Devbox global profile (`devbox global add bun`),
+as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
+
+nixpkgs trails Bun's own releases by a little. `bun upgrade` doesn't work on the
+read-only Nix store; use `stackr update bun`.

@@ -8,6 +8,7 @@ tags: [nix]
 repo: https://github.com/jetify-com/devbox
 website: https://www.jetify.com/devbox
 docs: [https://www.jetify.com/docs/devbox/installing-devbox/]
+platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 exposes: [devbox]
 # User-level install, no sudo: the official release binary goes into ~/.local/bin.
 # (The get.jetify.com script hard-codes /usr/local/bin and calls sudo internally.)
@@ -33,7 +34,9 @@ Jetify's documented script (`curl -fsSL https://get.jetify.com/devbox | bash`)
 also works when run as a non-root user, but it writes to `/usr/local/bin` and
 asks for sudo partway through. stackr avoids that.
 
-If Nix isn't present, Devbox installs it the first time a command needs it. The
-`nix` app uses `devbox setup nix` for that.
+Every `source: devbox` app (and `node`) depends on this app and on `nix`. Install
+`nix` first, so Devbox uses that single-user Nix instead of running its own
+multi-user nix-installer (see the `nix` app).
 
-Uninstalling Devbox does **not** remove Nix. Disable `nix` separately.
+Uninstalling Devbox doesn't remove Nix or your global profile
+(`~/.local/share/devbox/global`).

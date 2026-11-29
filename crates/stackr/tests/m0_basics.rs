@@ -16,11 +16,15 @@ fn first_run_copies_core_apps_disabled_and_they_validate() {
     for id in [
         "node",
         "bun",
-        "rust",
+        "rustup",
+        "cargo",
         "ripgrep",
         "claude-code",
         "devbox",
         "nix",
+        "docker",
+        "python",
+        "uv",
     ] {
         let f = e.read(apps.join(id).join(format!("{id}.md")));
         assert!(f.contains("\nenabled: false\n"), "{id} not disabled");

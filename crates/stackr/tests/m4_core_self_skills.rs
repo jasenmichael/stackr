@@ -82,16 +82,16 @@ fn new_core_app_is_copied_disabled() {
 #[test]
 fn app_diff_and_reset() {
     let e = first_run();
-    let f = e.app_file("rust");
+    let f = e.app_file("cargo");
     e.cmd()
-        .args(["app", "diff", "rust"])
+        .args(["app", "diff", "cargo"])
         .assert()
         .success()
         .stderr(predicate::str::contains("identical"));
     // enabled/pin changes are ignored by diff
     std::fs::write(&f, e.read(&f).replace("enabled: false", "enabled: true")).unwrap();
     e.cmd()
-        .args(["app", "diff", "rust"])
+        .args(["app", "diff", "cargo"])
         .assert()
         .success()
         .stderr(predicate::str::contains("identical"));
@@ -101,14 +101,14 @@ fn app_diff_and_reset() {
     )
     .unwrap();
     e.cmd()
-        .args(["app", "diff", "rust"])
+        .args(["app", "diff", "cargo"])
         .assert()
         .success()
         .stdout(predicate::str::contains("-update: rustup update\n"))
         .stdout(predicate::str::contains("+update: rustup update stable\n"));
-    e.cmd().args(["app", "reset", "rust"]).assert().code(2); // needs confirmation
+    e.cmd().args(["app", "reset", "cargo"]).assert().code(2); // needs confirmation
     e.cmd()
-        .args(["app", "reset", "rust", "--yes"])
+        .args(["app", "reset", "cargo", "--yes"])
         .assert()
         .success();
     assert!(e.read(&f).contains("rustup update stable"));
@@ -183,3 +183,4 @@ async fn update_stackr_dry_run_plans_self_update() {
     .await
     .unwrap();
 }
+
