@@ -14,6 +14,7 @@ All notable changes to stackr. The format follows
   Dashboard is the overview. Apps is a filterable, sortable list (status and category);
   a row expands to the `stackr info` config and can open that file in the editor saved
   under Settings. A blank editor uses `$VISUAL`, `$EDITOR`, then a desktop editor on `PATH`.
+  When a command exits, the window reloads the app list.
 - **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
   apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
 - **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with

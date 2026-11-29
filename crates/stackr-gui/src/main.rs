@@ -9,8 +9,8 @@ use gpui::{
 };
 use present::{
     AppInfo, AppRow, GuiSettings, SortKey, StatusFilter, attention, categories, counts,
-    detail_lines, editor_program, info_lines, load_settings, parse_info, parse_list, save_settings,
-    settings_path, sudo_needed, sudo_reply, view_rows,
+    detail_lines, editor_program, finish_line, info_lines, load_settings, parse_info, parse_list,
+    save_settings, settings_path, sudo_needed, sudo_reply, view_rows,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -51,6 +51,7 @@ enum Msg {
     Line(String),
     List(String),
     Info(String, Result<String, String>),
+    Finished(String, Option<i32>),
 }
 
 struct StackrWindow {
@@ -65,6 +66,7 @@ struct StackrWindow {
     infos: HashMap<String, Result<AppInfo, String>>,
     info_loading: HashSet<String>,
     log: Vec<String>,
+    running: Option<String>,
     confirm: Option<Vec<String>>,
     sudo_for: Option<String>,
     password: String,
@@ -95,6 +97,7 @@ impl StackrWindow {
             infos: HashMap::new(),
             info_loading: HashSet::new(),
             log: Vec::new(),
+            running: None,
             confirm: None,
             sudo_for: None,
             password: String::new(),
@@ -113,6 +116,11 @@ impl StackrWindow {
     }
 
     fn refresh(&mut self, cx: &mut Cx<Self>) {
+        self.start_list_load();
+        cx.notify();
+    }
+
+    fn start_list_load(&mut self) {
         self.infos.clear();
         self.info_loading.clear();
         let dir = self.dir.clone();
@@ -125,7 +133,6 @@ impl StackrWindow {
                 let _ = tx.send(Msg::Line(format!("list failed: {e:#}")));
             }
         });
-        cx.notify();
     }
 
     fn arm(&mut self, cx: &mut Cx<Self>) {
@@ -178,6 +185,17 @@ impl StackrWindow {
                         self.push_log(line);
                     }
                 }
+                Msg::Finished(cmd, code) => {
+                    self.running = None;
+                    self.stdin = None;
+                    self.sudo_for = None;
+                    self.password.clear();
+                    if self.field == Field::Password {
+                        self.field = Field::Search;
+                    }
+                    self.push_log(finish_line(&cmd, code));
+                    self.start_list_load();
+                }
             }
         }
         if let Some(id) = reload {
@@ -223,16 +241,38 @@ impl StackrWindow {
     }
 
     fn spawn(&mut self, args: &[String]) {
-        match spawn_stream(&self.dir, args) {
-            Ok((stdin, rx)) => {
+        if self.running.is_some() {
+            self.push_log("wait for the current stackr command to finish".into());
+            return;
+        }
+        let label = args.join(" ");
+        match start_command(&self.dir, args) {
+            Ok((stdin, mut child, stdout, stderr)) => {
+                self.running = Some(label.clone());
                 self.stdin = Some(stdin);
+                self.push_log(format!("$ stackr {label}"));
                 let tx = self.tx.clone();
                 std::thread::spawn(move || {
-                    while let Ok(line) = rx.recv() {
-                        if tx.send(Msg::Line(line)).is_err() {
-                            break;
+                    let tx_out = tx.clone();
+                    let stdout_thread = std::thread::spawn(move || {
+                        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                            if tx_out.send(Msg::Line(line)).is_err() {
+                                break;
+                            }
                         }
-                    }
+                    });
+                    let tx_err = tx.clone();
+                    let stderr_thread = std::thread::spawn(move || {
+                        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                            if tx_err.send(Msg::Line(line)).is_err() {
+                                break;
+                            }
+                        }
+                    });
+                    let code = child.wait().ok().and_then(|status| status.code());
+                    let _ = stdout_thread.join();
+                    let _ = stderr_thread.join();
+                    let _ = tx.send(Msg::Finished(label, code));
                 });
             }
             Err(e) => self.push_log(format!("{e:#}")),
@@ -293,6 +333,7 @@ impl StackrWindow {
 
     fn show_app(&mut self, id: String) {
         self.go(Page::Apps);
+        self.load_info(&id);
         self.expanded = Some(id);
     }
 
@@ -948,6 +989,8 @@ impl StackrWindow {
                     this.confirm = None;
                     cx.notify();
                 }));
+        } else if let Some(cmd) = &self.running {
+            bar = bar.child(div().text_sm().child(format!("Running stackr {cmd}")));
         } else {
             let hint = match self.page {
                 Page::Apps => "Open a row for config, enable, and install.",
@@ -976,7 +1019,7 @@ impl StackrWindow {
             self.log
                 .iter()
                 .rev()
-                .take(8)
+                .take(12)
                 .cloned()
                 .collect::<Vec<_>>()
                 .into_iter()
@@ -985,8 +1028,14 @@ impl StackrWindow {
                 .join("\n")
         };
         div()
-            .px(px(32.))
+            .mx(px(32.))
+            .mb(px(4.))
+            .px(px(12.))
             .py(px(8.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded(px(8.))
             .text_xs()
             .text_color(rgb(MUTED))
             .child(text)
@@ -1166,10 +1215,15 @@ fn run_collect(dir: &Option<String>, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-fn spawn_stream(
+fn start_command(
     dir: &Option<String>,
     args: &[String],
-) -> Result<(std::process::ChildStdin, Receiver<String>)> {
+) -> Result<(
+    std::process::ChildStdin,
+    std::process::Child,
+    std::process::ChildStdout,
+    std::process::ChildStderr,
+)> {
     let mut cmd = Command::new(stackr_bin());
     if let Some(d) = dir {
         cmd.arg("--dir").arg(d);
@@ -1184,24 +1238,7 @@ fn spawn_stream(
     let stdin = child.stdin.take().context("stdin")?;
     let stdout = child.stdout.take().context("stdout")?;
     let stderr = child.stderr.take().context("stderr")?;
-    let (tx, rx) = mpsc::channel();
-    let tx2 = tx.clone();
-    std::thread::spawn(move || {
-        let _child = child;
-        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            if tx.send(line).is_err() {
-                break;
-            }
-        }
-    });
-    std::thread::spawn(move || {
-        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-            if tx2.send(line).is_err() {
-                break;
-            }
-        }
-    });
-    Ok((stdin, rx))
+    Ok((stdin, child, stdout, stderr))
 }
 
 fn parse_dir() -> Option<String> {

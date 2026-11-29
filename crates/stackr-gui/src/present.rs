@@ -376,6 +376,15 @@ pub fn sudo_reply(password: &str) -> String {
     format!("{password}\n")
 }
 
+/// What the log says when a `stackr` process exits.
+pub fn finish_line(cmd: &str, code: Option<i32>) -> String {
+    match code {
+        Some(0) => format!("stackr {cmd} finished"),
+        Some(c) => format!("stackr {cmd} exited {c}"),
+        None => format!("stackr {cmd} stopped"),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct GuiSettings {
     #[serde(default)]
@@ -587,5 +596,14 @@ mod tests {
         assert_eq!(sudo_needed("sudo needed:"), None);
         assert_eq!(sudo_needed("[nix] installing"), None);
         assert_eq!(sudo_reply("s3cret"), "s3cret\n");
+        assert_eq!(
+            finish_line("install jq --yes", Some(0)),
+            "stackr install jq --yes finished"
+        );
+        assert_eq!(
+            finish_line("install jq --yes", Some(3)),
+            "stackr install jq --yes exited 3"
+        );
+        assert_eq!(finish_line("doctor", None), "stackr doctor stopped");
     }
 }
