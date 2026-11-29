@@ -4,6 +4,7 @@
 //! back plans and reports, and decide how to confirm and render them.
 
 pub mod app;
+pub mod check;
 pub mod coresync;
 pub mod dirs;
 pub mod error;
@@ -54,6 +55,7 @@ pub struct Stackr {
     initial_path: String,
     /// The user's `$SHELL` (for PATH refresh).
     user_shell: Option<String>,
+    client: std::sync::Arc<dyn check::RegistryClient>,
 }
 
 /// Probed status of one app.
@@ -86,14 +88,25 @@ impl Stackr {
         let path = std::env::var("PATH").unwrap_or_default();
         Ok(Stackr {
             layout,
-            settings,
             registry,
             state,
             platform: Platform::current(),
             initial_path: path.clone(),
             path,
             user_shell: std::env::var("SHELL").ok().filter(|s| !s.is_empty()),
+            client: std::sync::Arc::new(check::HttpRegistry::from_env(&settings.github_token_env)),
+            settings,
         })
+    }
+
+    /// The registry client used for checks and downloads.
+    pub fn client(&self) -> std::sync::Arc<dyn check::RegistryClient> {
+        self.client.clone()
+    }
+
+    /// Replace the registry client (tests, embedding).
+    pub fn set_client(&mut self, c: std::sync::Arc<dyn check::RegistryClient>) {
+        self.client = c;
     }
 
     /// Re-read apps and state from disk.
@@ -267,11 +280,6 @@ impl Stackr {
             errors,
             notes,
         })
-    }
-
-    /// Latest version for an app from the check cache only.
-    pub fn cached_latest(&self, _id: &str) -> Option<String> {
-        None
     }
 
     /// Probe many apps in parallel (`jobs`). Empty `ids` = all apps.

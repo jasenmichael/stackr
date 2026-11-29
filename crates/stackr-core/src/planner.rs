@@ -330,3 +330,59 @@ impl Stackr {
         Ok(plan)
     }
 }
+
+impl Stackr {
+    /// `update`: build update steps for the selected check results.
+    /// Pinned apps install their pin (via the pin-aware install command) unless `ignore_pin`.
+    pub fn plan_update(
+        &self,
+        selected: &[crate::check::CheckResult],
+        ignore_pin: bool,
+    ) -> Result<Plan> {
+        let mut plan = Plan::default();
+        let g = self.registry.graph();
+        let ids: BTreeSet<String> = selected.iter().map(|r| r.id.clone()).collect();
+        let order = graph::topo_order(&g, &ids).map_err(Error::Cycle)?;
+        for id in order {
+            let Some(r) = selected.iter().find(|r| r.id == id) else {
+                continue;
+            };
+            self.ensure_usable(&id)?;
+            let app = self.app(&id)?;
+            let res = source::resolve(&app.def);
+            let (cmd, target, reason) = match (&app.def.pin, ignore_pin) {
+                (Some(pin), false) => (
+                    res.install.clone(),
+                    Some(pin.clone()),
+                    format!("pinned to {pin}"),
+                ),
+                _ => (
+                    res.update.clone(),
+                    r.latest.clone(),
+                    format!(
+                        "{} -> {}",
+                        r.current.as_deref().unwrap_or("?"),
+                        r.latest.as_deref().unwrap_or("latest")
+                    ),
+                ),
+            };
+            let Some(mut cmd) = cmd else { continue };
+            // pin-less built-in update for --ignore-pin on github-release
+            if ignore_pin && let source::Cmd::GithubInstall { version, .. } = &mut cmd {
+                *version = None;
+            }
+            plan.steps.push(Step {
+                app: id.clone(),
+                action: Action::Update,
+                command: cmd,
+                reason,
+                after: vec![],
+                target_version: target,
+            });
+            if app.def.sudo {
+                plan.sudo_apps.push(id.clone());
+            }
+        }
+        Ok(plan)
+    }
+}

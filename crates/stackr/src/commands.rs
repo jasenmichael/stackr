@@ -4,6 +4,7 @@ use crate::cli::{AppCmd, Cli, Command, CoreCmd, Global, SkillsCmd};
 use crate::render;
 use crate::ui::{Ui, UsageError};
 use anyhow::{Context, Result, bail};
+use stackr_core::check::{CheckResult, CheckStatus, SELF_ID};
 use stackr_core::coresync::{CoreStatus, CoreSyncChoices};
 use stackr_core::dirs::{DirInputs, resolve_stackr_dir};
 use stackr_core::events::Event;
@@ -51,7 +52,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         } => core_sync(&mut sx, &ui, replace_all, keep_all),
         Command::Enable { ids, install } => {
             if install {
-                refresh(&mut sx, &ui);
+                refresh_path(&mut sx, &ui);
                 let plan = sx.plan_install(&ids, &InstallOpts::default())?;
                 run_plan(&mut sx, &ui, &g, plan, "install")
             } else {
@@ -71,7 +72,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             force,
         } => {
             let plan = if uninstall || purge {
-                refresh(&mut sx, &ui);
+                refresh_path(&mut sx, &ui);
                 sx.plan_uninstall(
                     &ids,
                     &UninstallOpts {
@@ -86,7 +87,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             run_plan(&mut sx, &ui, &g, plan, "disable")
         }
         Command::Install { ids, force } => {
-            refresh(&mut sx, &ui);
+            refresh_path(&mut sx, &ui);
             let plan = sx.plan_install(&ids, &InstallOpts { force })?;
             run_plan(&mut sx, &ui, &g, plan, "install")
         }
@@ -96,7 +97,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             cascade,
             force,
         } => {
-            refresh(&mut sx, &ui);
+            refresh_path(&mut sx, &ui);
             let plan = sx.plan_uninstall(
                 &ids,
                 &UninstallOpts {
@@ -107,12 +108,139 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             )?;
             run_plan(&mut sx, &ui, &g, plan, "uninstall")
         }
+        Command::Check {
+            ids,
+            refresh,
+            exit_code,
+        } => {
+            refresh_path(&mut sx, &ui);
+            check(&sx, &ui, &ids, refresh, exit_code)
+        }
+        Command::Update {
+            ids,
+            ignore_pin,
+            refresh,
+        } => {
+            refresh_path(&mut sx, &ui);
+            update(&mut sx, &ui, &g, &ids, ignore_pin, refresh)
+        }
         _ => bail!("not implemented yet"),
     }
 }
 
+fn status_label(r: &CheckResult) -> String {
+    match r.status {
+        CheckStatus::UpToDate => "up to date".into(),
+        CheckStatus::UpdateAvailable => "update available".into(),
+        CheckStatus::Differs => "differs".into(),
+        CheckStatus::Ahead => "ahead of latest".into(),
+        CheckStatus::Pinned => "pinned (skipped)".into(),
+        CheckStatus::NotInstalled => "not installed".into(),
+        CheckStatus::UnknownVersion => "installed version unknown".into(),
+        CheckStatus::NoCheck => "no check configured".into(),
+        CheckStatus::Failed => r.message.clone().unwrap_or_else(|| "check failed".into()),
+    }
+}
+
+fn run_checks(
+    sx: &Stackr,
+    ids: &[String],
+    refresh: bool,
+    ignore_pin: bool,
+) -> Result<Vec<CheckResult>> {
+    let want_self = ids.iter().any(|i| i == SELF_ID);
+    let others: Vec<String> = ids.iter().filter(|i| *i != SELF_ID).cloned().collect();
+    let mut results = Vec::new();
+    if want_self {
+        results.push(sx.check_self());
+    }
+    if !want_self || !others.is_empty() {
+        results.extend(sx.check_with(&others, refresh, ignore_pin)?);
+    }
+    Ok(results)
+}
+
+fn check(sx: &Stackr, ui: &Ui, ids: &[String], refresh: bool, exit_code: bool) -> Result<i32> {
+    let results = run_checks(sx, ids, refresh, false)?;
+    if ui.json {
+        println!("{}", serde_json::to_string_pretty(&results)?);
+    } else if results.is_empty() {
+        ui.info("nothing to check (no enabled, installed apps)");
+    } else {
+        let mut t = ui.table();
+        t.set_header(vec!["ID", "CURRENT", "LATEST", "PIN", "STATUS"]);
+        for r in &results {
+            t.add_row(vec![
+                r.id.clone(),
+                r.current.clone().unwrap_or_else(|| "-".into()),
+                format!(
+                    "{}{}",
+                    r.latest.clone().unwrap_or_else(|| "-".into()),
+                    if r.cached { " (cached)" } else { "" }
+                ),
+                r.pin.clone().unwrap_or_else(|| "-".into()),
+                status_label(r),
+            ]);
+        }
+        println!("{t}");
+    }
+    if exit_code && results.iter().any(|r| r.has_update()) {
+        return Ok(10);
+    }
+    Ok(0)
+}
+
+fn update(
+    sx: &mut Stackr,
+    ui: &Ui,
+    g: &Global,
+    ids: &[String],
+    ignore_pin: bool,
+    refresh: bool,
+) -> Result<i32> {
+    if ids.iter().any(|i| i == SELF_ID) {
+        if ids.len() > 1 {
+            bail!(UsageError("run `stackr update stackr` on its own".into()));
+        }
+        return self_update(sx, ui, g);
+    }
+    let results = run_checks(sx, ids, refresh, ignore_pin)?;
+    for r in results.iter().filter(|r| r.status == CheckStatus::Failed) {
+        ui.warn(&format!("{}: {}", r.id, status_label(r)));
+    }
+    let candidates: Vec<CheckResult> = results.into_iter().filter(|r| r.has_update()).collect();
+    if candidates.is_empty() {
+        ui.info("everything is up to date");
+        return Ok(0);
+    }
+    let labels: Vec<String> = candidates
+        .iter()
+        .map(|r| {
+            format!(
+                "{}  {} -> {}",
+                r.id,
+                r.current.as_deref().unwrap_or("?"),
+                r.latest.as_deref().unwrap_or("?")
+            )
+        })
+        .collect();
+    let all: Vec<usize> = (0..candidates.len()).collect();
+    let picked = if ui.yes {
+        all.clone()
+    } else {
+        ui.multi_select("Update which apps?", &labels, &all)?
+    };
+    let selected: Vec<CheckResult> = picked.into_iter().map(|i| candidates[i].clone()).collect();
+    let plan = sx.plan_update(&selected, ignore_pin)?;
+    run_plan(sx, ui, g, plan, "update")
+}
+
+fn self_update(_sx: &mut Stackr, _ui: &Ui, _g: &Global) -> Result<i32> {
+    bail!("not implemented yet")
+}
+
 /// Refresh PATH once so probes match a new terminal.
-fn refresh(sx: &mut Stackr, ui: &Ui) {
+fn refresh_path(sx: &mut Stackr, ui: &Ui) {
     if let Err(w) = sx.refresh_path()
         && ui.verbose
     {

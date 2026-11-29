@@ -1,0 +1,575 @@
+//! Latest-version lookups (§8.3): registry client, cache, check results.
+
+use crate::error::Result;
+use crate::fsutil::write_atomic;
+use crate::source::{self, CheckSpec};
+use crate::version::{self, Comparison};
+use crate::{Stackr, parallel_map, probe, runner};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::time::Duration;
+
+/// Timeout for checks.
+pub const CHECK_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// A GitHub release asset.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+pub struct Asset {
+    pub name: String,
+    pub browser_download_url: String,
+}
+
+/// A GitHub release.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+pub struct Release {
+    pub tag_name: String,
+    #[serde(default)]
+    pub assets: Vec<Asset>,
+}
+
+/// Network access used by checks and built-in installers. Mock it in tests.
+pub trait RegistryClient: Send + Sync + std::fmt::Debug {
+    /// `GET /repos/{repo}/releases/latest` (tag = None) or `/releases/tags/{tag}`.
+    fn github_release(&self, repo: &str, tag: Option<&str>)
+    -> std::result::Result<Release, String>;
+    /// Latest version of an npm package.
+    fn npm_latest(&self, package: &str) -> std::result::Result<String, String>;
+    /// Latest stable version of a crate.
+    fn crates_latest(&self, package: &str) -> std::result::Result<String, String>;
+    /// Download a URL into memory.
+    fn download(&self, url: &str) -> std::result::Result<Vec<u8>, String>;
+}
+
+/// Real HTTP client (ureq + rustls).
+#[derive(Debug, Clone)]
+pub struct HttpRegistry {
+    pub github_api: String,
+    pub npm_registry: String,
+    pub crates_api: String,
+    pub github_token: Option<String>,
+    agent: ureq::Agent,
+}
+
+fn trim_base(s: &str) -> String {
+    s.trim_end_matches('/').to_string()
+}
+
+impl HttpRegistry {
+    /// Defaults, overridable with `STACKR_GITHUB_API`, `STACKR_NPM_REGISTRY`,
+    /// `STACKR_CRATES_API`. The token comes from the env var named by `github_token_env`.
+    pub fn from_env(github_token_env: &str) -> HttpRegistry {
+        let var = |k: &str, d: &str| trim_base(&std::env::var(k).unwrap_or_else(|_| d.to_string()));
+        HttpRegistry::new(
+            &var("STACKR_GITHUB_API", "https://api.github.com"),
+            &var("STACKR_NPM_REGISTRY", "https://registry.npmjs.org"),
+            &var("STACKR_CRATES_API", "https://crates.io"),
+            std::env::var(github_token_env)
+                .ok()
+                .filter(|t| !t.is_empty()),
+        )
+    }
+
+    pub fn new(github: &str, npm: &str, crates: &str, token: Option<String>) -> HttpRegistry {
+        let config = ureq::Agent::config_builder()
+            .timeout_global(Some(CHECK_TIMEOUT))
+            .user_agent(format!(
+                "stackr/{} (+https://github.com/jasenmichael/stackr)",
+                crate::coresync::STACKR_VERSION
+            ))
+            .build();
+        HttpRegistry {
+            github_api: trim_base(github),
+            npm_registry: trim_base(npm),
+            crates_api: trim_base(crates),
+            github_token: token,
+            agent: ureq::Agent::new_with_config(config),
+        }
+    }
+
+    fn get_json(&self, url: &str, github: bool) -> std::result::Result<serde_json::Value, String> {
+        let mut req = self.agent.get(url).header("Accept", "application/json");
+        if github {
+            req = req
+                .header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28");
+            if let Some(t) = &self.github_token {
+                req = req.header("Authorization", &format!("Bearer {t}"));
+            }
+        }
+        let mut resp = req.call().map_err(|e| describe(url, e))?;
+        resp.body_mut()
+            .read_json()
+            .map_err(|e| format!("{url}: bad JSON: {e}"))
+    }
+}
+
+fn describe(url: &str, e: ureq::Error) -> String {
+    match e {
+        ureq::Error::StatusCode(403 | 429) => {
+            format!("{url}: rate limited (HTTP 403/429); set GITHUB_TOKEN (see github_token_env)")
+        }
+        ureq::Error::StatusCode(c) => format!("{url}: HTTP {c}"),
+        other => format!("{url}: {other}"),
+    }
+}
+
+impl RegistryClient for HttpRegistry {
+    fn github_release(
+        &self,
+        repo: &str,
+        tag: Option<&str>,
+    ) -> std::result::Result<Release, String> {
+        let url = match tag {
+            None => format!("{}/repos/{repo}/releases/latest", self.github_api),
+            Some(t) => format!("{}/repos/{repo}/releases/tags/{t}", self.github_api),
+        };
+        let v = self.get_json(&url, true)?;
+        serde_json::from_value(v).map_err(|e| format!("{url}: unexpected release JSON: {e}"))
+    }
+
+    fn npm_latest(&self, package: &str) -> std::result::Result<String, String> {
+        let url = format!("{}/{package}/latest", self.npm_registry);
+        let v = self.get_json(&url, false)?;
+        v.get("version")
+            .and_then(|x| x.as_str())
+            .map(str::to_string)
+            .ok_or_else(|| format!("{url}: no version field"))
+    }
+
+    fn crates_latest(&self, package: &str) -> std::result::Result<String, String> {
+        let url = format!("{}/api/v1/crates/{package}", self.crates_api);
+        let v = self.get_json(&url, false)?;
+        let c = v
+            .get("crate")
+            .ok_or_else(|| format!("{url}: no crate field"))?;
+        c.get("max_stable_version")
+            .and_then(|x| x.as_str())
+            .or_else(|| c.get("newest_version").and_then(|x| x.as_str()))
+            .map(str::to_string)
+            .ok_or_else(|| format!("{url}: no version field"))
+    }
+
+    fn download(&self, url: &str) -> std::result::Result<Vec<u8>, String> {
+        let mut req = self.agent.get(url);
+        if url.starts_with(&self.github_api)
+            && let Some(t) = &self.github_token
+        {
+            req = req.header("Authorization", &format!("Bearer {t}"));
+        }
+        let mut resp = req.call().map_err(|e| describe(url, e))?;
+        resp.body_mut()
+            .with_config()
+            .limit(1024 * 1024 * 1024)
+            .read_to_vec()
+            .map_err(|e| format!("{url}: {e}"))
+    }
+}
+
+/// One cached lookup.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CacheEntry {
+    pub spec: String,
+    pub latest: String,
+    pub checked_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// `cache/checks.json`: app id -> entry.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CheckCache {
+    #[serde(default)]
+    pub apps: BTreeMap<String, CacheEntry>,
+}
+
+impl CheckCache {
+    pub fn load(path: &Path) -> CheckCache {
+        std::fs::read(path)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    }
+    pub fn save(&self, path: &Path) -> Result<()> {
+        let b = serde_json::to_vec_pretty(self).map_err(|e| crate::Error::Other(e.to_string()))?;
+        write_atomic(path, &b)
+    }
+    /// Fresh entry for (id, spec) within ttl.
+    pub fn fresh(&self, id: &str, spec: &str, ttl: Duration) -> Option<&CacheEntry> {
+        let e = self.apps.get(id)?;
+        let age = chrono::Utc::now().signed_duration_since(e.checked_at);
+        (e.spec == spec && age.num_seconds() >= 0 && (age.num_seconds() as u64) < ttl.as_secs())
+            .then_some(e)
+    }
+}
+
+/// Outcome of checking one app.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CheckStatus {
+    UpToDate,
+    UpdateAvailable,
+    /// Not semver-comparable and different.
+    Differs,
+    /// Installed version is newer than latest.
+    Ahead,
+    /// current matches pin: skipped.
+    Pinned,
+    NotInstalled,
+    /// Installed but its version couldn't be read.
+    UnknownVersion,
+    NoCheck,
+    Failed,
+}
+
+/// Result for one app.
+#[derive(Debug, Clone, Serialize)]
+pub struct CheckResult {
+    pub id: String,
+    pub current: Option<String>,
+    pub latest: Option<String>,
+    pub pin: Option<String>,
+    pub status: CheckStatus,
+    pub cached: bool,
+    pub message: Option<String>,
+}
+
+impl CheckResult {
+    /// Whether `update` should act on this result.
+    pub fn has_update(&self) -> bool {
+        matches!(
+            self.status,
+            CheckStatus::UpdateAvailable | CheckStatus::Differs
+        )
+    }
+}
+
+/// Look up the latest version for a spec (network or shell).
+pub fn lookup(
+    spec: &CheckSpec,
+    client: &dyn RegistryClient,
+    shell: &str,
+    cwd: &Path,
+    env: &runner::Env,
+    custom_regex: Option<&str>,
+) -> std::result::Result<String, String> {
+    match spec {
+        CheckSpec::Github(repo) => client
+            .github_release(repo, None)
+            .map(|r| version::from_tag(&r.tag_name)),
+        CheckSpec::Npm(p) => client.npm_latest(p).map(|v| version::normalize(&v)),
+        CheckSpec::Crates(p) => client.crates_latest(p).map(|v| version::normalize(&v)),
+        CheckSpec::Shell(script) => {
+            let (prog, args) = runner::shell_args(shell, script);
+            let argv: Vec<&str> = args.iter().map(String::as_str).collect();
+            let c = runner::capture(&prog, &argv, Some(cwd), env, Some(CHECK_TIMEOUT))
+                .map_err(|e| format!("check command: {e}"))?;
+            if c.timed_out {
+                return Err("check command timed out".into());
+            }
+            if !c.success() {
+                return Err(format!("check command exited with {:?}", c.code));
+            }
+            version::extract(&c.stdout, &c.stderr, custom_regex)
+                .ok_or_else(|| "check command printed no version".to_string())
+        }
+    }
+}
+
+/// GitHub repo of stackr itself (`stackr check stackr`).
+pub const STACKR_REPO: &str = "jasenmichael/stackr";
+/// Reserved id.
+pub const SELF_ID: &str = crate::app::RESERVED_ID;
+
+impl Stackr {
+    /// `stackr check stackr`: running version vs latest GitHub release.
+    pub fn check_self(&self) -> CheckResult {
+        let current = crate::coresync::STACKR_VERSION.to_string();
+        let mut r = CheckResult {
+            id: SELF_ID.into(),
+            current: Some(current.clone()),
+            latest: None,
+            pin: None,
+            status: CheckStatus::Failed,
+            cached: false,
+            message: None,
+        };
+        match self.client.github_release(STACKR_REPO, None) {
+            Ok(rel) => {
+                let latest = version::from_tag(&rel.tag_name);
+                r.status = match version::compare(&current, &latest) {
+                    Comparison::UpToDate => CheckStatus::UpToDate,
+                    Comparison::UpdateAvailable => CheckStatus::UpdateAvailable,
+                    Comparison::Ahead => CheckStatus::Ahead,
+                    Comparison::Differs => CheckStatus::Differs,
+                };
+                r.latest = Some(latest);
+            }
+            Err(e) => r.message = Some(format!("check failed: {e}")),
+        }
+        r
+    }
+
+    fn cache_path(&self) -> std::path::PathBuf {
+        self.layout.cache().join("checks.json")
+    }
+
+    /// Latest version from the cache only (any age).
+    pub fn cached_latest(&self, id: &str) -> Option<String> {
+        let app = self.registry.apps.get(id)?;
+        let spec = source::resolve(&app.def).check?;
+        let cache = CheckCache::load(&self.cache_path());
+        cache
+            .apps
+            .get(id)
+            .filter(|e| e.spec == spec.key())
+            .map(|e| e.latest.clone())
+    }
+
+    /// Check apps. Empty `ids` = enabled + installed apps.
+    pub fn check(&self, ids: &[String], refresh: bool) -> Result<Vec<CheckResult>> {
+        self.check_with(ids, refresh, false)
+    }
+
+    /// Like [`Stackr::check`]; `ignore_pin` also checks apps sitting on their pin.
+    pub fn check_with(
+        &self,
+        ids: &[String],
+        refresh: bool,
+        ignore_pin: bool,
+    ) -> Result<Vec<CheckResult>> {
+        let explicit = !ids.is_empty();
+        let candidates: Vec<String> = if explicit {
+            for id in ids {
+                self.app(id)?;
+            }
+            ids.to_vec()
+        } else {
+            self.registry
+                .apps
+                .values()
+                .filter(|a| a.def.enabled)
+                .map(|a| a.id.clone())
+                .collect()
+        };
+        let mut cache = CheckCache::load(&self.cache_path());
+        let ttl = self.settings.check_ttl;
+        let ctx = self.probe_ctx();
+        let client = self.client();
+        let cache_ro = cache.clone();
+        let results: Vec<(CheckResult, Option<CacheEntry>)> =
+            parallel_map(&candidates, self.settings.jobs, |id| {
+                self.check_one(
+                    id,
+                    refresh,
+                    ignore_pin,
+                    &cache_ro,
+                    ttl,
+                    &ctx,
+                    client.as_ref(),
+                )
+            });
+        let mut out = Vec::new();
+        for (r, entry) in results {
+            if let Some(e) = entry {
+                cache.apps.insert(r.id.clone(), e);
+            }
+            if !explicit && r.status == CheckStatus::NotInstalled {
+                continue;
+            }
+            out.push(r);
+        }
+        if std::fs::create_dir_all(self.layout.cache()).is_ok() {
+            let _ = cache.save(&self.cache_path());
+        }
+        Ok(out)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn check_one(
+        &self,
+        id: &str,
+        refresh: bool,
+        ignore_pin: bool,
+        cache: &CheckCache,
+        ttl: Duration,
+        ctx: &probe::ProbeCtx,
+        client: &dyn RegistryClient,
+    ) -> (CheckResult, Option<CacheEntry>) {
+        let mut res = CheckResult {
+            id: id.to_string(),
+            current: None,
+            latest: None,
+            pin: None,
+            status: CheckStatus::NotInstalled,
+            cached: false,
+            message: None,
+        };
+        let Some(app) = self.registry.apps.get(id) else {
+            res.status = CheckStatus::Failed;
+            res.message = Some("invalid app definition".into());
+            return (res, None);
+        };
+        res.pin = app.def.pin.clone();
+        let r = source::resolve(&app.def);
+        if !probe::is_installed(app, &r, ctx) {
+            return (res, None);
+        }
+        res.current = probe::probe_version(app, &r, ctx).version;
+        // pinned and current == pin: skip, no network
+        if let (Some(cur), Some(pin), false) = (&res.current, &app.def.pin, ignore_pin)
+            && version::matches_pin(cur, pin)
+        {
+            res.status = CheckStatus::Pinned;
+            return (res, None);
+        }
+        let Some(spec) = r.check.clone() else {
+            res.status = CheckStatus::NoCheck;
+            return (res, None);
+        };
+        let key = spec.key();
+        let mut new_entry = None;
+        let latest = match (!refresh).then(|| cache.fresh(id, &key, ttl)).flatten() {
+            Some(e) => {
+                res.cached = true;
+                e.latest.clone()
+            }
+            None => {
+                let env = runner::Env {
+                    path: ctx.path.clone(),
+                    vars: runner::app_env(
+                        &ctx.stackr_dir,
+                        &app.id,
+                        &app.dir,
+                        app.def.pin.as_deref(),
+                        None,
+                    ),
+                };
+                match lookup(
+                    &spec,
+                    client,
+                    &ctx.shell,
+                    &app.dir,
+                    &env,
+                    app.def.version_regex.as_deref(),
+                ) {
+                    Ok(v) => {
+                        new_entry = Some(CacheEntry {
+                            spec: key,
+                            latest: v.clone(),
+                            checked_at: chrono::Utc::now(),
+                        });
+                        v
+                    }
+                    Err(e) => {
+                        res.status = CheckStatus::Failed;
+                        res.message = Some(format!("check failed: {e}"));
+                        return (res, None);
+                    }
+                }
+            }
+        };
+        res.latest = Some(latest.clone());
+        res.status = match &res.current {
+            None => CheckStatus::UnknownVersion,
+            Some(cur) => match version::compare(cur, &latest) {
+                Comparison::UpToDate => CheckStatus::UpToDate,
+                Comparison::UpdateAvailable => CheckStatus::UpdateAvailable,
+                Comparison::Ahead => CheckStatus::Ahead,
+                Comparison::Differs => CheckStatus::Differs,
+            },
+        };
+        (res, new_entry)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cache_ttl_and_spec() {
+        let mut c = CheckCache::default();
+        c.apps.insert(
+            "a".into(),
+            CacheEntry {
+                spec: "npm:a".into(),
+                latest: "1.0.0".into(),
+                checked_at: chrono::Utc::now(),
+            },
+        );
+        assert!(c.fresh("a", "npm:a", Duration::from_secs(60)).is_some());
+        assert!(c.fresh("a", "npm:b", Duration::from_secs(60)).is_none());
+        assert!(c.fresh("a", "npm:a", Duration::from_secs(0)).is_none());
+        c.apps.get_mut("a").unwrap().checked_at = chrono::Utc::now() - chrono::Duration::hours(7);
+        assert!(
+            c.fresh("a", "npm:a", Duration::from_secs(6 * 3600))
+                .is_none()
+        );
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("checks.json");
+        c.save(&p).unwrap();
+        assert_eq!(CheckCache::load(&p), c);
+    }
+
+    async fn server() -> wiremock::MockServer {
+        use wiremock::matchers::{header, method, path};
+        use wiremock::{Mock, ResponseTemplate};
+        let s = wiremock::MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/repos/o/r/releases/latest"))
+            .and(header("authorization", "Bearer tok"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "tag_name": "v1.4.0",
+                "assets": [{"name": "r-linux.tar.gz", "browser_download_url": format!("{}/dl/r-linux.tar.gz", s.uri())}]
+            })))
+            .mount(&s)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/repos/o/limited/releases/latest"))
+            .respond_with(ResponseTemplate::new(403))
+            .mount(&s)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/@scope/pkg/latest"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({"version": "2.0.14"})),
+            )
+            .mount(&s)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/crates/ripgrep"))
+            .and(header("user-agent", format!("stackr/{} (+https://github.com/jasenmichael/stackr)", crate::coresync::STACKR_VERSION).as_str()))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"crate": {"max_stable_version": "14.1.1", "newest_version": "15.0.0-rc1"}})))
+            .mount(&s)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/dl/r-linux.tar.gz"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"bytes".to_vec()))
+            .mount(&s)
+            .await;
+        s
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn http_registry_against_mock() {
+        let s = server().await;
+        let uri = s.uri();
+        let res = tokio::task::spawn_blocking(move || {
+            let c = HttpRegistry::new(&uri, &uri, &uri, Some("tok".into()));
+            let rel = c.github_release("o/r", None).unwrap();
+            let lim = c.github_release("o/limited", None).unwrap_err();
+            let npm = c.npm_latest("@scope/pkg").unwrap();
+            let crates = c.crates_latest("ripgrep").unwrap();
+            let missing = c.npm_latest("nope").unwrap_err();
+            let dl = c.download(&rel.assets[0].browser_download_url).unwrap();
+            (rel, lim, npm, crates, missing, dl)
+        })
+        .await
+        .unwrap();
+        assert_eq!(res.0.tag_name, "v1.4.0");
+        assert!(res.1.contains("rate limited"));
+        assert_eq!(res.2, "2.0.14");
+        assert_eq!(res.3, "14.1.1");
+        assert!(res.4.contains("HTTP 404"));
+        assert_eq!(res.5, b"bytes");
+    }
+}
