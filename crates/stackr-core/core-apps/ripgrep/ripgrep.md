@@ -6,10 +6,13 @@ description: Fast recursive search (rg)
 category: cli
 tags: [search]
 repo: https://github.com/BurntSushi/ripgrep
-depends: [rust]
+website: https://github.com/BurntSushi/ripgrep
+docs: [https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md, https://www.nixhub.io/packages/ripgrep]
+platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 exposes: [rg]
-source: { type: cargo, package: ripgrep }
+source: { type: devbox, package: ripgrep }
 ---
 # ripgrep
 
-Built from crates.io with `cargo install --locked ripgrep`. Depends on `rust`.
+Installed from nixpkgs into your Devbox global profile (`devbox global add ripgrep`),
+as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
