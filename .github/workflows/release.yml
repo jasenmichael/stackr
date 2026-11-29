@@ -346,20 +346,13 @@ jobs:
 
           gh release create "${{ needs.plan.outputs.tag }}" --target "$RELEASE_COMMIT" $PRERELEASE_FLAG --title "$ANNOUNCEMENT_TITLE" --notes-file "$RUNNER_TEMP/notes.txt" artifacts/*
 
-  # Publishes stackr-core to crates.io, and @jasenmichael/stackr to npm.
-  # The CLI crate is named stackr and is not published (that crates.io name is taken).
-  # The GitHub Release already exists, so npm install can download that tag's binary.
+  # Publishes stackr-core. The CLI crate is named stackr and is not published.
   registries:
     needs:
       - host
     if: needs.host.result == 'success'
     environment: release
     runs-on: ubuntu-22.04
-    # id-token lets npm trusted publishing mint a short-lived token.
-    # The publisher on npmjs.com must name this file (release.yml) and this environment (release).
-    permissions:
-      id-token: write
-      contents: read
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
@@ -373,16 +366,36 @@ jobs:
             exit 1
           fi
           cargo publish -p stackr-core --locked
+
+  # npm trusted publishing. No NPM_TOKEN. No GitHub environment, so the
+  # publisher form on npmjs.com leaves Environment blank.
+  # The GitHub Release already exists, so a later npm install can download that tag.
+  npm:
+    needs:
+      - host
+    if: needs.host.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: lts/*
           registry-url: https://registry.npmjs.org
-      - name: Publish npm
+      - name: Publish to npm
         working-directory: npm
         run: |
           set -euo pipefail
           npm install -g npm@11
-          npm publish --access public
+          # Provenance needs a public repository. npm rejects --provenance
+          # while this repository is private, and adds it automatically once public.
+          if [ "${{ github.event.repository.private }}" = "true" ]; then
+            npm publish
+          else
+            npm publish --provenance
+          fi
 
   announce:
     needs:

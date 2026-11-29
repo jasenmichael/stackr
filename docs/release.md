@@ -25,13 +25,13 @@ starts that build with `workflow_dispatch`, because a tag push made with
 `GITHUB_TOKEN` does not start a workflow. After `dist generate`, delete the
 `pull_request:` trigger and keep `workflow_dispatch:`.
 
-After the GitHub Release exists, the `registries` job publishes `stackr-core`, then
-`@jasenmichael/stackr` from `npm/`. The CLI crate is named `stackr` and is not
-published to crates.io, because that name is a different crate. The npm package
-downloads `stackr-<target>.tar.gz` for its own version. npm publish uses GitHub's OIDC
-token (`id-token: write` on that job). There is no `NPM_TOKEN`. A missing
-`CARGO_REGISTRY_TOKEN`, or a trusted publisher that does not match this workflow,
-fails that job and leaves the GitHub Release in place.
+After the GitHub Release exists, the `registries` job publishes `stackr-core`.
+The `npm` job publishes `@jasenmichael/stackr` from `npm/` with GitHub OIDC.
+There is no `NPM_TOKEN`. The CLI crate is named `stackr` and is not published
+to crates.io, because that name is a different crate. The npm package downloads
+`stackr-<target>.tar.gz` for its own version. A missing `CARGO_REGISTRY_TOKEN`
+fails the crates job. A trusted publisher that does not match `release.yml`
+fails the npm job. The GitHub Release is already created either way.
 
 ## What gets signed
 
@@ -147,34 +147,34 @@ so in the release notes.
 
 ## npm trusted publishing
 
-`@jasenmichael/stackr` is published from the `registries` job with GitHub OIDC. Do not
-create an npm automation token and do not add `NPM_TOKEN`.
+`@jasenmichael/stackr` is published by the `npm` job in `release.yml`. That job
+has `id-token: write` and no GitHub environment. Do not create an npm token and
+do not add `NPM_TOKEN`. `npm/package.json` already sets `publishConfig.access`
+to `public`.
 
-npm will not show the trusted-publisher form until the package exists. Once, from a
-normal `npm login` (browser, 2FA):
+On npmjs.com, before the release runs:
 
-```sh
-cd npm
-npm publish --access public
-```
-
-The copy in git is `0.0.1`. That version's installer looks for GitHub release `v0.0.1`,
-which does not exist, so do not tell anyone to install it. The merge publishes `0.1.0`
-and that becomes `latest`.
-
-Then on npmjs.com open `@jasenmichael/stackr` → Settings → Trusted Publisher → GitHub Actions:
+1. Open your user settings.
+2. Select **Integrations**, then **Trusted Publishers**.
+3. **Add Publisher**, then **GitHub Actions**.
+4. Fill in:
 
 | Field | Value |
 | --- | --- |
-| Organization or user | `jasenmichael` |
+| GitHub Organization/User | `jasenmichael` |
 | Repository | `stackr` |
-| Workflow filename | `release.yml` |
-| Environment name | `release` |
+| Workflow Name | `release.yml` |
+| Environment | leave blank |
 
 Turn on direct `npm publish`. A publisher created after 3 Sep 2026 allows only
-`npm stage publish` until that box is checked. The filename is the file name only,
-and the environment must match the job. The first Actions publish has to succeed
-within 2 days of saving this form, or npm expires the publisher and you create it again.
+`npm stage publish` until that box is checked. The workflow name is the file
+name only. The first Actions publish has to succeed within 2 days of saving
+this form, or npm expires the publisher and you create it again.
+
+`npm publish --provenance` runs when the repository is public. This repository
+is private, so that flag is skipped until it is public. OIDC still publishes.
+
+There is no `NPM_TOKEN` secret on this repo. Nothing to delete.
 
 ## Regenerating release.yml
 
@@ -183,6 +183,6 @@ within 2 days of saving this form, or npm expires the publisher and you create i
 "Create GitHub Release", plus `environment: release` on that job). After any
 `dist generate`, put those back. Also delete the `pull_request:` trigger `dist`
 adds under `on:`, and keep `workflow_dispatch:`. A pull request must not start the
-release builders. Keep the `build-gui` job and the `registries` job, including `id-token: write` on
-`registries`. The window job packs the Linux window and the host job uploads it with
-the CLI. The registries job publishes the crates and the npm package.
+release builders. Keep the `build-gui` job, the `registries` job, and the `npm` job. The `npm` job
+keeps `id-token: write` and no `environment:`. The window job packs the Linux
+window and the host job uploads it with the CLI.
