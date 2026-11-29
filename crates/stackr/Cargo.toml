@@ -1,7 +1,8 @@
 [package]
-name = "stackr-cli"
+name = "stackr"
 description = "Declarative user-level tool manager"
-publish = true
+# crates.io already has an unrelated crate named stackr, so this one is not published.
+publish = false
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -39,6 +40,5 @@ tar.workspace = true
 sha2.workspace = true
 
 [package.metadata.dist]
-# The cargo package is stackr-cli because `stackr` is a different crate on
-# crates.io. dist still builds this package. The binary name stays `stackr`.
+# publish = false (crates.io name taken) hides it from dist by default
 dist = true

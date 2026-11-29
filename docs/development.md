@@ -18,7 +18,7 @@ cargo build --release -p stackr
 install -m 755 target/release/stackr ~/.local/bin/stackr
 ```
 
-`cargo build -p stackr-cli` writes `target/debug/stackr`. `cargo run -p stackr-cli -- list` builds that and runs it. `~/.local/bin` must be on `PATH`.
+`cargo build -p stackr` writes `target/debug/stackr`. `cargo run -p stackr -- list` builds that and runs it. `~/.local/bin` must be on `PATH`.
 
 ## Desktop window
 
@@ -33,7 +33,7 @@ sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libx
 A window also needs a Vulkan driver and `WAYLAND_DISPLAY` or `DISPLAY`. On Debian or Ubuntu the software driver is `sudo apt install mesa-vulkan-drivers`.
 
 ```sh
-cargo build --release -p stackr-cli -p stackr-gui
+cargo build --release -p stackr -p stackr-gui
 ./target/release/stackr-gui
 ```
 

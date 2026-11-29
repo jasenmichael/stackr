@@ -88,7 +88,7 @@ cargo test -p stackr-gui
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo run -q -p stackr-cli -- --dir "$(mktemp -d)" app validate
+cargo run -q -p stackr -- --dir "$(mktemp -d)" app validate
 ```
 
 `--dir` is the only argument. It is the same flag the CLI already understands. The window has no `--json`, `--yes`, or `--dry-run` of its own. Closing the plan without accepting starts nothing.

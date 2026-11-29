@@ -23,12 +23,10 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
 - **dist (formerly cargo-dist):** maintained. v0.34.0 was released 2026-11-02 and the repo isn't
   archived. `dist init`/`dist generate` produced `dist-workspace.toml` and
   `.github/workflows/release.yml` with dist 0.34.0, built from crates.io into a scratch dir.
-  `dist plan` lists `stackr-cli-<target>.tar.gz` + `.sha256` for the four targets, plus
-  `stackr-cli-installer.sh`, an npm package and `sha256.sum`.
+  Release archives are `stackr-<target>.tar.gz`. The shell installer is `scripts/install.sh`.
 - **Names:** `stackr` is **taken** on crates.io (an unrelated crate, v0.1.10) and on npm (an
-  unrelated package). `@stackr/cli` is also **taken** on npm. `stackr-core`, `stackr-cli`
-  (crates.io) and `stackr-cli` (npm) were **free**. Chosen: crates `stackr-core` + `stackr-cli`
-  (binary `stackr`), npm `stackr-cli`.
+  unrelated package). The CLI crate stays named `stackr` and is not published.
+  `stackr-core` is published. npm is `@jasenmichael/stackr`. Do not rename the CLI crate.
   **Superseded:** the owner wants `stackr` everywhere users look. See decisions.md "Names".
 - **TLS for static musl builds:** `ureq` → `rustls` + `ring` + bundled `webpki-roots`, with no
   OpenSSL dependency.

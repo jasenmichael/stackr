@@ -20,7 +20,7 @@ function targetTriple() {
 }
 
 function archiveName() {
-  return `stackr-cli-${targetTriple()}.tar.gz`;
+  return `stackr-${targetTriple()}.tar.gz`;
 }
 
 function download(url, dest) {
@@ -57,7 +57,7 @@ async function main() {
   if (extracted.status !== 0) {
     process.exit(extracted.status || 1);
   }
-  const unpacked = path.join(vendor, `stackr-cli-${triple}`, "stackr");
+  const unpacked = path.join(vendor, `stackr-${triple}`, "stackr");
   const dest = path.join(__dirname, "bin", "stackr");
   fs.copyFileSync(unpacked, dest);
   fs.chmodSync(dest, 0o755);

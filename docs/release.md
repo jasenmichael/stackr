@@ -26,8 +26,9 @@ starts that build with `workflow_dispatch`, because a tag push made with
 `pull_request:` trigger and keep `workflow_dispatch:`.
 
 After the GitHub Release exists, the `registries` job publishes `stackr-core`, then
-`stackr-cli`, then `@jasenmichael/stackr` from `npm/`. The npm package downloads
-`stackr-cli-<target>.tar.gz` for its own version. npm publish uses GitHub's OIDC
+`@jasenmichael/stackr` from `npm/`. The CLI crate is named `stackr` and is not
+published to crates.io, because that name is a different crate. The npm package
+downloads `stackr-<target>.tar.gz` for its own version. npm publish uses GitHub's OIDC
 token (`id-token: write` on that job). There is no `NPM_TOKEN`. A missing
 `CARGO_REGISTRY_TOKEN`, or a trusted publisher that does not match this workflow,
 fails that job and leaves the GitHub Release in place.
@@ -55,7 +56,7 @@ Who checks it:
   a bad signature, a different key or a mismatch all stop the update. Nothing is replaced.
 - cargo installs (`~/.cargo/bin/stackr`): `stackr update stackr` verifies the latest
   release's signed `SHA256SUMS` the same way, then runs
-  `cargo install --git … stackr-cli --locked --tag <that tag> --force`. It builds the signed
+  `cargo install --git … stackr --locked --tag <that tag> --force`. It builds the signed
   release tag, never `main`, and refuses while the key is the placeholder. The signature
   covers the release files, not the git tree: trust in the tag's source comes from tag
   protection (below) and GitHub.
@@ -116,7 +117,7 @@ GitHub secret.
    |---|---|
    | `STACKR_SIGNING_KEY` | the whole contents of `stackr-minisign.key` (both lines) |
    | `STACKR_SIGNING_PASSWORD` | the password from step 2 |
-   | `CARGO_REGISTRY_TOKEN` | a crates.io API token that can publish `stackr-core` and `stackr-cli` |
+   | `CARGO_REGISTRY_TOKEN` | a crates.io API token that can publish `stackr-core` |
 
    ```sh
    gh secret set STACKR_SIGNING_KEY --env release < stackr-minisign.key

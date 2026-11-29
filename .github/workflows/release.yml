@@ -346,7 +346,8 @@ jobs:
 
           gh release create "${{ needs.plan.outputs.tag }}" --target "$RELEASE_COMMIT" $PRERELEASE_FLAG --title "$ANNOUNCEMENT_TITLE" --notes-file "$RUNNER_TEMP/notes.txt" artifacts/*
 
-  # Publishes the library and the CLI to crates.io, and @jasenmichael/stackr to npm.
+  # Publishes stackr-core to crates.io, and @jasenmichael/stackr to npm.
+  # The CLI crate is named stackr and is not published (that crates.io name is taken).
   # The GitHub Release already exists, so npm install can download that tag's binary.
   registries:
     needs:
@@ -372,7 +373,6 @@ jobs:
             exit 1
           fi
           cargo publish -p stackr-core --locked
-          cargo publish -p stackr-cli --locked
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

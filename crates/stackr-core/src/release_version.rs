@@ -142,9 +142,9 @@ pub fn rewrite_package_version(json: &str, new_version: &str) -> Result<String> 
     Ok(out)
 }
 
-/// Set the `stackr-cli`, `stackr-core`, and `stackr-gui` package versions in `Cargo.lock`.
+/// Set the `stackr`, `stackr-core`, and `stackr-gui` package versions in `Cargo.lock`.
 pub fn rewrite_lock_versions(lock: &str, new_version: &str) -> Result<String> {
-    const NAMES: [&str; 3] = ["stackr-cli", "stackr-core", "stackr-gui"];
+    const NAMES: [&str; 3] = ["stackr", "stackr-core", "stackr-gui"];
     let mut saw = [false; 3];
     let lines: Vec<&str> = lock.split_inclusive('\n').collect();
     let mut out = String::new();
@@ -329,7 +329,7 @@ mod tests {
         )
         .unwrap();
         let lock = rewrite_lock_versions(&lock, "9.9.9").unwrap();
-        assert!(lock.contains("name = \"stackr-cli\"\nversion = \"9.9.9\"\n"));
+        assert!(lock.contains("name = \"stackr\"\nversion = \"9.9.9\"\n"));
         assert!(lock.contains("name = \"stackr-core\"\nversion = \"9.9.9\"\n"));
         assert!(lock.contains("name = \"stackr-gui\"\nversion = \"9.9.9\"\n"));
         assert!(lock.contains("name = \"stacksafe\"\nversion = \"0.1.4\"\n"));

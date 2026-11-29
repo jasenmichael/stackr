@@ -5,7 +5,7 @@
 set -euo pipefail
 t="$(uname -m)-unknown-linux-musl"
 cd /src
-cargo build --release --locked -p stackr-cli --target "$t"
+cargo build --release --locked -p stackr --target "$t"
 out=/out/download/local
 stage=$(mktemp -d)
 mkdir -p "$out" "$stage/stackr-$t"

@@ -47,16 +47,17 @@ Details: `spec-gui.md`.
   archived. See `verify-notes.md`.
 - **Names: `stackr` everywhere users look.** `stackr` is taken on crates.io (an unrelated
   2023 crate) and npm (an unrelated old module). So:
-  - The binary crate is `stackr-cli` (`crates/stackr`). The binary name is still `stackr`.
-    `cargo install stackr-cli` installs that binary. The library is `stackr-core`.
-    Both are published. `stackr` on crates.io is a different crate, so it stays unused.
+  - The binary crate is `stackr` (`crates/stackr`). It is `publish = false` because
+    crates.io already has a different crate named `stackr`. Install from git:
+    `cargo install --git https://github.com/jasenmichael/stackr stackr --locked`.
+    The library `stackr-core` is the crate that is published.
   - npm: the scoped package `@jasenmichael/stackr` (installs `stackr`). The files live in
     `npm/`. The name lives in `dist-workspace.toml` (`npm-scope`/`npm-package`) and
     `selfupdate::NPM_PACKAGE`; a test keeps the two in sync. Confirmed by the owner
     (2026-11-28). The release job publishes `npm/`. dist does not generate a second package.
   - Shell installs use our own POSIX `scripts/install.sh`, published as the `install.sh`
     release asset (dist `extra-artifacts`). It replaces dist's generated
-    `stackr-cli-installer.sh`. It picks the Linux musl or macOS archive, verifies its sha256,
+    installer script. It picks the Linux musl or macOS archive, verifies its sha256,
     installs into `~/.local/bin` (`STACKR_INSTALL_DIR`), honors `STACKR_VERSION`, uses curl or
     wget, and never uses sudo. `STACKR_INSTALL_BASE_URL` overrides the base URL for tests.
 - **Reserved ids:** `stackr`, `webui` and `gui`. `webui`/`gui` are held for the planned

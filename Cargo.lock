@@ -5706,7 +5706,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "stackr-cli"
+name = "stackr"
 version = "0.0.1"
 dependencies = [
  "anyhow",

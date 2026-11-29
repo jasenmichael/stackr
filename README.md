@@ -23,10 +23,8 @@ npm i -g @jasenmichael/stackr
 Cargo:
 
 ```sh
-cargo install stackr-cli
+cargo install --git https://github.com/jasenmichael/stackr stackr --locked
 ```
-
-The program you run is `stackr`. `stackr-cli` is only the Cargo package name, because `stackr` is already a different crate.
 
 Open the window on Linux:
 

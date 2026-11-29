@@ -189,7 +189,7 @@ def home() -> str:
     <label for="cargo">Cargo</label>
     <pre class="shell"><span class="prompt">$</span> curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh</pre>
     <pre class="npm"><span class="prompt">$</span> npm i -g @jasenmichael/stackr</pre>
-    <pre class="cargo"><span class="prompt">$</span> cargo install stackr-cli</pre>
+    <pre class="cargo"><span class="prompt">$</span> cargo install --git https://github.com/jasenmichael/stackr stackr --locked</pre>
   </form>
 </section>
 <section class="grid">

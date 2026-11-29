@@ -14,7 +14,7 @@ stackr-core = { path = "crates/stackr-core", version = "0.0.1" }
 
 const LOCK: &str = r#"
 [[package]]
-name = "stackr-cli"
+name = "stackr"
 version = "0.0.1"
 
 [[package]]
