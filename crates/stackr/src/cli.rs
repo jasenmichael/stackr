@@ -80,7 +80,14 @@ pub enum Command {
         force: bool,
     },
     /// Interactive setup wizard
-    Setup,
+    Setup {
+        /// Non-interactive selection: the apps that should be enabled (comma-separated)
+        #[arg(long, value_delimiter = ',', value_name = "IDS")]
+        apps: Option<Vec<String>>,
+        /// Non-interactive: also purge these newly disabled apps (comma-separated)
+        #[arg(long, value_delimiter = ',', value_name = "IDS")]
+        purge: Vec<String>,
+    },
     /// Install enabled apps (or the given apps, enabling them)
     Install {
         ids: Vec<String>,

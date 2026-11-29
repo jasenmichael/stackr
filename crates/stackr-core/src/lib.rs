@@ -7,6 +7,7 @@ pub mod app;
 pub mod check;
 pub mod coresync;
 pub mod dirs;
+pub mod doctor;
 pub mod error;
 pub mod events;
 pub mod exec;
@@ -23,8 +24,10 @@ pub mod probe;
 pub mod registry;
 pub mod runner;
 pub mod settings;
+pub mod setup;
 pub mod source;
 pub mod state;
+mod testutil;
 pub mod version;
 
 pub use error::{Error, Result};

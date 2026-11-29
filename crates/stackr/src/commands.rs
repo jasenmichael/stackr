@@ -7,11 +7,13 @@ use anyhow::{Context, Result, bail};
 use stackr_core::check::{CheckResult, CheckStatus, SELF_ID};
 use stackr_core::coresync::{CoreStatus, CoreSyncChoices};
 use stackr_core::dirs::{DirInputs, resolve_stackr_dir};
+use stackr_core::doctor::{Fix, FixChoice, IssueKind};
 use stackr_core::events::Event;
 use stackr_core::exec::ExecOpts;
 use stackr_core::plan::{Plan, RunReport, StepStatus};
 use stackr_core::planner::{InstallOpts, UninstallOpts};
 use stackr_core::{Stackr, source};
+use std::collections::BTreeSet;
 
 pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     let g = cli.global.clone();
@@ -124,8 +126,169 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             refresh_path(&mut sx, &ui);
             update(&mut sx, &ui, &g, &ids, ignore_pin, refresh)
         }
+        Command::Doctor { fix } => doctor(&mut sx, &ui, &g, fix),
+        Command::Setup { apps, purge } => setup(&mut sx, &ui, &g, apps, purge),
         _ => bail!("not implemented yet"),
     }
+}
+
+fn doctor(sx: &mut Stackr, ui: &Ui, g: &Global, fix: bool) -> Result<i32> {
+    let (issues, warn) = sx.doctor();
+    if let Some(w) = warn {
+        ui.warn(&w);
+    }
+    if ui.json && !fix {
+        println!("{}", serde_json::to_string_pretty(&issues)?);
+        return Ok(0);
+    }
+    if issues.is_empty() {
+        ui.info("no issues found");
+        return Ok(0);
+    }
+    for i in &issues {
+        println!("- {}", i.message);
+        if let IssueKind::InvalidApp { errors } = &i.kind {
+            for e in errors {
+                println!("    {e}");
+            }
+        }
+    }
+    if !fix {
+        if issues
+            .iter()
+            .any(|i| i.choices.iter().any(|c| *c != FixChoice::Leave))
+        {
+            ui.info("run `stackr doctor --fix` to fix these");
+        }
+        return Ok(0);
+    }
+    if !ui.interactive && !ui.yes && !g.dry_run {
+        bail!(UsageError(
+            "doctor --fix needs a terminal to prompt, or --yes to apply the default fixes".into()
+        ));
+    }
+    let fix_ui = Ui { yes: true, ..*ui };
+    let mut failed = false;
+    for issue in &issues {
+        let actionable = issue.choices.iter().any(|c| *c != FixChoice::Leave);
+        if !actionable {
+            continue;
+        }
+        let choice = if ui.interactive && !ui.yes {
+            let labels: Vec<String> = issue
+                .choices
+                .iter()
+                .map(|c| c.label().to_string())
+                .collect();
+            let ans = inquire::Select::new(&issue.message, labels.clone()).raw_prompt()?;
+            issue.choices[ans.index]
+        } else {
+            issue.choices[0]
+        };
+        sx.reload()?;
+        match sx.fix_plan(issue, Some(choice))? {
+            Fix::Nothing => {}
+            Fix::ForgetRecord { app } => {
+                if g.dry_run {
+                    ui.info(&format!("would forget the install record of '{app}'"));
+                } else {
+                    sx.forget_record(&app)?;
+                    ui.info(&format!("{app}: forgot stackr's install record"));
+                }
+            }
+            Fix::CoreSync => {
+                if g.dry_run {
+                    ui.info("would run core sync");
+                } else {
+                    core_sync(sx, &fix_ui, false, !ui.interactive)?;
+                }
+            }
+            Fix::Plan { plan } => {
+                ui.info(&format!("fix: {} ({})", issue.message, choice.label()));
+                if run_plan(sx, &fix_ui, g, plan, "doctor-fix")? != 0 {
+                    failed = true;
+                }
+            }
+        }
+    }
+    Ok(if failed { 3 } else { 0 })
+}
+
+fn setup(
+    sx: &mut Stackr,
+    ui: &Ui,
+    g: &Global,
+    apps: Option<Vec<String>>,
+    purge: Vec<String>,
+) -> Result<i32> {
+    refresh_path(sx, ui);
+    let candidates = sx.setup_candidates();
+    // 1. select
+    let selection: BTreeSet<String> = match apps {
+        Some(list) => list.into_iter().filter(|s| !s.is_empty()).collect(),
+        None => {
+            if !ui.interactive {
+                bail!(UsageError(
+                    "setup needs a terminal; for scripts use `stackr setup --apps a,b,c --yes`"
+                        .into()
+                ));
+            }
+            let mut rows: Vec<(String, String)> = candidates
+                .iter()
+                .filter_map(|id| sx.app(id).ok())
+                .map(|a| {
+                    (
+                        a.def.category.clone().unwrap_or_else(|| "other".into()),
+                        a.id.clone(),
+                    )
+                })
+                .collect();
+            rows.sort();
+            let labels: Vec<String> = rows
+                .iter()
+                .map(|(cat, id)| {
+                    let d = sx
+                        .app(id)
+                        .map(|a| a.def.description.clone())
+                        .unwrap_or_default();
+                    format!("[{cat}] {id} — {d}")
+                })
+                .collect();
+            let defaults: Vec<usize> = rows
+                .iter()
+                .enumerate()
+                .filter(|(_, (_, id))| sx.app(id).is_ok_and(|a| a.def.enabled))
+                .map(|(i, _)| i)
+                .collect();
+            ui.multi_select(
+                "Select apps (space toggles, enter confirms)",
+                &labels,
+                &defaults,
+            )?
+            .into_iter()
+            .map(|i| rows[i].1.clone())
+            .collect()
+        }
+    };
+    // 2. diff
+    let pv = sx.setup_preview(&selection)?;
+    if !pv.auto_added.is_empty() {
+        ui.info(&format!("dependencies added: {}", pv.auto_added.join(", ")));
+    }
+    // 3. purges
+    let purges: BTreeSet<String> = if !purge.is_empty() || !ui.interactive {
+        purge.into_iter().collect()
+    } else if !pv.purge_candidates.is_empty() {
+        ui.multi_select("Also purge data for…", &pv.purge_candidates, &[])?
+            .into_iter()
+            .map(|i| pv.purge_candidates[i].clone())
+            .collect()
+    } else {
+        BTreeSet::new()
+    };
+    // 4–5. confirm and run
+    let plan = sx.plan_setup(&selection, &purges)?;
+    run_plan(sx, ui, g, plan, "setup")
 }
 
 fn status_label(r: &CheckResult) -> String {
