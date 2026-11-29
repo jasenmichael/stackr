@@ -136,7 +136,7 @@ cargo run -p stackr-gui
 It needs `WAYLAND_DISPLAY` or `DISPLAY`, and uses Wayland when `WAYLAND_DISPLAY`
 is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
 `~/.config/stackr-gui/settings.json`. A blank editor uses `$VISUAL`, then
-`$EDITOR`, then the first of `cursor`, `code`, `cosmic-edit`, and `xdg-open`.
+`$EDITOR`, then the first of `cursor`, `code`, `cosmic-edit`, and `xdg-open`, then `vi`.
 
 - **Dashboard** counts apps, enabled, installed, and cached updates. A count opens
   Apps with that filter. Updates also clears search and category. **Refresh
@@ -165,8 +165,9 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
 
 ## Where things live
 
-`$STACKR_DIR` (default `~/.stackr`, or `--dir`, or `STACKR_DIR=` in a `.env` next to the
-binary): `apps/`, `stackr.yml` (optional settings), `state.json`, `stacks.json`, `cache/`,
+The stackr directory (§2.2), highest precedence first: `--dir`, then `STACKR_DIR`,
+then `STACKR_DIR=` in a `.env` next to the canonicalized executable, then `~/.stackr`.
+It holds `apps/`, `stackr.yml` (optional settings), `state.json`, `stacks.json`, `cache/`,
 `logs/`, `.lock`, `env.sh`. Keep `apps/` in git if you like. Apart from the one line that
 sources `env.sh`, stackr leaves your dotfiles alone.
 

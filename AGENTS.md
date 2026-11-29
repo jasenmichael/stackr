@@ -16,6 +16,7 @@ crates/stackr-core/           library: ALL behavior
   skills/                     bundled agent skills (embedded)
 crates/stackr/                `stackr` binary (package `stackr`, not published): clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
+crates/stackr-gui/            `stackr-gui` binary (not published): gpui window, runs the `stackr` CLI, no `stackr-core`
 core-apps -> crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
 skills    -> crates/stackr-core/skills
 .agents/skills, .claude/skills -> ../skills
@@ -27,7 +28,9 @@ e2e/                          Docker E2E (real core apps, needs network)
 
 - **Core does no terminal I/O and never prompts.** It returns `Plan`s and reports, and
   streams progress through an `EventSink`. Prompts, colors and tables live in `crates/stackr`.
-- Errors: `thiserror` (`stackr_core::Error`) in core, `anyhow` in the binary.
+  `crates/stackr-gui` draws its own window and runs the `stackr` binary. It does not link
+  `stackr-core` and it does not run `sudo`.
+- Errors: `thiserror` (`stackr_core::Error`) in core, `anyhow` in the binaries.
 - No `unwrap()`/`expect()` outside tests, except `expect` on compile-time-constant regexes.
 - stackr changes only the `enabled:` and `pin:` lines of an app file, through
   `frontmatter::set_field`. It never re-serializes YAML.

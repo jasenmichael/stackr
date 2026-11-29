@@ -32,8 +32,10 @@ What it needs on the host:
   mocks. "Unreachable registry" cases point at `http://127.0.0.1:9/` and expect connection refused.
   No external network is used. Registry base URLs come from `STACKR_GITHUB_API`,
   `STACKR_NPM_REGISTRY` and `STACKR_CRATES_API`.
-- **Not needed:** Docker, network, npm, cargo-installed tools, sudo. The sudo test uses a fake
-  `sudo` script.
+- **Not needed:** Docker, network, npm, cargo-installed tools, sudo, a display. The sudo test
+  uses a fake `sudo` script. A piped password is read only when `STACKR_SUDO_PASSWORD_STDIN=1`.
+  Debug builds can point that sudo at `STACKR_TEST_SUDO`. `cargo test -p stackr-gui` does not
+  open a window.
 
 Tests never execute a real tool from your machine. The first-run tests use `app validate`, which
 doesn't probe, because probing core apps would run e.g. a real `devbox version`.
