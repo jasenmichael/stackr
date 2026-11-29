@@ -31,8 +31,9 @@ stacks, self-update, skills, the release pipeline, and the Docker E2E. Since the
 
 - **`stackr serve`** (SPEC §13.1): a JSON API and an HTMX web UI in the same binary
   (axum, SSE log streaming), bound to `127.0.0.1` with a token when exposed.
-- **`stackr-gui`** (SPEC §13.2): a desktop app on `stackr-core` (gpui, or a webview around
-  `stackr serve`).
+- **`stackr-gui`** (SPEC §13.2): the desktop window is in the repo (`cargo run -p stackr-gui`).
+  It runs the `stackr` CLI and does not link `stackr-core`. Still later: a published GUI
+  binary.
 - **Companion installers** (SPEC §13.3): `scripts/install-webui.sh` and
   `scripts/install-gui.sh`, `stackr install webui|gui`, and `stackr webui|gui` that offer to
   install when missing (`--yes`). Scripts are pinned to the running stackr's release tag and

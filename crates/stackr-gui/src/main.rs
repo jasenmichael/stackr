@@ -10,8 +10,8 @@ use gpui::{
 use present::{
     AppInfo, AppRow, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention, categories,
     counts, detail_lines, editor_program, finish_line, info_lines, load_settings, parse_doctor,
-    parse_info, parse_list, plan_lines, save_settings, settings_path, sudo_needed, sudo_reply,
-    update_available, version_label, view_rows, wants_plan,
+    parse_info, parse_list, plan_lines, progress_lines, save_settings, settings_path, sudo_needed,
+    sudo_reply, update_available, version_label, view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -564,23 +564,34 @@ impl StackrWindow {
     }
 
     fn header(&self, cx: &mut Cx<Self>) -> impl IntoElement {
-        let title = match self.page {
-            Page::Dashboard => "Dashboard",
-            Page::Apps => "Apps",
-            Page::Doctor => "Doctor",
-            Page::Settings => "Settings",
+        let running = self.running.clone();
+        let title = if running.is_some() {
+            "Running"
+        } else {
+            match self.page {
+                Page::Dashboard => "Dashboard",
+                Page::Apps => "Apps",
+                Page::Doctor => "Doctor",
+                Page::Settings => "Settings",
+            }
         };
-        let blurb = match self.page {
-            Page::Dashboard => "Overview of this machine, plus stackr itself.",
-            Page::Apps => "Each card acts. Confirm shows the plan before anything changes.",
-            Page::Doctor => "Problems only. One fix at a time.",
-            Page::Settings => "Editor used when you open an app file.",
+        let blurb = if let Some(cmd) = &running {
+            format!("stackr {cmd}. Output is below. The list reloads when it finishes.")
+        } else {
+            match self.page {
+                Page::Dashboard => "Overview of this machine, plus stackr itself.".to_string(),
+                Page::Apps => {
+                    "Each card acts. Confirm shows the plan before anything changes.".to_string()
+                }
+                Page::Doctor => "Problems only. One fix at a time.".to_string(),
+                Page::Settings => "Editor used when you open an app file.".to_string(),
+            }
         };
         let mut actions = div().flex().items_center().gap(px(8.));
-        if matches!(self.page, Page::Apps) {
+        if running.is_none() && matches!(self.page, Page::Apps) {
             actions = actions.child(self.search_box(cx));
         }
-        if matches!(self.page, Page::Dashboard | Page::Apps) {
+        if running.is_none() && matches!(self.page, Page::Dashboard | Page::Apps) {
             actions = actions.child(primary_btn("Refresh", cx, |this, cx| {
                 this.refresh(cx);
             }));
@@ -649,12 +660,40 @@ impl StackrWindow {
     }
 
     fn body(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        if self.running.is_some() {
+            return self.progress().into_any_element();
+        }
         match self.page {
             Page::Dashboard => self.dashboard(cx).into_any_element(),
             Page::Apps => self.apps(cx).into_any_element(),
             Page::Doctor => self.doctor_page(cx).into_any_element(),
             Page::Settings => self.settings_page(cx).into_any_element(),
         }
+    }
+
+    fn progress(&self) -> impl IntoElement {
+        let lines = progress_lines(&self.log, 120);
+        let mut col = div()
+            .id("progress")
+            .flex_1()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .px(px(32.))
+            .py(px(8.))
+            .gap(px(2.));
+        if lines.is_empty() {
+            col = col.child(
+                div()
+                    .text_sm()
+                    .text_color(rgb(MUTED))
+                    .child("Waiting for output…"),
+            );
+        }
+        for line in lines {
+            col = col.child(div().text_xs().text_color(rgb(TEXT)).child(line));
+        }
+        col
     }
 
     fn dashboard(&self, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -1215,7 +1254,10 @@ impl StackrWindow {
             };
             bar = bar.child(div().text_sm().text_color(rgb(MUTED)).child(hint));
         }
-        let mut col = div().flex().flex_col().child(self.log_panel());
+        let mut col = div().flex().flex_col();
+        if self.running.is_none() {
+            col = col.child(self.log_panel());
+        }
         if self.plan_loading || self.plan_preview.is_some() {
             col = col.child(self.plan_panel());
         }
@@ -1253,19 +1295,11 @@ impl StackrWindow {
     }
 
     fn log_panel(&self) -> impl IntoElement {
-        let text = if self.log.is_empty() {
+        let lines = progress_lines(&self.log, 12);
+        let text = if lines.is_empty() {
             "Output from stackr shows up here.".to_string()
         } else {
-            self.log
-                .iter()
-                .rev()
-                .take(12)
-                .cloned()
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect::<Vec<_>>()
-                .join("\n")
+            lines.join("\n")
         };
         div()
             .mx(px(32.))

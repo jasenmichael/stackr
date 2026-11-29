@@ -121,6 +121,20 @@ All ship disabled. Enable what you want.
   (CLI), hermes, omniroute, paperclip, orca; plus pnpm
 - **System services (sudo):** docker, ollama, tailscale
 
+## Desktop
+
+`stackr-gui` is a Linux window that runs this CLI. It lists apps, shows the plan
+before a change, streams command output, and runs doctor. It does not install
+anything itself.
+
+```sh
+cargo run -p stackr-gui
+# cargo run -p stackr-gui -- --dir /path/to/stackr-dir
+```
+
+It needs `WAYLAND_DISPLAY` or `DISPLAY`, and uses Wayland when `WAYLAND_DISPLAY`
+is set. There is no published GUI installer yet.
+
 ## Where things live
 
 `$STACKR_DIR` (default `~/.stackr`, or `--dir`, or `STACKR_DIR=` in a `.env` next to the

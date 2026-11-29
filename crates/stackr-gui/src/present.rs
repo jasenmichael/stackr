@@ -615,6 +615,15 @@ fn lines_from_self(value: &serde_json::Value) -> Option<Vec<String>> {
     Some(vec![line])
 }
 
+/// Tail of a command log, oldest line first.
+pub fn progress_lines(log: &[String], limit: usize) -> Vec<String> {
+    if limit == 0 || log.is_empty() {
+        return Vec::new();
+    }
+    let skip = log.len().saturating_sub(limit);
+    log[skip..].to_vec()
+}
+
 /// What the log says when a `stackr` process exits.
 pub fn finish_line(cmd: &str, code: Option<i32>) -> String {
     match code {
@@ -809,6 +818,16 @@ mod tests {
             plan_lines(self_update),
             vec!["update the stackr CLI via release (/home/me/.local/bin/stackr)".to_string()]
         );
+    }
+
+    #[test]
+    fn progress_keeps_oldest_of_the_tail() {
+        let log: Vec<String> = (1..=5).map(|n| format!("line {n}")).collect();
+        assert_eq!(
+            progress_lines(&log, 3),
+            vec!["line 3".to_string(), "line 4".into(), "line 5".into()]
+        );
+        assert!(progress_lines(&log, 0).is_empty());
     }
 
     #[test]
