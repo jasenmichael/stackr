@@ -71,8 +71,17 @@ GitHub secret.
    git commit -m "chore: add the release signing public key"
    ```
 
-4. Add two repository secrets (GitHub → Settings → Secrets and variables → Actions →
-   New repository secret), or with the gh CLI:
+4. Create the `release` environment and protect releases (GitHub settings; stackr's
+   workflow only references them):
+   - Settings → Environments → New environment → `release`. Add yourself under
+     **Required reviewers**, so every signing run waits for your approval. Optionally set
+     **Deployment branches and tags** to tags matching `v*`.
+   - Settings → Rules → Rulesets → New tag ruleset: target tags `v*`, restrict creation,
+     update and deletion to you (or maintainers), and block force pushes. Without it,
+     anyone with write access can push a `v*` tag and start a signed release.
+
+5. Add two secrets to the `release` environment (Settings → Environments → `release` →
+   Environment secrets), so only the signing job can read them. With the gh CLI:
 
    | Secret | Value |
    |---|---|
@@ -80,14 +89,14 @@ GitHub secret.
    | `MINISIGN_PASSWORD` | the password from step 2 |
 
    ```sh
-   gh secret set MINISIGN_SECRET_KEY < stackr-minisign.key
-   gh secret set MINISIGN_PASSWORD          # prompts; paste the password
+   gh secret set MINISIGN_SECRET_KEY --env release < stackr-minisign.key
+   gh secret set MINISIGN_PASSWORD --env release   # prompts; paste the password
    ```
 
    A key made with `minisign -G -W` has no password. Then leave `MINISIGN_PASSWORD` unset.
    That isn't recommended: anyone who reads the secret can sign.
 
-5. Back up `stackr-minisign.key` and its password offline (for example in a password
+6. Back up `stackr-minisign.key` and its password offline (for example in a password
    manager), then delete the local copy. Losing the key means a key rotation, below.
 
 ## Key rotation
@@ -109,4 +118,5 @@ so in the release notes.
 
 `dist-workspace.toml` sets `allow-dirty = ["ci"]` because of the hand-added steps
 ("Install minisign" and "Sign release checksums (minisign)" in the `host` job, before
-"Create GitHub Release"). After any `dist generate`, put those two steps back.
+"Create GitHub Release", plus `environment: release` on that job). After any
+`dist generate`, put those back.
