@@ -10,7 +10,7 @@
 #   curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh
 #
 # Environment:
-#   STACKR_VERSION      release tag to install (e.g. v0.1.0); default: latest
+#   STACKR_VERSION      release tag to install (e.g. v0.0.1); default: latest
 #   STACKR_INSTALL_DIR  where to put `stackr`; default: ~/.local/bin
 #   STACKR_INSTALL_BASE_URL  release download base (testing/mirrors);
 #                       default: https://github.com/jasenmichael/stackr/releases

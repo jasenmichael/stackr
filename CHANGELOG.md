@@ -2,17 +2,21 @@
 
 All notable changes to stackr. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/). **0.1.0** is ready to tag once the release
+[Semantic Versioning](https://semver.org/). **0.0.1** is ready to tag once the release
 signing key is in the repo and the `release` environment secrets exist
-([docs/release.md](docs/release.md)). Do not push `v0.1.0` before that: the
+([docs/release.md](docs/release.md)). Do not push `v0.0.1` before that: the
 release build refuses the placeholder key.
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-11-29
+## [0.0.1] - 2026-11-29
 
 ### Added
 
+- **`stackr gui`.** Launches `stackr-gui`. When that binary is not installed, it runs
+  `scripts/install-gui.sh` from the checkout the binary is in, or clones tag `v` plus this
+  stackr version and runs that script, then opens the window. `--dry-run` prints the path
+  or the install it would run.
 - **Signed releases.** Each release has a `SHA256SUMS` signed with minisign.
   `stackr update stackr` verifies the signature with a key built into the binary and refuses
   to update on a missing or bad signature, a different key or a checksum mismatch.

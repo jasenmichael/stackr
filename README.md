@@ -27,7 +27,7 @@ curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/insta
 
 Linux (x86_64, aarch64) and macOS (Intel, Apple silicon). It verifies the release's minisign
 signature when `minisign` is installed (otherwise just the sha256, with a warning) and puts
-`stackr` in `~/.local/bin`, with no sudo. Set `STACKR_VERSION=v0.1.0` to pin a release, or
+`stackr` in `~/.local/bin`, with no sudo. Set `STACKR_VERSION=v0.0.1` to pin a release, or
 `STACKR_INSTALL_DIR` to install elsewhere.
 
 Other ways, still the CLI only:
@@ -72,8 +72,11 @@ A window also needs a Vulkan driver and a display (`WAYLAND_DISPLAY` or `DISPLAY
 ```sh
 ./scripts/install-gui.sh
 stackr-gui
+stackr gui
 stackr-gui --dir /path/to/stackr-dir
 ```
+
+`stackr gui` opens that window. If `stackr-gui` is not next to this `stackr`, not in `STACKR_INSTALL_DIR` (default `~/.local/bin`), and not on `PATH`, it runs `scripts/install-gui.sh` from this checkout, then opens the window. A `stackr` that is not inside a checkout clones tag `v` plus its own version and runs that script. `stackr gui --dry-run` prints the binary or the install and does not build or open a window.
 
 Use the build without copying it:
 
@@ -135,6 +138,7 @@ prints the JSON Schema. stackr only ever edits the `enabled:` and `pin:` lines o
 | `core sync [--replace-all\|--keep-all]`, `app diff/reset <id>` | core apps |
 | `stack add/list/sync/remove` | external stacks |
 | `app new/validate/path/edit/pin`, `schema`, `dir`, `skills install` | authoring |
+| `gui` | open the desktop window; install `stackr-gui` first when it is missing |
 
 Global flags: `--dir`, `-y/--yes`, `--dry-run`, `--json`, `-v`, `-q`, `--no-color`.
 Exit codes: 0 ok, 1 error, 2 usage, 3 partial failure, 10 `check --exit-code` found updates.
@@ -172,10 +176,10 @@ All ship disabled. Enable what you want.
 
 ## Desktop
 
-`stackr-gui` is a Linux window that runs this CLI. It does not install anything
-itself, and it does not link `stackr-core`. `stackr update stackr` replaces the
-CLI only. Build and install it from this repo with `./scripts/install-gui.sh`
-(see above). There is no published GUI binary yet.
+`stackr-gui` is a Linux window that runs this CLI. It does not install apps
+itself, and it does not link `stackr-core`. `stackr gui` launches it and installs
+that binary first when it is missing (see above). `stackr update stackr` replaces the
+CLI only. There is no published GUI binary yet.
 
 It needs `WAYLAND_DISPLAY` or `DISPLAY`, and uses Wayland when `WAYLAND_DISPLAY`
 is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or

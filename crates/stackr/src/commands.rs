@@ -17,6 +17,7 @@ use stackr_core::{Stackr, source};
 use std::collections::BTreeSet;
 use std::io::{IsTerminal, Write};
 use std::os::unix::fs::FileTypeExt;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 /// True when stdin is a pipe (the GUI), not a terminal and not `/dev/null`.
@@ -87,6 +88,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         Command::Skills {
             cmd: SkillsCmd::Install,
         } => return skills_install(&ui, g.dir.as_deref()),
+        Command::Gui => return launch_gui(g.dir.as_deref(), g.dry_run),
         _ => {}
     }
     warn_if_root(&ui);
@@ -187,8 +189,188 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         Command::Doctor { fix } => doctor(&mut sx, &ui, &g, fix),
         Command::Stack { cmd } => stack_cmd(&mut sx, &ui, &g, cmd),
         Command::Setup { apps, purge } => setup(&mut sx, &ui, &g, apps, purge),
-        Command::Dir | Command::Schema | Command::Skills { .. } => Ok(0),
+        Command::Dir | Command::Schema | Command::Skills { .. } | Command::Gui => Ok(0),
     }
+}
+
+const GUI_BIN: &str = "stackr-gui";
+const GUI_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Where `scripts/install-gui.sh` copies the binaries.
+fn gui_install_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("STACKR_INSTALL_DIR") {
+        return PathBuf::from(dir);
+    }
+    std::env::var_os("HOME")
+        .map(|home| PathBuf::from(home).join(".local/bin"))
+        .unwrap_or_else(|| PathBuf::from(".local/bin"))
+}
+
+struct GuiLookup<'a> {
+    explicit: Option<&'a Path>,
+    sibling: Option<&'a Path>,
+    install_dir: &'a Path,
+    path_dirs: &'a [PathBuf],
+}
+
+/// First existing `stackr-gui`: `STACKR_GUI`, next to this `stackr`, the install dir, then `PATH`.
+fn lookup_gui(q: &GuiLookup<'_>) -> Option<PathBuf> {
+    if let Some(path) = q.explicit
+        && path.is_file()
+    {
+        return Some(path.to_path_buf());
+    }
+    if let Some(path) = q.sibling
+        && path.is_file()
+    {
+        return Some(path.to_path_buf());
+    }
+    let installed = q.install_dir.join(GUI_BIN);
+    if installed.is_file() {
+        return Some(installed);
+    }
+    for dir in q.path_dirs {
+        let candidate = dir.join(GUI_BIN);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+fn path_dirs() -> Vec<PathBuf> {
+    std::env::var_os("PATH")
+        .map(|path| std::env::split_paths(&path).collect())
+        .unwrap_or_default()
+}
+
+/// `scripts/install-gui.sh` next to this checkout, walking up from the running binary.
+fn checkout_install_script(exe: &Path) -> Option<PathBuf> {
+    let mut dir = exe.parent()?.to_path_buf();
+    for _ in 0..8 {
+        let script = dir.join("scripts").join("install-gui.sh");
+        if script.is_file() {
+            return Some(script);
+        }
+        if !dir.pop() {
+            break;
+        }
+    }
+    None
+}
+
+fn run_install_script(script: &Path) -> Result<()> {
+    let status = std::process::Command::new("sh")
+        .arg(script)
+        .status()
+        .with_context(|| format!("running {}", script.display()))?;
+    if status.success() {
+        Ok(())
+    } else {
+        bail!("{} failed", script.display())
+    }
+}
+
+/// Clone the tag that matches this binary and return its `scripts/install-gui.sh`.
+fn clone_install_script(version: &str) -> Result<PathBuf> {
+    let tag = format!("v{version}");
+    let url = "https://github.com/jasenmichael/stackr.git";
+    let dest =
+        std::env::temp_dir().join(format!("stackr-gui-src-{version}-{}", std::process::id()));
+    if dest.exists() {
+        std::fs::remove_dir_all(&dest).with_context(|| format!("clearing {}", dest.display()))?;
+    }
+    let status = std::process::Command::new("git")
+        .args(["clone", "--depth", "1", "--branch", &tag, url])
+        .arg(&dest)
+        .status()
+        .context("git clone of the stackr checkout")?;
+    if !status.success() {
+        bail!("could not clone {url} at {tag}. From a git checkout, run ./scripts/install-gui.sh");
+    }
+    let script = dest.join("scripts").join("install-gui.sh");
+    if script.is_file() {
+        Ok(script)
+    } else {
+        bail!("cloned {tag} but {} is missing", script.display())
+    }
+}
+
+fn launch_gui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
+    let install_dir = gui_install_dir();
+    let explicit = std::env::var_os("STACKR_GUI").map(PathBuf::from);
+    if let Some(path) = &explicit
+        && !path.is_file()
+    {
+        bail!("STACKR_GUI is set but {} is not a file", path.display());
+    }
+    let exe = std::env::current_exe().ok();
+    let sibling = exe
+        .as_ref()
+        .and_then(|exe| exe.parent().map(|parent| parent.join(GUI_BIN)));
+    let path = path_dirs();
+    let found = lookup_gui(&GuiLookup {
+        explicit: explicit.as_deref(),
+        sibling: sibling.as_deref(),
+        install_dir: &install_dir,
+        path_dirs: &path,
+    });
+    let bin = if let Some(bin) = found {
+        bin
+    } else if dry_run {
+        let script = std::env::var_os("STACKR_GUI_INSTALL")
+            .map(PathBuf::from)
+            .or_else(|| exe.as_deref().and_then(checkout_install_script));
+        if let Some(script) = script {
+            println!("would run {}", script.display());
+        } else {
+            println!(
+                "would clone https://github.com/jasenmichael/stackr tag v{GUI_VERSION} and run scripts/install-gui.sh"
+            );
+        }
+        return Ok(0);
+    } else {
+        let script = if let Some(path) = std::env::var_os("STACKR_GUI_INSTALL") {
+            let path = PathBuf::from(path);
+            if !path.is_file() {
+                bail!(
+                    "STACKR_GUI_INSTALL is set but {} is not a file",
+                    path.display()
+                );
+            }
+            path
+        } else if let Some(script) = exe.as_deref().and_then(checkout_install_script) {
+            script
+        } else {
+            clone_install_script(GUI_VERSION)?
+        };
+        eprintln!("stackr-gui is not installed; running {}", script.display());
+        run_install_script(&script)?;
+        lookup_gui(&GuiLookup {
+            explicit: None,
+            sibling: sibling.as_deref(),
+            install_dir: &install_dir,
+            path_dirs: &path,
+        })
+        .with_context(|| {
+            format!(
+                "install finished but {GUI_BIN} is not in {} or on PATH",
+                install_dir.display()
+            )
+        })?
+    };
+    if dry_run {
+        println!("{}", bin.display());
+        return Ok(0);
+    }
+    let mut cmd = std::process::Command::new(&bin);
+    if let Some(dir) = dir {
+        cmd.arg("--dir").arg(dir);
+    }
+    let status = cmd
+        .status()
+        .with_context(|| format!("launching {}", bin.display()))?;
+    Ok(status.code().unwrap_or(1))
 }
 
 fn conflict(c: ConflictArg) -> OnConflict {
@@ -1432,4 +1614,100 @@ fn skills_install(ui: &Ui, dir: Option<&str>) -> Result<i32> {
         }
     }
     Ok(0)
+}
+
+#[cfg(test)]
+mod gui_lookup_tests {
+    use super::*;
+
+    fn touch(path: &Path) {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).unwrap();
+        }
+        std::fs::write(path, b"bin").unwrap();
+    }
+
+    #[test]
+    fn lookup_prefers_explicit_then_sibling_then_install_dir_then_path() {
+        let tmp = tempfile::tempdir().unwrap();
+        let explicit = tmp.path().join("explicit");
+        let sibling = tmp.path().join("sibling");
+        let install = tmp.path().join("install");
+        let path_dir = tmp.path().join("path");
+        touch(&explicit);
+        touch(&sibling.join(GUI_BIN));
+        touch(&install.join(GUI_BIN));
+        touch(&path_dir.join(GUI_BIN));
+        let path_dirs = vec![path_dir.clone()];
+        let found = lookup_gui(&GuiLookup {
+            explicit: Some(&explicit),
+            sibling: Some(&sibling.join(GUI_BIN)),
+            install_dir: &install,
+            path_dirs: &path_dirs,
+        })
+        .unwrap();
+        assert_eq!(found, explicit);
+
+        let found = lookup_gui(&GuiLookup {
+            explicit: None,
+            sibling: Some(&sibling.join(GUI_BIN)),
+            install_dir: &install,
+            path_dirs: &path_dirs,
+        })
+        .unwrap();
+        assert_eq!(found, sibling.join(GUI_BIN));
+
+        let found = lookup_gui(&GuiLookup {
+            explicit: None,
+            sibling: None,
+            install_dir: &install,
+            path_dirs: &path_dirs,
+        })
+        .unwrap();
+        assert_eq!(found, install.join(GUI_BIN));
+
+        let found = lookup_gui(&GuiLookup {
+            explicit: None,
+            sibling: None,
+            install_dir: &tmp.path().join("missing"),
+            path_dirs: &path_dirs,
+        })
+        .unwrap();
+        assert_eq!(found, path_dir.join(GUI_BIN));
+    }
+
+    #[test]
+    fn install_script_then_the_binary_is_found() {
+        let tmp = tempfile::tempdir().unwrap();
+        let install = tmp.path().join("bin");
+        let script = tmp.path().join("install-gui.sh");
+        std::fs::write(
+            &script,
+            format!(
+                "#!/bin/sh\nmkdir -p '{}'\nprintf 'bin' > '{}/stackr-gui'\n",
+                install.display(),
+                install.display()
+            ),
+        )
+        .unwrap();
+        run_install_script(&script).unwrap();
+        let found = lookup_gui(&GuiLookup {
+            explicit: None,
+            sibling: None,
+            install_dir: &install,
+            path_dirs: &[],
+        })
+        .unwrap();
+        assert_eq!(found, install.join(GUI_BIN));
+    }
+
+    #[test]
+    fn checkout_script_walks_up_from_the_binary() {
+        let tmp = tempfile::tempdir().unwrap();
+        let script = tmp.path().join("scripts").join("install-gui.sh");
+        touch(&script);
+        let exe = tmp.path().join("target").join("release").join("stackr");
+        touch(&exe);
+        assert_eq!(checkout_install_script(&exe).unwrap(), script);
+    }
 }

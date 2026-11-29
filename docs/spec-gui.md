@@ -25,7 +25,7 @@ Until the first `stackr list --json` answers, the dashboard and Apps say "Loadin
 
 The sidebar shows the path from `stackr dir` (resolved, not created). The Apps count opens Apps on Updates and clears search and category, so the list matches the count. The Doctor count is the issue total. Settings repeats the directory. Keys only edit a text field that is on screen (search and the pin field on Apps, the Add form on Stacks, the editor on Settings, the sudo password), so typing on Dashboard, Setup, or Doctor does nothing. Ctrl+1 … 6 open Dashboard, Apps, Setup, Stacks, Doctor, Settings. Ctrl+F opens Apps with search focused. Ctrl+R reloads the list. Tab and Shift+Tab move between the page's fields. Escape on search clears it. Settings lists the keys. Below 960 px wide the sidebar, search box, and metrics narrow and the header wraps; the window cannot be made smaller than 640 × 440. Ctrl+V pastes one clipboard line into the focused field. Ctrl+W deletes a word. Ctrl+U clears it. Those keys do nothing while a plan is on screen. The password field appears only after `sudo needed:`. The password is not stored and not written to the log.
 
-`libc` is pinned to `0.2.189` because gpui 0.2.2's xattr names `ENOATTR`, which later libc dropped. `scripts/install-gui.sh` builds this checkout into `~/.local/bin`. The binary is not in the musl release archives.
+`libc` is pinned to `0.2.189` because gpui 0.2.2's xattr names `ENOATTR`, which later libc dropped. `scripts/install-gui.sh` builds this checkout into `~/.local/bin`. `stackr gui` runs that script when `stackr-gui` is not installed, then launches the window. The binary is not in the musl release archives.
 
 ## Capability note
 

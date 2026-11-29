@@ -159,6 +159,8 @@ pub enum Command {
         #[command(subcommand)]
         cmd: SkillsCmd,
     },
+    /// Open the desktop window. Installs stackr-gui first when it is not installed.
+    Gui,
 }
 
 #[derive(Debug, Subcommand)]
