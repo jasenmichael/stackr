@@ -232,6 +232,15 @@ pub fn card_error(row: &AppRow) -> Option<String> {
     })
 }
 
+/// Shown when the app file does not apply to this OS.
+pub fn platform_note(row: &AppRow) -> Option<&'static str> {
+    if row.platform_ok {
+        None
+    } else {
+        Some("not this platform")
+    }
+}
+
 /// One app `stackr install <id>` can take: enabled, valid, and not installed.
 pub fn can_install(row: &AppRow) -> bool {
     row.enabled && row.valid && !row.installed
@@ -1074,6 +1083,10 @@ mod tests {
         let mut blank = rows[2].clone();
         blank.errors.clear();
         assert_eq!(card_error(&blank).as_deref(), Some("invalid app file"));
+        assert!(platform_note(&rows[0]).is_none());
+        let mut other = rows[1].clone();
+        other.platform_ok = false;
+        assert_eq!(platform_note(&other), Some("not this platform"));
         let lines = detail_lines(&rows[0]);
         assert!(lines.iter().any(|(k, v)| k == "pin" && v == "1.8.2"));
         assert!(lines.iter().any(|(k, v)| k == "notes" && v == "cached"));

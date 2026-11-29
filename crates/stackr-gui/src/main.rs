@@ -13,8 +13,9 @@ use present::{
     can_install, card_actions, card_error, caret_text, categories, command_line, confirm_blurb,
     counts, delete_word, detail_lines, editor_program, finish_line, info_lines, load_settings,
     missing_count, one_line, parse_doctor, parse_info, parse_list, paste_line, pin_button,
-    pin_label, pin_version_arg, plan_lines, progress_lines, save_settings, settings_path,
-    sudo_needed, sudo_reply, update_available, update_count, version_label, view_rows, wants_plan,
+    pin_label, pin_version_arg, plan_lines, platform_note, progress_lines, save_settings,
+    settings_path, sudo_needed, sudo_reply, update_available, update_count, version_label,
+    view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -952,8 +953,18 @@ impl StackrWindow {
         for row in items {
             let id = row.id.clone();
             let install_id = id.clone();
-            let why = card_error(row).unwrap_or_else(|| "enabled, not installed".into());
-            let why_color = if row.valid { MUTED } else { RED };
+            let why = card_error(row).unwrap_or_else(|| {
+                platform_note(row)
+                    .unwrap_or("enabled, not installed")
+                    .to_string()
+            });
+            let why_color = if !row.valid {
+                RED
+            } else if !row.platform_ok {
+                AMBER
+            } else {
+                MUTED
+            };
             let install = can_install(row);
             col = col.child(
                 div()
@@ -1264,6 +1275,14 @@ impl StackrWindow {
                                         .text_xs()
                                         .text_color(rgb(RED))
                                         .child(card_error(row).unwrap_or_default()),
+                                )
+                            })
+                            .when(platform_note(row).is_some(), |col| {
+                                col.child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(rgb(AMBER))
+                                        .child(platform_note(row).unwrap_or_default()),
                                 )
                             }),
                     )
