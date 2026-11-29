@@ -807,6 +807,12 @@ impl Stackr {
             let ids: BTreeSet<String> = rec.apps.iter().cloned().collect();
             let installed = self.installed_map(&ids);
             for id in &rec.apps {
+                // ids come from stacks.json, which could be edited by hand: never let
+                // one become a path like "../.." before remove_dir_all.
+                if !registry::valid_id(id) || id == app::RESERVED_ID {
+                    out.kept.push(id.clone());
+                    continue;
+                }
                 let enabled = self.registry.apps.get(id).is_some_and(|a| a.def.enabled);
                 if enabled || installed.get(id).copied().unwrap_or(false) {
                     out.kept.push(id.clone());
@@ -983,6 +989,36 @@ mod tests {
             let e = resolve_subdir(&co, "link", "x").unwrap_err().to_string();
             assert!(e.contains("outside the stack source"), "{e}");
         }
+    }
+
+    #[test]
+    fn remove_purge_ignores_bad_ids_from_stacks_json() {
+        let fx = crate::testutil::Fx::new();
+        fx.app("good", false, "");
+        let victim = fx.tmp.path().join("victim");
+        std::fs::create_dir_all(&victim).unwrap();
+        let mut sx = fx.open();
+        let mut f = StacksFile::default();
+        let now = chrono::Utc::now();
+        f.stacks.insert(
+            "evil".into(),
+            StackRecord {
+                source: "/x".into(),
+                kind: SourceKind::Path,
+                git_ref: None,
+                subdir: None,
+                commit: None,
+                description: None,
+                added_at: now,
+                synced_at: now,
+                apps: vec!["../../victim".into(), "good".into(), "..".into()],
+            },
+        );
+        f.save(&sx.layout).unwrap();
+        let out = sx.stack_remove("evil", true).unwrap();
+        assert!(victim.exists());
+        assert_eq!(out.deleted, vec!["good"]);
+        assert!(out.kept.contains(&"../../victim".to_string()));
     }
 
     #[test]
