@@ -9,12 +9,12 @@ Choices the spec left open (§16), or places where the implementation departs fr
 2. **Uninstalling apps stackr didn't install** requires `--force`. Without it, an explicitly
    named app is an error, and an app pulled in by `--cascade` is skipped with a note.
    `doctor --fix` never uninstalls these unless chosen at its prompt ("run uninstall anyway").
-3. **Core-app list:** the §10.6 list (node via fnm, bun, rust, ripgrep, claude-code,
-   devbox, nix). Every core app is user-level, with one exception:
-   - devbox uses the `github-release` source into `~/.local/bin` instead of Jetify's
-     script, which writes to `/usr/local/bin` through sudo.
-   - nix is the only core app with `sudo: true`, because creating `/nix` needs root even for
-     a single-user install. The owner approved this exception.
+3. **Core-app list:** 44 apps, listed in SPEC §10.6 and chosen in "Core apps: devbox and
+   npm" below. Every core app is user-level, except the four with `sudo: true`:
+   - `nix`: creating `/nix` needs root, even for a single-user install. The owner approved
+     this. Pre-create `/nix` owned by the user and it needs no sudo at all.
+   - `docker`, `ollama`, `tailscale`: system services (daemon, systemd unit) that need host
+     integration. They use the official install scripts.
    - For `sudo: true` apps in a non-interactive run (`--yes` or no TTY), stackr runs
      `sudo -n true` before the step. If that fails, the step fails right away with
      "sudo needs a password … run `sudo -v` first" instead of hanging at a password prompt.
@@ -24,9 +24,22 @@ Choices the spec left open (§16), or places where the implementation departs fr
 
 - **YAML:** `serde-saphyr` (maintained, panic-free, deserialize-first). `serde_yaml` is
   archived. See `docs/verify-notes.md`.
-- **Package names:** `stackr` is taken on both crates.io and npm, and `@stackr/cli` on npm.
-  Crates: `stackr-core` (lib) and `stackr-cli` (installs a binary named `stackr`).
-  npm package: `stackr-cli`. `cargo install stackr-cli --locked` is the cargo install command.
+- **Names: `stackr` everywhere users look.** `stackr` is taken on crates.io (an unrelated
+  2023 crate) and npm (an unrelated old module). So:
+  - The binary crate is the package `stackr` (`crates/stackr`), marked `publish = false`.
+    Install from git: `cargo install --git https://github.com/jasenmichael/stackr stackr --locked`.
+    **Owner decision pending:** publishing to crates.io needs a different crate name.
+    `stackr-core` (the library) keeps its name.
+  - npm: the scoped package `@jasenmichael/stackr` (installs `stackr`). The name lives in
+    `dist-workspace.toml` (`npm-scope`/`npm-package`) and `selfupdate::NPM_PACKAGE`; a test
+    keeps the two in sync. The owner may still pick another name.
+  - Shell installs use our own POSIX `scripts/install.sh`, published as the `install.sh`
+    release asset (dist `extra-artifacts`). It replaces dist's generated
+    `stackr-cli-installer.sh`. It picks the Linux musl or macOS archive, verifies its sha256,
+    installs into `~/.local/bin` (`STACKR_INSTALL_DIR`), honors `STACKR_VERSION`, uses curl or
+    wget, and never uses sudo. `STACKR_INSTALL_BASE_URL` overrides the base URL for tests.
+- **Reserved ids:** `stackr`, `webui` and `gui`. `webui`/`gui` are held for the planned
+  companions (SPEC §13.3); `app validate` rejects them in user apps.
 - **HTTP:** `ureq` (blocking, rustls) instead of `reqwest` + `tokio`. stackr's checks are a few
   small JSON GETs run on a thread pool, so an async runtime adds weight without benefit.
   The future `stackr serve` (axum) can call core from `spawn_blocking`. Tests use
@@ -114,3 +127,64 @@ Choices the spec left open (§16), or places where the implementation departs fr
 - **Frontmatter edits** refuse files that contain a spaced or quoted variant of the key
   (`enabled :`, `"enabled":`), because stackr would edit a line YAML ignores. `yaml_quote`
   escapes every C0 control and DEL.
+
+## Core apps: devbox and npm
+
+Owner direction: core apps install through Nix (`devbox global`) or as global npm packages,
+because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
+
+- **`source: devbox`** (not `nix`): the commands are Devbox's, so the type is named after
+  them. Defaults: `devbox global add <package>[@pin]`, update `devbox global update <package>` (`add <package>@<pin>` when pinned),
+  uninstall `devbox global rm <package>`. `check` defaults to `nixhub:<package>`: the
+  latest nixpkgs version from `search.devbox.sh` (`STACKR_NIXHUB_API` overrides it).
+  Version defaults to the first `exposes` command with `--version`.
+- **Recompute after every change.** In Devbox 0.23, `global add`/`update`/`rm` only edit the
+  global `devbox.json` (and fetch into the store); the profile on PATH is rebuilt when the
+  environment is recomputed. The plain `shellenv` in rc files uses cached state and never
+  rebuilds. So each default command ends with `devbox global shellenv --recompute >/dev/null`.
+  Found in the E2E: packages installed, but nothing reached PATH.
+- **Implicit dependencies:** a `devbox` app depends on the `devbox` and `nix` apps,
+  whichever exist, so one `stackr install jq` installs Nix, Devbox and jq in order.
+- **One rc edit for all of stackr: `$STACKR_DIR/env.sh`.** Apps declare the lines they need
+  in new shells (`env:`); `source: devbox` adds `devbox global shellenv` (after putting
+  `~/.local/bin`, where devbox lives, on PATH). After each successful install, update or
+  uninstall, stackr rewrites `env.sh` from the apps it installed, dependencies first (so
+  Nix loads before Devbox), and drops an app's lines when it's uninstalled. `~/.bashrc` and
+  `~/.profile` (plus `~/.bash_profile`/`~/.zshrc` if they exist) get one guarded line that
+  sources it; the body runs once per shell. Recipes never edit rc files, and Nix installs
+  with `--no-modify-profile`. Why `~/.profile` too: Debian's `.bashrc` returns early in
+  non-interactive shells. `env.sh` puts `~/.local/bin` and Nix on PATH itself, so the order
+  in which `~/.profile` sources `.bashrc` doesn't matter. The `nix` line also sets `$USER`
+  when it's missing (Docker), since Nix's `nix.sh` needs it. Not covered yet: fish.
+- **`post_install`:** a shell command run after a successful install, once `env.sh` and PATH
+  are refreshed, so it sees what the install put on PATH. `node` uses it for the npm prefix
+  instead of overriding its whole `install`.
+- **Nix is single-user** (`nixos.org/nix/install --no-daemon`), not `devbox setup nix`.
+  Devbox 0.23 switched to the Determinate multi-user installer, which needs a running
+  `nix-daemon` (systemd), build users and `/etc/nix`. That fails in containers and doesn't
+  persist with only `/nix` + `$HOME`. macOS supports only the multi-user install, so the
+  app passes `--daemon` there. `nix` no longer depends on `devbox`.
+- **npm globals:** the `node` app (nixpkgs `nodejs`) runs `npm config set prefix ~/.npm-global`
+  in `post_install` (only while the prefix is still in the read-only Nix store, so an
+  existing prefix is kept). Global packages land in `~/.npm-global/lib/node_modules` and
+  their commands in `~/.npm-global/bin`, which node's `env:` line puts on PATH.
+- **rust → rustup + cargo:** `rustup` is a devbox app (the rustup binary and its proxies);
+  `cargo` is a script app depending on `rustup` that installs the stable toolchain. `cargo`
+  has no `exposes` because rustup's proxy is on PATH even without a toolchain; installed =
+  `cargo --version` succeeds. `ripgrep` is now a plain devbox app and needs neither.
+- **Recipe-change detection ignores pins.** Core sync compares resolved commands with the
+  user's `pin` cleared; otherwise pinning any npm or devbox app looked like a recipe change.
+
+| Kind | Apps |
+|---|---|
+| devbox (nixpkgs) | age, bun, cloudflared, cursor (`cursor-cli`), deno, direnv, fd, ffmpeg, fzf, gh, git, go, herdr, jq, just, lazygit, mise, neovim, node (`nodejs`), python (`python3`), ripgrep, rustup, sops, tmux, uv, yq (`yq-go`) |
+| npm | claude-code, codex, gemini-cli, omniroute, openclaw, opencode, paperclip (`paperclipai`), pi, pi-pocket, pnpm |
+| exceptions | devbox (`github-release`: bootstrap; Jetify's script uses sudo), nix (official script: bootstrap), docker / ollama / tailscale (official scripts, `sudo: true`: system services), cargo (rustup toolchain), hermes (official script; not in nixpkgs or npm), orca (AppImage from GitHub releases; not in nixpkgs) |
+
+**Researched but not added** (no official source the owner can be confident in):
+- `pi-durable`: `@earendil-works/pi-durable` is a runtime library with no CLI; `pi-pocket`
+  bundles it.
+- `grokbot`: only candidate is npm `grokbot` (samihalawa/grokbot, 1 star), an unofficial
+  Grok CLI, not an xAI project.
+- `openbot`: ambiguous. npm `openbot` has no repository. GitHub candidates: CopilotKit/OpenBot,
+  nightly-labs/openbot, meetopenbot/openbot, ob-f/OpenBot (robotics). The owner should pick one.

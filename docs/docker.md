@@ -9,19 +9,21 @@ missing gets installed.
 
 ```dockerfile
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git unzip \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl git unzip xz-utils sudo \
     && rm -rf /var/lib/apt/lists/*
 
-# Install stackr system-wide from the release tarball (or `npm i -g stackr-cli`, or
-# `cargo install stackr-cli --locked`). Pin a version for reproducible images.
-ARG STACKR_VERSION=0.1.0
-RUN curl -fsSL "https://github.com/jasenmichael/stackr/releases/download/v${STACKR_VERSION}/stackr-cli-x86_64-unknown-linux-musl.tar.gz" \
-    | tar xz --strip-components=1 -C /usr/local/bin stackr-cli-x86_64-unknown-linux-musl/stackr
-
 # A normal user with a real HOME. stackr is user-level and warns when run as root.
-RUN useradd -m -s /bin/bash dev
+# /nix is created and handed to the user up front, so the single-user Nix install
+# (the `nix` core app) needs no sudo at all.
+RUN useradd -m -s /bin/bash dev && mkdir -m 0755 /nix && chown dev /nix
 USER dev
 ENV HOME=/home/dev STACKR_DIR=/home/dev/.stackr SHELL=/bin/bash
+
+# Install stackr into ~/.local/bin. Pin a version for reproducible images.
+ARG STACKR_VERSION=v0.1.0
+RUN curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh \
+    | STACKR_VERSION="$STACKR_VERSION" sh
 # The PATH refresh reads a *login* shell's PATH, so put user bin dirs in ~/.profile.
 RUN echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile
 ENV PATH=/home/dev/.local/bin:$PATH
@@ -48,34 +50,59 @@ Notes:
 - **Run as a normal user.** Core apps install into `$HOME`. Running as root works, but stackr
   warns, and tools end up in `/root`.
 - **Login-shell PATH.** After each install step, stackr reads PATH from an *interactive* login
-  shell (`bash -lic`, §6.3), like a new terminal. Installers that append to `~/.bashrc` (fnm,
-  bun) are found because Debian's `~/.profile` sources `.bashrc` in interactive shells.
-  **Docker `RUN` steps and `bash -lc` scripts are not interactive.** Debian/Ubuntu's `.bashrc`
-  returns early there, so `node` from fnm isn't on their PATH. In later `RUN` steps use
-  `bash -lic '…'`, or add the dirs to `ENV PATH`. For your own bin dirs, add them to `~/.profile`
-  as shown.
+  shell (`bash -lic`, §6.3), like a new terminal. stackr's shell setup lives in
+  `~/.stackr/env.sh`, sourced from both `~/.bashrc` and `~/.profile`, so later `RUN` steps
+  see the tools in any login shell: `bash -lc '…'`. A plain `RUN cmd` (`sh -c`, no login)
+  doesn't read either file; use `bash -lc` there, or add the dirs to `ENV PATH`. For your own
+  bin dirs, add them to `~/.profile` as shown.
 - **Git stacks** need `git` in the image. Pin a tag or commit (`…#v1.2:stacks/dev`) so the
   layer is reproducible. A moving branch is only refetched when the layer is rebuilt.
-- **sudo apps** (only `nix` among the core apps) need passwordless sudo in the image, or run
-  that step as root. A non-interactive run fails fast instead of waiting for a password.
+- **sudo apps** (`nix`, `docker`, `ollama`, `tailscale` among the core apps) need
+  passwordless sudo in the image, or run that step as root. A non-interactive run fails fast
+  instead of waiting for a password. `nix` only needs it to create `/nix`; pre-create it as
+  above and it needs none.
+- **No systemd.** The `nix` app installs single-user Nix, which needs no daemon. Don't use
+  `devbox setup nix` or the Determinate installer in a container: both set up a multi-user
+  `nix-daemon` that nothing starts there.
 
-## What persists and caches well (SPEC §12)
+## Persisting tools across containers and VMs (SPEC §12)
 
-| Source | In an image layer | With only `$HOME` persisted (volume, dev container) |
-|---|---|---|
-| `github-release` (→ `~/.local/bin`) | ✅ fast, single download | ✅ |
-| `cargo` apps (→ `~/.cargo/bin`) | ✅ but compiles: keep in an early layer | ✅ |
-| `npm` apps on user-level node (fnm) | ✅ | ✅ |
-| curl-script apps into `$HOME` (rustup, bun, fnm) | ✅ | ✅ (rc lines persist too) |
-| apt/deb, `sudo` installs, system npm prefix | ✅ in the image | ❌ lost when only `$HOME` persists |
-| Nix (`/nix` store) | ✅ in the image | ❌ unless `/nix` is mounted too |
+Most core apps are Nix packages in your Devbox global profile (`source: devbox`) or global
+npm packages on that profile's Node.js (`source: npm`). Both live in two places:
 
-Prefer static or musl release assets (`github-release`). glibc-linked binaries built on
-another distro can break when a home directory moves between images.
+- **`/nix`**: the Nix store, where every package's files are.
+- **`$HOME`**: `~/.stackr` (app files, `enabled` choices), `~/.nix-profile` and
+  `~/.local/state/nix` (profile links into the store), `~/.local/share/devbox/global`
+  (the Devbox global profile), `~/.local/bin`, `~/.npm-global` (npm globals: the `node` app sets npm's prefix
+  there), and `~/.stackr/env.sh`, the one file stackr's rc line sources.
 
-If an app is missing on a new host, it shows up as "enabled, not installed".
-`stackr install --yes` (or `stackr doctor --fix --yes`) in an entrypoint reinstalls only
-what's missing.
+**Mount both `/nix` and `$HOME`** and a fresh container sees every tool as installed:
+
+```sh
+docker volume create dev-nix; docker volume create dev-home
+docker run --rm -it -v dev-nix:/nix -v dev-home:/home/dev my-image bash -l
+```
+
+If you can't persist all of `$HOME`, persist at least `~/.stackr`, `~/.local`,
+`~/.npm-global`, `~/.nix-profile`, `~/.nix-defexpr` and `~/.profile`/`~/.bashrc` along with
+`/nix`.
+
+**Without `/nix` mounted**, the profile links in `$HOME` point at store paths that don't
+exist. stackr probes, so those apps show up as **"enabled, not installed"**, and
+`stackr install --yes` (or `stackr doctor --fix --yes`) in an entrypoint reinstalls them. Nothing
+breaks; it's just a full download again.
+
+| Source | In an image layer | `$HOME` only persisted | `/nix` + `$HOME` persisted |
+|---|---|---|---|
+| `devbox` (nixpkgs) | ✅ | ❌ reinstall | ✅ |
+| `npm` on the `node` app | ✅ | ❌ (node is a Nix package) | ✅ |
+| `github-release` (→ `~/.local/bin`) | ✅ | ✅ | ✅ |
+| `cargo` apps (→ `~/.cargo/bin`) | ✅ | ✅ | ✅ |
+| apt/deb, `sudo` system services (docker, ollama, tailscale) | ✅ | ❌ | ❌ |
+
+`e2e/core-apps/run.sh` proves the last column: it installs a set of devbox and npm apps
+with `/nix` and `/home/dev` on named volumes, then starts a fresh container on the same
+volumes and checks that they're all still detected as installed.
 
 ## Example
 

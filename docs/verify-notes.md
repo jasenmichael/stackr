@@ -28,6 +28,7 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
   unrelated package). `@stackr/cli` is also **taken** on npm. `stackr-core`, `stackr-cli`
   (crates.io) and `stackr-cli` (npm) were **free**. Chosen: crates `stackr-core` + `stackr-cli`
   (binary `stackr`), npm `stackr-cli`.
+  **Superseded:** the owner wants `stackr` everywhere users look. See decisions.md "Names".
 - **TLS for static musl builds:** `ureq` → `rustls` + `ring` + bundled `webpki-roots`, with no
   OpenSSL dependency.
 

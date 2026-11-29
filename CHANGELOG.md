@@ -1,0 +1,68 @@
+# Changelog
+
+All notable changes to stackr. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). The first release will be **0.1.0**.
+
+## [Unreleased]
+
+### Added
+
+- **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
+  apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
+- **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with
+  dependencies, locking, logs, `enable`/`disable`/`install`/`uninstall` (`--purge`,
+  `--cascade`, `--dry-run`), and the `script`, `npm` and `cargo` sources.
+- **Versions** (M2): version extraction, `check` shorthands and cache, `check`, `update`, pins.
+- **`github-release` source** (M2b): checksum-verified release assets into `~/.local/bin`.
+- **`doctor`** (with `--fix`) and the **`setup`** wizard (M3).
+- **External stacks** (M3b) from directories and git repos: `stack add/list/sync/remove`.
+- **Self-update** (`check stackr` / `update stackr`), `app diff/reset`, bundled agent
+  skills (`skills install`), the dist release pipeline and the docs (M4).
+- **`devbox` source**: any nixpkgs package via `devbox global add`, `nixhub:` version checks,
+  and implicit `devbox` + `nix` dependencies.
+- **One rc edit for all of stackr:** apps declare shell setup in `env:`, stackr keeps it in
+  `$STACKR_DIR/env.sh`, and `~/.bashrc`/`~/.profile` get a single line that sources it.
+- **`post_install`**: a command run after install, once PATH is refreshed.
+- **44 core apps**, nearly all on `devbox global` or npm so they persist with `/nix` + `$HOME`:
+  - CLI tools: age, cloudflared, direnv, fd, ffmpeg, fzf, gh, git, herdr, jq, just,
+    lazygit, neovim, ripgrep, sops, tmux, yq
+  - AI agents: claude-code, codex, cursor (CLI), gemini-cli, hermes, omniroute, openclaw,
+    opencode, orca, paperclip, pi, pi-pocket
+  - System services (`sudo: true`): docker, ollama, tailscale
+  - Runtimes: node, bun, deno, go, python, uv, mise, pnpm, rustup, cargo, plus nix and devbox
+- **`scripts/install.sh`**, our own POSIX installer, also published as the `install.sh`
+  release asset. GitHub artifact attestations for every release artifact.
+- Reserved app ids `webui` and `gui` for the planned companions.
+- A real core-apps Docker E2E on Debian and Ubuntu that also proves persistence across
+  containers: a quick set by default (a few minutes), every sudo-free app with
+  `E2E_FULL=1` and on release tags.
+- CHANGELOG, ROADMAP and a new README.
+
+### Changed
+
+- **The name is `stackr` everywhere:** the binary package is `stackr` (was `stackr-cli`),
+  npm is `@jasenmichael/stackr`, and cargo installs from git. Release archives are
+  `stackr-<target>.tar.gz`.
+- **Core apps moved to Nix and npm.** `rust` became `rustup` (devbox) + `cargo` (the stable
+  toolchain). `ripgrep` is a devbox app and no longer needs a Rust toolchain. `node`
+  comes from nixpkgs with npm's prefix in `~/.npm-global` (was fnm). `nix` installs single-user
+  with the official installer instead of through Devbox.
+
+### Fixed
+
+- **Stacks:** refuse symlinks, confine `subdir` to the checkout, validate ids from
+  `stacks.json` before `--purge-files` deletes, and harden `git` fetches.
+- **`github-release`:** validate bin names, warn on PATH shadowing, confine uninstall to
+  `~/.local/bin`.
+- **GitHub API:** strict `owner/repo` validation; the token is only sent over https.
+- **Frontmatter:** refuse edits when a spaced or quoted key variant exists; escape C0 controls.
+- **Files:** unique `create_new` temp files and a directory fsync on atomic writes.
+- **Downloads:** stricter checksum rules, streaming with timeouts, unique temp paths.
+- **Runner:** per-step timeout, detection of stopped children, no hang on daemons.
+- **sudo:** explain the ticket scope, validate it up front, `sudo -k` afterwards.
+- **Lock:** `app pin` takes the lock, plans are re-checked after locking, and stack
+  fetches happen under the lock.
+- **Core sync:** a user's `pin` no longer counts as a recipe change.
+
+[Unreleased]: https://github.com/jasenmichael/stackr/commits/main

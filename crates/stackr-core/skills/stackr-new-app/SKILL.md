@@ -17,17 +17,21 @@ validate it until it's clean.
 2. **Research the official install method.** Use only the project's own docs or repository:
    the README, the install page, the release assets.
 3. **Pick the simplest `source` type**, in this order:
-   - `npm` (`package`) for npm-published CLIs. Needs `depends: [node]`.
-   - `cargo` (`package`) for crates.io binaries. Needs `depends: [rust]`.
-   - `github-release` (`repo`, `asset` glob per platform, `bin`) for projects that publish
-     static or musl binaries. It installs into `~/.local/bin` with no sudo.
+   - `npm` (`package`) when npm is the project's official channel. Needs `depends: [node]`.
+   - `devbox` (`package`) for anything in nixpkgs: check the exact name on
+     https://www.nixhub.io (e.g. `ripgrep`, `yq-go`). It installs into the Devbox global
+     profile with `devbox global add`, depends on `devbox` + `nix` implicitly, and persists
+     wherever `/nix` and `$HOME` persist. The default `version` is `<first exposes> --version`.
+   - `github-release` (`repo`, `asset` glob per platform, `bin`) for static or musl binaries
+     that aren't in nixpkgs. It installs into `~/.local/bin` with no sudo.
+   - `cargo` (`package`) for crates.io binaries. Needs `depends: [cargo]`.
    - `script` (explicit `install`/`uninstall`/`version`) only when none of the above fit.
-4. **Scaffold:** `stackr app new <id>`. The id is lowercase kebab-case, and `stackr` is reserved.
+4. **Scaffold:** `stackr app new <id>`. The id is lowercase kebab-case; `stackr`, `webui` and `gui` are reserved.
 5. **Fill in the frontmatter:**
    - `label`, `description` (one line), `category`, `repo`, `website`, `docs`
    - `exposes`: the **exact** command names that end up on PATH. This is the installed check.
    - `version` if the source doesn't supply one, and `version_regex` if the output is unusual
-   - `check`: `github:owner/repo`, `npm:pkg` or `crates:pkg` when the source doesn't supply one
+   - `check`: `github:owner/repo`, `npm:pkg`, `crates:pkg` or `nixhub:pkg` when the source doesn't supply one
    - `install`, `uninstall` (**always**), and `purge` if the tool leaves data behind
    - `platforms` if it only supports some OS/arch pairs
    - keep `enabled: false`

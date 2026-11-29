@@ -69,7 +69,7 @@ path_refresh_timeout: 10s      # §6.3
 ## 4. App definition: `apps/<id>/<id>.md`
 
 ### 4.1 Rules
-- `id`: lowercase kebab-case, `^[a-z0-9][a-z0-9-]*$`. The directory name and file name must both equal the id. The id `stackr` is reserved.
+- `id`: lowercase kebab-case, `^[a-z0-9][a-z0-9-]*$`. The directory name and file name must both equal the id. The ids `stackr`, `webui` and `gui` are reserved (§9.1, §13.3).
 - File = YAML frontmatter between `---` lines, then a Markdown body. The body is free-form docs (HTML allowed) and is shown by `stackr info` and the future docs site.
 - **cwd for every command is the app's directory**, so helper scripts next to the `.md` can use relative paths. For a different cwd, `cd` inside the command.
 - Multi-line commands use YAML block scalars (`|`).
@@ -95,10 +95,12 @@ path_refresh_timeout: 10s      # §6.3
 | `source` | object | yes | See §4.3. Determines default commands. |
 | `version` | shell | cond. | Prints the installed version. Required unless `source` supplies it. |
 | `version_regex` | regex | no | Overrides version extraction (§8.1). Must contain one capture group. |
-| `check` | shell \| shorthand | cond. | Gets the latest version. Shorthands: `github:owner/repo`, `npm:pkg`, `crates:pkg`. |
+| `check` | shell \| shorthand | cond. | Gets the latest version. Shorthands: `github:owner/repo`, `npm:pkg`, `crates:pkg`, `nixhub:pkg`. |
 | `install` | shell | cond. | e.g. `curl -fsSL https://get.jetify.com/devbox \| bash` |
 | `update` | shell | no | If omitted, re-runs `install`. |
 | `uninstall` | shell | cond. | Removes the app. |
+| `post_install` | shell | no | Runs after a successful install, once PATH is refreshed (e.g. `npm config set prefix …`). |
+| `env` | string[] | no | Lines the app needs in new shells. stackr keeps them in `$STACKR_DIR/env.sh` while the app is installed (§6.3). |
 | `purge` | shell | no | Removes leftover config, data and caches. Runs only with `--purge`, after `uninstall`. |
 | `sudo` | bool | no | Declares that commands call `sudo`. stackr warns up front and never runs as root itself. |
 
@@ -112,7 +114,8 @@ path_refresh_timeout: 10s      # §6.3
 | `npm` | `package` | `npm i -g {package}[@pin]` / `npm i -g {package}@latest` / `npm rm -g {package}` | native: `npm ls -g {package} --depth=0 --json` | native: npm registry `/{package}/latest` |
 | `cargo` | `package`, `locked` (default true) | `cargo install [--locked] {package}[ --version pin]` / same `--force` / `cargo uninstall {package}` | native: parse `cargo install --list` | native: crates.io API (send a User-Agent) |
 | `github-release` *(M2b)* | `repo`, `asset` (glob per platform), `bin` | download, extract, place `bin` in `~/.local/bin` / same / remove placed files | `{bin} --version` | `github:{repo}` |
-| `deb`, `appimage`, `nix` | — | *planned, not v1* | | |
+| `devbox` | `package` (nixpkgs name) | `devbox global add {package}[@pin]` / `devbox global update {package}` (re-`add` when pinned) / `devbox global rm {package}`, each followed by `devbox global shellenv --recompute` (builds the profile). Implicit `env` line: `eval "$(devbox global shellenv)"`. Implicitly depends on the `devbox` and `nix` apps. | `{first exposes} --version` | `nixhub:{package}` |
+| `deb`, `appimage` | — | *planned, not v1* | | |
 
 Any explicit field overrides the source default. The default for `github-release` is the only place stackr itself chooses a location, and `~/.local/bin` is the conventional user bin dir. If it isn't on the user's PATH, the installed check fails and `doctor` reports it like any other app (§7.2).
 
@@ -133,56 +136,32 @@ source: { type: npm, package: "@anthropic-ai/claude-code" }
 Usage notes, links, tips…
 ```
 
-### 4.5 Example: script apps (devbox → nix)
-**Verified (Devbox docs):** install Devbox as a non-root user with `curl -fsSL https://get.jetify.com/devbox | bash`. If Nix isn't present, Devbox installs it automatically the first time you run a Devbox command. On Linux it uses **single-user mode**. So Devbox has no dependencies, and stackr's `nix` app **depends on devbox** and uses it to install Nix. If Nix is already installed (any mode), the `nix` app's installed check passes on its own and nothing gets installed.
+### 4.5 Example: a devbox app, and the Nix bootstrap
+Most core apps are nixpkgs packages in the user's Devbox global profile. The app file only
+names the package:
 
 ```markdown
 ---
 schema: 1
-label: Devbox
-enabled: true
-description: Isolated dev shells powered by Nix
-website: https://www.jetify.com/devbox
-docs: [https://www.jetify.com/docs/devbox/installing-devbox/]
-exposes: [devbox]
-source: { type: script }
-version: devbox version
-check: github:jetify-com/devbox
-install: curl -fsSL https://get.jetify.com/devbox | bash
-uninstall: rm -f "$(command -v devbox)"       # [verify] docs don't give official uninstall steps
-purge: |
-  rm -rf ~/.cache/devbox ~/.local/share/devbox  # [verify] actual data dirs
+label: jq
+enabled: false
+description: Command-line JSON processor
+exposes: [jq]
+source: { type: devbox, package: jq }
 ---
-# Devbox
-Uninstalling Devbox does **not** remove Nix. Disable `nix` separately.
+# jq
 ```
 
-```markdown
----
-schema: 1
-label: Nix
-enabled: true
-description: Nix package manager (single-user, installed via Devbox)
-website: https://nixos.org
-docs: [https://www.jetify.com/docs/devbox/installing-devbox/]
-depends: [devbox]
-exposes: [nix]
-source: { type: script }
-version: nix --version
-# Any Devbox command that needs Nix triggers its auto-install. [verify] which command
-# reliably triggers it non-interactively (e.g. a `devbox global` subcommand).
-install: devbox global list
-uninstall: |
-  # single-user Nix removal [verify against current Nix docs]
-  rm -rf ~/.nix-profile ~/.nix-defexpr ~/.nix-channels ~/.local/state/nix ~/.cache/nix
-  rm -rf /nix   # single-user /nix is owned by the user; may still need sudo on some setups
-sudo: false
----
-# Nix
-Installed by Devbox in single-user mode on Linux. Remove the Nix lines Devbox/Nix added to your shell rc after uninstalling.
-```
+`stackr install jq` plans `nix` → `devbox` → `jq`. `nix` is a script app that runs the
+official installer in **single-user** mode on Linux (`--no-daemon`): the store lives in
+`/nix`, everything else in `$HOME`, and no daemon is needed, so it works in containers.
+Creating `/nix` needs root once, so `nix` has `sudo: true`. `devbox` is a `github-release`
+app (Jetify's script writes to `/usr/local/bin` through sudo). See docs/decisions.md for why
+stackr doesn't let Devbox install Nix itself.
 
-The pair also exercises the PATH refresh (§6.3). Nix's installer adds a line to the shell config that loads `~/.nix-profile/etc/profile.d/nix.sh`, so `nix` is only found after the fresh-shell refresh.
+Both exercise the PATH refresh (§6.3): the `nix` app's `env:` line loads
+`~/.nix-profile/etc/profile.d/nix.sh`, and the devbox source adds
+`eval "$(devbox global shellenv)"`, so the tools are only found after the fresh-shell refresh.
 
 ---
 
@@ -234,6 +213,14 @@ fish -lic 'printf "__STACKR_PATH__%s__STACKR_PATH__" (string join : $PATH)'
 - If the shell fails, times out (`path_refresh_timeout`) or produces no markers, stackr keeps its current PATH and logs a warning. The run continues.
 - When `$SHELL` is unset or unknown, stackr uses `bash -lic`.
 - The refresh happens once per step, not per command, so a slow shell config costs about one shell startup per install.
+
+**Shell setup stackr owns (`env.sh`):** apps don't edit rc files. An app lists the lines it
+needs in new shells in `env:` (the `devbox` source adds its `shellenv` line implicitly).
+After each successful install, update or uninstall, and before the refresh, stackr rewrites
+`$STACKR_DIR/env.sh` from the `env` lines of the apps it installed, dependencies first, and
+makes sure `~/.bashrc` and `~/.profile` (plus `~/.bash_profile`/`~/.zshrc` if present) contain
+one guarded line that sources it. That line is the only rc edit stackr makes. An app's
+`post_install` runs after this refresh, so it can use what the install just put on PATH.
 
 **Limit stackr can't change:** a program can't modify the PATH of the terminal that launched it. If PATH changed during a run, stackr finishes with:
 `PATH changed — open a new terminal or run: exec $SHELL`
@@ -334,7 +321,7 @@ Use the `semver` crate. If either side doesn't parse, fall back to string equali
 - `stackr check stackr` compares the running version to the latest GitHub release.
 - `stackr update stackr` detects how stackr was installed from the canonicalized `current_exe()`:
   - path inside `node_modules` → run or print `npm i -g <pkg>@latest`
-  - path under `~/.cargo/bin` → run or print `cargo install stackr --locked`
+  - path under `~/.cargo/bin` → run or print `cargo install --git https://github.com/jasenmichael/stackr stackr --locked`
   - otherwise (release binary) → download the matching release asset, verify the checksum, replace atomically (`self_update`/`self-replace` crates **[verify]**).
 - After replacing itself, it runs the **new** binary's `stackr core sync`, so the new core apps are used.
 
@@ -397,12 +384,32 @@ Frontmatter splitting and the `enabled`/`pin` line edits are implemented directl
 - **E2E (manual or CI gate):** Docker image (Debian + Ubuntu) runs `stackr install --yes` on the real core apps, then `doctor`, `check`, `uninstall --purge`.
 
 ### 10.5 Distribution
-- Use `cargo-dist` (now "dist") **[verify]**. It generates GitHub Releases, a shell installer, checksums and an npm package that downloads per-platform binaries.
+- `dist` builds GitHub Releases with per-archive sha256 files, artifact attestations and an
+  npm package that downloads per-platform binaries.
 - Targets: `x86_64`/`aarch64` Linux **musl** (static, so binaries work across distros and containers) and `x86_64`/`aarch64` macOS.
-- crates.io: publish `stackr-core` + `stackr`. **[verify]** that the names `stackr` (crates.io) and `stackr` (npm) are free. Otherwise use a scoped npm name like `@stackr/cli`.
+- The user-visible name is `stackr` everywhere. `stackr` is taken on crates.io and npm, so:
+  - shell: our own `scripts/install.sh`, also published as the `install.sh` release asset:
+    `curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh`
+  - npm: `npm i -g @jasenmichael/stackr`
+  - cargo: `cargo install --git https://github.com/jasenmichael/stackr stackr --locked`
+    (the `stackr` package is `publish = false` until a crates.io name is chosen).
 
-### 10.6 Initial core apps (one per source type, to exercise the system)
-`node` (via an fnm or nvm script — user-level, so `npm -g` stays in `$HOME`), `bun` (script), `rust` (rustup script), `ripgrep` (cargo, depends on rust), `claude-code` (npm, depends on node), `devbox` (script, no deps), `nix` (script, depends on devbox, which installs it single-user, §4.5). Users can adjust the list. The point is coverage, not curation. `rust` → `ripgrep` in one run is the canonical test of the PATH refresh.
+### 10.6 Core apps
+All ship with `enabled: false`. Nearly all install through `devbox global` (nixpkgs) or as
+global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
+
+- **Bootstrap:** `nix` (official installer, single-user, `sudo: true`), `devbox` (`github-release`).
+- **Runtimes and toolchains (devbox):** `node`, `bun`, `deno`, `go`, `python`, `uv`, `mise`,
+  `rustup`; plus `cargo` (script: stable toolchain via rustup).
+- **CLI tools (devbox):** `git`, `gh`, `ripgrep`, `fd`, `fzf`, `jq`, `yq`, `just`, `direnv`,
+  `tmux`, `lazygit`, `neovim`, `cloudflared`, `age`, `sops`, `ffmpeg`, `herdr`.
+- **AI agents:** `claude-code`, `codex`, `gemini-cli`, `opencode`, `openclaw`, `pi`,
+  `pi-pocket`, `omniroute`, `paperclip`, `pnpm` (npm); `cursor` (devbox `cursor-cli`);
+  `hermes` (official script); `orca` (AppImage from GitHub releases).
+- **System services (`sudo: true`, official scripts):** `docker`, `ollama`, `tailscale`.
+
+`nix` → `devbox` → `node` → `claude-code` in one run is the canonical test of the PATH refresh.
+docs/decisions.md records each choice and the apps that were researched but not added.
 
 ---
 
@@ -422,12 +429,22 @@ Skills ship in the binary and are installed with `stackr skills install`, becaus
 
 ## 12. Containers, VMs and a shared home directory
 
-Running stackr in a VM or container with the home directory mounted works partly. What survives:
-- **Persists:** anything under `$HOME`: `~/.stackr` (all app files and `enabled` choices), `~/.cargo`, `~/.rustup`, `~/.local/bin`, fnm/nvm node + their global npm packages, bun, and the shell rc lines installers added.
-- **Does not persist:** apt/deb packages (`/usr`), npm globals when node is a system package (prefix `/usr/local`), anything installed with `sudo`, and **Nix packages**, even with the single-user install Devbox does. The store lives in `/nix`, not `$HOME`, so `~/.nix-profile` ends up pointing at paths that no longer exist unless `/nix` is mounted too.
-- **Can break even if it persists:** glibc-linked binaries built on a different distro or glibc version, and a different CPU architecture. Prefer musl or static release assets.
+Core apps are Nix packages (`devbox global`) and npm globals on that profile's Node.js, so
+what they need persisted is **`/nix` and `$HOME`**:
+- **`/nix`:** the store, where every package's files live.
+- **`$HOME`:** `~/.stackr` (app files and `enabled` choices), `~/.nix-profile` and
+  `~/.local/state/nix`, the Devbox global profile (`~/.local/share/devbox/global`),
+  `~/.local/bin`, `~/.npm-global` (npm prefix), `~/.cargo`/`~/.rustup`, and the
+  shell config lines installers added.
+- **Never persists:** apt/deb packages, anything installed with `sudo` (the `docker`,
+  `ollama`, `tailscale` services).
+- **Can break even if it persists:** glibc-linked binaries from a different distro, and a
+  different CPU architecture. Nix packages carry their own libc, so they don't have this problem.
 
-Because "installed" is always probed, missing apps simply show up as "enabled, not installed" on the new host. `doctor --fix --yes`, or `stackr install --yes` in a container entrypoint, reinstalls only what's missing.
+With only `$HOME` mounted, `~/.nix-profile` points at store paths that don't exist. Because
+"installed" is always probed, those apps simply show up as **"enabled, not installed"**, and
+`doctor --fix --yes` or `stackr install --yes` in a container entrypoint reinstalls only
+what's missing. docs/docker.md has the recommended mounts and an example.
 
 ---
 
@@ -445,6 +462,15 @@ If you still want Bun/Elysia, keep the Rust JSON API as the only backend and tre
 
 ### 13.2 Desktop GUI
 `stackr-gui` with gpui links `stackr-core` directly. gpui is pre-1.0, evolves alongside Zed, and has limited docs **[verify current status]**. Budget for API churn, or consider a webview shell around `stackr serve`.
+
+### 13.3 Companion installers: `webui` and `gui`
+`stackr-webui` (§13.1) and `stackr-gui` (§13.2) ship separately, each with its own installer
+(`scripts/install-webui.sh`, `scripts/install-gui.sh`) that can also be curl'd directly.
+- `stackr install webui` / `stackr install gui` install them. `stackr webui` / `stackr gui`
+  launch them and offer to install when missing (`--yes` to skip the prompt).
+- stackr downloads the script with curl (or wget), pinned to the **same release tag as the
+  running stackr**, verifies it against that release's checksums, then runs it.
+- The ids `webui` and `gui` are reserved like `stackr`, so user apps can't take them.
 
 ---
 
@@ -473,5 +499,4 @@ If you still want Bun/Elysia, keep the Rust JSON API as the only backend and tre
 ## 16. Open questions
 - macOS in v1, or Linux-only first?
 - Should `uninstall` of an app not installed by stackr be allowed without `--force`?
-- Final core-app list (§10.6).
 - Should `stackr` refuse to run as root, or only warn?

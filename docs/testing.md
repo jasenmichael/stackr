@@ -6,7 +6,7 @@ There are three tiers. Only the first runs on every `cargo test`.
 |---|---|---|---|---|
 | Unit + integration | `cargo test` | no (loopback only) | no, fixture apps in a temp HOME | your machine, CI |
 | Fixture-stack Docker E2E | `docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
-| Real core-apps E2E | `e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**, every core app | Docker only (a throwaway container) |
+| Real core-apps E2E | `e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (a throwaway container) |
 
 ## 1. `cargo test` (unit + integration)
 
@@ -43,36 +43,54 @@ images, plus crates. It builds stackr from the checkout, then runs
 
 ## 3. Real core-apps E2E (`e2e/core-apps/`)
 
-**Run it only in a container or VM.** It installs and then uninstalls every core app for user
-`dev`, which has passwordless sudo inside the image (nix needs it to create `/nix`).
+**Run it only in a container or VM.** It installs and then uninstalls real core apps for user
+`dev`, which has passwordless sudo inside the image (nix needs it for `/nix`).
+
+Two sizes:
+- **Quick (default, a few minutes):** `nix`, `devbox`, `jq`, `node` and `claude-code`. That
+  covers every path that matters: a plain devbox app, `post_install` + `env.sh`, npm on
+  Nix's node, the PATH refresh, persistence and uninstall. Run it when you change install
+  behavior.
+- **Full (`E2E_FULL=1`, 20–40 minutes):** every sudo-free core app. Run it before a release;
+  CI runs it on `v*` tags (and on manual dispatch with `full`).
+
+The stackr build uses BuildKit cache mounts, so after the first run a code change only
+recompiles stackr itself.
 
 Needs:
-- Docker, about 5 GB of free disk, and 10–20 minutes (`cargo install ripgrep` compiles).
-- Outbound HTTPS to: `github.com`, `api.github.com`, `objects.githubusercontent.com` (devbox and
-  fnm releases), `fnm.vercel.app`, `nodejs.org`, `bun.sh`, `sh.rustup.rs`, `static.rust-lang.org`,
-  `crates.io`, `static.crates.io`, `index.crates.io`, `registry.npmjs.org`, and the Nix installer
-  hosts used by `devbox setup nix` (`nixos.org`, `releases.nixos.org`, `cache.nixos.org`, and
-  possibly `install.determinate.systems`).
+- Docker and up to 10 GB of free disk for the full run (two named volumes, `/nix` and
+  `/home/dev`, removed at the end).
+- Outbound HTTPS to: `github.com`, `api.github.com`, `objects.githubusercontent.com` (devbox
+  release), `nixos.org`, `releases.nixos.org`, `cache.nixos.org` (Nix and nixpkgs),
+  `search.devbox.sh` (nixhub), `nodejs.org`, `registry.npmjs.org`, `static.rust-lang.org`,
+  `downloads.cursor.com` (cursor-cli builds from it).
 - Optional: `GITHUB_TOKEN`. Without it, `stackr check --refresh` can hit GitHub's unauthenticated
   rate limit. That phase is informational only.
 
 Image contents (`e2e/core-apps/Dockerfile`): a static musl stackr build, then
-`ca-certificates curl git unzip xz-utils build-essential sudo` on the base image. The installers
-need these: `unzip` for bun and fnm, a C toolchain for `cargo install`, `xz-utils` for Node
-tarballs.
+`ca-certificates curl git unzip xz-utils sudo` on the base image. `$USER` is deliberately
+left unset, as in most images: the `nix` app's `env.sh` line sets it.
 
-What `e2e.sh` checks, failing the run if any required phase fails:
-1. Core apps validate.
-2. `install --yes` of node, bun, rust, ripgrep, claude-code and devbox, in one run (the rust → ripgrep
-   PATH refresh).
-3. `doctor` is clean, and every tool resolves in a fresh `bash -l`.
-4. `check --refresh` (informational).
-5. nix via devbox (`sudo`), then `nix --version` in a fresh shell.
-6. `uninstall --purge` of everything, then nothing installed, nothing left on PATH, `doctor` clean.
+`run.sh` runs two containers on the same `/nix` and `/home/dev` volumes.
+
+Run 1 (`e2e.sh install`), failing if any required phase fails:
+1. Core apps validate. `nix` installs (single-user) and resolves in a fresh login shell.
+2. One `install --yes` of the app set (full: 24 devbox apps, 6 npm apps and `cargo`), with the
+   `nix` → `devbox` → `node` → npm PATH refreshes.
+3. `doctor` is clean, every tool resolves in a fresh `bash -lic`, npm globals are in `$HOME`.
+4. `check --refresh` and `update node` (informational).
+5. Lock: a second stackr run is refused while one holds the lock. Step timeout kills a hanging
+   step. sudo preflight fails fast without a cached ticket.
+
+Run 2 (`e2e.sh persist`), a fresh container:
+1. Every app from run 1 is still detected as installed, `doctor` is clean, tools are on PATH,
+   and `install --yes` is a no-op. This proves the `/nix` + `$HOME` persistence claim (§12).
+2. `uninstall --purge` of everything (npm, then devbox apps, then nix and devbox), then nothing
+   installed, nothing left on PATH, `doctor` clean.
 
 ```sh
-e2e/core-apps/run.sh debian:bookworm
-e2e/core-apps/run.sh ubuntu:24.04
+e2e/core-apps/run.sh debian:bookworm               # quick
+E2E_FULL=1 e2e/core-apps/run.sh ubuntu:24.04       # full (releases)
 ```
 
-CI runs this job only on manual dispatch (`workflow_dispatch`).
+CI runs the quick set on manual dispatch and the full set on `v*` tags.
