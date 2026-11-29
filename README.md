@@ -143,7 +143,7 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   versions** runs `stackr check --refresh` and does not install. **Update all** runs `stackr update --refresh` after the plan.
   **Install missing** runs `stackr install` for every enabled app that is not
   installed. Each of those rows has its own Install button. An invalid file
-  does not. **Check CLI** and **Update CLI** are the `stackr` binary.
+  does not.
 - **Apps** keeps the filters on screen and scrolls the cards. Filters are All,
   Installed, Enabled, Off, Updates, Pinned, and category. A card
   shows the description, the first validation error, a platform mismatch, and
@@ -156,6 +156,9 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   is its output.
 - **Doctor** lists issues, shows the `stackr` command a fix will run, and can open
   that app's card.
+- **Settings** shows the directory and the editor. **Check stackr** runs
+  `stackr check stackr`. **Update stackr** runs `stackr update stackr` after the
+  plan. That release replaces the CLI only, not `stackr-gui`.
 - **Sudo.** The window sets `STACKR_SUDO_PASSWORD_STDIN=1`. When a step needs
   sudo, the CLI prints `sudo needed: <id>` on stderr. The window asks for the
   password and writes one line to that process. The password is not stored and

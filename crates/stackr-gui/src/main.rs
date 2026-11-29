@@ -713,12 +713,12 @@ impl StackrWindow {
             format!("stackr {}. Enter runs it. Escape cancels.", args.join(" "))
         } else {
             match self.page {
-                Page::Dashboard => "Overview of this machine, plus stackr itself.".to_string(),
+                Page::Dashboard => "Overview of this machine.".to_string(),
                 Page::Apps => {
                     "Each card acts. Confirm shows the plan before anything changes.".to_string()
                 }
                 Page::Doctor => "Problems only. One fix at a time.".to_string(),
-                Page::Settings => "Editor used when you open an app file.".to_string(),
+                Page::Settings => "Editor, directory, and the stackr CLI.".to_string(),
             }
         };
         let mut actions = div().flex().items_center().gap(px(8.));
@@ -952,7 +952,6 @@ impl StackrWindow {
             .px(px(32.))
             .gap(px(8.))
             .pb(px(16.))
-            .child(self.stackr_panel(cx))
             .child(self.versions_panel(cx))
             .child({
                 let missing = missing_count(&self.rows);
@@ -1238,11 +1237,11 @@ impl StackrWindow {
                     .flex()
                     .flex_wrap()
                     .gap(px(8.))
-                    .child(outline_btn("Check CLI", cx, |this, cx| {
+                    .child(outline_btn("Check stackr", cx, |this, cx| {
                         this.ask(vec!["check".into(), "stackr".into()]);
                         cx.notify();
                     }))
-                    .child(primary_btn("Update CLI", cx, |this, cx| {
+                    .child(primary_btn("Update stackr", cx, |this, cx| {
                         this.ask(vec!["update".into(), "stackr".into(), "--yes".into()]);
                         cx.notify();
                     })),
@@ -1679,6 +1678,7 @@ impl StackrWindow {
                     self.stack_dir.clone()
                 },
             ))
+            .child(self.stackr_panel(cx))
             .child(
                 div()
                     .text_sm()
