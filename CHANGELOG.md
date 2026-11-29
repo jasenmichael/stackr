@@ -14,6 +14,7 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Commits
 
+- [`dd3a97d`](https://github.com/jasenmichael/stackr/commit/dd3a97d) feat: publish stackr-cli and the matching npm package
 - [`3f8a7ef`](https://github.com/jasenmichael/stackr/commit/3f8a7ef) feat: publish the next version from commit messages
 - [`e562026`](https://github.com/jasenmichael/stackr/commit/e562026) docs: record d2d9356 in the unreleased list
 - [`d2d9356`](https://github.com/jasenmichael/stackr/commit/d2d9356) docs: record the changelog commit in the unreleased list
