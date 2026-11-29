@@ -287,11 +287,18 @@ fn verified_sums(
             sig.trusted_comment()
         )));
     }
-    let signed_v = semver::Version::parse(tag.trim_start_matches('v'));
-    let current_v = semver::Version::parse(current_version.trim_start_matches('v'));
-    if let (Ok(s), Ok(c)) = (&signed_v, &current_v)
-        && s < c
-    {
+    // Anti-downgrade: both versions must parse, or we can't tell, so refuse.
+    let signed_v = semver::Version::parse(tag.trim_start_matches('v')).map_err(|_| {
+        Error::Other(format!(
+            "refusing to update: signed release tag '{tag}' is not a semver version"
+        ))
+    })?;
+    let current_v = semver::Version::parse(current_version.trim_start_matches('v')).map_err(|_| {
+        Error::Other(format!(
+            "refusing to update: the running version '{current_version}' is not a semver version"
+        ))
+    })?;
+    if signed_v < current_v {
         return Err(Error::Other(format!(
             "refusing to update: release {tag} is older than the running stackr {current_version}"
         )));
@@ -705,6 +712,34 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(e.contains("older than the running"), "{e}");
+        assert_untouched(&t);
+    }
+
+    #[test]
+    fn unparsable_versions_are_refused() {
+        let (t, archive) = setup();
+        let (pk, sk) = keypair();
+        let sums = sums_for(&archive);
+        // Running version that isn't semver: can't rule out a downgrade.
+        let sig = sign(&sk, sums.as_bytes(), &trusted_comment("v9.9.9"));
+        let reg = fake(archive.clone(), Some(sums.clone()), Some(sig));
+        let e = verified_latest_tag_with_key(&pk, "dev", &reg)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("running version 'dev' is not a semver"), "{e}");
+        // Signed tag that isn't semver.
+        let mut reg = fake(
+            archive,
+            Some(sums.clone()),
+            Some(sign(&sk, sums.as_bytes(), &trusted_comment("nightly"))),
+        );
+        let rel = reg
+            .releases
+            .get_mut(&format!("{STACKR_REPO}@latest"))
+            .unwrap();
+        rel.tag_name = "nightly".into();
+        let e = run(&pk, &reg, t.path()).unwrap_err().to_string();
+        assert!(e.contains("'nightly' is not a semver"), "{e}");
         assert_untouched(&t);
     }
 
