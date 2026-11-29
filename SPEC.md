@@ -463,9 +463,9 @@ The original plan was Bun + Elysia + HTMX-over-WebSocket + vanilla TS + Tailwind
 If you still want Bun/Elysia, keep the Rust JSON API as the only backend and treat the Bun layer purely as an HTML renderer.
 
 ### 13.2 Desktop GUI
-`stackr-gui` is a gpui window that runs the `stackr` CLI, same as the web UI. gpui is pre-1.0, evolves alongside Zed, and has limited docs **[verify current status]**. Budget for API churn, or consider a webview shell around the web UI.
+`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io, not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run `sudo` itself. A published installer and `scripts/install-gui.sh` are still later (§13.3).
 
-Draft of the first slice: [docs/spec-gui.md](docs/spec-gui.md). That draft does not change v1 behavior.
+What the window does: [docs/spec-gui.md](docs/spec-gui.md).
 
 ### 13.3 Companion installers: `webui` and `gui`
 `stackr-webui` (§13.1) and `stackr-gui` (§13.2) ship separately, each with its own installer

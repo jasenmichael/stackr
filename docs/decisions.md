@@ -18,7 +18,21 @@ Choices the spec left open (§16), or places where the implementation departs fr
    - For `sudo: true` apps in a non-interactive run (`--yes` or no TTY), stackr runs
      `sudo -n true` before the step. If that fails, the step fails right away with
      "sudo needs a password … run `sudo -v` first" instead of hanging at a password prompt.
+     Exception: when stdin is a FIFO (the desktop window), the CLI prints
+     `sudo needed: <id>`, reads one password line, and passes it to `sudo -S -v`
+     on the fresh-shell PATH. An empty read falls through to that same preflight.
+     A real terminal is unchanged. The password is not logged.
 4. **Running as root:** stackr warns and continues.
+
+## Desktop window
+
+`stackr-gui` runs the `stackr` CLI. It does not link `stackr-core`, and it does
+not run `sudo`. The toolkit is crates.io `gpui` 0.2.2, not Zed's current `main`
+(`gpui_platform` was not published when this was chosen). The window confirms
+first, then passes `--yes`, because its stdin is a pipe and the CLI will not
+prompt there. The plan on screen is `stackr <command> --dry-run --json`.
+`stackr update stackr` replaces the CLI binary only. A GUI installer is still
+later (SPEC §13.3). Details: `docs/spec-gui.md`.
 
 ## Implementation choices
 

@@ -1,8 +1,25 @@
 # Spec: stackr-gui
 
-DRAFT. Not approved. This is the M5+ GUI spec SPEC §14 asked for. The CLI gains one behavior for piped stdin: `sudo needed:`, then one password line. SPEC.md stays the source of truth for the CLI and for `stackr-core`.
+The window is in `crates/stackr-gui` (`cargo run -p stackr-gui`). This file started as the M5+ draft SPEC §14 asked for. SPEC.md stays the source of truth for the CLI and for `stackr-core`. The CLI behavior this window depends on is shipped: when stdin is a FIFO and a plan needs sudo, the CLI prints `sudo needed: <id>`, reads one password line, passes it to `sudo -S -v`, and continues that same run. An empty read falls through to the old non-interactive preflight.
 
-Checked against crates.io and the Zed repo on 2026-11-28. No local `gpui` build was run for this draft.
+Checked against crates.io and the Zed repo on 2026-11-28. The crate links crates.io `gpui` 0.2.2, not Zed `main`.
+
+## Current window
+
+`stackr-gui` finds `stackr` via `STACKR_BIN`, else a sibling of its own executable, else `stackr` on `PATH`. `--dir` is the only argument. With neither `WAYLAND_DISPLAY` nor `DISPLAY`, it exits 1. When `WAYLAND_DISPLAY` is set, gpui uses Wayland.
+
+The window does not link `stackr-core` and does not run `sudo`. Confirm happens in the window. The command it then starts includes `--yes`, because the GUI stdin is a pipe and the CLI will not prompt there. Enable, disable, install, uninstall, and update first run the same command with `--dry-run --json` and show that plan. Enter runs it. Escape cancels. Check has no plan. A running command replaces the page with its output and follows the latest line. When it exits, the app list and doctor reload.
+
+Pages:
+
+- **Dashboard.** Counts for apps, enabled, installed, and cached updates. A count opens Apps on that filter. **Refresh versions** is `stackr check --refresh`. **Update all** is `stackr update --refresh --yes`. **Install missing** is `stackr install --yes` with no ids (every enabled app that is not installed). **Check CLI** and **Update CLI** are `stackr check stackr` and `stackr update stackr --yes`. That release does not replace `stackr-gui`.
+- **Apps.** Filters: All, Installed, Enabled, Off, Updates, plus category. Sort by name, status, or version. Search matches id, label, and description. A card shows the description and only the actions that apply. A pin that matches the installed version (or is a prefix of it, such as `1.8` for `1.8.2`) is labeled and is not an update. Config expands `stackr info --json`. **Open file** uses the editor in `$XDG_CONFIG_HOME/stackr-gui/settings.json` (or `~/.config/stackr-gui/settings.json`). Blank uses `$VISUAL`, then `$EDITOR`, then `cursor`, `code`, `cosmic-edit`, `xdg-open`, then `vi`.
+- **Doctor.** One issue per row from `stackr doctor --json`, with the kind and the `stackr` argv the button will run. **Show app** opens that card. Forget-record has no standalone command, so it stays text.
+- **Settings.** The preferred editor.
+
+The sidebar shows the cached update count and the doctor issue count. Ctrl+V pastes one clipboard line into the focused field. Ctrl+W deletes a word. Ctrl+U clears it. Those keys do nothing while a plan is on screen. The password field appears only after `sudo needed:`. The password is not stored and not written to the log.
+
+`libc` is pinned to `0.2.189` because gpui 0.2.2's xattr names `ENOATTR`, which later libc dropped. There is no `scripts/install-gui.sh` and the binary is not in the musl release archives.
 
 ## Capability note
 
@@ -75,14 +92,13 @@ The workspace `cargo test` and clippy invocations gain this crate once it is a m
 ## Project Structure
 
 ```
-Cargo.toml                         # add member crates/stackr-gui
+Cargo.toml                         # member crates/stackr-gui
 crates/stackr-gui/
-  Cargo.toml                       # bin stackr-gui, depends on stackr-core + gpui 0.2.2
-  src/main.rs                      # gpui Application::run, window, --dir
-  src/session.rs                   # background calls into Stackr; EventSink bridge
-  src/present.rs                   # pure mapping of AppStatus, Plan, Event, Issue to rows
-  tests/                           # temp HOME, fixture apps, no display, no network
-docs/spec-gui.md                   # this draft
+  Cargo.toml                       # bin stackr-gui, gpui 0.2.2, no stackr-core
+  build.rs                         # Linux: link the versioned libxkbcommon sonames
+  src/main.rs                      # gpui window, CLI processes, --dir
+  src/present.rs                   # CLI JSON to rows; unit tests, no window
+docs/spec-gui.md                   # this file
 ```
 
 `crates/stackr-core` and `crates/stackr` stay as they are unless a later, approved change has to extend core. Prompts, colors, and gpui views live only in `crates/stackr-gui`. Core still returns `Plan`s and reports and still streams through `EventSink`.
@@ -117,7 +133,7 @@ The snippet is the stdin reply, not a widget tree. Window bootstrap follows publ
 
 - Always: run the `stackr` CLI for list, enable, disable, install, update, uninstall, and doctor. Show the plan and wait for confirm before starting the command. On `sudo needed:`, ask in the UI and write the password to that process's stdin. Leave `enabled: false` on embedded core apps. Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` before a commit of GUI work.
 - Ask first: any change to `stackr-core`'s public API, exporting core test helpers, raising the workspace `rust-version`, pinning gpui to a git rev or to Zed `main`, adding Linux package names to the README, macOS work, putting `stackr-gui` in the musl dist archives or `scripts/install-gui.sh`, or a dependency other than `gpui` 0.2.2 and `anyhow`.
-- Never: link `stackr-core` from the GUI or the web UI. Run `sudo` in the UI. Store the password. Re-serialize app YAML in the GUI. Add install recipes. Implement from this draft before it is approved. Treat `gpui-ce` as `gpui`.
+- Never: link `stackr-core` from the GUI or the web UI. Run `sudo` in the UI. Store the password. Re-serialize app YAML in the GUI. Add install recipes. Treat `gpui-ce` as `gpui`. The window described above is already in the repo. Further GUI behavior still gets written here before it is built.
 
 ## Success Criteria
 

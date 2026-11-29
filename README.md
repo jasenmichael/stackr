@@ -123,9 +123,9 @@ All ship disabled. Enable what you want.
 
 ## Desktop
 
-`stackr-gui` is a Linux window that runs this CLI. It lists apps, shows the plan
-before a change, streams command output, and runs doctor. It does not install
-anything itself.
+`stackr-gui` is a Linux window that runs this CLI. It does not install anything
+itself, and it does not link `stackr-core`. `stackr update stackr` replaces the
+CLI only. There is no published GUI installer yet.
 
 ```sh
 cargo run -p stackr-gui
@@ -133,7 +133,30 @@ cargo run -p stackr-gui
 ```
 
 It needs `WAYLAND_DISPLAY` or `DISPLAY`, and uses Wayland when `WAYLAND_DISPLAY`
-is set. There is no published GUI installer yet.
+is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
+`~/.config/stackr-gui/settings.json`. A blank editor uses `$VISUAL`, then
+`$EDITOR`, then the first of `cursor`, `code`, `cosmic-edit`, and `xdg-open`.
+
+- **Dashboard** counts apps, enabled, installed, and cached updates. A count opens
+  Apps with that filter. **Refresh versions** runs `stackr check --refresh` and
+  does not install. **Update all** runs `stackr update --refresh` after the plan.
+  **Install missing** runs `stackr install` for every enabled app that is not
+  installed. **Check CLI** and **Update CLI** are the `stackr` binary.
+- **Apps** filters by All, Installed, Enabled, Off, Updates, and category. A card
+  shows the description and only the actions that apply. A pin that matches the
+  installed version is labeled and is not counted as an update. **Open file** uses
+  the Settings editor.
+- **Plan.** Enable, disable, install, uninstall, and update show the dry-run plan
+  on the main page. Enter runs it. Escape cancels. While a command runs, the page
+  is its output.
+- **Doctor** lists issues, shows the `stackr` command a fix will run, and can open
+  that app's card.
+- **Sudo.** When stdin is a pipe and a step needs sudo, the CLI prints
+  `sudo needed: <id>`. The window asks for the password and writes one line to
+  that process. The password is not stored and not logged.
+- **Keys.** Ctrl+V pastes one line into the focused field. Ctrl+W deletes a word.
+  Ctrl+U clears it. The sidebar shows the cached update count and the doctor
+  issue count.
 
 ## Where things live
 
@@ -144,7 +167,7 @@ sources `env.sh`, stackr leaves your dotfiles alone.
 
 ## Docs
 
-- [SPEC.md](SPEC.md) and [docs/spec-stacks.md](docs/spec-stacks.md): the specification
+- [SPEC.md](SPEC.md), [docs/spec-stacks.md](docs/spec-stacks.md), and [docs/spec-gui.md](docs/spec-gui.md): the specification
 - [docs/docker.md](docs/docker.md): containers, VMs and persistence
 - [docs/decisions.md](docs/decisions.md): choices the spec left open, and the core-app list
 - [docs/testing.md](docs/testing.md): test tiers and what each one needs
