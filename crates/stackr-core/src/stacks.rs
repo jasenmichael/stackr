@@ -239,18 +239,34 @@ pub fn git_fetch(url: &str, git_ref: Option<&str>, dest: &Path) -> Result<String
     Ok(commit)
 }
 
+fn symlink_error(p: &Path) -> Error {
+    Error::Other(format!(
+        "stack contains a symlink: {} (symlinks are not allowed in stacks; copy the file instead)",
+        p.display()
+    ))
+}
+
 /// Read every `<id>/<id>.md` (+ helpers) from a stack root.
+///
+/// Symlinks anywhere inside an app (the app dir, `<id>.md`, helper files or dirs)
+/// are refused, so a stack can't make stackr copy files from outside it.
 pub fn read_bundle(root: &Path) -> Result<Vec<BundledApp>> {
     let rd = std::fs::read_dir(root).at(root)?;
-    let mut dirs: Vec<PathBuf> = rd
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.is_dir())
-        .filter(|p| {
-            !p.file_name()
-                .is_some_and(|n| n.to_string_lossy().starts_with('.'))
-        })
-        .collect();
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') {
+            continue;
+        }
+        let ft = e.file_type().at(e.path())?;
+        if ft.is_symlink() {
+            // could be an app dir pointing elsewhere (even "..")
+            return Err(symlink_error(&e.path()));
+        }
+        if ft.is_dir() {
+            dirs.push(e.path());
+        }
+    }
     dirs.sort();
     let mut out = Vec::new();
     let mut errors = Vec::new();
@@ -260,8 +276,15 @@ pub fn read_bundle(root: &Path) -> Result<Vec<BundledApp>> {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let md_path = d.join(format!("{id}.md"));
-        if !md_path.is_file() {
-            continue; // not an app dir (docs/, scripts/, …)
+        let md_meta = match std::fs::symlink_metadata(&md_path) {
+            Ok(m) => m,
+            Err(_) => continue, // not an app dir (docs/, scripts/, …)
+        };
+        if md_meta.file_type().is_symlink() {
+            return Err(symlink_error(&md_path));
+        }
+        if !md_meta.is_file() {
+            continue;
         }
         if !registry::valid_id(&id) || id == app::RESERVED_ID {
             errors.push(format!("{id}: invalid app id"));
@@ -300,9 +323,13 @@ fn collect_files(base: &Path, dir: &Path, out: &mut Vec<(PathBuf, Vec<u8>)>) -> 
         if name.starts_with('.') {
             continue;
         }
-        if p.is_dir() {
+        let ft = e.file_type().at(&p)?;
+        if ft.is_symlink() {
+            return Err(symlink_error(&p));
+        }
+        if ft.is_dir() {
             collect_files(base, &p, out)?;
-        } else if p.is_file() {
+        } else if ft.is_file() {
             let rel = p.strip_prefix(base).unwrap_or(&p).to_path_buf();
             out.push((rel, std::fs::read(&p).at(&p)?));
         }
@@ -737,6 +764,70 @@ mod tests {
             (s.kind, s.location.as_str()),
             (SourceKind::Path, "/w/rel/stack")
         );
+    }
+
+    fn app_dir(root: &Path, id: &str) -> PathBuf {
+        let d = root.join(id);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join(format!("{id}.md")),
+            "---\nschema: 1\nlabel: x\nenabled: false\ndescription: d\nexposes: [x]\nsource: { type: script }\nversion: x\ninstall: x\nuninstall: x\n---\n",
+        )
+        .unwrap();
+        d
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlinks_are_refused_everywhere() {
+        use std::os::unix::fs::symlink;
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("secret"), "s3cret").unwrap();
+        // helper file symlink
+        let t = tempfile::tempdir().unwrap();
+        let d = app_dir(t.path(), "a");
+        symlink(outside.path().join("secret"), d.join("helper.sh")).unwrap();
+        assert!(
+            read_bundle(t.path())
+                .unwrap_err()
+                .to_string()
+                .contains("symlink")
+        );
+        // helper dir symlink to ".."
+        let t = tempfile::tempdir().unwrap();
+        let d = app_dir(t.path(), "a");
+        symlink("..", d.join("up")).unwrap();
+        assert!(
+            read_bundle(t.path())
+                .unwrap_err()
+                .to_string()
+                .contains("symlink")
+        );
+        // <id>.md symlink
+        let t = tempfile::tempdir().unwrap();
+        let d = t.path().join("b");
+        std::fs::create_dir_all(&d).unwrap();
+        symlink(outside.path().join("secret"), d.join("b.md")).unwrap();
+        assert!(
+            read_bundle(t.path())
+                .unwrap_err()
+                .to_string()
+                .contains("symlink")
+        );
+        // app dir symlink
+        let t = tempfile::tempdir().unwrap();
+        let real = app_dir(outside.path(), "c");
+        symlink(&real, t.path().join("c")).unwrap();
+        assert!(
+            read_bundle(t.path())
+                .unwrap_err()
+                .to_string()
+                .contains("symlink")
+        );
+        // plain stack still works
+        let t = tempfile::tempdir().unwrap();
+        app_dir(t.path(), "ok");
+        assert_eq!(read_bundle(t.path()).unwrap().len(), 1);
     }
 
     #[test]
