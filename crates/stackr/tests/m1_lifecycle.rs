@@ -447,6 +447,7 @@ fn sudo_app_fails_fast_without_cached_credentials() {
         .assert()
         .code(3)
         .stderr(predicate::str::contains("call sudo"))
+        .stderr(predicate::str::contains("covers EVERY step in this run"))
         .stderr(predicate::str::contains("sudo needs a password"))
         .stderr(predicate::str::contains("sudo -v"));
     assert!(

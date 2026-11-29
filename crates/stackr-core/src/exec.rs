@@ -89,6 +89,7 @@ impl Stackr {
         }
 
         let mut statuses: Vec<StepStatus> = Vec::with_capacity(plan.steps.len());
+        let mut sudo_validated = false;
         for (i, step) in plan.steps.iter().enumerate() {
             let started = Instant::now();
             if let Some(&j) = step
@@ -126,7 +127,8 @@ impl Stackr {
                 step.command.display()
             ));
 
-            let (ok, mut msg, files) = self.run_step(step, sink, &mut log, opts);
+            let (ok, mut msg, files) =
+                self.run_step(step, sink, &mut log, opts, &mut sudo_validated);
 
             // refresh PATH after every step (§6.3)
             match self.refresh_path() {
@@ -210,6 +212,14 @@ impl Stackr {
             statuses.push(status);
             self.finish(sink, &mut report, i, step, status, msg, started);
         }
+        if sudo_validated {
+            // stackr created this sudo ticket (sudo -v); drop it again.
+            let _ = std::process::Command::new("sudo")
+                .arg("-k")
+                .env("PATH", self.path())
+                .status();
+            log.line("sudo -k (dropped the sudo ticket stackr created)");
+        }
         report.path_changed = self.path_changed();
         let (ok, failed, skipped) = (
             report.count(StepStatus::Ok),
@@ -263,6 +273,7 @@ impl Stackr {
         sink: &mut dyn EventSink,
         log: &mut Log,
         opts: &ExecOpts,
+        sudo_validated: &mut bool,
     ) -> (bool, Option<String>, Vec<PathBuf>) {
         let Ok(app) = self.app(&step.app).cloned() else {
             return (false, Some("app disappeared".into()), vec![]);
@@ -278,12 +289,23 @@ impl Stackr {
             ),
         };
         let id = app.id.clone();
-        if app.def.sudo
-            && !opts.interactive
-            && !is_root()
-            && let Err(msg) = sudo_preflight(&env)
-        {
-            return (false, Some(msg), vec![]);
+        if app.def.sudo && !is_root() {
+            if !opts.interactive {
+                if let Err(msg) = sudo_preflight(&env) {
+                    return (false, Some(msg), vec![]);
+                }
+            } else if !*sudo_validated {
+                // One prompt up front; the ticket then covers every later step in this run.
+                match std::process::Command::new("sudo")
+                    .arg("-v")
+                    .env("PATH", &env.path)
+                    .status()
+                {
+                    Ok(st) if st.success() => *sudo_validated = true,
+                    Ok(_) => return (false, Some("sudo authentication failed".into()), vec![]),
+                    Err(e) => return (false, Some(format!("could not run sudo: {e}")), vec![]),
+                }
+            }
         }
         match &step.command {
             Cmd::Shell { script } => {

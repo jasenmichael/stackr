@@ -798,6 +798,23 @@ fn refresh_path(sx: &mut Stackr, ui: &Ui) {
     }
 }
 
+/// What the user needs to know before a run that uses sudo.
+pub fn sudo_notice(ui: &Ui, apps: &[String]) -> String {
+    let list = apps.join(", ");
+    if ui.interactive {
+        format!(
+            "these apps' commands call sudo: {list}. stackr runs `sudo -v` before the first of them; \
+             that one cached sudo ticket then covers EVERY later step in this run (any app's commands \
+             can use it, not just these). stackr runs `sudo -k` at the end."
+        )
+    } else {
+        format!(
+            "these apps' commands call sudo: {list}. This run is non-interactive, so a cached sudo ticket \
+             is required (run `sudo -v` first), and it covers EVERY step in this run, not just these apps."
+        )
+    }
+}
+
 pub fn print_plan(ui: &Ui, plan: &Plan) {
     if !plan.enable.is_empty() {
         ui.info(&format!("enable:  {}", plan.enable.join(", ")));
@@ -821,10 +838,7 @@ pub fn print_plan(ui: &Ui, plan: &Plan) {
         ui.info(&format!("note: {n}"));
     }
     if !plan.sudo_apps.is_empty() {
-        ui.warn(&format!(
-            "these apps' commands call sudo and may ask for your password: {}",
-            plan.sudo_apps.join(", ")
-        ));
+        ui.warn(&sudo_notice(ui, &plan.sudo_apps));
     }
 }
 
