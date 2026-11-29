@@ -18,8 +18,10 @@ phase() { # phase <name> <required:1|0> <cmd...>
   fi
 }
 
-# Fresh login shell, like a new terminal: what stackr's PATH refresh sees.
-login() { bash -lc "$*"; }
+# A new terminal is an interactive login shell, and that's what stackr's PATH refresh
+# reads (`bash -lic`). It has to be interactive: installers like fnm append to
+# ~/.bashrc, and Debian/Ubuntu's .bashrc returns early in non-interactive shells.
+login() { bash -lic "$*" </dev/null 2>/dev/null; }
 
 phase "version"                 1 stackr --version
 phase "core apps validate"      1 stackr app validate

@@ -47,9 +47,13 @@ Notes:
   `enabled` choices too.
 - **Run as a normal user.** Core apps install into `$HOME`. Running as root works, but stackr
   warns, and tools end up in `/root`.
-- **Login-shell PATH.** After each install step, stackr reads PATH from `bash -lic` (§6.3).
-  Installers that only edit `~/.bashrc` are found because Debian's `~/.profile` sources it.
-  For your own bin dirs, add them to `~/.profile` as shown.
+- **Login-shell PATH.** After each install step, stackr reads PATH from an *interactive* login
+  shell (`bash -lic`, §6.3), like a new terminal. Installers that append to `~/.bashrc` (fnm,
+  bun) are found because Debian's `~/.profile` sources `.bashrc` in interactive shells.
+  **Docker `RUN` steps and `bash -lc` scripts are not interactive.** Debian/Ubuntu's `.bashrc`
+  returns early there, so `node` from fnm isn't on their PATH. In later `RUN` steps use
+  `bash -lic '…'`, or add the dirs to `ENV PATH`. For your own bin dirs, add them to `~/.profile`
+  as shown.
 - **Git stacks** need `git` in the image. Pin a tag or commit (`…#v1.2:stacks/dev`) so the
   layer is reproducible. A moving branch is only refetched when the layer is rebuilt.
 - **sudo apps** (only `nix` among the core apps) need passwordless sudo in the image, or run
