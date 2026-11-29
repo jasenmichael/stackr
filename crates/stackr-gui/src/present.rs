@@ -314,6 +314,7 @@ pub struct AppInfo {
     pub install: Option<String>,
     pub update: Option<String>,
     pub uninstall: Option<String>,
+    pub purge: Option<String>,
     pub post_install: Option<String>,
     pub env: Option<String>,
 }
@@ -340,6 +341,7 @@ pub fn parse_info(json: &str) -> Result<AppInfo> {
         install: cmd_text(&resolved["install"]),
         update: cmd_text(&resolved["update"]),
         uninstall: cmd_text(&resolved["uninstall"]),
+        purge: cmd_text(&resolved["purge"]),
         post_install: fm["post_install"].as_str().map(|s| s.to_string()),
         env,
     })
@@ -358,6 +360,7 @@ pub fn info_lines(info: &AppInfo) -> Vec<(String, String)> {
         ("post install", &info.post_install),
         ("update", &info.update),
         ("uninstall", &info.uninstall),
+        ("purge", &info.purge),
         ("env", &info.env),
     ] {
         if let Some(v) = v {

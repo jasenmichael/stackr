@@ -52,6 +52,9 @@ All notable changes to stackr. The format follows
   summary, the failed steps, and **Open log**. Done or Escape returns to the page, and
   **Show output** reopens it. Output is monospace, with steps, warnings, and errors
   marked. The sudo password field sits in that view.
+- **Setup page** in `stackr-gui`: the setup wizard (SPEC §7.1) as one page. Check apps by
+  category, see enable/disable/uninstall, choose purges, then review `stackr setup`'s plan
+  and run it. App config now lists the purge command.
 - **Stacks page** in `stackr-gui`: list, add (directory or git URL, ref, subdir, name,
   enable default/all, install, on-conflict), sync, sync with replace, sync all, and
   remove with or without the app files. Each shows the `--dry-run --json` preview first.

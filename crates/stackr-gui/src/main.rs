@@ -2,6 +2,7 @@
 
 mod present;
 mod run;
+mod setup;
 mod stacks;
 
 use anyhow::{Context, Result};
@@ -21,7 +22,7 @@ use present::{
 };
 use run::{LineKind, Outcome, Run, elapsed_label};
 use stacks::{AddForm, Conflict, EnableChoice, StackRow, add_args, parse_stacks, stack_lines};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -45,6 +46,7 @@ const RED: u32 = 0xf87171;
 enum Page {
     Dashboard,
     Apps,
+    Setup,
     Stacks,
     Doctor,
     Settings,
@@ -130,6 +132,11 @@ struct StackrWindow {
     stacks_gen: u64,
     add_form: AddForm,
     add_error: Option<&'static str>,
+    /// Setup: the apps that should end up enabled.
+    setup_sel: BTreeSet<String>,
+    setup_purge: BTreeSet<String>,
+    /// The selection was edited, so a list reload does not reset it.
+    setup_dirty: bool,
 }
 
 impl StackrWindow {
@@ -185,6 +192,9 @@ impl StackrWindow {
             stacks_gen: 0,
             add_form: AddForm::default(),
             add_error: None,
+            setup_sel: BTreeSet::new(),
+            setup_purge: BTreeSet::new(),
+            setup_dirty: false,
         };
         win.refresh(cx);
         win.load_dir();
@@ -260,6 +270,9 @@ impl StackrWindow {
                         self.list_loaded = true;
                         self.list_error = None;
                         reload = self.expanded.clone();
+                        if !self.setup_dirty {
+                            self.reset_setup();
+                        }
                     }
                     Err(e) => {
                         self.list_loaded = true;
@@ -303,6 +316,9 @@ impl StackrWindow {
                     self.output_scroll.scroll_to_bottom();
                 }
                 Msg::Finished(cmd, code) => {
+                    if cmd.starts_with("setup ") {
+                        self.setup_dirty = false;
+                    }
                     self.running = None;
                     if let Some(run) = self.run.as_mut() {
                         run.finish(code);
@@ -409,6 +425,33 @@ impl StackrWindow {
             };
             let _ = tx.send(msg);
         });
+    }
+
+    fn reset_setup(&mut self) {
+        self.setup_sel = setup::current_selection(&self.rows);
+        self.setup_purge.clear();
+        self.setup_dirty = false;
+    }
+
+    fn toggle_setup(&mut self, id: &str) {
+        if !self.setup_sel.remove(id) {
+            self.setup_sel.insert(id.to_string());
+            self.setup_purge.remove(id);
+        }
+        self.setup_dirty = true;
+        // Purge needs to know whether the app has a purge command.
+        if let Some(row) = self.rows.iter().find(|r| r.id == id)
+            && row.enabled
+            && row.installed
+            && !self.setup_sel.contains(id)
+        {
+            self.load_info(id);
+        }
+    }
+
+    fn submit_setup(&mut self) {
+        let d = setup::diff(&self.rows, &self.setup_sel);
+        self.ask(setup::setup_args(&self.setup_sel, &self.setup_purge, &d));
     }
 
     fn submit_add(&mut self) {
@@ -819,6 +862,17 @@ impl StackrWindow {
                 },
             ))
             .child(nav_btn(
+                "Setup",
+                matches!(self.page, Page::Setup),
+                None,
+                cx,
+                |this, cx| {
+                    this.go(Page::Setup);
+                    cx.notify();
+                },
+                |_, _| {},
+            ))
+            .child(nav_btn(
                 "Stacks",
                 matches!(self.page, Page::Stacks),
                 None,
@@ -884,6 +938,7 @@ impl StackrWindow {
             match self.page {
                 Page::Dashboard => "Dashboard",
                 Page::Apps => "Apps",
+                Page::Setup => "Setup",
                 Page::Stacks => "Stacks",
                 Page::Doctor => "Doctor",
                 Page::Settings => "Settings",
@@ -906,6 +961,10 @@ impl StackrWindow {
                 Page::Apps => {
                     "Each card acts. Confirm shows the plan before anything changes.".to_string()
                 }
+                Page::Setup => {
+                    "Choose what should be enabled. The plan shows installs and uninstalls first."
+                        .to_string()
+                }
                 Page::Stacks => {
                     "App collections from a directory or git repo, copied into apps/ disabled."
                         .to_string()
@@ -926,6 +985,17 @@ impl StackrWindow {
                 this.close_run();
                 cx.notify();
             }));
+        }
+        if running.is_none() && pending.is_none() && matches!(self.page, Page::Setup) {
+            actions = actions
+                .child(outline_btn("Reset", cx, |this, cx| {
+                    this.reset_setup();
+                    cx.notify();
+                }))
+                .child(primary_btn("Review plan", cx, |this, cx| {
+                    this.submit_setup();
+                    cx.notify();
+                }));
         }
         if running.is_none() && pending.is_none() && matches!(self.page, Page::Stacks) {
             actions = actions.child(primary_btn("Sync all", cx, |this, cx| {
@@ -1073,6 +1143,7 @@ impl StackrWindow {
         match self.page {
             Page::Dashboard => self.dashboard(cx).into_any_element(),
             Page::Apps => self.apps(cx).into_any_element(),
+            Page::Setup => self.setup_page(cx).into_any_element(),
             Page::Stacks => self.stacks_page(cx).into_any_element(),
             Page::Doctor => self.doctor_page(cx).into_any_element(),
             Page::Settings => self.settings_page(cx).into_any_element(),
@@ -2124,6 +2195,190 @@ impl StackrWindow {
             .child(caret_text(value, placeholder, focused))
     }
 
+    fn setup_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let mut col = div()
+            .id("setup")
+            .absolute()
+            .inset_0()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .px(px(32.))
+            .gap(px(12.))
+            .pb(px(16.));
+        if let Some(state) = self.list_state(cx) {
+            return col.child(state);
+        }
+        let d = setup::diff(&self.rows, &self.setup_sel);
+        col = col.child(self.setup_summary(&d, cx));
+        for (cat, rows) in setup::groups(&self.rows) {
+            let all: Vec<String> = rows.iter().map(|r| r.id.clone()).collect();
+            let none = all.clone();
+            let picked = rows
+                .iter()
+                .filter(|r| self.setup_sel.contains(&r.id))
+                .count();
+            let mut group = div()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .p(px(12.))
+                .bg(rgb(CARD))
+                .border_1()
+                .border_color(rgb(BORDER))
+                .rounded(px(10.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .pb(px(6.))
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_sm()
+                                .font_weight(gpui::FontWeight::SEMIBOLD)
+                                .child(format!("{cat} · {picked} of {}", rows.len())),
+                        )
+                        .child(chip("All", false, cx, move |this, cx| {
+                            for id in &all {
+                                if !this.setup_sel.contains(id) {
+                                    this.toggle_setup(id);
+                                }
+                            }
+                            cx.notify();
+                        }))
+                        .child(chip("None", false, cx, move |this, cx| {
+                            for id in &none {
+                                if this.setup_sel.contains(id) {
+                                    this.toggle_setup(id);
+                                }
+                            }
+                            cx.notify();
+                        })),
+                );
+            for row in rows {
+                group = group.child(self.setup_row(row, cx));
+            }
+            col = col.child(group);
+        }
+        col
+    }
+
+    fn setup_summary(&self, d: &setup::SetupDiff, cx: &mut Cx<Self>) -> impl IntoElement {
+        let mut card = div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .p(px(16.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(if d.is_empty() { BORDER } else { AMBER }))
+            .rounded(px(10.));
+        if d.is_empty() {
+            return card.child(div().text_sm().text_color(rgb(MUTED)).child(format!(
+                "{} selected, same as now. Check or uncheck apps below. Review plan also installs enabled apps that are missing.",
+                self.setup_sel.len()
+            )));
+        }
+        if !d.enable.is_empty() {
+            card = card.child(kv_line("enable".into(), d.enable.join(", ")));
+        }
+        if !d.disable.is_empty() {
+            card = card.child(kv_line("disable".into(), d.disable.join(", ")));
+        }
+        if !d.uninstall.is_empty() {
+            card = card.child(kv_line("uninstall".into(), d.uninstall.join(", ")));
+            let mut purges = div().flex().flex_wrap().items_center().gap(px(8.)).child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(MUTED))
+                    .child("Also purge data for"),
+            );
+            for id in &d.uninstall {
+                let label = match self.infos.get(id) {
+                    Some(Ok(info)) if info.purge.is_none() => {
+                        purges = purges.child(
+                            div()
+                                .text_xs()
+                                .text_color(rgb(MUTED))
+                                .child(format!("{id} (no purge command)")),
+                        );
+                        continue;
+                    }
+                    Some(Ok(_)) => id.clone(),
+                    _ => format!("{id}…"),
+                };
+                let on = self.setup_purge.contains(id);
+                let key = id.clone();
+                purges = purges.child(chip(label, on, cx, move |this, cx| {
+                    if !this.setup_purge.remove(&key) {
+                        this.setup_purge.insert(key.clone());
+                    }
+                    cx.notify();
+                }));
+            }
+            card = card.child(purges);
+        }
+        card.child(
+            div()
+                .text_xs()
+                .text_color(rgb(MUTED))
+                .child("Dependencies are added by the plan. Nothing is pre-selected for purge."),
+        )
+    }
+
+    fn setup_row(&self, row: &AppRow, cx: &mut Cx<Self>) -> impl IntoElement {
+        let on = self.setup_sel.contains(&row.id);
+        let id = row.id.clone();
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .px(px(8.))
+            .py(px(6.))
+            .rounded(px(6.))
+            .hover(|s| s.bg(rgb(CARD_HOVER)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, cx| {
+                    this.toggle_setup(&id);
+                    cx.notify();
+                }),
+            )
+            .child(
+                div()
+                    .size(px(16.))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(4.))
+                    .border_1()
+                    .border_color(rgb(if on { TEXT } else { MUTED }))
+                    .bg(rgb(if on { TEXT } else { CARD }))
+                    .text_xs()
+                    .text_color(rgb(BG))
+                    .child(if on { "✓" } else { "" }),
+            )
+            .child(
+                div()
+                    .w(px(180.))
+                    .flex_shrink_0()
+                    .text_sm()
+                    .child(row.label.clone()),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_xs()
+                    .text_color(rgb(MUTED))
+                    .child(one_line(&row.description, 90)),
+            )
+            .child(badge(row))
+    }
+
     fn stacks_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let mut col = div()
             .id("stacks")
@@ -2525,6 +2780,7 @@ impl StackrWindow {
                 Page::Settings => "Enter saves the editor.",
                 Page::Dashboard => "Attention is enabled-but-missing, or an invalid app file.",
                 Page::Doctor => "Check reloads issues. A fix asks before it runs.",
+                Page::Setup => "Nothing changes until you run the plan.",
                 Page::Stacks => {
                     "Enter in the Add form shows the plan. Nothing is copied until Run."
                 }
