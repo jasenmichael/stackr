@@ -10,6 +10,24 @@ use sha2::Digest;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+/// Whether `b` is a safe binary name: one normal path component, no `/`, `\\`,
+/// `..`, leading `.`, NUL or control characters.
+pub fn valid_bin_name(b: &str) -> bool {
+    !b.is_empty()
+        && !b.starts_with('.')
+        && !b.starts_with('-')
+        && !b.chars().any(|c| c == '/' || c == '\\' || c.is_control())
+}
+
+fn check_bins(bins: &[String]) -> Result<()> {
+    match bins.iter().find(|b| !valid_bin_name(b)) {
+        Some(b) => Err(Error::Other(format!(
+            "invalid bin name '{b}': must be a plain file name (no '/', '\\', '..' or leading '.')"
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// `~/.local/bin`.
 pub fn user_bin_dir(home: &Path) -> PathBuf {
     home.join(".local").join("bin")
@@ -165,6 +183,8 @@ pub struct InstallSpec<'a> {
     pub home: &'a Path,
     /// Scratch dir for extraction (removed afterwards).
     pub work_dir: &'a Path,
+    /// Current PATH, to warn when a bin would shadow an existing command.
+    pub path: &'a str,
 }
 
 /// Fetch the release (trying `v<version>` then `<version>` for pins).
@@ -191,6 +211,7 @@ pub fn install(
     spec: &InstallSpec<'_>,
     out: &mut dyn FnMut(&str),
 ) -> Result<Vec<PathBuf>> {
+    check_bins(spec.bins)?;
     let release = fetch_release(client, spec.repo, spec.version)?;
     let glob = spec.asset.for_platform(&spec.platform).ok_or_else(|| {
         Error::Other(format!(
@@ -248,6 +269,22 @@ fn place(
             return Err(Error::Other(format!("'{b}' not found inside {name}")));
         };
         let dest = bin_dir.join(b);
+        if let Some(existing) = crate::probe::which_in(b, spec.path)
+            && existing.parent() != Some(bin_dir.as_path())
+        {
+            out(&format!(
+                "warning: '{b}' already exists on PATH at {}; the copy in {} {} it",
+                existing.display(),
+                bin_dir.display(),
+                if path_index(spec.path, &bin_dir)
+                    < path_index(spec.path, existing.parent().unwrap_or(Path::new("/")))
+                {
+                    "will shadow"
+                } else {
+                    "is shadowed by"
+                }
+            ));
+        }
         let tmp = bin_dir.join(format!(".{b}.stackr-tmp"));
         std::fs::copy(&src, &tmp).at(&tmp)?;
         #[cfg(unix)]
@@ -262,18 +299,39 @@ fn place(
     Ok(placed)
 }
 
-/// Remove placed files (recorded ones, else `~/.local/bin/<bin>`).
+fn path_index(path: &str, dir: &Path) -> usize {
+    path.split(':')
+        .position(|p| Path::new(p) == dir)
+        .unwrap_or(usize::MAX)
+}
+
+/// Remove placed files (recorded ones, else `~/.local/bin/<bin>`). Recorded
+/// paths outside `~/.local/bin` (a tampered `state.json`) are refused.
 pub fn uninstall(
     bins: &[String],
     recorded: &[PathBuf],
     home: &Path,
     out: &mut dyn FnMut(&str),
 ) -> Result<()> {
+    check_bins(bins)?;
+    let bin_dir = user_bin_dir(home);
     let targets: Vec<PathBuf> = if recorded.is_empty() {
-        bins.iter().map(|b| user_bin_dir(home).join(b)).collect()
+        bins.iter().map(|b| bin_dir.join(b)).collect()
     } else {
         recorded.to_vec()
     };
+    for t in &targets {
+        let ok = t.parent() == Some(bin_dir.as_path())
+            && t.file_name()
+                .is_some_and(|n| valid_bin_name(&n.to_string_lossy()));
+        if !ok {
+            return Err(Error::Other(format!(
+                "refusing to delete {}: recorded files must be directly inside {}",
+                t.display(),
+                bin_dir.display()
+            )));
+        }
+    }
     for t in targets {
         match std::fs::remove_file(&t) {
             Ok(()) => out(&format!("removed {}", t.display())),
@@ -371,6 +429,7 @@ pub(crate) mod tests {
             },
             home,
             work_dir: work,
+            path: "/usr/bin:/bin",
         }
     }
 
@@ -518,6 +577,78 @@ pub(crate) mod tests {
             .unwrap_err()
             .to_string()
             .contains("not found inside")
+        );
+    }
+
+    #[test]
+    fn bin_names_validated() {
+        for ok in ["rg", "tool-x", "a.b"] {
+            assert!(valid_bin_name(ok), "{ok}");
+        }
+        for bad in ["", "../x", "a/b", "a\\b", ".hidden", "..", "-x", "a\nb"] {
+            assert!(!valid_bin_name(bad), "{bad:?}");
+        }
+        let t = tempfile::tempdir().unwrap();
+        let reg = FakeRegistry::default();
+        let asset = AssetSpec::One("t.tar.gz".into());
+        let bins = vec!["../x".to_string()];
+        let e = install(
+            &reg,
+            &spec(&asset, &bins, t.path(), t.path(), None),
+            &mut |_| {},
+        )
+        .unwrap_err();
+        assert!(e.to_string().contains("invalid bin name"));
+        assert!(uninstall(&bins, &[], t.path(), &mut |_| {}).is_err());
+    }
+
+    #[test]
+    fn uninstall_refuses_recorded_paths_outside_bin_dir() {
+        let t = tempfile::tempdir().unwrap();
+        let victim = t.path().join("important");
+        std::fs::write(&victim, "x").unwrap();
+        let bins = vec!["tool".to_string()];
+        let e = uninstall(&bins, std::slice::from_ref(&victim), t.path(), &mut |_| {}).unwrap_err();
+        assert!(e.to_string().contains("refusing to delete"));
+        assert!(victim.exists());
+        let sneaky = t.path().join(".local/bin/../../important");
+        assert!(uninstall(&bins, &[sneaky], t.path(), &mut |_| {}).is_err());
+        assert!(victim.exists());
+    }
+
+    #[test]
+    fn warns_when_shadowing_existing_command() {
+        let t = tempfile::tempdir().unwrap();
+        let sys = t.path().join("sys");
+        std::fs::create_dir_all(&sys).unwrap();
+        std::fs::write(sys.join("tool"), "#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(sys.join("tool"), std::fs::Permissions::from_mode(0o755))
+                .unwrap();
+        }
+        let mut reg = FakeRegistry::default();
+        reg.releases
+            .insert("o/tool@latest".into(), release("v1", &["t.tar.gz"]));
+        reg.files
+            .insert("mem://t.tar.gz".into(), tar_gz(&[("tool", b"x")]));
+        let asset = AssetSpec::One("t.tar.gz".into());
+        let bins = vec!["tool".to_string()];
+        let path = format!(
+            "{}:{}",
+            t.path().join(".local/bin").display(),
+            sys.display()
+        );
+        let mut sp = spec(&asset, &bins, t.path(), t.path(), None);
+        sp.path = &path;
+        let mut lines = Vec::new();
+        install(&reg, &sp, &mut |l| lines.push(l.to_string())).unwrap();
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.contains("already exists on PATH") && l.contains("will shadow")),
+            "{lines:?}"
         );
     }
 

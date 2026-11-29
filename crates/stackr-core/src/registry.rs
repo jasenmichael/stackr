@@ -192,8 +192,15 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
             if repo.split('/').filter(|s| !s.is_empty()).count() != 2 {
                 e.push(format!("source.repo '{repo}' must be owner/repo"));
             }
-            if bin.names().is_empty() || bin.names().iter().any(|b| b.trim().is_empty()) {
+            if bin.names().is_empty() {
                 e.push("source.bin must name at least one binary".into());
+            }
+            for b in bin.names() {
+                if !crate::github::valid_bin_name(&b) {
+                    e.push(format!(
+                        "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.')"
+                    ));
+                }
             }
         }
         _ => {}
@@ -339,6 +346,24 @@ mod tests {
                 "{needle}: {errs:?}"
             );
         }
+    }
+
+    #[test]
+    fn github_release_bin_must_be_plain_name() {
+        let t = tempfile::tempdir().unwrap();
+        write_app(
+            t.path(),
+            "g",
+            "schema: 1\nlabel: G\nenabled: false\ndescription: d\nexposes: [g]\nsource: { type: github-release, repo: o/r, asset: \"*.tgz\", bin: \"../x\" }\n",
+        );
+        let reg = Registry::load(t.path()).unwrap();
+        assert!(
+            reg.errors_for("g")
+                .iter()
+                .any(|e| e.contains("plain file name")),
+            "{:?}",
+            reg.errors_for("g")
+        );
     }
 
     #[test]

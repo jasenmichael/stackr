@@ -377,6 +377,7 @@ impl Stackr {
                         platform: self.platform,
                         home: &home,
                         work_dir: &work,
+                        path: self.path(),
                     },
                     out,
                 )
