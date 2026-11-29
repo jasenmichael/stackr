@@ -1,10 +1,10 @@
 name: CI
 
+# Runs only when a PR is merged into main (a push to main), or when started by hand.
+# Pushes to other branches, including development, do not start CI.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
-  pull_request:
   workflow_dispatch:
     inputs:
       full:
@@ -19,7 +19,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -34,7 +34,7 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
@@ -47,31 +47,30 @@ jobs:
   msrv:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@1.89
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --locked --all-targets
 
-  # Docker builds (fixture stack and real installers) are not part of the dev loop.
-  # Manual dispatch, or a v* tag. The full core-app set is a tag, or dispatch with `full`.
+  # Docker builds stay off the merge path. Start them by hand from the Actions tab.
   e2e-stack-example:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example .
       - run: docker run --rm stackr-stack-example
 
-  # Real core apps from the network. Same trigger as e2e-stack-example. Quick set on
-  # manual dispatch; full set on a v* tag or when `full` is checked.
+  # Real core apps from the network. Same trigger as e2e-stack-example.
+  # Quick set by default; full set when `full` is checked.
   e2e-core-apps:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
       matrix:
         base: ["debian:bookworm", "ubuntu:24.04"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: e2e/core-apps/run.sh "${{ matrix.base }}"
         env:
-          E2E_FULL: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.full) && '1' || '0' }}
+          E2E_FULL: ${{ inputs.full && '1' || '0' }}
