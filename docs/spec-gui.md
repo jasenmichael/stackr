@@ -147,7 +147,7 @@ fn run_confirmed(sx: &mut stackr_core::Stackr, plan: &stackr_core::plan::Plan) -
 No open product questions. The success criteria above are the choices.
 
 - The toolkit is the published `gpui` crate, version 0.2.2. Not a checkout of Zed.
-- Rust stays 1.89 unless a compile of this crate fails.
+- Build with the latest stable Rust and its cargo. As of 2026-11-28 that is 1.100.1. Rust has no LTS channel. The workspace minimum stays 1.89.
 - Linux package names are written down only after a compile asks for them.
 - The window shows the app list. There is no setup wizard.
 - Sudo apps ask for the password once. stackr does not save it.
