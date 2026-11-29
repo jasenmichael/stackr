@@ -141,5 +141,5 @@ No open product questions. The success criteria above are the choices.
 - Linux package names are written down only after a compile asks for them.
 - The window shows the app list. There is no setup wizard.
 - The GUI and the web UI run the `stackr` CLI. A sudo password goes from the UI to that process's stdin, and the same install continues.
-- Doctor lists problems and runs the fix core returns.
+- Doctor shows `stackr doctor` and starts the matching CLI command.
 - A GUI installer is out of this slice. It stays on the roadmap.
