@@ -694,6 +694,15 @@ pub fn pin_button(row: &AppRow) -> Option<(&'static str, Vec<String>)> {
     ))
 }
 
+/// A single pin token. Empty, whitespace, or a leading `-` is rejected.
+pub fn pin_version_arg(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.is_empty() || text.starts_with('-') || text.chars().any(char::is_whitespace) {
+        return None;
+    }
+    Some(text.to_string())
+}
+
 /// Text for a confirm page that has no dry-run plan.
 pub fn confirm_blurb(args: &[String]) -> String {
     let cmd = args.join(" ");
@@ -1084,6 +1093,12 @@ mod tests {
         open.installed = false;
         assert!(pin_button(&open).is_none());
         assert!(confirm_blurb(&args).contains("edits the pin line"));
+        assert_eq!(pin_version_arg("  1.8  "), Some("1.8".into()));
+        assert_eq!(pin_version_arg("v1.8.2"), Some("v1.8.2".into()));
+        assert!(pin_version_arg("").is_none());
+        assert!(pin_version_arg("  ").is_none());
+        assert!(pin_version_arg("-1").is_none());
+        assert!(pin_version_arg("1.8 2").is_none());
         assert!(confirm_blurb(&["check".into(), "jq".into()]).starts_with("No file changes"));
         assert_eq!(plan_lines(""), vec!["Nothing to do.".to_string()]);
         assert_eq!(

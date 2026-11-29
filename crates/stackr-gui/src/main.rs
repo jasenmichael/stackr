@@ -13,8 +13,8 @@ use present::{
     can_install, card_actions, caret_text, categories, command_line, confirm_blurb, counts,
     delete_word, detail_lines, editor_program, finish_line, info_lines, load_settings,
     missing_count, one_line, parse_doctor, parse_info, parse_list, paste_line, pin_button,
-    pin_label, plan_lines, progress_lines, save_settings, settings_path, sudo_needed, sudo_reply,
-    update_available, update_count, version_label, view_rows, wants_plan,
+    pin_label, pin_version_arg, plan_lines, progress_lines, save_settings, settings_path,
+    sudo_needed, sudo_reply, update_available, update_count, version_label, view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -49,6 +49,7 @@ enum Field {
     Search,
     Password,
     Editor,
+    Pin,
 }
 
 enum Msg {
@@ -84,6 +85,7 @@ struct StackrWindow {
     plan_preview: Option<Vec<String>>,
     sudo_for: Option<String>,
     password: String,
+    pin_draft: String,
     field: Field,
     settings: GuiSettings,
     settings_path: std::path::PathBuf,
@@ -125,6 +127,7 @@ impl StackrWindow {
             plan_preview: None,
             sudo_for: None,
             password: String::new(),
+            pin_draft: String::new(),
             field: Field::Search,
             settings: load_settings(&settings_path),
             settings_path,
@@ -474,6 +477,16 @@ impl StackrWindow {
         self.plan_loading = false;
     }
 
+    fn submit_pin(&mut self) {
+        let Some(id) = self.expanded.clone() else {
+            return;
+        };
+        let Some(version) = pin_version_arg(&self.pin_draft) else {
+            return;
+        };
+        self.ask(vec!["app".into(), "pin".into(), id, version]);
+    }
+
     fn accept_confirm(&mut self) {
         self.plan_preview = None;
         self.plan_loading = false;
@@ -499,18 +512,22 @@ impl StackrWindow {
                 self.accept_confirm();
                 return;
             }
+            if self.field == Field::Pin {
+                self.submit_pin();
+                return;
+            }
         }
-        if self.confirm.is_some() && self.field == Field::Search {
+        if self.confirm.is_some() && self.field != Field::Password {
             return;
         }
         let target = if self.field == Field::Password && self.sudo_for.is_some() {
             &mut self.password
         } else if self.field == Field::Editor {
             &mut self.settings.editor
-        } else if self.field == Field::Search {
-            &mut self.query
+        } else if self.field == Field::Pin {
+            &mut self.pin_draft
         } else {
-            return;
+            &mut self.query
         };
         let mods = &ev.keystroke.modifiers;
         if mods.control && !mods.alt && !mods.platform {
@@ -1274,8 +1291,13 @@ impl StackrWindow {
                     move |this, cx| {
                         if this.expanded.as_deref() == Some(id.as_str()) {
                             this.expanded = None;
+                            this.pin_draft.clear();
+                            if this.field == Field::Pin {
+                                this.field = Field::Search;
+                            }
                         } else {
                             this.expanded = Some(id.clone());
+                            this.pin_draft.clear();
                             this.load_info(&id);
                         }
                         cx.notify();
@@ -1407,14 +1429,53 @@ impl StackrWindow {
                 );
             }
         }
-        lines.child(
-            div()
-                .pt(px(8.))
-                .child(outline_btn("Open file", cx, move |this, cx| {
-                    this.open_config(&open_id);
-                    cx.notify();
-                })),
-        )
+        let focused = self.field == Field::Pin;
+        let pin_text = caret_text(&self.pin_draft, "1.8.2", focused);
+        lines
+            .child(
+                div()
+                    .pt(px(8.))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .w(px(160.))
+                            .px(px(12.))
+                            .py(px(8.))
+                            .border_1()
+                            .border_color(rgb(if focused { TEXT } else { BORDER }))
+                            .rounded(px(8.))
+                            .bg(rgb(CARD))
+                            .text_sm()
+                            .text_color(rgb(if focused || !self.pin_draft.is_empty() {
+                                TEXT
+                            } else {
+                                MUTED
+                            }))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, window, cx| {
+                                    this.field = Field::Pin;
+                                    window.focus(&this.focus);
+                                    cx.notify();
+                                }),
+                            )
+                            .child(pin_text),
+                    )
+                    .child(outline_btn("Pin version", cx, |this, cx| {
+                        this.submit_pin();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .pt(px(8.))
+                    .child(outline_btn("Open file", cx, move |this, cx| {
+                        this.open_config(&open_id);
+                        cx.notify();
+                    })),
+            )
     }
 
     fn doctor_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
