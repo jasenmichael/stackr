@@ -169,9 +169,15 @@ impl CoreVersionFile {
 
 fn recipe_changed(user: &str, core: &str) -> bool {
     match (parse_app_text(user), parse_app_text(core)) {
-        (Ok((u, _)), Ok((c, _))) => {
+        (Ok((mut u, _)), Ok((mut c, _))) => {
+            // A user's pin changes resolved npm/devbox/cargo commands; that's not a recipe change.
+            u.pin = None;
+            c.pin = None;
             let (ru, rc) = (source::resolve(&u), source::resolve(&c));
-            u.source != c.source || ru.install != rc.install || ru.uninstall != rc.uninstall
+            u.source != c.source
+                || ru.install != rc.install
+                || ru.uninstall != rc.uninstall
+                || u.post_install != c.post_install
         }
         _ => true,
     }
