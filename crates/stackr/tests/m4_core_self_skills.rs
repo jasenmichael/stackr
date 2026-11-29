@@ -54,7 +54,7 @@ fn core_sync_keep_and_replace_preserve_enabled_and_pin() {
 #[test]
 fn version_mismatch_notice_non_interactive() {
     let e = first_run();
-    std::fs::write(e.dir().join(".core-version"), "0.0.1\n").unwrap();
+    std::fs::write(e.dir().join(".core-version"), "0.0.0\n").unwrap();
     e.cmd()
         .args(["app", "validate"])
         .assert()

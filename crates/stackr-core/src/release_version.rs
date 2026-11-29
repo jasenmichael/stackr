@@ -125,9 +125,26 @@ pub fn rewrite_workspace_version(toml: &str, new_version: &str) -> Result<String
     Ok(out)
 }
 
-/// Set the `stackr`, `stackr-core`, and `stackr-gui` package versions in `Cargo.lock`.
+/// Set the top-level `"version"` of an npm `package.json`.
+pub fn rewrite_package_version(json: &str, new_version: &str) -> Result<String> {
+    const KEY: &str = "\"version\": \"";
+    let Some(start) = json.find(KEY) else {
+        return Err(Error::Other("package.json has no \"version\" field".into()));
+    };
+    let value_at = start + KEY.len();
+    let Some(end) = json[value_at..].find('"') else {
+        return Err(Error::Other("package.json version is not quoted".into()));
+    };
+    let mut out = String::new();
+    out.push_str(&json[..value_at]);
+    out.push_str(new_version);
+    out.push_str(&json[value_at + end..]);
+    Ok(out)
+}
+
+/// Set the `stackr-cli`, `stackr-core`, and `stackr-gui` package versions in `Cargo.lock`.
 pub fn rewrite_lock_versions(lock: &str, new_version: &str) -> Result<String> {
-    const NAMES: [&str; 3] = ["stackr", "stackr-core", "stackr-gui"];
+    const NAMES: [&str; 3] = ["stackr-cli", "stackr-core", "stackr-gui"];
     let mut saw = [false; 3];
     let lines: Vec<&str> = lock.split_inclusive('\n').collect();
     let mut out = String::new();
@@ -312,9 +329,20 @@ mod tests {
         )
         .unwrap();
         let lock = rewrite_lock_versions(&lock, "9.9.9").unwrap();
-        assert!(lock.contains("name = \"stackr\"\nversion = \"9.9.9\"\n"));
+        assert!(lock.contains("name = \"stackr-cli\"\nversion = \"9.9.9\"\n"));
         assert!(lock.contains("name = \"stackr-core\"\nversion = \"9.9.9\"\n"));
         assert!(lock.contains("name = \"stackr-gui\"\nversion = \"9.9.9\"\n"));
         assert!(lock.contains("name = \"stacksafe\"\nversion = \"0.1.4\"\n"));
+    }
+
+    #[test]
+    fn package_json_version_tracks_the_workspace() {
+        let toml = include_str!("../../../Cargo.toml");
+        let current = workspace_version(toml).unwrap();
+        let pkg = include_str!("../../../npm/package.json");
+        assert!(pkg.contains(&format!("\"version\": \"{current}\"")));
+        let out = rewrite_package_version(pkg, "9.9.9").unwrap();
+        assert!(out.contains("\"version\": \"9.9.9\""));
+        assert!(!out.contains(&format!("\"version\": \"{current}\"")));
     }
 }

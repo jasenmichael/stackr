@@ -69,7 +69,7 @@ fn doctor_reports_each_issue_read_only() {
         "invalid",
         "schema: 1\nlabel: x\nenabled: true\ndescription: d\nsource: { type: script }\n",
     );
-    std::fs::write(e.dir().join(".core-version"), "0.0.1\n").unwrap();
+    std::fs::write(e.dir().join(".core-version"), "0.0.0\n").unwrap();
 
     let before: Vec<String> = ["missing", "leftover", "top", "dep"]
         .iter()

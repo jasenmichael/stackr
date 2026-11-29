@@ -42,7 +42,7 @@ if [ "$os" = apple-darwin ] && [ "$arch" = x86_64 ] && [ "$(sysctl -n sysctl.pro
   arch=aarch64
 fi
 target="$arch-$os"
-archive="stackr-$target.tar.gz"
+archive="stackr-cli-$target.tar.gz"
 
 # file:// is allowed only for a custom base URL (tests, local mirrors).
 if [ -n "${STACKR_INSTALL_BASE_URL:-}" ]; then
@@ -138,7 +138,7 @@ say "$verified"
 
 mkdir "$tmp/x"
 tar -xzf "$tmp/$archive" -C "$tmp/x"
-bin="$tmp/x/stackr-$target/stackr"
+bin="$tmp/x/stackr-cli-$target/stackr"
 [ -f "$bin" ] || bin="$tmp/x/stackr"
 [ -f "$bin" ] || die "'stackr' not found inside $archive"
 

@@ -234,12 +234,18 @@ fn release_version(write: bool, dry_run: bool) -> Result<i32> {
             .with_context(|| format!("reading {}", toml_path.display()))?;
         let lock = std::fs::read_to_string(&lock_path)
             .with_context(|| format!("reading {}", lock_path.display()))?;
+        let pkg_path = root.join("npm/package.json");
+        let pkg = std::fs::read_to_string(&pkg_path)
+            .with_context(|| format!("reading {}", pkg_path.display()))?;
         let toml = stackr_core::release_version::rewrite_workspace_version(&toml, &next)?;
         let lock = stackr_core::release_version::rewrite_lock_versions(&lock, &next)?;
+        let pkg = stackr_core::release_version::rewrite_package_version(&pkg, &next)?;
         std::fs::write(&toml_path, toml)
             .with_context(|| format!("writing {}", toml_path.display()))?;
         std::fs::write(&lock_path, lock)
             .with_context(|| format!("writing {}", lock_path.display()))?;
+        std::fs::write(&pkg_path, pkg)
+            .with_context(|| format!("writing {}", pkg_path.display()))?;
     }
     println!("{next}");
     Ok(0)

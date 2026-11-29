@@ -14,7 +14,7 @@ stackr-core = { path = "crates/stackr-core", version = "0.0.1" }
 
 const LOCK: &str = r#"
 [[package]]
-name = "stackr"
+name = "stackr-cli"
 version = "0.0.1"
 
 [[package]]
@@ -25,6 +25,9 @@ version = "0.0.1"
 name = "stackr-gui"
 version = "0.0.1"
 "#;
+
+const PACKAGE_JSON: &str =
+    "{\n  \"name\": \"@jasenmichael/stackr\",\n  \"version\": \"0.0.1\"\n}\n";
 
 fn git(repo: &Path, args: &[&str]) {
     let status = Command::new("git")
@@ -42,11 +45,13 @@ fn repo_with(message: &str) -> (Env, std::path::PathBuf) {
     std::fs::create_dir_all(&repo).unwrap();
     std::fs::write(repo.join("Cargo.toml"), MANIFEST).unwrap();
     std::fs::write(repo.join("Cargo.lock"), LOCK).unwrap();
+    std::fs::create_dir_all(repo.join("npm")).unwrap();
+    std::fs::write(repo.join("npm/package.json"), PACKAGE_JSON).unwrap();
     git(&repo, &["init", "-b", "main"]);
     git(&repo, &["config", "commit.gpgsign", "false"]);
     git(&repo, &["config", "user.email", "t@example.com"]);
     git(&repo, &["config", "user.name", "test"]);
-    git(&repo, &["add", "Cargo.toml", "Cargo.lock"]);
+    git(&repo, &["add", "Cargo.toml", "Cargo.lock", "npm"]);
     git(&repo, &["commit", "-m", "chore: start"]);
     git(&repo, &["tag", "v0.0.1"]);
     std::fs::write(repo.join("note"), "x").unwrap();
@@ -80,6 +85,8 @@ fn feat_commit_sets_the_minor_and_a_second_look_stays_there() {
     let toml = std::fs::read_to_string(repo.join("Cargo.toml")).unwrap();
     assert!(toml.contains("version = \"0.1.0\"\n"));
     assert!(toml.contains("version = \"0.1.0\" }"));
+    let pkg = std::fs::read_to_string(repo.join("npm/package.json")).unwrap();
+    assert!(pkg.contains("\"version\": \"0.1.0\""));
 
     let again = e
         .cmd()
