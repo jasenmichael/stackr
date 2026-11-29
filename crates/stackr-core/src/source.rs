@@ -279,7 +279,10 @@ mod tests {
     #[test]
     fn npm_defaults() {
         let r = resolve(&def("{ type: npm, package: \"@a/b\" }", ""));
-        assert_eq!(r.install, Some(Cmd::shell("npm i -g --allow-scripts=@a/b @a/b")));
+        assert_eq!(
+            r.install,
+            Some(Cmd::shell("npm i -g --allow-scripts=@a/b @a/b"))
+        );
         assert_eq!(
             r.update,
             Some(Cmd::shell("npm i -g --allow-scripts=@a/b @a/b@latest"))
