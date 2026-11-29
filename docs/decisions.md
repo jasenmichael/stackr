@@ -32,7 +32,7 @@ Choices the spec left open (§16), or places where the implementation departs fr
     `stackr-core` (the library) keeps its name.
   - npm: the scoped package `@jasenmichael/stackr` (installs `stackr`). The name lives in
     `dist-workspace.toml` (`npm-scope`/`npm-package`) and `selfupdate::NPM_PACKAGE`; a test
-    keeps the two in sync. The owner may still pick another name.
+    keeps the two in sync. Confirmed by the owner (2026-11-28).
   - Shell installs use our own POSIX `scripts/install.sh`, published as the `install.sh`
     release asset (dist `extra-artifacts`). It replaces dist's generated
     `stackr-cli-installer.sh`. It picks the Linux musl or macOS archive, verifies its sha256,
