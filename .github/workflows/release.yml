@@ -354,6 +354,11 @@ jobs:
     if: needs.host.result == 'success'
     environment: release
     runs-on: ubuntu-22.04
+    # id-token lets npm trusted publishing mint a short-lived token.
+    # The publisher on npmjs.com must name this file (release.yml) and this environment (release).
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
@@ -370,18 +375,13 @@ jobs:
           cargo publish -p stackr-cli --locked
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: "24"
           registry-url: https://registry.npmjs.org
       - name: Publish npm
         working-directory: npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -z "${NODE_AUTH_TOKEN}" ]; then
-            echo "NPM_TOKEN is not set on the release environment" >&2
-            exit 1
-          fi
+          npm install -g npm@11
           npm publish --access public
 
   announce:

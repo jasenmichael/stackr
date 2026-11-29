@@ -37,8 +37,8 @@ tests. Docker E2E stays on the merge into `main`.
   `Cargo.lock`, and `npm/package.json`, tags `vX.Y.Z`, and starts the release build.
 - **crates.io and npm.** The published crates are `stackr-core` and `stackr-cli`
   (the binary is still `stackr`). `@jasenmichael/stackr` lives in `npm/` and downloads
-  the matching GitHub release archive. The release job publishes all three after the
-  GitHub Release exists.
+  the matching GitHub release archive. The release job publishes the crates with
+  `CARGO_REGISTRY_TOKEN` and publishes npm with GitHub OIDC, not an npm token.
 - **Docs site.** Human pages stay in `docs/`. The spec and decisions live in
   `.agents/docs/`. `ROADMAP.md` stays at the repo root. A merge to `main` publishes the site.
 - **The window ships in the release.** `stackr gui` downloads

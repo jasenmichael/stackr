@@ -27,8 +27,10 @@ starts that build with `workflow_dispatch`, because a tag push made with
 
 After the GitHub Release exists, the `registries` job publishes `stackr-core`, then
 `stackr-cli`, then `@jasenmichael/stackr` from `npm/`. The npm package downloads
-`stackr-cli-<target>.tar.gz` for its own version. A missing `CARGO_REGISTRY_TOKEN` or
-`NPM_TOKEN` fails that job and leaves the GitHub Release in place.
+`stackr-cli-<target>.tar.gz` for its own version. npm publish uses GitHub's OIDC
+token (`id-token: write` on that job). There is no `NPM_TOKEN`. A missing
+`CARGO_REGISTRY_TOKEN`, or a trusted publisher that does not match this workflow,
+fails that job and leaves the GitHub Release in place.
 
 ## What gets signed
 
@@ -115,7 +117,6 @@ GitHub secret.
    | `STACKR_SIGNING_KEY` | the whole contents of `stackr-minisign.key` (both lines) |
    | `STACKR_SIGNING_PASSWORD` | the password from step 2 |
    | `CARGO_REGISTRY_TOKEN` | a crates.io API token that can publish `stackr-core` and `stackr-cli` |
-   | `NPM_TOKEN` | an npm automation token that can publish `@jasenmichael/stackr` |
 
    ```sh
    gh secret set STACKR_SIGNING_KEY --env release < stackr-minisign.key
@@ -143,6 +144,37 @@ If the old key is lost or leaked, skip step 2. Binaries with the old key then re
 new release, and their users reinstall once with `install.sh`, npm or cargo. On a leak, say
 so in the release notes.
 
+## npm trusted publishing
+
+`@jasenmichael/stackr` is published from the `registries` job with GitHub OIDC. Do not
+create an npm automation token and do not add `NPM_TOKEN`.
+
+npm will not show the trusted-publisher form until the package exists. Once, from a
+normal `npm login` (browser, 2FA):
+
+```sh
+cd npm
+npm publish --access public
+```
+
+The copy in git is `0.0.1`. That version's installer looks for GitHub release `v0.0.1`,
+which does not exist, so do not tell anyone to install it. The merge publishes `0.1.0`
+and that becomes `latest`.
+
+Then on npmjs.com open `@jasenmichael/stackr` → Settings → Trusted Publisher → GitHub Actions:
+
+| Field | Value |
+| --- | --- |
+| Organization or user | `jasenmichael` |
+| Repository | `stackr` |
+| Workflow filename | `release.yml` |
+| Environment name | `release` |
+
+Turn on direct `npm publish`. A publisher created after 3 Sep 2026 allows only
+`npm stage publish` until that box is checked. The filename is the file name only,
+and the environment must match the job. The first Actions publish has to succeed
+within 2 days of saving this form, or npm expires the publisher and you create it again.
+
 ## Regenerating release.yml
 
 `dist-workspace.toml` sets `allow-dirty = ["ci"]` because of the hand-added steps
@@ -150,6 +182,6 @@ so in the release notes.
 "Create GitHub Release", plus `environment: release` on that job). After any
 `dist generate`, put those back. Also delete the `pull_request:` trigger `dist`
 adds under `on:`, and keep `workflow_dispatch:`. A pull request must not start the
-release builders. Keep the `build-gui` job and the `registries` job. The window job packs the Linux
-window and the host job uploads it with the CLI. The registries job publishes the
-crates and the npm package.
+release builders. Keep the `build-gui` job and the `registries` job, including `id-token: write` on
+`registries`. The window job packs the Linux window and the host job uploads it with
+the CLI. The registries job publishes the crates and the npm package.
