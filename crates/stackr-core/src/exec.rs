@@ -89,7 +89,18 @@ impl Stackr {
         }
 
         let mut statuses: Vec<StepStatus> = Vec::with_capacity(plan.steps.len());
-        let mut sudo_validated = false;
+        // Ticket: `sudo -k` on drop (any exit path). Shim: non-interactive steps get a
+        // `sudo` that runs the system sudo with -n, so nested sudo can't prompt.
+        let mut sudo = SudoRun {
+            ticket: None,
+            shim: if opts.interactive {
+                None
+            } else {
+                crate::sudo::resolve().ok().and_then(|p| {
+                    crate::sudo::NonInteractiveShim::create(&self.layout.cache(), &p).ok()
+                })
+            },
+        };
         for (i, step) in plan.steps.iter().enumerate() {
             let started = Instant::now();
             if let Some(&j) = step
@@ -127,8 +138,7 @@ impl Stackr {
                 step.command.display()
             ));
 
-            let (mut ok, mut msg, files) =
-                self.run_step(step, sink, &mut log, opts, &mut sudo_validated);
+            let (mut ok, mut msg, files) = self.run_step(step, sink, &mut log, opts, &mut sudo);
 
             // env.sh before the PATH refresh, so the refresh sees this app's lines.
             if ok {
@@ -165,8 +175,7 @@ impl Stackr {
                     command: Cmd::shell(post),
                     ..step.clone()
                 };
-                let (pok, pmsg, _) =
-                    self.run_step(&post_step, sink, &mut log, opts, &mut sudo_validated);
+                let (pok, pmsg, _) = self.run_step(&post_step, sink, &mut log, opts, &mut sudo);
                 ok = pok;
                 msg = pmsg.map(|m| format!("post_install: {m}"));
             }
@@ -253,13 +262,11 @@ impl Stackr {
             statuses.push(status);
             self.finish(sink, &mut report, i, step, status, msg, started);
         }
-        if sudo_validated {
-            // stackr created this sudo ticket (sudo -v); drop it again.
-            if let Ok(sudo) = crate::sudo::resolve() {
-                let _ = std::process::Command::new(sudo).arg("-k").status();
-            }
+        if sudo.ticket.take().is_some() {
+            // Dropping the ticket ran `sudo -k`.
             log.line("sudo -k (dropped the sudo ticket stackr created)");
         }
+        drop(sudo);
         report.path_changed = self.path_changed();
         let (ok, failed, skipped) = (
             report.count(StepStatus::Ok),
@@ -313,13 +320,17 @@ impl Stackr {
         sink: &mut dyn EventSink,
         log: &mut Log,
         opts: &ExecOpts,
-        sudo_validated: &mut bool,
+        sudo: &mut SudoRun,
     ) -> (bool, Option<String>, Vec<PathBuf>) {
         let Ok(app) = self.app(&step.app).cloned() else {
             return (false, Some("app disappeared".into()), vec![]);
         };
+        let path = match &sudo.shim {
+            Some(s) => format!("{}:{}", s.dir().display(), self.path()),
+            None => self.path().to_string(),
+        };
         let env = runner::Env {
-            path: self.path().to_string(),
+            path,
             vars: runner::app_env(
                 &self.layout.root,
                 &app.id,
@@ -334,14 +345,16 @@ impl Stackr {
                 if let Err(msg) = sudo_preflight(&env) {
                     return (false, Some(msg), vec![]);
                 }
-            } else if !*sudo_validated {
+            } else if sudo.ticket.is_none() {
                 // One prompt up front; the ticket then covers every later step in this run.
-                let sudo = match crate::sudo::resolve() {
+                let bin = match crate::sudo::resolve() {
                     Ok(p) => p,
                     Err(e) => return (false, Some(e), vec![]),
                 };
-                match std::process::Command::new(sudo).arg("-v").status() {
-                    Ok(st) if st.success() => *sudo_validated = true,
+                match std::process::Command::new(&bin).arg("-v").status() {
+                    Ok(st) if st.success() => {
+                        sudo.ticket = Some(crate::sudo::Ticket::created(bin));
+                    }
                     Ok(_) => return (false, Some("sudo authentication failed".into()), vec![]),
                     Err(e) => return (false, Some(format!("could not run sudo: {e}")), vec![]),
                 }
@@ -532,6 +545,12 @@ impl Stackr {
             }
         }
     }
+}
+
+/// Sudo state for one `execute` run.
+struct SudoRun {
+    ticket: Option<crate::sudo::Ticket>,
+    shim: Option<crate::sudo::NonInteractiveShim>,
 }
 
 /// Whether the process runs as root.

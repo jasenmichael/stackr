@@ -635,3 +635,36 @@ fn sudo_on_the_fresh_shell_path_is_never_used() {
         "stackr ran the sudo from the augmented PATH"
     );
 }
+
+#[test]
+fn non_interactive_steps_get_sudo_with_n() {
+    // A step's own `sudo` must not be able to prompt in a non-interactive run: the
+    // first `sudo` on its PATH runs the system sudo with -n.
+    let e = Env::new();
+    let fake = e.home().join("fake-sudo");
+    std::fs::write(
+        &fake,
+        "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$HOME/sudo-args\"\nexit 0\n",
+    )
+    .unwrap();
+    std::process::Command::new("chmod")
+        .arg("+x")
+        .arg(&fake)
+        .status()
+        .unwrap();
+    e.write_app(
+        "nested",
+        "schema: 1\nlabel: nested\nenabled: false\ndescription: d\nexposes: [stackr-fx-nested]\nsource: { type: script }\nversion: stackr-fx-nested --version\nsudo: true\ninstall: |\n  sudo apt-get install -y thing\n  mkdir -p \"$HOME/bin\"\n  printf '#!/bin/sh\\necho 1.0.0\\n' > \"$HOME/bin/stackr-fx-nested\"\n  chmod +x \"$HOME/bin/stackr-fx-nested\"\n  echo 'export PATH=\"$HOME/bin:$PATH\"' >> \"$HOME/.bash_profile\"\nuninstall: rm -f \"$HOME/bin/stackr-fx-nested\"\n",
+    );
+    e.cmd()
+        .env("STACKR_TEST_SUDO", &fake)
+        .args(["install", "nested", "--yes"])
+        .assert()
+        .success();
+    let args = std::fs::read_to_string(e.home().join("sudo-args")).unwrap();
+    assert!(args.lines().any(|l| l == "-n true"), "{args}"); // preflight
+    assert!(
+        args.lines().any(|l| l == "-n apt-get install -y thing"),
+        "{args}"
+    );
+}

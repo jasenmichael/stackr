@@ -100,6 +100,139 @@ pub fn owned_by_root(p: &Path) -> Result<(), String> {
     }
 }
 
+/// A sudo ticket stackr created with `sudo -v`. Dropping it runs `sudo -k`, so an early
+/// return or a panic still drops the ticket. While it lives, SIGINT/SIGTERM/SIGHUP also
+/// run `sudo -k` before stackr dies (handler uses only fork/execv/waitpid/raise).
+#[derive(Debug)]
+pub struct Ticket {
+    sudo: PathBuf,
+}
+
+impl Ticket {
+    /// Call after a successful `sudo -v` with `sudo`.
+    pub fn created(sudo: PathBuf) -> Ticket {
+        signals::arm(&sudo);
+        Ticket { sudo }
+    }
+}
+
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        signals::disarm();
+        let _ = std::process::Command::new(&self.sudo)
+            .arg("-k")
+            .stdin(std::process::Stdio::null())
+            .status();
+    }
+}
+
+#[cfg(unix)]
+mod signals {
+    use std::ffi::CString;
+    use std::path::Path;
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static ARGV: OnceLock<(CString, CString)> = OnceLock::new();
+    static ARMED: AtomicBool = AtomicBool::new(false);
+    const SIGNALS: [libc::c_int; 3] = [libc::SIGINT, libc::SIGTERM, libc::SIGHUP];
+
+    extern "C" fn on_signal(sig: libc::c_int) {
+        if ARMED.swap(false, Ordering::SeqCst)
+            && let Some((path, k)) = ARGV.get()
+        {
+            let argv = [path.as_ptr(), k.as_ptr(), std::ptr::null()];
+            // SAFETY: fork, execv, _exit and waitpid are async-signal-safe; argv points
+            // into a static that is never freed.
+            unsafe {
+                let pid = libc::fork();
+                if pid == 0 {
+                    libc::execv(path.as_ptr(), argv.as_ptr());
+                    libc::_exit(127);
+                }
+                if pid > 0 {
+                    let mut st = 0;
+                    libc::waitpid(pid, &mut st, 0);
+                }
+            }
+        }
+        // Default action, then die from the same signal.
+        // SAFETY: signal and raise are async-signal-safe.
+        unsafe {
+            libc::signal(sig, libc::SIG_DFL);
+            libc::raise(sig);
+        }
+    }
+
+    pub fn arm(sudo: &Path) {
+        use std::os::unix::ffi::OsStrExt;
+        let Ok(path) = CString::new(sudo.as_os_str().as_bytes()) else {
+            return;
+        };
+        let Ok(k) = CString::new("-k") else { return };
+        let _ = ARGV.set((path, k));
+        ARMED.store(true, Ordering::SeqCst);
+        for s in SIGNALS {
+            // SAFETY: installing a handler that only calls async-signal-safe functions.
+            unsafe {
+                libc::signal(s, on_signal as *const () as libc::sighandler_t);
+            }
+        }
+    }
+
+    pub fn disarm() {
+        ARMED.store(false, Ordering::SeqCst);
+        for s in SIGNALS {
+            // SAFETY: restoring the default disposition.
+            unsafe {
+                libc::signal(s, libc::SIG_DFL);
+            }
+        }
+    }
+}
+
+#[cfg(not(unix))]
+mod signals {
+    pub fn arm(_: &std::path::Path) {}
+    pub fn disarm() {}
+}
+
+/// A dir holding a `sudo` that runs the resolved sudo with `-n`, for non-interactive
+/// steps: a step's own `sudo` can then never sit at a password prompt (stop detection
+/// only sees the direct child). Removed on drop.
+#[derive(Debug)]
+pub struct NonInteractiveShim {
+    dir: PathBuf,
+}
+
+impl NonInteractiveShim {
+    pub fn create(parent: &Path, sudo: &Path) -> std::io::Result<NonInteractiveShim> {
+        let dir = crate::fsutil::unique_temp_dir(parent, "sudo-n")
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        let quoted = format!("'{}'", sudo.to_string_lossy().replace('\'', "'\\''"));
+        let script = format!(
+            "#!/bin/sh\n# stackr: non-interactive run, never prompt\nexec {quoted} -n \"$@\"\n"
+        );
+        let p = dir.join("sudo");
+        std::fs::write(&p, script)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755))?;
+        }
+        Ok(NonInteractiveShim { dir })
+    }
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+}
+
+impl Drop for NonInteractiveShim {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,7 +250,10 @@ mod tests {
         }
         let e = resolve_from(&[missing], owned_by_root).unwrap_err();
         assert!(e.contains("sudo not found"), "{e}");
-        assert_eq!(resolve_from(std::slice::from_ref(&fake), |_| Ok(())).unwrap(), fake);
+        assert_eq!(
+            resolve_from(std::slice::from_ref(&fake), |_| Ok(())).unwrap(),
+            fake
+        );
     }
 
     #[cfg(unix)]
@@ -130,6 +266,49 @@ mod tests {
                 break;
             }
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn shim_runs_sudo_with_n() {
+        let t = tempfile::tempdir().unwrap();
+        let fake = t.path().join("real sudo's");
+        std::fs::write(&fake, "#!/bin/sh\nprintf '%s,' \"$@\"\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let shim = NonInteractiveShim::create(t.path(), &fake).unwrap();
+        let out = std::process::Command::new(shim.dir().join("sudo"))
+            .args(["apt-get", "install", "x y"])
+            .output()
+            .unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            "-n,apt-get,install,x y,"
+        );
+        let d = shim.dir().to_path_buf();
+        drop(shim);
+        assert!(!d.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ticket_drop_runs_sudo_k() {
+        let t = tempfile::tempdir().unwrap();
+        let fake = t.path().join("sudo");
+        let log = t.path().join("log");
+        std::fs::write(
+            &fake,
+            format!("#!/bin/sh\necho \"$@\" >> '{}'\n", log.display()),
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let r = std::panic::catch_unwind(|| {
+            let _t = Ticket::created(fake.clone());
+            panic!("early exit");
+        });
+        assert!(r.is_err());
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), "-k\n");
     }
 
     #[test]

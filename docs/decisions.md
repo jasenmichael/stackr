@@ -142,6 +142,10 @@ later (SPEC §13.3). Details: `docs/spec-gui.md`.
   place a bin named `sudo`, `su` or `doas`. A piped stdin is read as the sudo password only
   when the front end sets `STACKR_SUDO_PASSWORD_STDIN=1`; the `sudo needed: <id>` line goes to
   stderr, so `--json` stdout stays clean. (Debug builds honour `STACKR_TEST_SUDO` for tests.)
+  Non-interactive runs put a `sudo` shim first on each step's PATH that runs the system sudo
+  with `-n`, so a nested sudo fails instead of waiting at a prompt (stop detection only sees
+  the direct child). The ticket from `sudo -v` is a guard: `sudo -k` runs on drop (early
+  return, panic) and from a SIGINT/SIGTERM/SIGHUP handler.
 - **git:** sources and refs starting with `-` are rejected; `--` separates the url and dest;
   refs are resolved with `rev-parse --end-of-options`. The protocol allowlist is https, ssh and
   file; http/git are enabled only when the source itself uses them, with a warning.
