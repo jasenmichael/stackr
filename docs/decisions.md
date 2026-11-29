@@ -50,3 +50,24 @@ Choices the spec left open (§16), or places where the implementation departs fr
 - **`state.json` records files** placed by `github-release` installs (`files`), so uninstall
   removes exactly those files.
 - **Exit code 3** whenever any step failed or was skipped because a dependency failed.
+
+## Stacks (M3b, docs/spec-stacks.md)
+
+- **Tracking file:** `$STACKR_DIR/stacks.json` (machine-managed JSON, written atomically), not
+  `apps/.stacks.yml`. Reasons: stackr never writes YAML (§3, §4.1); bookkeeping stays out of a
+  user's `apps/` git repo; and it sits next to `state.json`. Trade-off: cloning an `apps/`
+  repo on a new machine doesn't carry stack provenance. Re-run `stack add`, which treats
+  identical existing files as collisions; `--on-conflict replace` adopts them.
+- **Source syntax:** `<git-url>#<ref>:<subdir>` (`#:subdir` for a subdir only). A bare
+  `:subdir` suffix would be ambiguous with `user@host:path` and `host:port`.
+- **Fetching:** a fresh `git clone --depth 1 --branch <ref>` into `cache/stacks/`, with a full
+  clone + `checkout --detach` fallback for commit hashes. `GIT_TERMINAL_PROMPT=0`.
+- **Collisions** are strict: any existing id owned by core, another stack or the user is a
+  collision, even when the content is identical. Ownership: `stacks.json` `apps` lists,
+  core = `.core-version` ids. Core sync skips ids owned by a stack.
+- **Backups:** `apps/<id>/<id>.md.bak` (§9.2) unless `apps/.git` exists. Then they go to
+  `$STACKR_DIR/backups/<id>.md.<ts>.bak`, so a git-managed `apps/` never gets untracked files.
+- **`stack remove --purge-files`** deletes only owned apps that are neither enabled nor
+  installed. The rest are kept and reported.
+- **Invalid apps in a stack** (bad id, unparseable frontmatter) fail the whole add/sync before
+  anything is written. Semantic validation runs afterwards via `stackr app validate`.

@@ -1,6 +1,6 @@
 //! Command implementations.
 
-use crate::cli::{AppCmd, Cli, Command, CoreCmd, Global, SkillsCmd};
+use crate::cli::{AppCmd, Cli, Command, ConflictArg, CoreCmd, Global, SkillsCmd, StackCmd};
 use crate::render;
 use crate::ui::{Ui, UsageError};
 use anyhow::{Context, Result, bail};
@@ -12,6 +12,7 @@ use stackr_core::events::Event;
 use stackr_core::exec::ExecOpts;
 use stackr_core::plan::{Plan, RunReport, StepStatus};
 use stackr_core::planner::{InstallOpts, UninstallOpts};
+use stackr_core::stacks::{OnConflict, StackOutcome, parse_source};
 use stackr_core::{Stackr, source};
 use std::collections::BTreeSet;
 
@@ -127,8 +128,261 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             update(&mut sx, &ui, &g, &ids, ignore_pin, refresh)
         }
         Command::Doctor { fix } => doctor(&mut sx, &ui, &g, fix),
+        Command::Stack { cmd } => stack_cmd(&mut sx, &ui, &g, cmd),
         Command::Setup { apps, purge } => setup(&mut sx, &ui, &g, apps, purge),
         _ => bail!("not implemented yet"),
+    }
+}
+
+fn conflict(c: ConflictArg) -> OnConflict {
+    match c {
+        ConflictArg::Refuse => OnConflict::Refuse,
+        ConflictArg::Keep => OnConflict::Keep,
+        ConflictArg::Replace => OnConflict::Replace,
+    }
+}
+
+fn print_stack_outcome(ui: &Ui, o: &StackOutcome) {
+    for id in &o.sync.added {
+        ui.info(&format!("new app from '{}': {id}", o.name));
+    }
+    for id in &o.sync.replaced {
+        ui.info(&format!("replaced: {id}"));
+    }
+    if !o.sync.kept.is_empty() {
+        ui.info(&format!("kept your version of: {}", o.sync.kept.join(", ")));
+    }
+    for id in &o.took_over {
+        ui.info(&format!("took over: {id} (backup written)"));
+    }
+    for id in &o.skipped {
+        ui.info(&format!("skipped existing: {id}"));
+    }
+    for id in &o.sync.removed_upstream {
+        ui.info(&format!(
+            "no longer in stack '{}' (left in place): {id}",
+            o.name
+        ));
+    }
+    for b in &o.sync.backups {
+        ui.info(&format!("backup: {}", b.display()));
+    }
+}
+
+fn sync_fetched(
+    sx: &mut Stackr,
+    ui: &Ui,
+    g: &Global,
+    f: &stackr_core::stacks::Fetched,
+    on_conflict: OnConflict,
+    replace_all: bool,
+    keep_all: bool,
+) -> Result<Option<StackOutcome>> {
+    let pv = sx.stack_preview(f);
+    if g.dry_run {
+        if ui.json {
+            println!("{}", serde_json::to_string_pretty(&pv)?);
+        } else {
+            ui.info(&format!("stack '{}' from {}", pv.name, pv.source));
+            for e in &pv.entries {
+                ui.info(&format!("  {} {:?}", e.id, e.status));
+            }
+            for c in &pv.collisions {
+                ui.info(&format!("  {} collides ({:?})", c.id, c.owner));
+            }
+            ui.info("(dry run: nothing changed)");
+        }
+        return Ok(None);
+    }
+    let changed: Vec<(String, String)> = pv
+        .entries
+        .iter()
+        .filter(|e| matches!(e.status, CoreStatus::Changed { .. }))
+        .map(changed_label)
+        .collect();
+    let replace = choose_replace(ui, &changed, replace_all, keep_all)?;
+    let _lock = sx.lock()?;
+    let out = sx.stack_apply(f, &CoreSyncChoices { replace }, on_conflict)?;
+    print_stack_outcome(ui, &out);
+    Ok(Some(out))
+}
+
+fn stack_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: StackCmd) -> Result<i32> {
+    match cmd {
+        StackCmd::List => {
+            let st = sx.stacks();
+            let cv = stackr_core::coresync::CoreVersionFile::load(&sx.layout.core_version());
+            if ui.json {
+                let v = serde_json::json!({
+                    "core": {"version": cv.version, "apps": cv.ids},
+                    "stacks": st.stacks,
+                });
+                println!("{}", serde_json::to_string_pretty(&v)?);
+                return Ok(0);
+            }
+            let mut t = ui.table();
+            t.set_header(vec![
+                "NAME", "KIND", "SOURCE", "REF", "SUBDIR", "COMMIT", "APPS", "SYNCED",
+            ]);
+            t.add_row(vec![
+                "core".to_string(),
+                "built-in".into(),
+                format!("stackr {}", stackr_core::coresync::STACKR_VERSION),
+                "-".into(),
+                "-".into(),
+                "-".into(),
+                cv.ids.len().to_string(),
+                cv.version.unwrap_or_else(|| "-".into()),
+            ]);
+            for (name, r) in &st.stacks {
+                t.add_row(vec![
+                    name.clone(),
+                    format!("{:?}", r.kind).to_lowercase(),
+                    r.source.clone(),
+                    r.git_ref.clone().unwrap_or_else(|| "-".into()),
+                    r.subdir.clone().unwrap_or_else(|| "-".into()),
+                    r.commit
+                        .as_deref()
+                        .map(|c| c.chars().take(10).collect())
+                        .unwrap_or_else(|| "-".into()),
+                    r.apps.len().to_string(),
+                    r.synced_at.format("%Y-%m-%d %H:%M").to_string(),
+                ]);
+            }
+            println!("{t}");
+            Ok(0)
+        }
+        StackCmd::Add {
+            source,
+            git_ref,
+            subdir,
+            name,
+            enable,
+            install,
+            on_conflict,
+            replace_all,
+            keep_all,
+        } => {
+            let cwd = std::env::current_dir()?;
+            let src = parse_source(&source, git_ref.as_deref(), subdir.as_deref(), &cwd);
+            let f = sx.stack_fetch(&src, name.as_deref())?;
+            if sx.stacks().stacks.contains_key(&f.name) {
+                bail!(
+                    "stack '{}' is already added; use `stackr stack sync {}`",
+                    f.name,
+                    f.name
+                );
+            }
+            let Some(out) =
+                sync_fetched(sx, ui, g, &f, conflict(on_conflict), replace_all, keep_all)?
+            else {
+                return Ok(0);
+            };
+            ui.info(&format!(
+                "added stack '{}' ({} apps)",
+                out.name,
+                out.apps.len()
+            ));
+            let Some(sel) = enable else {
+                if ui.json {
+                    println!("{}", serde_json::to_string_pretty(&out)?);
+                }
+                return Ok(0);
+            };
+            let ids: Vec<String> = match sel.as_str() {
+                "all" => out.apps.clone(),
+                "default" => {
+                    if f.manifest.default.is_empty() {
+                        bail!("stack '{}' has no `default` list in stack.yml", f.name);
+                    }
+                    f.manifest.default.clone()
+                }
+                list => list
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect(),
+            };
+            if install {
+                refresh_path(sx, ui);
+                let plan = sx.plan_install(&ids, &InstallOpts::default())?;
+                run_plan(sx, ui, g, plan, "stack-install")
+            } else {
+                let plan = sx.plan_enable(&ids)?;
+                run_plan(sx, ui, g, plan, "stack-enable")
+            }
+        }
+        StackCmd::Sync {
+            names,
+            on_conflict,
+            replace_all,
+            keep_all,
+        } => {
+            let names: Vec<String> = if names.is_empty() {
+                sx.stacks().stacks.keys().cloned().collect()
+            } else {
+                names
+            };
+            if names.is_empty() {
+                ui.info("no external stacks (see `stackr stack add`)");
+            }
+            let mut outs = Vec::new();
+            for n in names {
+                if n == stackr_core::stacks::CORE_STACK {
+                    core_sync(sx, ui, replace_all, keep_all)?;
+                    continue;
+                }
+                let src = sx.stack_source(&n)?;
+                let f = sx.stack_fetch(&src, Some(&n))?;
+                if f.name != n {
+                    bail!(
+                        "stack '{n}' now names itself '{}' in stack.yml; remove and re-add it",
+                        f.name
+                    );
+                }
+                if let Some(o) =
+                    sync_fetched(sx, ui, g, &f, conflict(on_conflict), replace_all, keep_all)?
+                {
+                    if o.sync.added.is_empty()
+                        && o.sync.replaced.is_empty()
+                        && o.sync.kept.is_empty()
+                        && o.took_over.is_empty()
+                    {
+                        ui.info(&format!("stack '{n}' is up to date"));
+                    }
+                    outs.push(o);
+                }
+            }
+            if ui.json && !g.dry_run {
+                println!("{}", serde_json::to_string_pretty(&outs)?);
+            }
+            Ok(0)
+        }
+        StackCmd::Remove { name, purge_files } => {
+            if g.dry_run {
+                ui.info(&format!("would stop tracking '{name}'"));
+                return Ok(0);
+            }
+            refresh_path(sx, ui);
+            let _lock = sx.lock()?;
+            let out = sx.stack_remove(&name, purge_files)?;
+            if ui.json {
+                println!("{}", serde_json::to_string_pretty(&out)?);
+            } else {
+                ui.info(&format!("stopped tracking stack '{name}'"));
+                if !out.deleted.is_empty() {
+                    ui.info(&format!("deleted app files: {}", out.deleted.join(", ")));
+                }
+                if !out.kept.is_empty() {
+                    ui.info(&format!(
+                        "kept (enabled or installed): {}",
+                        out.kept.join(", ")
+                    ));
+                }
+            }
+            Ok(0)
+        }
     }
 }
 
@@ -769,41 +1023,59 @@ fn app_cmd(sx: &mut Stackr, ui: &Ui, cmd: AppCmd) -> Result<i32> {
     }
 }
 
+/// Choose which changed apps to replace (prompt, or flags / non-interactive keep).
+fn choose_replace(
+    ui: &Ui,
+    changed: &[(String, String)],
+    replace_all: bool,
+    keep_all: bool,
+) -> Result<std::collections::BTreeSet<String>> {
+    if replace_all {
+        return Ok(changed.iter().map(|(id, _)| id.clone()).collect());
+    }
+    if keep_all || !ui.interactive || changed.is_empty() {
+        return Ok(Default::default());
+    }
+    ui.info("Some apps changed upstream. Selected apps are replaced (a backup is written; enabled/pin kept). View changes with `stackr app diff <id>`.");
+    let opts: Vec<String> = changed.iter().map(|(_, l)| l.clone()).collect();
+    Ok(ui
+        .multi_select("Replace which apps?", &opts, &[])?
+        .into_iter()
+        .map(|i| changed[i].0.clone())
+        .collect())
+}
+
+fn changed_label(e: &stackr_core::coresync::CoreSyncEntry) -> (String, String) {
+    let en = if e.enabled == Some(true) {
+        "enabled"
+    } else {
+        "disabled"
+    };
+    let rc = matches!(
+        e.status,
+        CoreStatus::Changed {
+            recipe_changed: true
+        }
+    );
+    (
+        e.id.clone(),
+        format!(
+            "{} ({en}{})",
+            e.id,
+            if rc { ", install recipe changed" } else { "" }
+        ),
+    )
+}
+
 fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Result<i32> {
     let report = sx.core_sync_preview();
-    let changed: Vec<String> = report.changed().iter().map(|e| e.id.clone()).collect();
-    let replace: std::collections::BTreeSet<String> = if replace_all {
-        changed.iter().cloned().collect()
-    } else if keep_all || !ui.interactive || changed.is_empty() {
-        Default::default()
-    } else {
-        let opts: Vec<String> = report
-            .changed()
-            .iter()
-            .map(|e| {
-                let en = match e.enabled {
-                    Some(true) => "enabled",
-                    _ => "disabled",
-                };
-                let rc = matches!(
-                    e.status,
-                    CoreStatus::Changed {
-                        recipe_changed: true
-                    }
-                );
-                format!(
-                    "{} ({en}{})",
-                    e.id,
-                    if rc { ", install recipe changed" } else { "" }
-                )
-            })
-            .collect();
-        ui.info("Core apps changed upstream. Selected apps are replaced (a .bak is written; enabled/pin kept). View changes with `stackr app diff <id>`.");
-        ui.multi_select("Replace which core apps?", &opts, &[])?
-            .into_iter()
-            .map(|i| changed[i].clone())
-            .collect()
-    };
+    let changed: Vec<(String, String)> = report.changed().into_iter().map(changed_label).collect();
+    for (id, st) in &report.owned_by_stack {
+        ui.info(&format!(
+            "core app '{id}' is owned by stack '{st}'; skipped"
+        ));
+    }
+    let replace = choose_replace(ui, &changed, replace_all, keep_all)?;
     let out = sx.apply_core_sync(&CoreSyncChoices { replace })?;
     if ui.json {
         println!("{}", serde_json::to_string_pretty(&out)?);

@@ -140,6 +140,11 @@ pub enum Command {
         #[command(subcommand)]
         cmd: CoreCmd,
     },
+    /// External stacks: app collections from a directory or git repo
+    Stack {
+        #[command(subcommand)]
+        cmd: StackCmd,
+    },
     /// App file helpers
     App {
         #[command(subcommand)]
@@ -195,4 +200,65 @@ pub enum AppCmd {
 pub enum SkillsCmd {
     /// Copy bundled skills to ~/.claude/skills (or --dir)
     Install,
+}
+
+#[derive(Debug, Clone, Copy, Default, clap::ValueEnum)]
+pub enum ConflictArg {
+    /// Refuse and change nothing (default)
+    #[default]
+    Refuse,
+    /// Leave existing files (and their owner) alone
+    Keep,
+    /// Take them over (backup written, enabled/pin kept)
+    Replace,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum StackCmd {
+    /// Add a stack from a directory or git URL (`<url>#<ref>:<subdir>`)
+    Add {
+        /// Local path or git URL
+        source: String,
+        /// Git branch, tag or commit
+        #[arg(long = "ref", value_name = "REF")]
+        git_ref: Option<String>,
+        /// Stack root inside the source
+        #[arg(long)]
+        subdir: Option<String>,
+        /// Stack name (default: stack.yml name, else derived from the source)
+        #[arg(long)]
+        name: Option<String>,
+        /// Enable apps: `all`, `default` (stack.yml) or a comma-separated id list
+        #[arg(long, value_name = "all|default|IDS")]
+        enable: Option<String>,
+        /// Also install the enabled apps
+        #[arg(long, requires = "enable")]
+        install: bool,
+        /// What to do when the stack provides ids that already exist
+        #[arg(long, value_enum, default_value_t)]
+        on_conflict: ConflictArg,
+        #[arg(long, conflicts_with = "keep_all")]
+        replace_all: bool,
+        #[arg(long)]
+        keep_all: bool,
+    },
+    /// List stacks
+    List,
+    /// Re-fetch stacks and sync their apps (all external stacks by default)
+    Sync {
+        names: Vec<String>,
+        #[arg(long, value_enum, default_value_t)]
+        on_conflict: ConflictArg,
+        #[arg(long, conflicts_with = "keep_all")]
+        replace_all: bool,
+        #[arg(long)]
+        keep_all: bool,
+    },
+    /// Stop tracking a stack
+    Remove {
+        name: String,
+        /// Also delete the stack's app dirs (enabled/installed apps are kept)
+        #[arg(long)]
+        purge_files: bool,
+    },
 }

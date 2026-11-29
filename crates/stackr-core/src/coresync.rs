@@ -16,15 +16,18 @@ static CORE_APPS: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/core-apps");
 /// The running stackr version.
 pub const STACKR_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// An embedded core app.
+/// An app inside a bundle (the embedded core stack, or an external stack).
 #[derive(Debug, Clone)]
-pub struct CoreApp {
+pub struct BundledApp {
     pub id: String,
     /// The `<id>.md` text.
     pub md: String,
     /// Every file in the app dir, as (relative path, contents), including `<id>.md`.
     pub files: Vec<(PathBuf, Vec<u8>)>,
 }
+
+/// Embedded core apps are bundled apps.
+pub type CoreApp = BundledApp;
 
 fn collect(dir: &Dir<'_>, base: &Path, out: &mut Vec<(PathBuf, Vec<u8>)>) {
     for f in dir.files() {
@@ -98,6 +101,8 @@ pub struct CoreSyncReport {
     pub entries: Vec<CoreSyncEntry>,
     /// Previously synced core apps no longer embedded (left in place).
     pub removed_upstream: Vec<String>,
+    /// Core ids currently owned by an external stack (skipped): (id, stack).
+    pub owned_by_stack: Vec<(String, String)>,
 }
 
 impl CoreSyncReport {
@@ -181,12 +186,9 @@ fn helpers_differ(layout: &Layout, core: &CoreApp) -> bool {
     })
 }
 
-/// Compare embedded core apps against `apps/`.
-pub fn preview(layout: &Layout) -> CoreSyncReport {
-    let cv = CoreVersionFile::load(&layout.core_version());
-    let core = core_apps();
-    let core_ids: BTreeSet<&str> = core.iter().map(|c| c.id.as_str()).collect();
-    let entries = core
+/// Compare a bundle against `apps/`.
+pub fn preview_bundle(layout: &Layout, bundle: &[BundledApp]) -> Vec<CoreSyncEntry> {
+    bundle
         .iter()
         .map(|c| {
             let file = layout.app_file(&c.id);
@@ -215,7 +217,26 @@ pub fn preview(layout: &Layout) -> CoreSyncReport {
                 }
             }
         })
+        .collect()
+}
+
+/// Core apps currently owned by an external stack (id -> stack), skipped by core sync.
+fn stack_owned(layout: &Layout) -> std::collections::BTreeMap<String, String> {
+    crate::stacks::StacksFile::load(layout).owners()
+}
+
+/// Compare embedded core apps against `apps/`.
+pub fn preview(layout: &Layout) -> CoreSyncReport {
+    let cv = CoreVersionFile::load(&layout.core_version());
+    let owned = stack_owned(layout);
+    let core: Vec<CoreApp> = core_apps();
+    let core_ids: BTreeSet<&str> = core.iter().map(|c| c.id.as_str()).collect();
+    let mine: Vec<CoreApp> = core
+        .iter()
+        .filter(|c| !owned.contains_key(&c.id))
+        .cloned()
         .collect();
+    let entries = preview_bundle(layout, &mine);
     let removed_upstream = cv
         .ids
         .iter()
@@ -227,6 +248,84 @@ pub fn preview(layout: &Layout) -> CoreSyncReport {
         synced_version: cv.version,
         entries,
         removed_upstream,
+        owned_by_stack: core
+            .iter()
+            .filter_map(|c| owned.get(&c.id).map(|s| (c.id.clone(), s.clone())))
+            .collect(),
+    }
+}
+
+/// Where a replace backup goes (§17.6): next to the file, or under
+/// `$STACKR_DIR/backups/` when `apps/` is a git work tree.
+pub fn backup_path(layout: &Layout, id: &str) -> PathBuf {
+    if layout.apps().join(".git").exists() {
+        let ts = chrono::Utc::now().format("%Y%m%dT%H%M%S%.3fZ");
+        layout
+            .root
+            .join("backups")
+            .join(format!("{id}.md.{ts}.bak"))
+    } else {
+        layout.app_file(id).with_extension("md.bak")
+    }
+}
+
+/// Replace one app with a bundled version, keeping enabled/pin and writing a backup.
+fn replace_with(layout: &Layout, app: &BundledApp) -> Result<PathBuf> {
+    let file = layout.app_file(&app.id);
+    let user = std::fs::read_to_string(&file).at(&file)?;
+    let bak = backup_path(layout, &app.id);
+    write_atomic(&bak, user.as_bytes())?;
+    let enabled = frontmatter::raw_value(&user, "enabled").is_some_and(|v| v == "true");
+    let mut md = frontmatter::set_enabled(&app.md, enabled).unwrap_or(app.md.clone());
+    if let Some(pin) = frontmatter::raw_value(&user, "pin") {
+        md = frontmatter::set_field(&md, "pin", Some(&pin)).unwrap_or(md);
+    }
+    write_core_files(layout, app, &md)?;
+    Ok(bak)
+}
+
+/// Apply a bundle: copy new apps (disabled), replace chosen changed apps, keep the rest.
+pub fn apply_bundle(
+    layout: &Layout,
+    bundle: &[BundledApp],
+    choices: &CoreSyncChoices,
+) -> Result<CoreSyncOutcome> {
+    let mut out = CoreSyncOutcome::default();
+    for entry in preview_bundle(layout, bundle) {
+        let Some(app) = bundle.iter().find(|b| b.id == entry.id) else {
+            continue;
+        };
+        match &entry.status {
+            CoreStatus::New => {
+                let md = frontmatter::set_enabled(&app.md, false).unwrap_or(app.md.clone());
+                write_core_files(layout, app, &md)?;
+                out.added.push(entry.id.clone());
+            }
+            CoreStatus::Unchanged => {}
+            CoreStatus::Changed { recipe_changed } => {
+                if !choices.replace.contains(&entry.id) {
+                    out.kept.push(entry.id.clone());
+                    continue;
+                }
+                out.backups.push(replace_with(layout, app)?);
+                out.replaced.push(entry.id.clone());
+                if *recipe_changed {
+                    out.recipe_changed.push(entry.id.clone());
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Force-replace (collision override): existing file is backed up, enabled/pin kept.
+pub fn force_replace(layout: &Layout, app: &BundledApp) -> Result<PathBuf> {
+    if layout.app_file(&app.id).exists() {
+        replace_with(layout, app)
+    } else {
+        let md = frontmatter::set_enabled(&app.md, false).unwrap_or(app.md.clone());
+        write_core_files(layout, app, &md)?;
+        Ok(PathBuf::new())
     }
 }
 
@@ -250,51 +349,20 @@ fn write_core_files(layout: &Layout, core: &CoreApp, md: &str) -> Result<()> {
     Ok(())
 }
 
-/// Apply a sync: copy new apps (disabled), replace chosen changed apps (keeping
-/// enabled/pin, writing `.bak`), keep the rest, then write `.core-version`.
+/// Apply a core sync: copy new apps (disabled), replace chosen changed apps (keeping
+/// enabled/pin, writing a backup), keep the rest, then write `.core-version`.
 pub fn apply(layout: &Layout, choices: &CoreSyncChoices) -> Result<CoreSyncOutcome> {
     let report = preview(layout);
-    let mut out = CoreSyncOutcome {
-        removed_upstream: report.removed_upstream.clone(),
-        ..Default::default()
-    };
-    for entry in &report.entries {
-        let Some(core) = core_app(&entry.id) else {
-            continue;
-        };
-        match &entry.status {
-            CoreStatus::New => {
-                let md = frontmatter::set_enabled(&core.md, false).unwrap_or(core.md.clone());
-                write_core_files(layout, &core, &md)?;
-                out.added.push(entry.id.clone());
-            }
-            CoreStatus::Unchanged => {}
-            CoreStatus::Changed { recipe_changed } => {
-                if !choices.replace.contains(&entry.id) {
-                    out.kept.push(entry.id.clone());
-                    continue;
-                }
-                let file = layout.app_file(&entry.id);
-                let user = std::fs::read_to_string(&file).at(&file)?;
-                let bak = file.with_extension("md.bak");
-                write_atomic(&bak, user.as_bytes())?;
-                out.backups.push(bak);
-                let enabled = frontmatter::raw_value(&user, "enabled").is_some_and(|v| v == "true");
-                let mut md = frontmatter::set_enabled(&core.md, enabled).unwrap_or(core.md.clone());
-                if let Some(pin) = frontmatter::raw_value(&user, "pin") {
-                    md = frontmatter::set_field(&md, "pin", Some(&pin)).unwrap_or(md);
-                }
-                write_core_files(layout, &core, &md)?;
-                out.replaced.push(entry.id.clone());
-                if *recipe_changed {
-                    out.recipe_changed.push(entry.id.clone());
-                }
-            }
-        }
-    }
+    let owned = stack_owned(layout);
+    let mine: Vec<CoreApp> = core_apps()
+        .into_iter()
+        .filter(|c| !owned.contains_key(&c.id))
+        .collect();
+    let mut out = apply_bundle(layout, &mine, choices)?;
+    out.removed_upstream = report.removed_upstream.clone();
     let cv = CoreVersionFile {
         version: Some(STACKR_VERSION.to_string()),
-        ids: core_apps().into_iter().map(|c| c.id).collect(),
+        ids: mine.into_iter().map(|c| c.id).collect(),
     };
     write_atomic(&layout.core_version(), cv.render().as_bytes())?;
     Ok(out)
@@ -327,7 +395,7 @@ pub fn reset(layout: &Layout, id: &str) -> Result<PathBuf> {
     let core = core_app(id).ok_or_else(|| crate::Error::NotCoreApp(id.to_string()))?;
     let file = layout.app_file(id);
     let user = std::fs::read_to_string(&file).unwrap_or_default();
-    let bak = file.with_extension("md.bak");
+    let bak = backup_path(layout, id);
     let mut md = core.md.clone();
     if !user.is_empty() {
         write_atomic(&bak, user.as_bytes())?;

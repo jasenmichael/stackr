@@ -1,0 +1,3 @@
+name: example
+description: Fixture stack for the Docker E2E example (no network needed)
+default: [greeter]

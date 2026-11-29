@@ -26,6 +26,7 @@ pub mod runner;
 pub mod settings;
 pub mod setup;
 pub mod source;
+pub mod stacks;
 pub mod state;
 mod testutil;
 pub mod version;
