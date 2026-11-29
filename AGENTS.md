@@ -57,12 +57,11 @@ Day-to-day loop is `cargo test`. It uses fixture apps and does not touch the net
 Do not run `e2e/core-apps/run.sh` or the `e2e/stack-example` Docker build while iterating.
 Those download Nix or rebuild stackr inside Docker (many minutes). Run the quick
 core-apps set only when install or persistence behavior changes, and reuse `e2e/.data`
-(no `--fresh`). `E2E_FULL=1` only when someone starts the Docker jobs by hand.
+(no `--fresh`). `E2E_FULL=1` is not started by CI.
 Work on the `development` branch and open a pull request into `main`. Do not push
-feature work to `main`. CI runs when that pull request is merged (a push to `main`):
-fmt, clippy, and `cargo test`. It does not run on other branches or on the pull
-request itself. The Docker jobs run only when started by hand, and the full app
-set only when that run has `full` checked.
+feature work to `main`. A pull request runs fmt, clippy, and `cargo test`. Docker
+E2E runs only when that pull request is merged into `main`, and that run is the
+quick set, not every app.
 
 ## Definition of done
 

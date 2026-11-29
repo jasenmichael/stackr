@@ -11,9 +11,10 @@ release build refuses the placeholder key.
 
 ### Changed
 
-- **CI runs on a merge to `main`.** Pushes to other branches, including `development`,
-  do not start it. Docker E2E no longer starts on a version tag. `actions/checkout`
-  is v6, which runs on Node.js 24. The release workflow no longer runs on a pull request.
+- **CI.** A pull request runs fmt, clippy, and `cargo test`. Docker E2E runs only
+  when that pull request is merged into `main` (the quick set, not every app).
+  `actions/checkout` is v6, which runs on Node.js 24. The release workflow does not
+  run on a pull request.
 
 ## [0.0.1] - 2026-11-29
 

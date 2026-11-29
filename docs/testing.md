@@ -8,10 +8,10 @@ There are three tiers. Only the first runs on every `cargo test`.
 | Fixture-stack Docker E2E | `docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
 | Real core-apps E2E | `e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (`/home/dev` and `/nix` under `e2e/.data/`) |
 
-CI runs when a pull request is merged into `main`. Pushes to other branches do not
-start it. That merge runs `cargo test` only. Both Docker tiers run only when someone
-starts the workflow by hand. The full core-app set runs only when that hand start has
-`full` checked. Day to day, do not run them. They rebuild stackr in Docker or download Nix.
+A pull request runs `cargo test` (plus fmt and clippy). Pushes to other branches do
+not start CI. Both Docker tiers run only when that pull request is merged into `main`.
+The merge runs the quick core-app set, not every app. Day to day, do not run the Docker
+jobs. They rebuild stackr in Docker or download Nix.
 
 ## 1. `cargo test` (unit + integration)
 
