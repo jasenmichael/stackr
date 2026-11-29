@@ -9,10 +9,11 @@ use gpui::{
     size,
 };
 use present::{
-    AppInfo, AppRow, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention, categories,
-    counts, detail_lines, editor_program, finish_line, info_lines, load_settings, parse_doctor,
-    parse_info, parse_list, plan_lines, progress_lines, save_settings, settings_path, sudo_needed,
-    sudo_reply, update_available, version_label, view_rows, wants_plan,
+    AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention,
+    card_actions, categories, counts, detail_lines, editor_program, finish_line, info_lines,
+    load_settings, one_line, parse_doctor, parse_info, parse_list, plan_lines, progress_lines,
+    save_settings, settings_path, sudo_needed, sudo_reply, update_available, version_label,
+    view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -89,6 +90,7 @@ struct StackrWindow {
     tx: Sender<Msg>,
     stdin: Option<std::process::ChildStdin>,
     focus: FocusHandle,
+    did_focus: bool,
     output_scroll: ScrollHandle,
 }
 
@@ -128,6 +130,7 @@ impl StackrWindow {
             tx: tx.clone(),
             stdin: None,
             focus,
+            did_focus: false,
             output_scroll: ScrollHandle::new(),
         };
         win.refresh(cx);
@@ -476,7 +479,11 @@ impl StackrWindow {
 }
 
 impl Render for StackrWindow {
-    fn render(&mut self, _window: &mut Window, cx: &mut Cx<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Cx<Self>) -> impl IntoElement {
+        if !self.did_focus {
+            self.did_focus = true;
+            window.focus(&self.focus);
+        }
         let (n, enabled, installed) = counts(&self.rows);
         let mut main = div()
             .flex()
@@ -888,6 +895,7 @@ impl StackrWindow {
         let update_id = row.id.clone();
         let install_id = row.id.clone();
         let fresh = update_available(row);
+        let show = card_actions(row);
         let mut card = div()
             .mx(px(32.))
             .mb(px(8.))
@@ -919,7 +927,15 @@ impl StackrWindow {
                                     Some(c) => format!("{} · {c}", row.id),
                                     None => row.id.clone(),
                                 },
-                            )),
+                            ))
+                            .when(!row.description.trim().is_empty(), |col| {
+                                col.child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(rgb(MUTED))
+                                        .child(one_line(&row.description, 140)),
+                                )
+                            }),
                     )
                     .child(badge(row))
                     .child(
@@ -929,41 +945,44 @@ impl StackrWindow {
                             .child(version_label(row)),
                     ),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .child(outline_btn(
-                        if open { "Hide config" } else { "Config" },
-                        cx,
-                        move |this, cx| {
-                            if this.expanded.as_deref() == Some(id.as_str()) {
-                                this.expanded = None;
-                            } else {
-                                this.expanded = Some(id.clone());
-                                this.load_info(&id);
-                            }
-                            cx.notify();
-                        },
-                    ))
-                    .child(outline_btn("Enable", cx, move |this, cx| {
+            .child({
+                let mut actions = div().flex().flex_wrap().gap(px(8.)).child(outline_btn(
+                    if open { "Hide config" } else { "Config" },
+                    cx,
+                    move |this, cx| {
+                        if this.expanded.as_deref() == Some(id.as_str()) {
+                            this.expanded = None;
+                        } else {
+                            this.expanded = Some(id.clone());
+                            this.load_info(&id);
+                        }
+                        cx.notify();
+                    },
+                ));
+                if show.contains(&CardAction::Enable) {
+                    actions = actions.child(outline_btn("Enable", cx, move |this, cx| {
                         this.ask(vec!["enable".into(), enable_id.clone(), "--yes".into()]);
                         cx.notify();
-                    }))
-                    .child(outline_btn("Disable", cx, move |this, cx| {
+                    }));
+                }
+                if show.contains(&CardAction::Disable) {
+                    actions = actions.child(outline_btn("Disable", cx, move |this, cx| {
                         this.ask(vec!["disable".into(), disable_id.clone(), "--yes".into()]);
                         cx.notify();
-                    }))
-                    .child(outline_btn("Uninstall", cx, move |this, cx| {
+                    }));
+                }
+                if show.contains(&CardAction::Uninstall) {
+                    actions = actions.child(outline_btn("Uninstall", cx, move |this, cx| {
                         this.ask(vec![
                             "uninstall".into(),
                             uninstall_id.clone(),
                             "--yes".into(),
                         ]);
                         cx.notify();
-                    }))
-                    .child(outline_btn("Purge", cx, move |this, cx| {
+                    }));
+                }
+                if show.contains(&CardAction::Purge) {
+                    actions = actions.child(outline_btn("Purge", cx, move |this, cx| {
                         this.ask(vec![
                             "disable".into(),
                             purge_id.clone(),
@@ -971,39 +990,51 @@ impl StackrWindow {
                             "--yes".into(),
                         ]);
                         cx.notify();
-                    }))
-                    .child(outline_btn("Check", cx, move |this, cx| {
+                    }));
+                }
+                if show.contains(&CardAction::Check) {
+                    actions = actions.child(outline_btn("Check", cx, move |this, cx| {
                         this.ask(vec!["check".into(), check_id.clone(), "--refresh".into()]);
                         cx.notify();
-                    }))
-                    .child(if fresh {
-                        primary_btn("Update", cx, move |this, cx| {
-                            this.ask(vec![
-                                "update".into(),
-                                update_id.clone(),
-                                "--refresh".into(),
-                                "--yes".into(),
-                            ]);
-                            cx.notify();
-                        })
-                        .into_any_element()
+                    }));
+                }
+                if show.contains(&CardAction::Update) {
+                    actions = if fresh {
+                        actions.child(
+                            primary_btn("Update", cx, move |this, cx| {
+                                this.ask(vec![
+                                    "update".into(),
+                                    update_id.clone(),
+                                    "--refresh".into(),
+                                    "--yes".into(),
+                                ]);
+                                cx.notify();
+                            })
+                            .into_any_element(),
+                        )
                     } else {
-                        outline_btn("Update", cx, move |this, cx| {
-                            this.ask(vec![
-                                "update".into(),
-                                update_id.clone(),
-                                "--refresh".into(),
-                                "--yes".into(),
-                            ]);
-                            cx.notify();
-                        })
-                        .into_any_element()
-                    })
-                    .child(primary_btn("Install", cx, move |this, cx| {
+                        actions.child(
+                            outline_btn("Update", cx, move |this, cx| {
+                                this.ask(vec![
+                                    "update".into(),
+                                    update_id.clone(),
+                                    "--refresh".into(),
+                                    "--yes".into(),
+                                ]);
+                                cx.notify();
+                            })
+                            .into_any_element(),
+                        )
+                    };
+                }
+                if show.contains(&CardAction::Install) {
+                    actions = actions.child(primary_btn("Install", cx, move |this, cx| {
                         this.ask(vec!["install".into(), install_id.clone(), "--yes".into()]);
                         cx.notify();
-                    })),
-            );
+                    }));
+                }
+                actions
+            });
         if open {
             card = card.child(self.detail(row, cx));
         }
@@ -1262,7 +1293,9 @@ impl StackrWindow {
             bar = bar.child(div().text_sm().child(format!("Running stackr {cmd}")));
         } else {
             let hint = match self.page {
-                Page::Apps => "Uninstall removes the tool. Purge also deletes its data. Both show a plan first.",
+                Page::Apps => {
+                    "Uninstall removes the tool. Purge also deletes its data. Both show a plan first."
+                }
                 Page::Settings => "Enter saves the editor.",
                 Page::Dashboard => "Attention is enabled-but-missing, or an invalid app file.",
                 Page::Doctor => "Check reloads issues. A fix asks before it runs.",

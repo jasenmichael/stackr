@@ -386,6 +386,55 @@ pub fn version_label(row: &AppRow) -> String {
     }
 }
 
+/// Buttons that apply to this app. Installed apps can be removed. Others can be installed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CardAction {
+    Config,
+    Enable,
+    Disable,
+    Uninstall,
+    Purge,
+    Check,
+    Update,
+    Install,
+}
+
+pub fn card_actions(row: &AppRow) -> Vec<CardAction> {
+    let mut out = vec![CardAction::Config];
+    if row.enabled {
+        out.push(CardAction::Disable);
+    } else {
+        out.push(CardAction::Enable);
+    }
+    if row.installed {
+        out.push(CardAction::Uninstall);
+        out.push(CardAction::Purge);
+        out.push(CardAction::Check);
+        out.push(CardAction::Update);
+    } else {
+        if row.enabled {
+            out.push(CardAction::Purge);
+            out.push(CardAction::Check);
+        }
+        out.push(CardAction::Install);
+    }
+    out
+}
+
+/// Collapse whitespace and cut a long description to one line.
+pub fn one_line(text: &str, max: usize) -> String {
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if max == 0 || flat.is_empty() {
+        return String::new();
+    }
+    if flat.chars().count() <= max {
+        return flat;
+    }
+    let keep = max.saturating_sub(1);
+    let cut: String = flat.chars().take(keep).collect();
+    format!("{cut}…")
+}
+
 pub fn counts(rows: &[AppRow]) -> (usize, usize, usize) {
     let enabled = rows.iter().filter(|r| r.enabled).count();
     let installed = rows.iter().filter(|r| r.installed).count();
@@ -741,6 +790,33 @@ mod tests {
         newer.latest = Some("9.9.9".into());
         assert!(update_available(&newer));
         assert_eq!(version_label(&newer), "1.8.2  →  9.9.9");
+        assert_eq!(
+            card_actions(&rows[0]),
+            vec![
+                CardAction::Config,
+                CardAction::Disable,
+                CardAction::Uninstall,
+                CardAction::Purge,
+                CardAction::Check,
+                CardAction::Update,
+            ]
+        );
+        assert_eq!(
+            card_actions(&rows[1]),
+            vec![CardAction::Config, CardAction::Enable, CardAction::Install]
+        );
+        assert_eq!(
+            card_actions(&rows[2]),
+            vec![
+                CardAction::Config,
+                CardAction::Disable,
+                CardAction::Purge,
+                CardAction::Check,
+                CardAction::Install,
+            ]
+        );
+        assert_eq!(one_line("  a \n b  ", 80), "a b");
+        assert_eq!(one_line("abcdef", 4), "abc…");
     }
 
     #[test]
