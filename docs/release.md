@@ -123,4 +123,5 @@ so in the release notes.
 `dist-workspace.toml` sets `allow-dirty = ["ci"]` because of the hand-added steps
 ("Install minisign" and "Sign release checksums (minisign)" in the `host` job, before
 "Create GitHub Release", plus `environment: release` on that job). After any
-`dist generate`, put those back.
+`dist generate`, put those back. Also delete the `pull_request:` trigger `dist`
+adds under `on:`. A pull request must not start the release builders.
