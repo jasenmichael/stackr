@@ -216,6 +216,13 @@ pub fn set_enabled(text: &str, enabled: bool) -> Result<String, String> {
 
 /// Set or remove the `pin` line.
 pub fn set_pin(text: &str, pin: Option<&str>) -> Result<String, String> {
+    if let Some(p) = pin
+        && !crate::registry::valid_pin(p)
+    {
+        return Err(format!(
+            "pin '{p}' must not be empty, start with '-' or contain whitespace"
+        ));
+    }
     let q = pin.map(yaml_quote);
     set_field(text, "pin", q.as_deref())
 }
@@ -299,6 +306,8 @@ mod tests {
             "---\nschema: 1\nlabel: X\npin: \"1.2.3\"\nenabled: true\ndescription: d\n---\nbody\n"
         );
         let out = set_pin(&out, None).unwrap();
+        assert!(set_pin(&out, Some("--force")).is_err());
+        assert!(set_pin(&out, Some("1 2")).is_err());
         assert_eq!(
             out,
             "---\nschema: 1\nlabel: X\nenabled: true\ndescription: d\n---\nbody\n"

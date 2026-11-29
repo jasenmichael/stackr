@@ -17,6 +17,35 @@ static ID_RE: LazyLock<Regex> =
 static REPO_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").expect("valid regex"));
 
+// Package names end up in npm/cargo/devbox argv: no leading `-` (option injection).
+static NPM_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(@[a-z0-9][A-Za-z0-9_.-]*/)?[a-z0-9][A-Za-z0-9_.-]*$").expect("valid regex")
+});
+static CARGO_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_][A-Za-z0-9_-]*$").expect("valid regex"));
+// nixpkgs attribute path, e.g. `ripgrep`, `yq-go`, `python313Packages.pip`.
+static NIX_ATTR_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[A-Za-z0-9_][A-Za-z0-9_+'-]*(\.[A-Za-z0-9_][A-Za-z0-9_+'-]*)*$")
+        .expect("valid regex")
+});
+
+/// Whether `package` is a valid name for this source type (None = not a package source).
+pub fn valid_package(source: &Source, package: &str) -> bool {
+    match source {
+        Source::Npm { .. } => NPM_RE.is_match(package),
+        Source::Cargo { .. } => CARGO_RE.is_match(package),
+        Source::Devbox { .. } => NIX_ATTR_RE.is_match(package),
+        _ => true,
+    }
+}
+
+/// Whether `pin` can be passed to an installer: non-empty, no leading `-`, no whitespace.
+pub fn valid_pin(pin: &str) -> bool {
+    !pin.is_empty()
+        && !pin.starts_with('-')
+        && !pin.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
 /// Whether `repo` is a valid GitHub `owner/repo` (no `..` segments).
 pub fn valid_repo(repo: &str) -> bool {
     REPO_RE.is_match(repo) && repo.split('/').all(|p| p != "." && p != "..")
@@ -211,11 +240,28 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
     if d.description.trim().is_empty() {
         e.push("description must not be empty".into());
     }
+    if let Some(pin) = &d.pin
+        && !valid_pin(pin)
+    {
+        e.push(format!(
+            "pin '{pin}' must not be empty, start with '-' or contain whitespace"
+        ));
+    }
     match &d.source {
         Source::Npm { package } | Source::Cargo { package, .. } | Source::Devbox { package }
             if package.trim().is_empty() =>
         {
             e.push("source.package must not be empty".into())
+        }
+        src @ (Source::Npm { package }
+        | Source::Cargo { package, .. }
+        | Source::Devbox { package })
+            if !valid_package(src, package) =>
+        {
+            e.push(format!(
+                "source.package '{package}' is not a valid {} package name (and must not start with '-')",
+                src.kind()
+            ))
         }
         Source::GithubRelease { repo, bin, .. } => {
             if !valid_repo(repo) {
@@ -385,6 +431,78 @@ mod tests {
                 "{needle}: {errs:?}"
             );
         }
+    }
+
+    #[test]
+    fn package_names_and_pins_validated() {
+        let npm = Source::Npm {
+            package: String::new(),
+        };
+        let cargo = Source::Cargo {
+            package: String::new(),
+            locked: true,
+        };
+        let nix = Source::Devbox {
+            package: String::new(),
+        };
+        for ok in [
+            "pnpm",
+            "@openai/codex",
+            "@anthropic-ai/claude-code",
+            "opencode-ai",
+            "a.b_c",
+        ] {
+            assert!(valid_package(&npm, ok), "{ok}");
+        }
+        for bad in [
+            "-g",
+            "--prefix=/x",
+            "@x/-y",
+            "a b",
+            "a;b",
+            "../x",
+            "@/x",
+            "",
+            "x/y",
+        ] {
+            assert!(!valid_package(&npm, bad), "{bad}");
+        }
+        for ok in ["ripgrep", "cargo-edit", "tree_sitter"] {
+            assert!(valid_package(&cargo, ok), "{ok}");
+        }
+        for bad in ["-x", "--git", "a.b", "a b", ""] {
+            assert!(!valid_package(&cargo, bad), "{bad}");
+        }
+        for ok in [
+            "yq-go",
+            "python313",
+            "python313Packages.pip",
+            "gtk+3",
+            "nodePackages.pnpm",
+        ] {
+            assert!(valid_package(&nix, ok), "{ok}");
+        }
+        for bad in ["-x", "a b", "a..b", ".a", "a.", "a/b", "a;b", ""] {
+            assert!(!valid_package(&nix, bad), "{bad}");
+        }
+        for ok in ["14.1.0", "v1.2.3", "^1.2", "latest"] {
+            assert!(valid_pin(ok), "{ok}");
+        }
+        for bad in ["", "-1", "--force", "1.0 --x", "1\n2"] {
+            assert!(!valid_pin(bad), "{bad:?}");
+        }
+        let t = tempfile::tempdir().unwrap();
+        write_app(
+            t.path(),
+            "n",
+            "schema: 1\nlabel: N\nenabled: false\ndescription: d\nexposes: [n]\nsource: { type: npm, package: \"--prefix=/tmp\" }\npin: \"-x\"\n",
+        );
+        let errs = Registry::load(t.path()).unwrap().errors_for("n");
+        assert!(
+            errs.iter().any(|e| e.contains("not a valid npm package")),
+            "{errs:?}"
+        );
+        assert!(errs.iter().any(|e| e.contains("pin '-x'")), "{errs:?}");
     }
 
     #[test]
