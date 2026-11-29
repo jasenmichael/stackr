@@ -156,9 +156,21 @@ impl Run {
                     Some(c) => format!("exited {c}"),
                     None => "stopped by a signal".to_string(),
                 };
-                match &self.summary {
-                    Some(s) => format!("{s} ({why})"),
-                    None => format!("stackr {why}"),
+                let first_error = self
+                    .lines
+                    .iter()
+                    .find(|l| l.kind == LineKind::Error)
+                    .map(|l| {
+                        l.text
+                            .trim()
+                            .trim_start_matches("error:")
+                            .trim()
+                            .to_string()
+                    });
+                match (&self.summary, first_error) {
+                    (Some(s), _) => format!("{s} ({why})"),
+                    (None, Some(err)) => format!("{err} ({why})"),
+                    (None, None) => format!("stackr {why}"),
                 }
             }
         }
@@ -273,11 +285,13 @@ mod tests {
         let mut run = Run::new(args("doctor --json"), None);
         assert_eq!(run.status(), "Starting");
         assert_eq!(run.fraction(), None);
-        run.push("error: lock held by pid 42");
+        run.push("plain output");
         run.finish(Some(1));
         assert_eq!(run.status(), "stackr exited 1");
+        run.push("error: lock held by pid 42");
+        assert_eq!(run.status(), "lock held by pid 42 (exited 1)");
         run.finish(None);
-        assert_eq!(run.status(), "stackr stopped by a signal");
+        assert_eq!(run.status(), "lock held by pid 42 (stopped by a signal)");
     }
 
     #[test]

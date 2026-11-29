@@ -682,10 +682,14 @@ fn choice_command(
 
 /// Enable, disable, install, uninstall, and update print a plan. Check does not.
 pub fn wants_plan(args: &[String]) -> bool {
-    matches!(
-        args.first().map(String::as_str),
-        Some("enable" | "disable" | "install" | "uninstall" | "update")
-    )
+    match args.first().map(String::as_str) {
+        Some("enable" | "disable" | "install" | "uninstall" | "update" | "setup") => true,
+        Some("stack") => matches!(
+            args.get(1).map(String::as_str),
+            Some("add" | "sync" | "remove")
+        ),
+        _ => false,
+    }
 }
 
 /// Pin the installed version, or clear a pin that is already set.
@@ -740,11 +744,17 @@ pub fn plan_lines(text: &str) -> Vec<String> {
     if text.is_empty() {
         return vec!["Nothing to do.".into()];
     }
+    if let Some(lines) = crate::stacks::preview_lines(text) {
+        return lines;
+    }
     if let Ok(value) = serde_json::from_str::<serde_json::Value>(text) {
         if let Some(lines) = lines_from_plan(&value) {
             return lines;
         }
         if let Some(lines) = lines_from_self(&value) {
+            return lines;
+        }
+        if let Some(lines) = lines_from_sync(&value) {
             return lines;
         }
     }
@@ -830,6 +840,38 @@ fn lines_from_plan(value: &serde_json::Value) -> Option<Vec<String>> {
     }
     if lines.is_empty() {
         lines.push("Nothing to do.".into());
+    }
+    Some(lines)
+}
+
+/// `stack sync core --dry-run --json`: what a core sync would add, replace, or keep.
+fn lines_from_sync(value: &serde_json::Value) -> Option<Vec<String>> {
+    let obj = value.as_object()?;
+    if !obj.contains_key("added") || !obj.contains_key("kept") {
+        return None;
+    }
+    let mut lines = Vec::new();
+    for (key, label) in [
+        ("added", "new, copied in disabled"),
+        (
+            "replaced",
+            "replaced (enabled and pin kept, backup written)",
+        ),
+        ("kept", "changed upstream, your version kept"),
+        ("recipe_changed", "install recipe changed"),
+        ("removed_upstream", "gone upstream, left in place"),
+    ] {
+        let ids: Vec<&str> = obj
+            .get(key)
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|v| v.as_str()).collect())
+            .unwrap_or_default();
+        if !ids.is_empty() {
+            lines.push(format!("{label}: {}", ids.join(", ")));
+        }
+    }
+    if lines.is_empty() {
+        lines.push("Core apps are up to date.".into());
     }
     Some(lines)
 }
@@ -1101,6 +1143,9 @@ mod tests {
     #[test]
     fn plan_json_becomes_lines() {
         assert!(wants_plan(&["install".into(), "jq".into(), "--yes".into()]));
+        assert!(wants_plan(&["setup".into(), "--apps".into(), "jq".into()]));
+        assert!(wants_plan(&["stack".into(), "sync".into()]));
+        assert!(!wants_plan(&["stack".into(), "list".into()]));
         assert!(wants_plan(&[
             "update".into(),
             "stackr".into(),
@@ -1154,6 +1199,23 @@ mod tests {
         assert_eq!(
             plan_lines(self_update),
             vec!["update the stackr CLI via release (/home/me/.local/bin/stackr)".to_string()]
+        );
+    }
+
+    #[test]
+    fn core_sync_preview_lists_what_changes() {
+        let text = r#"{"added":["new1"],"replaced":[],"kept":["jq"],"removed_upstream":[],"recipe_changed":[],"backups":[]}"#;
+        assert_eq!(
+            plan_lines(text),
+            vec![
+                "new, copied in disabled: new1".to_string(),
+                "changed upstream, your version kept: jq".to_string()
+            ]
+        );
+        let empty = r#"{"added":[],"replaced":[],"kept":[],"removed_upstream":[],"recipe_changed":[],"backups":[]}"#;
+        assert_eq!(
+            plan_lines(empty),
+            vec!["Core apps are up to date.".to_string()]
         );
     }
 

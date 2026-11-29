@@ -2,6 +2,7 @@
 
 mod present;
 mod run;
+mod stacks;
 
 use anyhow::{Context, Result};
 use gpui::{
@@ -19,6 +20,7 @@ use present::{
     version_label, view_rows, wants_plan,
 };
 use run::{LineKind, Outcome, Run, elapsed_label};
+use stacks::{AddForm, Conflict, EnableChoice, StackRow, add_args, parse_stacks, stack_lines};
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
@@ -43,6 +45,7 @@ const RED: u32 = 0xf87171;
 enum Page {
     Dashboard,
     Apps,
+    Stacks,
     Doctor,
     Settings,
 }
@@ -53,6 +56,10 @@ enum Field {
     Password,
     Editor,
     Pin,
+    StackSource,
+    StackRef,
+    StackSubdir,
+    StackName,
 }
 
 enum Msg {
@@ -67,6 +74,7 @@ enum Msg {
     Doctor(u64, Result<String, String>),
     Preview(u64, Result<String, String>),
     Dir(String),
+    Stacks(u64, Result<String, String>),
 }
 
 struct StackrWindow {
@@ -116,6 +124,12 @@ struct StackrWindow {
     focus: FocusHandle,
     did_focus: bool,
     output_scroll: ScrollHandle,
+    stacks: Vec<StackRow>,
+    stacks_loading: bool,
+    stacks_error: Option<String>,
+    stacks_gen: u64,
+    add_form: AddForm,
+    add_error: Option<&'static str>,
 }
 
 impl StackrWindow {
@@ -165,6 +179,12 @@ impl StackrWindow {
             focus,
             did_focus: false,
             output_scroll: ScrollHandle::new(),
+            stacks: Vec::new(),
+            stacks_loading: false,
+            stacks_error: None,
+            stacks_gen: 0,
+            add_form: AddForm::default(),
+            add_error: None,
         };
         win.refresh(cx);
         win.load_dir();
@@ -298,6 +318,9 @@ impl StackrWindow {
                     self.push_log(finish_line(&cmd, code));
                     self.start_list_load();
                     self.load_doctor();
+                    if matches!(self.page, Page::Stacks) {
+                        self.load_stacks();
+                    }
                 }
                 Msg::Doctor(ticket, body) => {
                     if ticket == self.doctor_gen {
@@ -314,6 +337,20 @@ impl StackrWindow {
                     }
                 }
                 Msg::Dir(path) => self.stack_dir = path,
+                Msg::Stacks(ticket, body) => {
+                    if ticket == self.stacks_gen {
+                        self.stacks_loading = false;
+                        match body
+                            .and_then(|json| parse_stacks(&json).map_err(|e| format!("{e:#}")))
+                        {
+                            Ok(rows) => {
+                                self.stacks = rows;
+                                self.stacks_error = None;
+                            }
+                            Err(e) => self.stacks_error = Some(e),
+                        }
+                    }
+                }
                 Msg::Preview(ticket, body) => {
                     if ticket == self.plan_ticket && self.confirm.is_some() {
                         self.plan_loading = false;
@@ -322,8 +359,13 @@ impl StackrWindow {
                             .as_ref()
                             .is_some_and(|args| args.first().is_some_and(|a| a == "update"));
                         self.plan_steps = body.as_ref().ok().and_then(|t| plan_step_count(t));
+                        let followup = self.confirm.as_deref().and_then(stacks::add_followup);
                         self.plan_preview = Some(match body {
-                            Ok(text) => plan_lines(&text),
+                            Ok(text) => {
+                                let mut lines = plan_lines(&text);
+                                lines.extend(followup);
+                                lines
+                            }
                             Err(e) => vec![e],
                         });
                         if refresh_versions {
@@ -352,6 +394,31 @@ impl StackrWindow {
             };
             let _ = tx.send(msg);
         });
+    }
+
+    fn load_stacks(&mut self) {
+        self.stacks_gen = self.stacks_gen.wrapping_add(1);
+        let ticket = self.stacks_gen;
+        self.stacks_loading = true;
+        let dir = self.dir.clone();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let msg = match run_collect(&dir, &["stack", "list", "--json"]) {
+                Ok(out) => Msg::Stacks(ticket, Ok(out)),
+                Err(e) => Msg::Stacks(ticket, Err(format!("{e:#}"))),
+            };
+            let _ = tx.send(msg);
+        });
+    }
+
+    fn submit_add(&mut self) {
+        match add_args(&self.add_form) {
+            Ok(args) => {
+                self.add_error = None;
+                self.ask(args);
+            }
+            Err(why) => self.add_error = Some(why),
+        }
     }
 
     fn load_info(&mut self, id: &str) {
@@ -506,7 +573,11 @@ impl StackrWindow {
         }
     }
 
+    /// Open one app's card on Apps. Search is set to its id so a filter cannot hide it.
     fn show_app(&mut self, id: String) {
+        self.filter = StatusFilter::All;
+        self.category = None;
+        self.query = id.clone();
         self.go(Page::Apps);
         self.load_info(&id);
         self.expanded = Some(id);
@@ -525,8 +596,13 @@ impl StackrWindow {
         if matches!(page, Page::Doctor) {
             self.load_doctor();
         }
+        if matches!(page, Page::Stacks) {
+            self.load_stacks();
+        }
         if self.sudo_for.is_some() {
             self.field = Field::Password;
+        } else if matches!(page, Page::Stacks) {
+            self.field = Field::StackSource;
         } else if matches!(page, Page::Settings) {
             self.field = Field::Editor;
         } else {
@@ -583,6 +659,13 @@ impl StackrWindow {
                 self.submit_pin();
                 return;
             }
+            if matches!(
+                self.field,
+                Field::StackSource | Field::StackRef | Field::StackSubdir | Field::StackName
+            ) {
+                self.submit_add();
+                return;
+            }
         }
         if self.confirm.is_some() && self.field != Field::Password {
             return;
@@ -593,6 +676,14 @@ impl StackrWindow {
             &mut self.settings.editor
         } else if self.field == Field::Pin {
             &mut self.pin_draft
+        } else if self.field == Field::StackSource {
+            &mut self.add_form.source
+        } else if self.field == Field::StackRef {
+            &mut self.add_form.git_ref
+        } else if self.field == Field::StackSubdir {
+            &mut self.add_form.subdir
+        } else if self.field == Field::StackName {
+            &mut self.add_form.name
         } else {
             &mut self.query
         };
@@ -728,6 +819,17 @@ impl StackrWindow {
                 },
             ))
             .child(nav_btn(
+                "Stacks",
+                matches!(self.page, Page::Stacks),
+                None,
+                cx,
+                |this, cx| {
+                    this.go(Page::Stacks);
+                    cx.notify();
+                },
+                |_, _| {},
+            ))
+            .child(nav_btn(
                 "Doctor",
                 matches!(self.page, Page::Doctor),
                 Some(self.issues.len()).filter(|n| *n > 0),
@@ -769,7 +871,7 @@ impl StackrWindow {
     fn header(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let showing_run = self.run_visible();
         let running = if showing_run {
-            self.run.as_ref().map(Run::label)
+            self.run.as_ref().map(|r| one_line(&r.label(), 90))
         } else {
             None
         };
@@ -782,6 +884,7 @@ impl StackrWindow {
             match self.page {
                 Page::Dashboard => "Dashboard",
                 Page::Apps => "Apps",
+                Page::Stacks => "Stacks",
                 Page::Doctor => "Doctor",
                 Page::Settings => "Settings",
             }
@@ -793,12 +896,19 @@ impl StackrWindow {
                 format!("stackr {cmd}. Escape or Done goes back.")
             }
         } else if let Some(args) = &pending {
-            format!("stackr {}. Enter runs it. Escape cancels.", args.join(" "))
+            format!(
+                "stackr {}. Enter runs it. Escape cancels.",
+                one_line(&args.join(" "), 90)
+            )
         } else {
             match self.page {
                 Page::Dashboard => "Overview of this machine.".to_string(),
                 Page::Apps => {
                     "Each card acts. Confirm shows the plan before anything changes.".to_string()
+                }
+                Page::Stacks => {
+                    "App collections from a directory or git repo, copied into apps/ disabled."
+                        .to_string()
                 }
                 Page::Doctor => "Problems only. One fix at a time.".to_string(),
                 Page::Settings => "Editor, directory, and the stackr CLI.".to_string(),
@@ -814,6 +924,12 @@ impl StackrWindow {
             }
             actions = actions.child(primary_btn("Done", cx, |this, cx| {
                 this.close_run();
+                cx.notify();
+            }));
+        }
+        if running.is_none() && pending.is_none() && matches!(self.page, Page::Stacks) {
+            actions = actions.child(primary_btn("Sync all", cx, |this, cx| {
+                this.ask(vec!["stack".into(), "sync".into(), "--yes".into()]);
                 cx.notify();
             }));
         }
@@ -841,6 +957,8 @@ impl StackrWindow {
                 div()
                     .flex()
                     .flex_col()
+                    .flex_1()
+                    .min_w_0()
                     .gap(px(4.))
                     .child(
                         div()
@@ -850,7 +968,7 @@ impl StackrWindow {
                     )
                     .child(div().text_xs().text_color(rgb(MUTED)).child(blurb)),
             )
-            .child(actions)
+            .child(actions.flex_shrink_0())
     }
 
     fn search_box(&self, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -955,6 +1073,7 @@ impl StackrWindow {
         match self.page {
             Page::Dashboard => self.dashboard(cx).into_any_element(),
             Page::Apps => self.apps(cx).into_any_element(),
+            Page::Stacks => self.stacks_page(cx).into_any_element(),
             Page::Doctor => self.doctor_page(cx).into_any_element(),
             Page::Settings => self.settings_page(cx).into_any_element(),
         }
@@ -1970,6 +2089,325 @@ impl StackrWindow {
         card
     }
 
+    /// A one-line text field. Click focuses it. Typing goes to `self.field`.
+    fn text_field(
+        &self,
+        field: Field,
+        value: &str,
+        placeholder: &str,
+        width: f32,
+        cx: &mut Cx<Self>,
+    ) -> impl IntoElement {
+        let focused = self.field == field;
+        div()
+            .w(px(width))
+            .px(px(12.))
+            .py(px(8.))
+            .border_1()
+            .border_color(rgb(if focused { TEXT } else { BORDER }))
+            .rounded(px(8.))
+            .bg(rgb(CARD))
+            .text_sm()
+            .text_color(rgb(if focused || !value.is_empty() {
+                TEXT
+            } else {
+                MUTED
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, window, cx| {
+                    this.field = field;
+                    window.focus(&this.focus);
+                    cx.notify();
+                }),
+            )
+            .child(caret_text(value, placeholder, focused))
+    }
+
+    fn stacks_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let mut col = div()
+            .id("stacks")
+            .absolute()
+            .inset_0()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .px(px(32.))
+            .gap(px(12.))
+            .pb(px(16.))
+            .child(self.add_stack_card(cx));
+        if let Some(err) = &self.stacks_error {
+            col = col.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(16.))
+                    .bg(rgb(RED_BG))
+                    .border_1()
+                    .border_color(rgb(RED))
+                    .rounded(px(10.))
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(rgb(RED))
+                            .child("Could not list stacks"),
+                    )
+                    .child(div().text_xs().child(err.clone()))
+                    .child(div().flex().child(primary_btn("Retry", cx, |this, cx| {
+                        this.load_stacks();
+                        cx.notify();
+                    }))),
+            );
+        } else if self.stacks.is_empty() {
+            col = col.child(
+                div()
+                    .text_sm()
+                    .text_color(rgb(MUTED))
+                    .child(if self.stacks_loading {
+                        "Loading stacks…"
+                    } else {
+                        "No stacks."
+                    }),
+            );
+        }
+        if !self.stacks.is_empty() && !self.stacks.iter().any(|s| !s.is_core()) {
+            col = col.child(div().text_sm().text_color(rgb(MUTED)).child(
+                "Only the built-in core stack. Add a directory or git repo above to bring in more apps.",
+            ));
+        }
+        for row in &self.stacks {
+            col = col.child(self.stack_card(row, cx));
+        }
+        col
+    }
+
+    fn add_stack_card(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let form = &self.add_form;
+        let mut enable = div().flex().flex_wrap().items_center().gap(px(8.)).child(
+            div()
+                .w(px(90.))
+                .text_xs()
+                .text_color(rgb(MUTED))
+                .child("Enable"),
+        );
+        for choice in EnableChoice::all() {
+            enable = enable.child(chip(
+                choice.label(),
+                form.enable == choice,
+                cx,
+                move |this, cx| {
+                    this.add_form.enable = choice;
+                    if choice == EnableChoice::None {
+                        this.add_form.install = false;
+                    }
+                    cx.notify();
+                },
+            ));
+        }
+        enable = enable.child(chip(
+            if form.install {
+                "Install them: yes"
+            } else {
+                "Install them: no"
+            },
+            form.install,
+            cx,
+            |this, cx| {
+                if this.add_form.enable != EnableChoice::None {
+                    this.add_form.install = !this.add_form.install;
+                }
+                cx.notify();
+            },
+        ));
+        let mut conflict = div().flex().flex_wrap().items_center().gap(px(8.)).child(
+            div()
+                .w(px(90.))
+                .text_xs()
+                .text_color(rgb(MUTED))
+                .child("On conflict"),
+        );
+        for c in Conflict::all() {
+            conflict = conflict.child(chip(c.label(), form.conflict == c, cx, move |this, cx| {
+                this.add_form.conflict = c;
+                cx.notify();
+            }));
+        }
+        let mut card = div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .p(px(16.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded(px(10.))
+            .child(
+                div()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Add a stack"),
+            )
+            .child(div().text_xs().text_color(rgb(MUTED)).child(
+                "A local directory or a git URL (https, ssh, file://, or ending in .git). Its apps are copied into apps/ disabled unless you enable them here.",
+            ))
+            .child(self.text_field(
+                Field::StackSource,
+                &form.source,
+                "~/stacks/dev or https://github.com/org/repo.git",
+                520.,
+                cx,
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(8.))
+                    .child(self.text_field(Field::StackRef, &form.git_ref, "ref (optional)", 160., cx))
+                    .child(self.text_field(
+                        Field::StackSubdir,
+                        &form.subdir,
+                        "subdir (optional)",
+                        180.,
+                        cx,
+                    ))
+                    .child(self.text_field(Field::StackName, &form.name, "name (optional)", 160., cx)),
+            )
+            .child(enable)
+            .child(conflict);
+        if let Some(why) = self.add_error {
+            card = card.child(div().text_xs().text_color(rgb(RED)).child(why));
+        }
+        card.child(
+            div()
+                .flex()
+                .child(primary_btn("Preview add", cx, |this, cx| {
+                    this.submit_add();
+                    cx.notify();
+                })),
+        )
+    }
+
+    fn stack_card(&self, row: &StackRow, cx: &mut Cx<Self>) -> impl IntoElement {
+        let name = row.name.clone();
+        let kind = if row.is_core() {
+            "built in".to_string()
+        } else {
+            row.kind.clone()
+        };
+        let mut card = div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .p(px(16.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded(px(10.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .child(row.name.clone()),
+                    )
+                    .child(div().text_xs().text_color(rgb(MUTED)).child(kind))
+                    .child(div().text_sm().text_color(rgb(MUTED)).child(format!(
+                        "{} app{}",
+                        row.apps.len(),
+                        if row.apps.len() == 1 { "" } else { "s" }
+                    ))),
+            );
+        for (k, v) in stack_lines(row) {
+            card = card.child(kv_line(k, v));
+        }
+        if !row.apps.is_empty() {
+            let mut apps = div().flex().flex_wrap().gap(px(6.));
+            for id in row.apps.iter().take(40) {
+                let open = id.clone();
+                apps = apps.child(chip(id.clone(), false, cx, move |this, cx| {
+                    this.show_app(open.clone());
+                    cx.notify();
+                }));
+            }
+            if row.apps.len() > 40 {
+                apps = apps.child(
+                    div()
+                        .text_xs()
+                        .text_color(rgb(MUTED))
+                        .child(format!("… {} more", row.apps.len() - 40)),
+                );
+            }
+            card = card.child(apps);
+        }
+        let sync_name = name.clone();
+        let replace_name = name.clone();
+        let mut actions = div()
+            .flex()
+            .flex_wrap()
+            .gap(px(8.))
+            .child(primary_btn("Sync", cx, move |this, cx| {
+                this.ask(vec![
+                    "stack".into(),
+                    "sync".into(),
+                    sync_name.clone(),
+                    "--yes".into(),
+                ]);
+                cx.notify();
+            }))
+            .child(outline_btn("Sync, replace changed", cx, move |this, cx| {
+                this.ask(vec![
+                    "stack".into(),
+                    "sync".into(),
+                    replace_name.clone(),
+                    "--replace-all".into(),
+                    "--yes".into(),
+                ]);
+                cx.notify();
+            }));
+        if !row.is_core() {
+            let remove_name = name.clone();
+            let purge_name = name;
+            actions = actions
+                .child(outline_btn("Remove", cx, move |this, cx| {
+                    this.ask(vec![
+                        "stack".into(),
+                        "remove".into(),
+                        remove_name.clone(),
+                        "--yes".into(),
+                    ]);
+                    cx.notify();
+                }))
+                .child(outline_btn(
+                    "Remove and delete its app files",
+                    cx,
+                    move |this, cx| {
+                        this.ask(vec![
+                            "stack".into(),
+                            "remove".into(),
+                            purge_name.clone(),
+                            "--purge-files".into(),
+                            "--yes".into(),
+                        ]);
+                        cx.notify();
+                    },
+                ));
+        }
+        card.child(actions).child(
+            div()
+                .text_xs()
+                .text_color(rgb(MUTED))
+                .child(if row.is_core() {
+                    "Sync keeps app files you changed. Replace changed takes the embedded version, keeps enabled and pin, and writes a backup."
+                } else {
+                    "Sync keeps app files you changed. Remove stops tracking and leaves the files; delete also removes app dirs that are not enabled or installed."
+                }),
+        )
+    }
+
     fn settings_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let focused = self.field == Field::Editor;
         let text = caret_text(&self.settings.editor, "cursor, code, xdg-open", focused);
@@ -2087,6 +2525,9 @@ impl StackrWindow {
                 Page::Settings => "Enter saves the editor.",
                 Page::Dashboard => "Attention is enabled-but-missing, or an invalid app file.",
                 Page::Doctor => "Check reloads issues. A fix asks before it runs.",
+                Page::Stacks => {
+                    "Enter in the Add form shows the plan. Nothing is copied until Run."
+                }
             };
             bar = bar.child(div().text_sm().text_color(rgb(MUTED)).child(hint));
         }

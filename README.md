@@ -157,6 +157,11 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   the elapsed time. When it exits, the page says Done or Failed with the summary
   and the failed steps. **Open log** opens the run's log. Done or Escape goes
   back, and **Show output** reopens it.
+- **Stacks** lists core and each external stack with its source, last sync, and
+  apps. **Add a stack** takes a directory or git URL (ref, subdir, name optional),
+  can enable the stack default or all of its apps and install them, and picks
+  what to do about ids that already exist. Sync, Sync all, and Remove (with or
+  without deleting app files) show the dry run first.
 - **Doctor** lists issues, shows the `stackr` command a fix will run, and can open
   that app's card.
 - **Settings** shows the directory and the editor. **Check stackr** runs

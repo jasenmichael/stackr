@@ -52,6 +52,11 @@ All notable changes to stackr. The format follows
   summary, the failed steps, and **Open log**. Done or Escape returns to the page, and
   **Show output** reopens it. Output is monospace, with steps, warnings, and errors
   marked. The sudo password field sits in that view.
+- **Stacks page** in `stackr-gui`: list, add (directory or git URL, ref, subdir, name,
+  enable default/all, install, on-conflict), sync, sync with replace, sync all, and
+  remove with or without the app files. Each shows the `--dry-run --json` preview first.
+  A stack's app ids open their cards. Opening a card from elsewhere searches for its id,
+  so a filter cannot hide it. A failed run's status line names the first error.
 - When `stackr list --json` fails (for example, no `stackr` on `PATH`), the dashboard and
   Apps say so, name the binary the window runs, and offer Retry. Before the first list
   they say "Loading apps…" instead of reporting zero apps.
