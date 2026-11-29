@@ -386,3 +386,42 @@ impl Stackr {
         Ok(plan)
     }
 }
+
+impl Stackr {
+    /// After a core/stack replace changed an installed app's recipe (§9.2): old
+    /// `uninstall` (from the backup text) → new `install`.
+    pub fn plan_reinstall_after_replace(&self, id: &str, old_text: &str) -> Result<Plan> {
+        let app = self.app(id)?;
+        let (old_def, _) = crate::app::parse_app_text(old_text).map_err(|e| Error::InvalidApp {
+            id: id.to_string(),
+            errors: vec![e],
+        })?;
+        let old = source::resolve(&old_def);
+        let new = source::resolve(&app.def);
+        let mut plan = Plan::default();
+        if let Some(cmd) = old.uninstall {
+            plan.steps.push(Step {
+                app: id.to_string(),
+                action: Action::Uninstall,
+                command: cmd,
+                reason: "old recipe".into(),
+                after: vec![],
+                target_version: None,
+            });
+        }
+        if let Some(cmd) = new.install {
+            plan.steps.push(Step {
+                app: id.to_string(),
+                action: Action::Install,
+                command: cmd,
+                reason: "new recipe".into(),
+                after: (0..plan.steps.len()).collect(),
+                target_version: None,
+            });
+        }
+        if app.def.sudo || old_def.sudo {
+            plan.sudo_apps.push(id.to_string());
+        }
+        Ok(plan)
+    }
+}

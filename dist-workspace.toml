@@ -1,0 +1,26 @@
+[workspace]
+members = ["cargo:."]
+
+# Config for 'dist'
+[dist]
+# The preferred dist version to use in CI (Cargo.toml SemVer syntax)
+cargo-dist-version = "0.34.0"
+# CI backends to support
+ci = "github"
+# The installers to generate for each app
+installers = ["shell", "npm"]
+# Target platforms to build apps for (Rust target-triple syntax)
+targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-apple-darwin", "x86_64-unknown-linux-musl"]
+# Path that installers should place binaries in
+# Not CARGO_HOME: self-update tells a cargo install apart by ~/.cargo/bin
+install-path = "~/.local/bin"
+# Where to host releases
+hosting = "github"
+# Whether to install an updater program
+install-updater = false
+# stackr's self-update and docs expect .tar.gz archives (no xz dependency)
+unix-archive = ".tar.gz"
+# `stackr` is taken on npm; see docs/decisions.md
+npm-package = "stackr-cli"
+# Per-archive sha256 files, used by `stackr update stackr`
+checksum = "sha256"

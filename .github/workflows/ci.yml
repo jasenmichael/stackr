@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked
+      - name: core apps validate and are disabled
+        run: |
+          d="$(mktemp -d)"
+          cargo run -q -- --dir "$d" app validate
+          ! grep -rL '^enabled: false$' crates/stackr-core/core-apps/*/*.md | grep .
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.89
+      - run: cargo check --locked --all-targets
+
+  e2e-stack-example:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example .
+      - run: docker run --rm stackr-stack-example
+
+  # Real core apps from the network: manual trigger only.
+  e2e-core-apps:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        base: ["debian:bookworm", "ubuntu:24.04"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: e2e/core-apps/run.sh "${{ matrix.base }}"

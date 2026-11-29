@@ -264,3 +264,29 @@ mod tests {
         assert_eq!(pv.auto_added, vec!["rust"]);
     }
 }
+
+#[cfg(test)]
+mod reinstall_tests {
+    use crate::plan::Action;
+    use crate::source::Cmd;
+    use crate::testutil::Fx;
+
+    #[test]
+    fn reinstall_uses_old_uninstall_then_new_install() {
+        let fx = Fx::new();
+        fx.app("a", true, "");
+        let sx = fx.open();
+        let old = "---\nschema: 1\nlabel: a\nenabled: true\ndescription: d\nexposes: [fx-a]\nsource: { type: script }\nversion: v\ninstall: old-install\nuninstall: old-uninstall\n---\n";
+        let p = sx.plan_reinstall_after_replace("a", old).unwrap();
+        assert_eq!(p.steps.len(), 2);
+        assert_eq!(
+            (p.steps[0].action, &p.steps[0].command),
+            (Action::Uninstall, &Cmd::shell("old-uninstall"))
+        );
+        assert_eq!(
+            (p.steps[1].action, &p.steps[1].command),
+            (Action::Install, &Cmd::shell("true"))
+        );
+        assert_eq!(p.steps[1].after, vec![0]);
+    }
+}

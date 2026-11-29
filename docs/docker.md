@@ -12,9 +12,11 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git unzip \
     && rm -rf /var/lib/apt/lists/*
 
-# Install stackr (release binary; or `npm i -g stackr-cli`, or `cargo install stackr-cli --locked`)
-RUN curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/stackr-cli-installer.sh | sh \
-    && mv /root/.cargo/bin/stackr /usr/local/bin/ 2>/dev/null || true
+# Install stackr system-wide from the release tarball (or `npm i -g stackr-cli`, or
+# `cargo install stackr-cli --locked`). Pin a version for reproducible images.
+ARG STACKR_VERSION=0.1.0
+RUN curl -fsSL "https://github.com/jasenmichael/stackr/releases/download/v${STACKR_VERSION}/stackr-cli-x86_64-unknown-linux-musl.tar.gz" \
+    | tar xz --strip-components=1 -C /usr/local/bin stackr-cli-x86_64-unknown-linux-musl/stackr
 
 # A normal user with a real HOME. stackr is user-level and warns when run as root.
 RUN useradd -m -s /bin/bash dev

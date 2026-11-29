@@ -45,7 +45,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             installed,
         } => list(&sx, &ui, enabled, disabled, installed),
         Command::Info { id } => info(&sx, &ui, &id),
-        Command::App { cmd } => app_cmd(&mut sx, &ui, cmd),
+        Command::App { cmd } => app_cmd(&mut sx, &ui, &g, cmd),
         Command::Core {
             cmd:
                 CoreCmd::Sync {
@@ -130,7 +130,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         Command::Doctor { fix } => doctor(&mut sx, &ui, &g, fix),
         Command::Stack { cmd } => stack_cmd(&mut sx, &ui, &g, cmd),
         Command::Setup { apps, purge } => setup(&mut sx, &ui, &g, apps, purge),
-        _ => bail!("not implemented yet"),
+        Command::Schema | Command::Skills { .. } => Ok(0),
     }
 }
 
@@ -140,6 +140,61 @@ fn conflict(c: ConflictArg) -> OnConflict {
         ConflictArg::Keep => OnConflict::Keep,
         ConflictArg::Replace => OnConflict::Replace,
     }
+}
+
+/// §9.2: replaced apps whose install recipe changed and that are installed get a
+/// reinstall offer (default: no). Non-interactive runs only mention it.
+fn offer_reinstalls(
+    sx: &mut Stackr,
+    ui: &Ui,
+    ids: &[String],
+    backups: &[std::path::PathBuf],
+) -> Result<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    refresh_path(sx, ui);
+    let installed = sx.installed_map(&ids.iter().cloned().collect());
+    for id in ids {
+        if !installed.get(id).copied().unwrap_or(false) {
+            continue;
+        }
+        ui.info(&format!("{id}: its install recipe changed; the installed tool keeps working and the new recipe applies at the next update"));
+        if !ui.interactive || ui.yes {
+            continue;
+        }
+        let Some(bak) = backups.iter().find(|b| {
+            b.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with(&format!("{id}.md")))
+        }) else {
+            continue;
+        };
+        if !inquire::Confirm::new(&format!(
+            "Reinstall {id} now (old uninstall, then new install)?"
+        ))
+        .with_default(false)
+        .prompt()?
+        {
+            continue;
+        }
+        let old = std::fs::read_to_string(bak)?;
+        let plan = sx.plan_reinstall_after_replace(id, &old)?;
+        let lock = sx.lock()?;
+        let json = ui.json;
+        let quiet = ui.quiet;
+        let mut sink = |e: &Event| print_event(e, json, quiet);
+        let report = sx.execute(
+            &plan,
+            &lock,
+            &mut sink,
+            &ExecOpts {
+                interactive: true,
+                label: "reinstall".into(),
+            },
+        )?;
+        print_summary(ui, &report);
+    }
+    Ok(())
 }
 
 fn print_stack_outcome(ui: &Ui, o: &StackOutcome) {
@@ -201,9 +256,11 @@ fn sync_fetched(
         .map(changed_label)
         .collect();
     let replace = choose_replace(ui, &changed, replace_all, keep_all)?;
-    let _lock = sx.lock()?;
+    let lock = sx.lock()?;
     let out = sx.stack_apply(f, &CoreSyncChoices { replace }, on_conflict)?;
+    drop(lock);
     print_stack_outcome(ui, &out);
+    offer_reinstalls(sx, ui, &out.sync.recipe_changed, &out.sync.backups)?;
     Ok(Some(out))
 }
 
@@ -652,8 +709,81 @@ fn update(
     run_plan(sx, ui, g, plan, "update")
 }
 
-fn self_update(_sx: &mut Stackr, _ui: &Ui, _g: &Global) -> Result<i32> {
-    bail!("not implemented yet")
+fn self_update(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
+    let plan = stackr_core::selfupdate::plan()?;
+    let check = sx.check_self();
+    if check.status == CheckStatus::Failed {
+        bail!(
+            "{}",
+            check
+                .message
+                .unwrap_or_else(|| "could not check for a new stackr".into())
+        );
+    }
+    if !check.has_update() {
+        ui.info(&format!(
+            "stackr {} is up to date",
+            check.current.unwrap_or_default()
+        ));
+        return Ok(0);
+    }
+    let latest = check.latest.clone().unwrap_or_default();
+    let how = match &plan.command {
+        Some(c) => format!("run: {c}"),
+        None => format!(
+            "download the {} release and replace {}",
+            latest,
+            plan.exe.display()
+        ),
+    };
+    ui.info(&format!(
+        "stackr {} -> {latest} (installed via {:?}); will {how}, then run the new binary's `stackr core sync`",
+        check.current.as_deref().unwrap_or("?"),
+        plan.method
+    ));
+    if g.dry_run {
+        if ui.json {
+            println!("{}", serde_json::to_string_pretty(&plan)?);
+        }
+        ui.info("(dry run: nothing changed)");
+        return Ok(0);
+    }
+    if !ui.confirm("Update stackr?", true)? {
+        return Ok(1);
+    }
+    let lock = sx.lock()?;
+    match &plan.command {
+        Some(c) => {
+            let st = std::process::Command::new("sh").arg("-c").arg(c).status()?;
+            if !st.success() {
+                bail!("`{c}` failed ({st})");
+            }
+        }
+        None => {
+            let work = sx.layout.cache().join("downloads");
+            std::fs::create_dir_all(&work)?;
+            let client = sx.client();
+            stackr_core::selfupdate::update_release_binary(
+                client.as_ref(),
+                sx.platform,
+                &plan.exe,
+                &work,
+                &mut |l| ui.info(l),
+            )?;
+        }
+    }
+    drop(lock);
+    // Run the *new* binary's core sync so its core apps are used.
+    let mut cmd = std::process::Command::new(&plan.exe);
+    if let Some(d) = &g.dir {
+        cmd.arg("--dir").arg(d);
+    }
+    cmd.args(["core", "sync"]);
+    if !ui.interactive {
+        cmd.arg("--keep-all");
+    }
+    let st = cmd.status()?;
+    Ok(if st.success() { 0 } else { 1 })
 }
 
 /// Refresh PATH once so probes match a new terminal.
@@ -963,7 +1093,7 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
     Ok(0)
 }
 
-fn app_cmd(sx: &mut Stackr, ui: &Ui, cmd: AppCmd) -> Result<i32> {
+fn app_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: AppCmd) -> Result<i32> {
     match cmd {
         AppCmd::New { id } => {
             let p = sx.app_new(&id)?;
@@ -1019,7 +1149,41 @@ fn app_cmd(sx: &mut Stackr, ui: &Ui, cmd: AppCmd) -> Result<i32> {
             });
             Ok(0)
         }
-        AppCmd::Diff { .. } | AppCmd::Reset { .. } => bail!("not implemented yet"),
+        AppCmd::Diff { id } => match sx.app_diff(&id)? {
+            None => {
+                ui.info(&format!(
+                    "{id}: identical to the core version (ignoring enabled/pin)"
+                ));
+                Ok(0)
+            }
+            Some(d) => {
+                print!("{d}");
+                Ok(0)
+            }
+        },
+        AppCmd::Reset { id } => {
+            if sx.app_diff(&id)?.is_none() {
+                ui.info(&format!("{id}: already identical to the core version"));
+                return Ok(0);
+            }
+            if g.dry_run {
+                ui.info(&format!("would reset {id} to the core version"));
+                return Ok(0);
+            }
+            if !ui.confirm(
+                &format!("Replace {id} with the core version (enabled/pin kept, backup written)?"),
+                false,
+            )? {
+                return Ok(1);
+            }
+            let _lock = sx.lock()?;
+            let bak = sx.app_reset(&id)?;
+            ui.info(&format!(
+                "{id}: reset to core version (backup: {})",
+                bak.display()
+            ));
+            Ok(0)
+        }
     }
 }
 
@@ -1076,7 +1240,9 @@ fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Res
         ));
     }
     let replace = choose_replace(ui, &changed, replace_all, keep_all)?;
+    let lock = sx.lock()?;
     let out = sx.apply_core_sync(&CoreSyncChoices { replace })?;
+    drop(lock);
     if ui.json {
         println!("{}", serde_json::to_string_pretty(&out)?);
         return Ok(0);
@@ -1093,12 +1259,32 @@ fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Res
     for id in &out.removed_upstream {
         ui.info(&format!("no longer a core app (left in place): {id}"));
     }
+    offer_reinstalls(sx, ui, &out.recipe_changed, &out.backups)?;
     if out.added.is_empty() && out.replaced.is_empty() && out.kept.is_empty() {
         ui.info("core apps are up to date");
     }
     Ok(0)
 }
 
-fn skills_install(_ui: &Ui, _dir: Option<&str>) -> Result<i32> {
-    bail!("not implemented yet")
+fn skills_install(ui: &Ui, dir: Option<&str>) -> Result<i32> {
+    let home = stackr_core::dirs::home_dir();
+    let target =
+        match dir {
+            Some(d) => stackr_core::dirs::expand_home(d, home.as_deref()),
+            None => stackr_core::skills::default_target(home.as_deref().ok_or_else(|| {
+                anyhow::anyhow!("cannot determine the home directory; pass --dir")
+            })?),
+        };
+    let files = stackr_core::skills::install(&target)?;
+    if ui.json {
+        println!("{}", serde_json::to_string_pretty(&files)?);
+    } else {
+        for n in stackr_core::skills::names() {
+            ui.info(&format!(
+                "installed skill {n} -> {}",
+                target.join(&n).display()
+            ));
+        }
+    }
+    Ok(0)
 }
