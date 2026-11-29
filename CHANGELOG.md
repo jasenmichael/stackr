@@ -60,6 +60,10 @@ All notable changes to stackr. The format follows
   remove with or without the app files. Each shows the `--dry-run --json` preview first.
   A stack's app ids open their cards. Opening a card from elsewhere searches for its id,
   so a filter cannot hide it. A failed run's status line names the first error.
+- Keyboard: Ctrl+1 … 6 pages, Ctrl+F search, Ctrl+R reload, Tab between fields, Escape
+  clears search. Typing on a page without a field no longer filters Apps behind your back.
+  Narrow windows wrap the header and shrink the sidebar, search, and metrics; minimum
+  size 640 × 440.
 - Apps can be filtered by stack: core, each external stack, or Yours (no stack owns it).
 - Purge shows on a card only when the app has a purge command. Invalid or other-platform
   apps no longer offer Enable, Install, Check, or Update.

@@ -176,7 +176,8 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   sudo, the CLI prints `sudo needed: <id>` on stderr. The window asks for the
   password and writes one line to that process. The password is not stored and
   not logged.
-- **Keys.** Ctrl+V pastes one line into the focused field. Ctrl+W deletes a word.
+- **Keys.** Ctrl+1 … 6 switch pages, Ctrl+F searches apps, Ctrl+R reloads,
+  Tab moves between fields. Settings lists them all. Ctrl+V pastes one line into the focused field. Ctrl+W deletes a word.
   Ctrl+U clears it. The sidebar and Settings show the resolved directory
   (`stackr dir`). The Apps count opens the Updates filter and clears search
   and category, so the list matches the count. The Doctor count is the issue

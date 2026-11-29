@@ -31,6 +31,26 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
+/// Shown on Settings. Keep in step with `on_key`.
+const KEYS: &[(&str, &str)] = &[
+    (
+        "Ctrl+1 … 6",
+        "Dashboard, Apps, Setup, Stacks, Doctor, Settings",
+    ),
+    ("Ctrl+F", "search apps"),
+    ("Ctrl+R", "reload the app list"),
+    ("Tab, Shift+Tab", "next or previous field on the page"),
+    ("Enter", "run the plan on screen, or submit the field"),
+    (
+        "Escape",
+        "cancel a plan, close a finished run, clear the search",
+    ),
+    (
+        "Ctrl+V, Ctrl+W, Ctrl+U",
+        "paste one line, delete a word, clear the field",
+    ),
+];
+
 const BG: u32 = 0x09090b;
 const PANEL: u32 = 0x0c0c0e;
 const CARD: u32 = 0x18181b;
@@ -135,6 +155,8 @@ struct StackrWindow {
     stdin: Option<std::process::ChildStdin>,
     focus: FocusHandle,
     did_focus: bool,
+    /// The window is narrower than the layout's comfortable width.
+    narrow: bool,
     output_scroll: ScrollHandle,
     stacks: Vec<StackRow>,
     stack_filter: StackFilter,
@@ -199,6 +221,7 @@ impl StackrWindow {
             stdin: None,
             focus,
             did_focus: false,
+            narrow: false,
             output_scroll: ScrollHandle::new(),
             stacks: Vec::new(),
             stack_filter: StackFilter::All,
@@ -758,8 +781,32 @@ impl StackrWindow {
         self.run_confirmed();
     }
 
+    /// Text fields on screen now, in Tab order. Keys only ever edit one of these, so
+    /// typing on a page without a field does nothing.
+    fn fields_on_screen(&self) -> Vec<Field> {
+        if self.sudo_for.is_some() {
+            return vec![Field::Password];
+        }
+        if self.run_visible() || self.confirm.is_some() {
+            return Vec::new();
+        }
+        match self.page {
+            Page::Apps if self.expanded.is_some() => vec![Field::Search, Field::Pin],
+            Page::Apps => vec![Field::Search],
+            Page::Stacks => vec![
+                Field::StackSource,
+                Field::StackRef,
+                Field::StackSubdir,
+                Field::StackName,
+            ],
+            Page::Settings => vec![Field::Editor],
+            Page::Dashboard | Page::Setup | Page::Doctor => Vec::new(),
+        }
+    }
+
     fn on_key(&mut self, ev: &KeyDownEvent, cx: &mut Cx<Self>) {
         let key = ev.keystroke.key.as_str();
+        let mods = ev.keystroke.modifiers;
         if key == "escape" && self.sudo_for.is_none() && self.confirm.is_some() {
             self.cancel_confirm();
             return;
@@ -768,52 +815,83 @@ impl StackrWindow {
             self.close_run();
             return;
         }
-        if key == "enter" {
-            if self.field == Field::Editor {
-                self.save_editor();
+        let busy = self.confirm.is_some() || self.running.is_some();
+        // Window shortcuts: Ctrl+1..6 pages, Ctrl+F search, Ctrl+R reload.
+        if mods.control && !mods.alt && !mods.platform && !busy {
+            let page = match key {
+                "1" => Some(Page::Dashboard),
+                "2" => Some(Page::Apps),
+                "3" => Some(Page::Setup),
+                "4" => Some(Page::Stacks),
+                "5" => Some(Page::Doctor),
+                "6" => Some(Page::Settings),
+                _ => None,
+            };
+            if let Some(page) = page {
+                self.go(page);
                 return;
             }
-            if self.sudo_for.is_some() {
-                self.submit_password();
+            if key == "f" {
+                self.go(Page::Apps);
+                self.close_run();
+                self.field = Field::Search;
                 return;
             }
-            if self.confirm.is_some() && self.running.is_none() {
-                self.accept_confirm();
-                return;
-            }
-            if self.field == Field::Pin {
-                self.submit_pin();
-                return;
-            }
-            if matches!(
-                self.field,
-                Field::StackSource | Field::StackRef | Field::StackSubdir | Field::StackName
-            ) {
-                self.submit_add();
+            if key == "r" {
+                self.refresh(cx);
                 return;
             }
         }
-        if self.confirm.is_some() && self.field != Field::Password {
+        let fields = self.fields_on_screen();
+        if fields.is_empty() {
+            if key == "enter" && self.confirm.is_some() && self.running.is_none() {
+                self.accept_confirm();
+            }
             return;
         }
-        let target = if self.field == Field::Password && self.sudo_for.is_some() {
-            &mut self.password
-        } else if self.field == Field::Editor {
-            &mut self.settings.editor
-        } else if self.field == Field::Pin {
-            &mut self.pin_draft
-        } else if self.field == Field::StackSource {
-            &mut self.add_form.source
-        } else if self.field == Field::StackRef {
-            &mut self.add_form.git_ref
-        } else if self.field == Field::StackSubdir {
-            &mut self.add_form.subdir
-        } else if self.field == Field::StackName {
-            &mut self.add_form.name
-        } else {
-            &mut self.query
+        if !fields.contains(&self.field) {
+            self.field = fields[0];
+        }
+        if key == "tab" {
+            let i = fields.iter().position(|f| *f == self.field).unwrap_or(0);
+            let n = fields.len();
+            self.field = fields[if mods.shift {
+                (i + n - 1) % n
+            } else {
+                (i + 1) % n
+            }];
+            return;
+        }
+        if key == "escape" {
+            match self.field {
+                Field::Search if !self.query.is_empty() => self.query.clear(),
+                Field::Pin => self.field = Field::Search,
+                _ => {}
+            }
+            return;
+        }
+        if key == "enter" {
+            match self.field {
+                Field::Editor => self.save_editor(),
+                Field::Password => self.submit_password(),
+                Field::Pin => self.submit_pin(),
+                Field::StackSource | Field::StackRef | Field::StackSubdir | Field::StackName => {
+                    self.submit_add()
+                }
+                Field::Search => {}
+            }
+            return;
+        }
+        let target = match self.field {
+            Field::Password => &mut self.password,
+            Field::Editor => &mut self.settings.editor,
+            Field::Pin => &mut self.pin_draft,
+            Field::StackSource => &mut self.add_form.source,
+            Field::StackRef => &mut self.add_form.git_ref,
+            Field::StackSubdir => &mut self.add_form.subdir,
+            Field::StackName => &mut self.add_form.name,
+            Field::Search => &mut self.query,
         };
-        let mods = &ev.keystroke.modifiers;
         if mods.control && !mods.alt && !mods.platform {
             match key {
                 "v" => {
@@ -850,6 +928,7 @@ impl Render for StackrWindow {
             window.focus(&self.focus);
         }
         let viewport = window.viewport_size();
+        self.narrow = viewport.width < px(960.);
         let mut main = div()
             .flex()
             .flex_col()
@@ -899,7 +978,7 @@ impl StackrWindow {
         div()
             .flex()
             .flex_col()
-            .w(px(256.))
+            .w(px(if self.narrow { 196. } else { 256. }))
             .flex_shrink_0()
             .bg(rgb(PANEL))
             .border_r_1()
@@ -1112,6 +1191,7 @@ impl StackrWindow {
         }
         div()
             .flex()
+            .flex_wrap()
             .flex_shrink_0()
             .items_center()
             .justify_between()
@@ -1124,7 +1204,7 @@ impl StackrWindow {
                     .flex()
                     .flex_col()
                     .flex_1()
-                    .min_w_0()
+                    .min_w(px(240.))
                     .gap(px(4.))
                     .child(
                         div()
@@ -1141,7 +1221,7 @@ impl StackrWindow {
         let focused = self.field == Field::Search;
         let query = caret_text(&self.query, "Search apps", focused);
         div()
-            .w(px(280.))
+            .w(px(if self.narrow { 200. } else { 280. }))
             .px(px(12.))
             .py(px(8.))
             .border_1()
@@ -1170,6 +1250,7 @@ impl StackrWindow {
         let updates = update_count(&self.rows);
         div()
             .flex()
+            .flex_wrap()
             .flex_shrink_0()
             .gap(px(12.))
             .px(px(32.))
@@ -1211,7 +1292,7 @@ impl StackrWindow {
         on: impl Fn(&mut StackrWindow, &mut Cx<StackrWindow>) + 'static,
     ) -> impl IntoElement {
         div()
-            .w(px(160.))
+            .w(px(if self.narrow { 104. } else { 160. }))
             .p(px(16.))
             .bg(rgb(CARD))
             .border_1()
@@ -2893,6 +2974,20 @@ impl StackrWindow {
                 this.save_editor();
                 cx.notify();
             })))
+            .child(
+                div()
+                    .pt(px(8.))
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Keys"),
+            )
+            .child({
+                let mut keys = div().flex().flex_col().gap(px(4.)).pb(px(16.));
+                for (k, v) in KEYS {
+                    keys = keys.child(kv_line((*k).into(), (*v).into()));
+                }
+                keys
+            })
     }
 
     fn footer(&self, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -3336,6 +3431,7 @@ fn main() {
         if let Err(e) = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_min_size: Some(size(px(640.), px(440.))),
                 titlebar: Some(TitlebarOptions {
                     title: Some("stackr".into()),
                     appears_transparent: false,
