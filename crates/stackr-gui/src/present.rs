@@ -444,6 +444,21 @@ pub fn one_line(text: &str, max: usize) -> String {
     format!("{cut}…")
 }
 
+/// Focused field shows a caret. Empty and unfocused shows the placeholder.
+pub fn caret_text(value: &str, placeholder: &str, focused: bool) -> String {
+    if value.is_empty() {
+        if focused {
+            "|".into()
+        } else {
+            placeholder.to_string()
+        }
+    } else if focused {
+        format!("{value}|")
+    } else {
+        value.to_string()
+    }
+}
+
 /// Apps whose cached latest differs from the installed version.
 pub fn update_count(rows: &[AppRow]) -> usize {
     rows.iter().filter(|r| update_available(r)).count()
@@ -886,6 +901,10 @@ mod tests {
         assert_eq!(updates.len(), 1);
         assert_eq!(updates[0].id, "jq");
         assert_eq!(update_count(&newer), 1);
+        assert_eq!(caret_text("", "Search apps", false), "Search apps");
+        assert_eq!(caret_text("", "Search apps", true), "|");
+        assert_eq!(caret_text("jq", "Search apps", true), "jq|");
+        assert_eq!(caret_text("••", "Password", false), "••");
     }
 
     #[test]

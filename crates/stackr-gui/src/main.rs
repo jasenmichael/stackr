@@ -10,10 +10,10 @@ use gpui::{
 };
 use present::{
     AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention,
-    card_actions, categories, command_line, counts, detail_lines, editor_program, finish_line,
-    info_lines, load_settings, one_line, parse_doctor, parse_info, parse_list, plan_lines,
-    progress_lines, save_settings, settings_path, sudo_needed, sudo_reply, update_available,
-    update_count, version_label, view_rows, wants_plan,
+    card_actions, caret_text, categories, command_line, counts, detail_lines, editor_program,
+    finish_line, info_lines, load_settings, one_line, parse_doctor, parse_info, parse_list,
+    plan_lines, progress_lines, save_settings, settings_path, sudo_needed, sudo_reply,
+    update_available, update_count, version_label, view_rows, wants_plan,
 };
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -140,6 +140,7 @@ impl StackrWindow {
 
     fn refresh(&mut self, cx: &mut Cx<Self>) {
         self.start_list_load();
+        self.load_doctor();
         cx.notify();
     }
 
@@ -219,9 +220,7 @@ impl StackrWindow {
                     }
                     self.push_log(finish_line(&cmd, code));
                     self.start_list_load();
-                    if matches!(self.page, Page::Doctor) {
-                        self.load_doctor();
-                    }
+                    self.load_doctor();
                 }
                 Msg::Doctor(ticket, body) => {
                     if ticket == self.doctor_gen {
@@ -556,6 +555,7 @@ impl StackrWindow {
             .child(nav_btn(
                 "Dashboard",
                 matches!(self.page, Page::Dashboard),
+                None,
                 cx,
                 |this, cx| {
                     this.go(Page::Dashboard);
@@ -565,6 +565,7 @@ impl StackrWindow {
             .child(nav_btn(
                 "Apps",
                 matches!(self.page, Page::Apps),
+                Some(update_count(&self.rows)).filter(|n| *n > 0),
                 cx,
                 |this, cx| {
                     this.go(Page::Apps);
@@ -574,6 +575,7 @@ impl StackrWindow {
             .child(nav_btn(
                 "Doctor",
                 matches!(self.page, Page::Doctor),
+                Some(self.issues.len()).filter(|n| *n > 0),
                 cx,
                 |this, cx| {
                     this.go(Page::Doctor);
@@ -584,6 +586,7 @@ impl StackrWindow {
             .child(nav_btn(
                 "Settings",
                 matches!(self.page, Page::Settings),
+                None,
                 cx,
                 |this, cx| {
                     this.go(Page::Settings);
@@ -664,22 +667,22 @@ impl StackrWindow {
     }
 
     fn search_box(&self, cx: &mut Cx<Self>) -> impl IntoElement {
-        let placeholder = self.field == Field::Search && self.query.is_empty();
-        let query = if placeholder {
-            "Search apps".to_string()
-        } else {
-            self.query.clone()
-        };
+        let focused = self.field == Field::Search;
+        let query = caret_text(&self.query, "Search apps", focused);
         div()
             .w(px(280.))
             .px(px(12.))
             .py(px(8.))
             .border_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(if focused { TEXT } else { BORDER }))
             .rounded(px(8.))
             .bg(rgb(CARD))
             .text_sm()
-            .text_color(rgb(if placeholder { MUTED } else { TEXT }))
+            .text_color(rgb(if focused || !self.query.is_empty() {
+                TEXT
+            } else {
+                MUTED
+            }))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
@@ -1402,12 +1405,8 @@ impl StackrWindow {
     }
 
     fn settings_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
-        let placeholder = self.field != Field::Editor && self.settings.editor.is_empty();
-        let text = if placeholder {
-            "cursor, code, xdg-open".to_string()
-        } else {
-            self.settings.editor.clone()
-        };
+        let focused = self.field == Field::Editor;
+        let text = caret_text(&self.settings.editor, "cursor, code, xdg-open", focused);
         div()
             .flex()
             .flex_col()
@@ -1429,11 +1428,15 @@ impl StackrWindow {
                     .px(px(12.))
                     .py(px(8.))
                     .border_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(rgb(if focused { TEXT } else { BORDER }))
                     .rounded(px(8.))
                     .bg(rgb(CARD))
                     .text_sm()
-                    .text_color(rgb(if placeholder { MUTED } else { TEXT }))
+                    .text_color(rgb(if focused || !self.settings.editor.is_empty() {
+                        TEXT
+                    } else {
+                        MUTED
+                    }))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, _, window, cx| {
@@ -1460,11 +1463,9 @@ impl StackrWindow {
             .border_t_1()
             .border_color(rgb(BORDER));
         if let Some(id) = &self.sudo_for {
-            let shown = if self.password.is_empty() {
-                "Password".to_string()
-            } else {
-                "•".repeat(self.password.chars().count())
-            };
+            let focused = self.field == Field::Password;
+            let secret = "•".repeat(self.password.chars().count());
+            let shown = caret_text(&secret, "Password", focused);
             bar = bar
                 .child(div().text_sm().child(format!("{id} needs sudo")))
                 .child(
@@ -1473,10 +1474,15 @@ impl StackrWindow {
                         .px(px(12.))
                         .py(px(8.))
                         .border_1()
-                        .border_color(rgb(BORDER))
+                        .border_color(rgb(if focused { TEXT } else { BORDER }))
                         .rounded(px(8.))
                         .bg(rgb(CARD))
                         .text_sm()
+                        .text_color(rgb(if focused || !self.password.is_empty() {
+                            TEXT
+                        } else {
+                            MUTED
+                        }))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, window, cx| {
@@ -1586,10 +1592,14 @@ fn chip(
 fn nav_btn(
     label: &'static str,
     active: bool,
+    badge: Option<usize>,
     cx: &mut Cx<StackrWindow>,
     on: impl Fn(&mut StackrWindow, &mut Cx<StackrWindow>) + 'static,
 ) -> impl IntoElement {
-    div()
+    let mut row = div()
+        .flex()
+        .items_center()
+        .justify_between()
         .px(px(10.))
         .py(px(8.))
         .rounded(px(8.))
@@ -1600,7 +1610,11 @@ fn nav_btn(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| on(this, cx)),
         )
-        .child(label)
+        .child(label);
+    if let Some(n) = badge {
+        row = row.child(div().text_xs().text_color(rgb(AMBER)).child(n.to_string()));
+    }
+    row
 }
 
 fn primary_btn(
