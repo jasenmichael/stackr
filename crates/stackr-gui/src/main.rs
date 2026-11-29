@@ -1,5 +1,6 @@
 //! stackr desktop window. It runs the `stackr` CLI. It does not link stackr-core.
 
+mod kill;
 mod present;
 mod run;
 mod setup;
@@ -96,6 +97,8 @@ struct StackrWindow {
     info_loading: HashSet<String>,
     log: Vec<String>,
     running: Option<String>,
+    /// pid of the running stackr, for Stop.
+    child_pid: Option<u32>,
     /// The running process, or the last one, as the run view shows it.
     run: Option<Run>,
     /// The run view replaces the page until the user closes it.
@@ -161,6 +164,7 @@ impl StackrWindow {
             info_loading: HashSet::new(),
             log: Vec::new(),
             running: None,
+            child_pid: None,
             run: None,
             show_run: false,
             run_started: None,
@@ -319,6 +323,7 @@ impl StackrWindow {
                     self.output_scroll.scroll_to_bottom();
                 }
                 Msg::Finished(cmd, code) => {
+                    self.child_pid = None;
                     if cmd.starts_with("setup ") {
                         self.setup_dirty = false;
                     }
@@ -537,6 +542,7 @@ impl StackrWindow {
         match start_command(&self.dir, args) {
             Ok((stdin, mut child, stdout, stderr)) => {
                 self.running = Some(label.clone());
+                self.child_pid = Some(child.id());
                 self.run = Some(Run::new(args.to_vec(), self.plan_steps.take()));
                 self.show_run = true;
                 self.run_started = Some(Instant::now());
@@ -614,6 +620,26 @@ impl StackrWindow {
         let editor = editor_program(&self.settings);
         let tx = self.tx.clone();
         std::thread::spawn(move || open_in_editor(&editor, &path, &tx));
+    }
+
+    /// Stop the running stackr and every process it started. The run shows as Stopped.
+    fn stop_run(&mut self) {
+        let Some(pid) = self.child_pid else {
+            return;
+        };
+        let Some(run) = self
+            .run
+            .as_mut()
+            .filter(|r| r.is_running() && !r.stop_requested)
+        else {
+            return;
+        };
+        run.stop_requested = true;
+        self.sudo_for = None;
+        self.password.clear();
+        self.stdin = None;
+        self.push_log(format!("stopping stackr (pid {pid})"));
+        std::thread::spawn(move || kill::stop_tree(pid));
     }
 
     /// Leave the run view for the page underneath. A running process keeps it up.
@@ -994,6 +1020,15 @@ impl StackrWindow {
             }
         };
         let mut actions = div().flex().items_center().gap(px(8.));
+        if showing_run
+            && self.running.is_some()
+            && self.run.as_ref().is_some_and(|r| !r.stop_requested)
+        {
+            actions = actions.child(danger_btn("Stop", cx, |this, cx| {
+                this.stop_run();
+                cx.notify();
+            }));
+        }
         if showing_run && self.running.is_none() {
             if self.run.as_ref().is_some_and(|r| r.log_file.is_some()) {
                 actions = actions.child(outline_btn("Open log", cx, |this, cx| {
@@ -1257,6 +1292,7 @@ impl StackrWindow {
             Outcome::Running => TEXT,
             Outcome::Ok => GREEN,
             Outcome::Failed(_) => RED,
+            Outcome::Stopped => AMBER,
         };
         let elapsed = match (self.run_started, self.run_elapsed) {
             (Some(t), _) => elapsed_label(t.elapsed()),
@@ -1276,6 +1312,7 @@ impl StackrWindow {
                 Outcome::Running => BORDER,
                 Outcome::Ok => GREEN,
                 Outcome::Failed(_) => RED,
+                Outcome::Stopped => AMBER,
             }))
             .rounded(px(10.))
             .child(
@@ -2981,6 +3018,27 @@ fn primary_btn(
         .bg(rgb(TEXT))
         .text_color(rgb(BG))
         .hover(|s| s.bg(rgb(0xe4e4e7)))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, cx| on(this, cx)),
+        )
+        .child(label.into())
+}
+
+fn danger_btn(
+    label: impl Into<SharedString>,
+    cx: &mut Cx<StackrWindow>,
+    on: impl Fn(&mut StackrWindow, &mut Cx<StackrWindow>) + 'static,
+) -> impl IntoElement {
+    div()
+        .px(px(14.))
+        .py(px(8.))
+        .rounded(px(8.))
+        .text_sm()
+        .border_1()
+        .border_color(rgb(RED))
+        .text_color(rgb(RED))
+        .hover(|s| s.bg(rgb(RED_BG)))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| on(this, cx)),

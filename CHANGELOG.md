@@ -60,6 +60,9 @@ All notable changes to stackr. The format follows
   remove with or without the app files. Each shows the `--dry-run --json` preview first.
   A stack's app ids open their cards. Opening a card from elsewhere searches for its id,
   so a filter cannot hide it. A failed run's status line names the first error.
+- **Stop** in the run view ends the running stackr and its whole process tree (steps run in
+  their own process groups), releases the lock, and shows the run as Stopped with the
+  interrupted step.
 - A plan whose dry run fails shows the CLI's error with only Back. Run (and Enter) wait
   until the plan has loaded.
 - When `stackr list --json` fails (for example, no `stackr` on `PATH`), the dashboard and

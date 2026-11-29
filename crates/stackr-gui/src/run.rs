@@ -33,6 +33,8 @@ pub enum Outcome {
     Running,
     Ok,
     Failed(Option<i32>),
+    /// The user pressed Stop.
+    Stopped,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,6 +54,8 @@ pub struct Run {
     pub log_file: Option<String>,
     /// `None` while running. `Some(code)` once the process exits (`None` code: killed).
     pub exit: Option<Option<i32>>,
+    /// Stop was pressed. The exit that follows is shown as Stopped.
+    pub stop_requested: bool,
 }
 
 impl Run {
@@ -65,6 +69,7 @@ impl Run {
             summary: None,
             log_file: None,
             exit: None,
+            stop_requested: false,
             args,
         };
         run.lines.push(RunLine {
@@ -115,12 +120,15 @@ impl Run {
 
     pub fn finish(&mut self, code: Option<i32>) {
         self.exit = Some(code);
-        self.current = None;
+        if !self.stop_requested {
+            self.current = None;
+        }
     }
 
     pub fn outcome(&self) -> Outcome {
         match self.exit {
             None => Outcome::Running,
+            Some(_) if self.stop_requested => Outcome::Stopped,
             Some(Some(0)) if self.failed.is_empty() => Outcome::Ok,
             Some(code) => Outcome::Failed(code),
         }
@@ -132,12 +140,18 @@ impl Run {
             Outcome::Running => "Running",
             Outcome::Ok => "Done",
             Outcome::Failed(_) => "Failed",
+            Outcome::Stopped => "Stopped",
         }
     }
 
     /// One line under the title: where the run is, or how it ended.
     pub fn status(&self) -> String {
         match self.outcome() {
+            Outcome::Running if self.stop_requested => "Stopping…".to_string(),
+            Outcome::Stopped => match &self.current {
+                Some(step) => format!("Stopped during {step}. That step may be half done."),
+                None => "Stopped.".to_string(),
+            },
             Outcome::Running => match (&self.current, self.total) {
                 (Some(cur), Some(total)) => {
                     format!("Step {} of {total}: {cur}", self.started.min(total))
@@ -300,6 +314,22 @@ mod tests {
         assert_eq!(elapsed_label(Duration::from_millis(900)), "0s");
         assert_eq!(elapsed_label(Duration::from_secs(42)), "42s");
         assert_eq!(elapsed_label(Duration::from_secs(185)), "3m 05s");
+    }
+
+    #[test]
+    fn stop_shows_the_interrupted_step() {
+        let mut run = Run::new(args("install jq --yes"), Some(1));
+        run.push("==> install jq");
+        run.stop_requested = true;
+        assert_eq!(run.outcome(), Outcome::Running);
+        assert_eq!(run.status(), "Stopping…");
+        run.finish(None);
+        assert_eq!(run.outcome(), Outcome::Stopped);
+        assert_eq!(run.title(), "Stopped");
+        assert_eq!(
+            run.status(),
+            "Stopped during install jq. That step may be half done."
+        );
     }
 
     #[test]
