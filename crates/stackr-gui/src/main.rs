@@ -566,11 +566,11 @@ impl Render for StackrWindow {
             self.did_focus = true;
             window.focus(&self.focus);
         }
+        let viewport = window.viewport_size();
         let mut main = div()
             .flex()
             .flex_col()
             .flex_1()
-            .h_full()
             .min_w_0()
             .min_h_0()
             .overflow_hidden()
@@ -587,7 +587,9 @@ impl Render for StackrWindow {
                 cx.notify();
             }))
             .flex()
-            .size_full()
+            .w(viewport.width)
+            .h(viewport.height)
+            .overflow_hidden()
             .bg(rgb(BG))
             .text_color(rgb(TEXT))
             .child(self.sidebar(cx))
@@ -595,8 +597,7 @@ impl Render for StackrWindow {
                 main.child(
                     div()
                         .id("pane")
-                        .flex()
-                        .flex_col()
+                        .relative()
                         .flex_1()
                         .min_h_0()
                         .overflow_hidden()
@@ -613,7 +614,7 @@ impl StackrWindow {
             .flex()
             .flex_col()
             .w(px(256.))
-            .h_full()
+            .flex_shrink_0()
             .bg(rgb(PANEL))
             .border_r_1()
             .border_color(rgb(BORDER))
@@ -880,9 +881,8 @@ impl StackrWindow {
         };
         let mut col = div()
             .id("plan")
-            .flex_1()
-            .h_full()
-            .min_h_0()
+            .absolute()
+            .inset_0()
             .overflow_y_scroll()
             .flex()
             .flex_col()
@@ -912,9 +912,8 @@ impl StackrWindow {
         let lines = progress_lines(&self.log, 120);
         let mut col = div()
             .id("progress")
-            .flex_1()
-            .h_full()
-            .min_h_0()
+            .absolute()
+            .inset_0()
             .overflow_y_scroll()
             .track_scroll(&self.output_scroll)
             .flex()
@@ -945,9 +944,8 @@ impl StackrWindow {
         };
         let mut col = div()
             .id("dash")
-            .flex_1()
-            .h_full()
-            .min_h_0()
+            .absolute()
+            .inset_0()
             .overflow_y_scroll()
             .flex()
             .flex_col()
@@ -1070,20 +1068,21 @@ impl StackrWindow {
             list = list.child(self.app_row(row, cx));
         }
         div()
+            .absolute()
+            .inset_0()
             .flex()
             .flex_col()
-            .flex_1()
-            .h_full()
-            .min_h_0()
             .overflow_hidden()
             .child(self.toolbar(n, cx))
             .child(
-                div()
-                    .id("apps")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .child(list),
+                div().relative().flex_1().min_h_0().child(
+                    div()
+                        .id("apps")
+                        .absolute()
+                        .inset_0()
+                        .overflow_y_scroll()
+                        .child(list),
+                ),
             )
     }
 
@@ -1543,9 +1542,8 @@ impl StackrWindow {
         };
         let mut col = div()
             .id("doctor")
-            .flex_1()
-            .h_full()
-            .min_h_0()
+            .absolute()
+            .inset_0()
             .overflow_y_scroll()
             .flex()
             .flex_col()
@@ -1660,9 +1658,8 @@ impl StackrWindow {
         let text = caret_text(&self.settings.editor, "cursor, code, xdg-open", focused);
         div()
             .id("settings")
-            .flex_1()
-            .h_full()
-            .min_h_0()
+            .absolute()
+            .inset_0()
             .overflow_y_scroll()
             .flex()
             .flex_col()
