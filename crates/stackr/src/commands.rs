@@ -89,6 +89,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             cmd: SkillsCmd::Install,
         } => return skills_install(&ui, g.dir.as_deref()),
         Command::Gui => return launch_gui(g.dir.as_deref(), g.dry_run),
+        Command::Release { write } => return release_version(*write, g.dry_run),
         _ => {}
     }
     warn_if_root(&ui);
@@ -189,8 +190,76 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         Command::Doctor { fix } => doctor(&mut sx, &ui, &g, fix),
         Command::Stack { cmd } => stack_cmd(&mut sx, &ui, &g, cmd),
         Command::Setup { apps, purge } => setup(&mut sx, &ui, &g, apps, purge),
-        Command::Dir | Command::Schema | Command::Skills { .. } | Command::Gui => Ok(0),
+        Command::Dir
+        | Command::Schema
+        | Command::Skills { .. }
+        | Command::Gui
+        | Command::Release { .. } => Ok(0),
     }
+}
+
+/// Print the next version, or write it into the workspace manifest and lockfile.
+fn release_version(write: bool, dry_run: bool) -> Result<i32> {
+    let cwd = std::env::current_dir().context("current directory")?;
+    let root = PathBuf::from(
+        git_stdout(&cwd, &["rev-parse", "--show-toplevel"])?
+            .trim()
+            .to_string(),
+    );
+    let tag = git_stdout(
+        &root,
+        &["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"],
+    )
+    .context(
+        "no release tag. The first vX.Y.Z tag is created once; later versions come from commits",
+    )?;
+    let tag = tag.trim();
+    let tag_version = tag
+        .strip_prefix('v')
+        .ok_or_else(|| anyhow::anyhow!("release tag '{tag}' does not start with v"))?;
+    let log = git_stdout(
+        &root,
+        &["log", &format!("{tag}..HEAD"), "--pretty=format:%x1e%B"],
+    )?;
+    let messages = stackr_core::release_version::split_commits(&log);
+    let next = stackr_core::release_version::next_version(tag_version, &messages)?;
+    let Some(next) = next else {
+        println!("none");
+        return Ok(0);
+    };
+    if write && !dry_run {
+        let toml_path = root.join("Cargo.toml");
+        let lock_path = root.join("Cargo.lock");
+        let toml = std::fs::read_to_string(&toml_path)
+            .with_context(|| format!("reading {}", toml_path.display()))?;
+        let lock = std::fs::read_to_string(&lock_path)
+            .with_context(|| format!("reading {}", lock_path.display()))?;
+        let toml = stackr_core::release_version::rewrite_workspace_version(&toml, &next)?;
+        let lock = stackr_core::release_version::rewrite_lock_versions(&lock, &next)?;
+        std::fs::write(&toml_path, toml)
+            .with_context(|| format!("writing {}", toml_path.display()))?;
+        std::fs::write(&lock_path, lock)
+            .with_context(|| format!("writing {}", lock_path.display()))?;
+    }
+    println!("{next}");
+    Ok(0)
+}
+
+fn git_stdout(root: &Path, args: &[&str]) -> Result<String> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .output()
+        .context("running git")?;
+    if !out.status.success() {
+        bail!(
+            "git {} failed: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
+    }
+    String::from_utf8(out.stdout).context("git output")
 }
 
 const GUI_BIN: &str = "stackr-gui";

@@ -1,0 +1,76 @@
+name: Version
+
+# A merge into main publishes the next version when the commits ask for one.
+# fix and perf raise the patch. feat raises the minor. A breaking commit raises
+# the major, or the minor while the version is 0.x. docs, ci, chore, test,
+# style, and refactor do not publish.
+#
+# A pull request does not run this. A push to any branch other than main does not
+# run this. The release commit itself does not run this.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: version
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    if: ${{ !startsWith(github.event.head_commit.message || '', 'chore: release ') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - id: plan
+        run: |
+          set -euo pipefail
+          tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*')"
+          if git log "${tag}..HEAD" --format=%B | grep -Eq '^(feat|fix|perf)(\([^)]*\))?(!)?: |^[a-z]+(\([^)]*\))?!: |^BREAKING CHANGE:|^BREAKING-CHANGE:'; then
+            echo "version=release" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=none" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.plan.outputs.version == 'release'
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.plan.outputs.version == 'release'
+
+      - id: decide
+        if: steps.plan.outputs.version == 'release'
+        run: |
+          set -euo pipefail
+          v="$(cargo run -q -p stackr --locked -- release)"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Write the version, tag it, and start the release build
+        if: steps.decide.outputs.version != '' && steps.decide.outputs.version != 'none'
+        env:
+          VERSION: ${{ steps.decide.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            exit 0
+          fi
+          if ! git rev-parse "v${VERSION}" >/dev/null 2>&1; then
+            cargo run -q -p stackr --locked -- release --write
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add Cargo.toml Cargo.lock
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: release v${VERSION}"
+              git push origin HEAD:main
+            fi
+            git tag "v${VERSION}"
+            git push origin "v${VERSION}"
+          fi
+          gh workflow run release.yml --ref "v${VERSION}"

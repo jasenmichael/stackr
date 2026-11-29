@@ -13,6 +13,7 @@ env:
 
 jobs:
   lint:
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -24,6 +25,7 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
 
   test:
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')
     strategy:
       fail-fast: false
       matrix:
@@ -41,6 +43,7 @@ jobs:
           ! grep -rL '^enabled: false$' crates/stackr-core/core-apps/*/*.md | grep .
 
   msrv:
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -50,7 +53,7 @@ jobs:
 
   # Docker E2E runs on a merge into main, not on pull request updates.
   e2e-stack-example:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message || '', 'chore: release ')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -60,7 +63,7 @@ jobs:
   # Real core apps from the network. Same trigger as e2e-stack-example.
   # Quick set. The full app set is E2E_FULL=1, started by hand, not on every merge.
   e2e-core-apps:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message || '', 'chore: release ')
     runs-on: ubuntu-latest
     strategy:
       matrix:

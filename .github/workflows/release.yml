@@ -45,6 +45,9 @@ on:
   push:
     tags:
       - '**[0-9]+.[0-9]+.[0-9]+*'
+  # The Version workflow starts this after it pushes the tag. A tag push made with
+  # GITHUB_TOKEN does not start a workflow, so the dispatch is what publishes.
+  workflow_dispatch:
 
 jobs:
   # Run 'dist plan' (or host) to determine what tasks we need to do

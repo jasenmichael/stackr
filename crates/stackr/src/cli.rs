@@ -161,6 +161,16 @@ pub enum Command {
     },
     /// Open the desktop window. Installs stackr-gui first when it is not installed.
     Gui,
+    /// Print the next release version from commits since the last `v*` tag.
+    ///
+    /// `--write` sets that version in Cargo.toml and Cargo.lock. A merge to main
+    /// does this, then tags and publishes. `fix:` is a patch, `feat:` is a minor,
+    /// and a breaking commit is a major (a minor while the version is `0.x`).
+    Release {
+        /// Write the version into Cargo.toml and Cargo.lock.
+        #[arg(long)]
+        write: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]

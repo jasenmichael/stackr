@@ -7,13 +7,14 @@ newest first, then the behavior those commits leave in place. A tagged version
 links to that tag's commit history.
 
 `v0.0.1` is tag [`71bfb0b`](https://github.com/jasenmichael/stackr/commit/71bfb0b).
-GitHub has no Release for that tag. The next release is Unreleased, and it needs
-its own tag. Signing is in [docs/release.md](docs/release.md).
+GitHub has no Release for that tag. A merge to `main` creates the next tag from
+the commits. Signing is in [docs/release.md](docs/release.md).
 
 ## [Unreleased]
 
 ### Commits
 
+- [`e562026`](https://github.com/jasenmichael/stackr/commit/e562026) docs: record d2d9356 in the unreleased list
 - [`d2d9356`](https://github.com/jasenmichael/stackr/commit/d2d9356) docs: record the changelog commit in the unreleased list
 - [`d5b247f`](https://github.com/jasenmichael/stackr/commit/d5b247f) docs: list each unreleased commit in the changelog
 - [`0e03549`](https://github.com/jasenmichael/stackr/commit/0e03549) feat: install the desktop window from the GitHub release
@@ -26,6 +27,11 @@ tests. Docker E2E stays on the merge into `main`.
 
 ### Changed
 
+- **A merge to `main` publishes the next version.** `fix:` and `perf:` raise the
+  patch. `feat:` raises the minor. A breaking commit raises the major, or the
+  minor while the version is `0.x`. `docs:`, `ci:`, `chore:`, `test:`, `style:`,
+  and `refactor:` do not publish. The workflow writes `Cargo.toml` and
+  `Cargo.lock`, tags `vX.Y.Z`, and starts the release build.
 - **The window ships in the release.** `stackr gui` downloads
   `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` for this CLI's version, checks the
   release signature, installs it, and opens it. Other commands do not install it.
