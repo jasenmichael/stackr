@@ -139,8 +139,8 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
 `$EDITOR`, then the first of `cursor`, `code`, `cosmic-edit`, and `xdg-open`.
 
 - **Dashboard** counts apps, enabled, installed, and cached updates. A count opens
-  Apps with that filter. **Refresh versions** runs `stackr check --refresh` and
-  does not install. **Update all** runs `stackr update --refresh` after the plan.
+  Apps with that filter. Updates also clears search and category. **Refresh
+  versions** runs `stackr check --refresh` and does not install. **Update all** runs `stackr update --refresh` after the plan.
   **Install missing** runs `stackr install` for every enabled app that is not
   installed. **Check CLI** and **Update CLI** are the `stackr` binary.
 - **Apps** filters by All, Installed, Enabled, Off, Updates, and category. A card
@@ -157,8 +157,9 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
   that process. The password is not stored and not logged.
 - **Keys.** Ctrl+V pastes one line into the focused field. Ctrl+W deletes a word.
   Ctrl+U clears it. The sidebar and Settings show the resolved directory
-  (`stackr dir`). The sidebar also shows the cached update count and the
-  doctor issue count.
+  (`stackr dir`). The Apps count opens the Updates filter and clears search
+  and category, so the list matches the count. The Doctor count is the issue
+  total.
 
 ## Where things live
 

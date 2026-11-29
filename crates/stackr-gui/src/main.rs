@@ -447,6 +447,13 @@ impl StackrWindow {
         self.expanded = Some(id);
     }
 
+    fn show_updates(&mut self) {
+        self.filter = StatusFilter::Updates;
+        self.category = None;
+        self.query.clear();
+        self.go(Page::Apps);
+    }
+
     fn go(&mut self, page: Page) {
         self.page = page;
         if matches!(page, Page::Doctor) {
@@ -602,6 +609,7 @@ impl StackrWindow {
                     this.go(Page::Dashboard);
                     cx.notify();
                 },
+                |_, _| {},
             ))
             .child(nav_btn(
                 "Apps",
@@ -612,12 +620,20 @@ impl StackrWindow {
                     this.go(Page::Apps);
                     cx.notify();
                 },
+                |this, cx| {
+                    this.show_updates();
+                    cx.notify();
+                },
             ))
             .child(nav_btn(
                 "Doctor",
                 matches!(self.page, Page::Doctor),
                 Some(self.issues.len()).filter(|n| *n > 0),
                 cx,
+                |this, cx| {
+                    this.go(Page::Doctor);
+                    cx.notify();
+                },
                 |this, cx| {
                     this.go(Page::Doctor);
                     cx.notify();
@@ -633,6 +649,7 @@ impl StackrWindow {
                     this.go(Page::Settings);
                     cx.notify();
                 },
+                |_, _| {},
             ))
             .child(
                 div()
@@ -762,8 +779,7 @@ impl StackrWindow {
             )
             .child(
                 self.metric_btn(updates, "Updates", updates > 0, cx, |this, cx| {
-                    this.filter = StatusFilter::Updates;
-                    this.go(Page::Apps);
+                    this.show_updates();
                     cx.notify();
                 }),
             )
@@ -1685,6 +1701,7 @@ fn nav_btn(
     badge: Option<usize>,
     cx: &mut Cx<StackrWindow>,
     on: impl Fn(&mut StackrWindow, &mut Cx<StackrWindow>) + 'static,
+    on_badge: impl Fn(&mut StackrWindow, &mut Cx<StackrWindow>) + 'static,
 ) -> impl IntoElement {
     let mut row = div()
         .flex()
@@ -1702,7 +1719,20 @@ fn nav_btn(
         )
         .child(label);
     if let Some(n) = badge {
-        row = row.child(div().text_xs().text_color(rgb(AMBER)).child(n.to_string()));
+        row = row.child(
+            div()
+                .text_xs()
+                .text_color(rgb(AMBER))
+                .px(px(6.))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        on_badge(this, cx);
+                    }),
+                )
+                .child(n.to_string()),
+        );
     }
     row
 }
