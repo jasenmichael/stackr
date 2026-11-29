@@ -454,3 +454,48 @@ fn sudo_app_fails_fast_without_cached_credentials() {
         "install command must not run"
     );
 }
+
+#[test]
+fn step_timeout_kills_hung_install_and_releases_lock() {
+    let e = Env::new();
+    e.write_app("slow", "schema: 1\nlabel: s\nenabled: false\ndescription: d\nexposes: [stackr-fx-slow]\nsource: { type: script }\nversion: x\ninstall: sleep 60\nuninstall: 'true'\ntimeout: 1s\n");
+    e.fixture_app("after", "stackr-fx-after", "");
+    let t = std::time::Instant::now();
+    e.cmd()
+        .args(["install", "slow", "after", "--yes"])
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains("timed out after 1s"));
+    assert!(t.elapsed() < std::time::Duration::from_secs(30));
+    assert!(
+        e.bin().join("stackr-fx-after").exists(),
+        "independent app still ran"
+    );
+    // the lock was released: another mutating run works right away
+    e.cmd()
+        .args(["uninstall", "after", "--yes"])
+        .assert()
+        .success();
+    e.write_app("bad", "schema: 1\nlabel: b\nenabled: false\ndescription: d\nexposes: [x]\nsource: { type: script }\nversion: x\ninstall: x\nuninstall: x\ntimeout: soon\n");
+    let out = e
+        .cmd()
+        .args(["app", "validate", "bad", "--json"])
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&out.stdout).contains("timeout"));
+}
+
+#[test]
+fn stopped_recipe_is_killed_in_non_interactive_run() {
+    let e = Env::new();
+    e.write_app("prompty", "schema: 1\nlabel: p\nenabled: false\ndescription: d\nexposes: [stackr-fx-prompty]\nsource: { type: script }\nversion: x\ninstall: kill -TTIN $$\nuninstall: 'true'\n");
+    let t = std::time::Instant::now();
+    e.cmd()
+        .args(["install", "prompty", "--yes"])
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains(
+            "stopped waiting for terminal input",
+        ));
+    assert!(t.elapsed() < std::time::Duration::from_secs(30));
+}

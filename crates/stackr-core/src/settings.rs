@@ -23,6 +23,9 @@ pub struct Settings {
     /// github-release installs must have a published checksum. `None` (default) =
     /// required for apps from external stacks, optional for core and your own apps.
     pub require_checksum: Option<bool>,
+    /// Upper bound for one install/update/uninstall/purge command (`0` = none).
+    #[serde(with = "dur_secs")]
+    pub step_timeout: Duration,
 }
 
 mod dur_secs {
@@ -43,6 +46,7 @@ impl Default for Settings {
             github_token_env: "GITHUB_TOKEN".into(),
             path_refresh_timeout: Duration::from_secs(10),
             require_checksum: None,
+            step_timeout: Duration::from_secs(60 * 60),
         }
     }
 }
@@ -56,6 +60,7 @@ struct RawSettings {
     github_token_env: Option<String>,
     path_refresh_timeout: Option<String>,
     require_checksum: Option<bool>,
+    step_timeout: Option<String>,
 }
 
 impl Settings {
@@ -95,7 +100,22 @@ impl Settings {
             s.path_refresh_timeout = parse_duration(&v)?;
         }
         s.require_checksum = raw.require_checksum;
+        if let Some(v) = raw.step_timeout {
+            s.step_timeout = parse_duration(&v)?;
+        }
         Ok(s)
+    }
+}
+
+/// Render a duration compactly (`1h`, `90s`).
+pub fn fmt_duration(d: Duration) -> String {
+    let s = d.as_secs();
+    if s > 0 && s.is_multiple_of(3600) {
+        format!("{}h", s / 3600)
+    } else if s > 0 && s.is_multiple_of(60) {
+        format!("{}m", s / 60)
+    } else {
+        format!("{s}s")
     }
 }
 
@@ -144,9 +164,12 @@ mod tests {
     #[test]
     fn parses_all_fields() {
         let s = Settings::parse(
-            "shell: zsh\njobs: 3\ncheck_ttl: 1h30m\ngithub_token_env: GH\npath_refresh_timeout: 5s\n",
+            "shell: zsh\njobs: 3\ncheck_ttl: 1h30m\ngithub_token_env: GH\npath_refresh_timeout: 5s\nstep_timeout: 2h\nrequire_checksum: true\n",
         )
         .unwrap();
+        assert_eq!(s.step_timeout, Duration::from_secs(7200));
+        assert_eq!(s.require_checksum, Some(true));
+        assert_eq!(Settings::default().step_timeout, Duration::from_secs(3600));
         assert_eq!(s.shell, "zsh");
         assert_eq!(s.jobs, 3);
         assert_eq!(s.check_ttl, Duration::from_secs(5400));

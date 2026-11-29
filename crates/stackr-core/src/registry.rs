@@ -263,6 +263,11 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
             _ => {}
         }
     }
+    if let Some(t) = &d.timeout
+        && let Err(err) = crate::settings::parse_duration(t)
+    {
+        e.push(format!("timeout: {err}"));
+    }
     for dep in &d.depends {
         if dep == &app.id {
             e.push("an app cannot depend on itself".into());

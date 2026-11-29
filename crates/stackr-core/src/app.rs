@@ -82,6 +82,10 @@ pub struct AppDef {
     /// Declares that commands call sudo.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sudo: bool,
+    /// Per-step timeout for this app's commands (e.g. `2h`; `0` = none).
+    /// Default: `step_timeout` from stackr.yml (1h).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout: Option<String>,
 }
 
 /// `source` (§4.3).

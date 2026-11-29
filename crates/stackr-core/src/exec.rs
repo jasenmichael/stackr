@@ -295,24 +295,42 @@ impl Stackr {
                         stream: s,
                     });
                 };
+                let timeout = self.step_timeout(&app);
                 match runner::run_streaming(
                     &self.settings.shell,
                     script,
                     &app.dir,
                     &env,
                     opts.interactive,
-                    None,
+                    timeout,
                     &mut on_line,
                 ) {
-                    Ok((Some(0), _)) => (true, None, vec![]),
-                    Ok((Some(c), _)) => (
+                    Ok(runner::Outcome::Exited(0)) => (true, None, vec![]),
+                    Ok(runner::Outcome::Exited(c)) => (
                         false,
                         Some(format!("{} command exited with {c}", step.action)),
                         vec![],
                     ),
-                    Ok((None, _)) => (
+                    Ok(runner::Outcome::Signaled) => (
                         false,
                         Some(format!("{} command was killed", step.action)),
+                        vec![],
+                    ),
+                    Ok(runner::Outcome::TimedOut) => (
+                        false,
+                        Some(format!(
+                            "{} command timed out after {} and was killed (raise `timeout:` in the app file or `step_timeout` in stackr.yml)",
+                            step.action,
+                            crate::settings::fmt_duration(timeout.unwrap_or_default())
+                        )),
+                        vec![],
+                    ),
+                    Ok(runner::Outcome::Stopped) => (
+                        false,
+                        Some(format!(
+                            "{} command stopped waiting for terminal input (a prompt such as a sudo password) in a non-interactive run; it was killed. Run it from a terminal without --yes, or pre-authorize (e.g. `sudo -v`)",
+                            step.action
+                        )),
                         vec![],
                     ),
                     Err(e) => (
@@ -337,6 +355,18 @@ impl Stackr {
                 }
             }
         }
+    }
+
+    /// Timeout for one recipe step: the app's `timeout:`, else `step_timeout`.
+    /// `0` disables it.
+    pub fn step_timeout(&self, app: &crate::app::App) -> Option<std::time::Duration> {
+        let t = app
+            .def
+            .timeout
+            .as_deref()
+            .and_then(|t| crate::settings::parse_duration(t).ok())
+            .unwrap_or(self.settings.step_timeout);
+        (!t.is_zero()).then_some(t)
     }
 
     /// Take the exclusive lock on `.lock`.

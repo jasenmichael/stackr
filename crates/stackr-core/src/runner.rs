@@ -3,7 +3,7 @@
 use crate::events::Stream;
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -61,23 +61,94 @@ fn kill_tree(child: &mut std::process::Child, group: bool) {
     let _ = child.kill();
 }
 
-/// Wait with optional timeout. Returns (status, timed_out).
+/// How a child process ended (or why we stopped waiting).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    Exited(i32),
+    /// Killed by a signal we didn't send.
+    Signaled,
+    /// We killed it after the timeout.
+    TimedOut,
+    /// It was stopped (e.g. SIGTTIN: it tried to read the terminal from a
+    /// background process group); we killed it instead of hanging.
+    Stopped,
+}
+
+impl Outcome {
+    pub fn code(self) -> Option<i32> {
+        match self {
+            Outcome::Exited(c) => Some(c),
+            _ => None,
+        }
+    }
+}
+
+/// Non-blocking status check that also reports stopped children.
+/// Once this returns `Some`, the child has been reaped (don't call `wait`).
+fn poll_child(child: &mut std::process::Child) -> std::io::Result<Option<Outcome>> {
+    #[cfg(unix)]
+    {
+        let mut st: libc::c_int = 0;
+        // SAFETY: waitpid on our own child pid with a valid status pointer.
+        let r =
+            unsafe { libc::waitpid(child.id() as i32, &mut st, libc::WNOHANG | libc::WUNTRACED) };
+        if r == 0 {
+            return Ok(None);
+        }
+        if r < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        if libc::WIFSTOPPED(st) {
+            return Ok(Some(Outcome::Stopped));
+        }
+        if libc::WIFEXITED(st) {
+            return Ok(Some(Outcome::Exited(libc::WEXITSTATUS(st))));
+        }
+        Ok(Some(Outcome::Signaled))
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(child.try_wait()?.map(|s| match s.code() {
+            Some(c) => Outcome::Exited(c),
+            None => Outcome::Signaled,
+        }))
+    }
+}
+
+/// Kill (whole group when we own it) and reap.
+fn kill_and_reap(child: &mut std::process::Child, group: bool) {
+    kill_tree(child, group);
+    #[cfg(unix)]
+    {
+        let mut st: libc::c_int = 0;
+        // SAFETY: blocking waitpid on our own child after SIGKILL.
+        unsafe {
+            libc::waitpid(child.id() as i32, &mut st, 0);
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = child.wait();
+}
+
+/// Wait with an optional timeout; stopped children are killed.
 fn wait_timeout(
     child: &mut std::process::Child,
     timeout: Option<Duration>,
-) -> std::io::Result<(Option<ExitStatus>, bool)> {
-    let Some(t) = timeout else {
-        return Ok((Some(child.wait()?), false));
-    };
+    group: bool,
+) -> std::io::Result<Outcome> {
     let start = Instant::now();
     loop {
-        if let Some(s) = child.try_wait()? {
-            return Ok((Some(s), false));
+        match poll_child(child)? {
+            Some(Outcome::Stopped) => {
+                kill_and_reap(child, group);
+                return Ok(Outcome::Stopped);
+            }
+            Some(o) => return Ok(o),
+            None => {}
         }
-        if start.elapsed() >= t {
-            kill_tree(child, true);
-            let _ = child.wait();
-            return Ok((None, true));
+        if timeout.is_some_and(|t| start.elapsed() >= t) {
+            kill_and_reap(child, group);
+            return Ok(Outcome::TimedOut);
         }
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -114,14 +185,14 @@ pub fn capture(
         }
         s
     });
-    let (status, timed_out) = wait_timeout(&mut child, timeout)?;
+    let outcome = wait_timeout(&mut child, timeout, true)?;
     let stdout = t_out.join().unwrap_or_default();
     let stderr = t_err.join().unwrap_or_default();
     Ok(Captured {
         stdout: String::from_utf8_lossy(&stdout).into_owned(),
         stderr: String::from_utf8_lossy(&stderr).into_owned(),
-        code: status.and_then(|s| s.code()),
-        timed_out,
+        code: outcome.code(),
+        timed_out: matches!(outcome, Outcome::TimedOut | Outcome::Stopped),
     })
 }
 
@@ -145,7 +216,16 @@ pub fn shell_args(shell: &str, script: &str) -> (String, Vec<String>) {
     (shell.to_string(), args)
 }
 
-/// Run a shell script, streaming lines to `on_line`. Returns the exit code (None = signal).
+/// How long to keep reading output after the command exited, in case a
+/// background process it started still holds the pipes open.
+const DRAIN_AFTER_EXIT: Duration = Duration::from_secs(2);
+
+/// Run a shell script, streaming lines to `on_line`.
+///
+/// Never hangs: a `timeout` kills the process group; a non-interactive child that
+/// gets stopped (SIGTTIN, e.g. a password prompt reading the terminal) is killed
+/// and reported as [`Outcome::Stopped`]; daemons that inherit the pipes are
+/// ignored after the command itself exits.
 pub fn run_streaming(
     shell: &str,
     script: &str,
@@ -154,7 +234,7 @@ pub fn run_streaming(
     interactive: bool,
     timeout: Option<Duration>,
     mut on_line: impl FnMut(Stream, &str),
-) -> std::io::Result<(Option<i32>, bool)> {
+) -> std::io::Result<Outcome> {
     let (prog, args) = shell_args(shell, script);
     let mut cmd = Command::new(prog);
     cmd.args(&args)
@@ -168,40 +248,55 @@ pub fn run_streaming(
     configure(&mut cmd, Some(cwd), env, !interactive);
     let mut child = cmd.spawn()?;
     let (tx, rx) = mpsc::channel::<(Stream, String)>();
-    let mut handles = Vec::new();
     if let Some(o) = child.stdout.take() {
         let tx = tx.clone();
-        handles.push(std::thread::spawn(move || pump(o, Stream::Stdout, tx)));
+        std::thread::spawn(move || pump(o, Stream::Stdout, tx));
     }
     if let Some(e) = child.stderr.take() {
         let tx = tx.clone();
-        handles.push(std::thread::spawn(move || pump(e, Stream::Stderr, tx)));
+        std::thread::spawn(move || pump(e, Stream::Stderr, tx));
     }
     drop(tx);
     let start = Instant::now();
-    let mut result: Option<(Option<i32>, bool)> = None;
+    let mut result: Option<(Outcome, Instant)> = None;
     loop {
         match rx.recv_timeout(Duration::from_millis(20)) {
             Ok((s, l)) => on_line(s, &l),
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
-        if result.is_none() {
-            if let Some(st) = child.try_wait()? {
-                result = Some((st.code(), false));
-            } else if timeout.is_some_and(|t| start.elapsed() >= t) {
-                kill_tree(&mut child, !interactive);
-                let _ = child.wait();
-                result = Some((None, true));
+        match result {
+            None => {
+                let polled = match poll_child(&mut child)? {
+                    Some(Outcome::Stopped) if !interactive => {
+                        kill_and_reap(&mut child, true);
+                        Some(Outcome::Stopped)
+                    }
+                    // interactive Ctrl-Z: that's the user's job control, keep waiting
+                    Some(Outcome::Stopped) => None,
+                    other => other,
+                };
+                if let Some(o) = polled {
+                    result = Some((o, Instant::now()));
+                } else if timeout.is_some_and(|t| start.elapsed() >= t) {
+                    kill_and_reap(&mut child, !interactive);
+                    result = Some((Outcome::TimedOut, Instant::now()));
+                }
             }
+            Some((_, at)) if at.elapsed() >= DRAIN_AFTER_EXIT => break,
+            Some(_) => {}
         }
     }
-    for h in handles {
-        let _ = h.join();
-    }
     match result {
-        Some(r) => Ok(r),
-        None => Ok((child.wait()?.code(), false)),
+        Some((o, _)) => Ok(o),
+        None => {
+            // pipes closed before we saw the exit: wait for it
+            Ok(wait_timeout(
+                &mut child,
+                timeout.map(|t| t.saturating_sub(start.elapsed())),
+                !interactive,
+            )?)
+        }
     }
 }
 
@@ -294,7 +389,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         std::fs::write(d.path().join("f.txt"), "x").unwrap();
         let mut lines = Vec::new();
-        let (code, _) = run_streaming(
+        let code = run_streaming(
             "bash",
             "cat f.txt; echo; echo two >&2",
             d.path(),
@@ -304,10 +399,10 @@ mod tests {
             |s, l| lines.push((s, l.to_string())),
         )
         .unwrap();
-        assert_eq!(code, Some(0));
+        assert_eq!(code.code(), Some(0));
         assert!(lines.contains(&(Stream::Stdout, "x".into())));
         assert!(lines.contains(&(Stream::Stderr, "two".into())));
-        let (code, _) = run_streaming(
+        let code = run_streaming(
             "bash",
             "false | true",
             d.path(),
@@ -317,8 +412,8 @@ mod tests {
             |_, _| {},
         )
         .unwrap();
-        assert_eq!(code, Some(1), "pipefail");
-        let (code, _) = run_streaming(
+        assert_eq!(code.code(), Some(1), "pipefail");
+        let code = run_streaming(
             "bash",
             "false\necho after",
             d.path(),
@@ -328,6 +423,61 @@ mod tests {
             |_, _| {},
         )
         .unwrap();
-        assert_eq!(code, Some(1), "-e");
+        assert_eq!(code.code(), Some(1), "-e");
+    }
+
+    #[test]
+    fn streaming_timeout_kills_tree() {
+        let d = tempfile::tempdir().unwrap();
+        let t = Instant::now();
+        let o = run_streaming(
+            "bash",
+            "sleep 30 & sleep 30",
+            d.path(),
+            &env(),
+            false,
+            Some(Duration::from_millis(300)),
+            |_, _| {},
+        )
+        .unwrap();
+        assert_eq!(o, Outcome::TimedOut);
+        assert!(t.elapsed() < Duration::from_secs(10));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stopped_child_is_killed_not_waited_for() {
+        let d = tempfile::tempdir().unwrap();
+        let t = Instant::now();
+        let o = run_streaming(
+            "bash",
+            "kill -TTIN $$; echo never",
+            d.path(),
+            &env(),
+            false,
+            None,
+            |_, _| {},
+        )
+        .unwrap();
+        assert_eq!(o, Outcome::Stopped);
+        assert!(t.elapsed() < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn daemon_holding_pipes_does_not_hang() {
+        let d = tempfile::tempdir().unwrap();
+        let t = Instant::now();
+        let o = run_streaming(
+            "bash",
+            "(sleep 20 &) ; echo started",
+            d.path(),
+            &env(),
+            false,
+            None,
+            |_, _| {},
+        )
+        .unwrap();
+        assert_eq!(o, Outcome::Exited(0));
+        assert!(t.elapsed() < Duration::from_secs(10), "{:?}", t.elapsed());
     }
 }
