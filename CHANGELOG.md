@@ -14,6 +14,8 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Commits
 
+- [`3f0e8d6`](https://github.com/jasenmichael/stackr/commit/3f0e8d6) fix(ci): quote the if: expressions so the workflows parse
+- [`60cbabf`](https://github.com/jasenmichael/stackr/commit/60cbabf) docs: list the skills lock update in the changelog
 - [`6f2be6b`](https://github.com/jasenmichael/stackr/commit/6f2be6b) chore(skills): update jasenmichael/skills to c16d800
 - [`08c6336`](https://github.com/jasenmichael/stackr/commit/08c6336) docs: list the doctor license fix in the changelog
 - [`13b1637`](https://github.com/jasenmichael/stackr/commit/13b1637) fix(workspace): doctor accepts LICENSE-MIT and LICENSE-APACHE
