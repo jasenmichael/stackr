@@ -30,6 +30,10 @@ github-attestations = true
 # release.yml has a hand-added minisign signing step in the host job (docs/release.md).
 # Re-add it after any `dist generate`.
 allow-dirty = ["ci"]
+# Build only the packages dist ships (stackr-cli) with -p, not --workspace. A workspace build
+# also compiles stackr-gui (gpui, freetype-sys), which has no musl C++ toolchain on the
+# runners; the window is built by the release workflow's build-gui jobs instead.
+precise-builds = true
 
 # Our POSIX installer, published as the `install.sh` release asset:
 #   curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh
