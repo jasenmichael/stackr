@@ -17,7 +17,7 @@ so it ships with 0.1.0.
 - D9 `.cursor/mcp.json` removed (owner, 2026-11-30): it pointed Cursor at `localhost:3000/mcp`, which only exists while someone runs `npm run dev` in `src/website`, so it showed as a failed server the rest of the time. Developers add it to their own editor config.
 - D10 `.dockerignore` allowed at the root (the e2e images build with the repo root as context); no e2e rerun needed.
 - D11 `mise.toml` wraps today's commands; CI unchanged.
-- D12 Add `LICENSE-MIT` and `LICENSE-APACHE` for the declared `MIT OR Apache-2.0`.
+- D12 Add `LICENSE-MIT` and `LICENSE-APACHE` for the declared `MIT OR Apache-2.0`. Doctor only knew `LICENSE`/`LICENSE.md`, so it warned; fixed upstream in jasenmichael/skills#2 (accepts `LICENSE-<ID>`), and the vendored `scripts/workspace/doctor.mjs` carries the same change.
 
 ## Phase 1: Additive
 

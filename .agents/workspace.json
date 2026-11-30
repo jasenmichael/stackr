@@ -181,9 +181,7 @@
       ".cargo",
       "dist-workspace.toml",
       "core-apps",
-      ".dockerignore",
-      "LICENSE-MIT",
-      "LICENSE-APACHE"
+      ".dockerignore"
     ]
   }
 }

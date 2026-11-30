@@ -25,6 +25,9 @@ export const ROOT_NODE = [
   '.prettierrc', '.prettierrc.json', 'prettier.config.js', 'prettier.config.mjs', '.prettierignore',
   'vitest.config.ts', 'vitest.config.mts', 'vitest.workspace.ts', 'turbo.json', 'dist',
 ];
+// License files GitHub detects at the root: LICENSE, LICENSE.md/.txt, and one file per license
+// for dual-licensed projects (LICENSE-MIT, LICENSE-APACHE, as Rust crates do).
+export const isLicenseFile = (name) => /^LICENSE(-[A-Za-z0-9.]+)?(\.(md|txt))?$/.test(name);
 const REQUIRED_FILES = ['AGENTS.md', 'CLAUDE.md', 'README.md', 'SPEC.md', 'ROADMAP.md', 'CHANGELOG.md', 'VERSION'];
 const REQUIRED_DIRS = ['.agents/docs/changes', '.agents/docs/adrs', '.agents/docs/templates', '.agents/skills', 'docs', '.github/workflows'];
 
@@ -47,7 +50,9 @@ export function doctor(root) {
 
   // --- required files & dirs
   for (const f of REQUIRED_FILES) if (!exists(f)) add('error', 'file.missing', `${f} is missing`, 'scaffold.mjs apply');
-  if (!exists('LICENSE') && !exists('LICENSE.md')) add('warn', 'file.license', 'No LICENSE at the root (GitHub only detects licenses there)');
+  let rootNames = [];
+  try { rootNames = fs.readdirSync(root); } catch { /* ignore */ }
+  if (!rootNames.some(isLicenseFile)) add('warn', 'file.license', 'No LICENSE at the root (GitHub only detects licenses there)');
   for (const d of REQUIRED_DIRS) if (!exists(d)) add('error', 'dir.missing', `${d}/ is missing`, 'scaffold.mjs apply');
   if (!exists('src') && (config.project.packages || []).length) add('error', 'dir.src', 'src/ is missing but packages are configured');
 
@@ -72,7 +77,7 @@ export function doctor(root) {
     ignored = new Set((out || '').split('\n').filter(Boolean));
   }
   for (const e of entries) {
-    if (allow.has(e) || ignored.has(e) || e === '.DS_Store') continue;
+    if (allow.has(e) || isLicenseFile(e) || ignored.has(e) || e === '.DS_Store') continue;
     const nodeFile = ROOT_NODE.includes(e);
     add('error', 'root.unexpected', nodeFile
       ? `${e} is at the root but project.node is "${config.project.node}". Node files belong at the root only for node-only projects or npm packages.`
