@@ -14,6 +14,8 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Commits
 
+- [`13b1637`](https://github.com/jasenmichael/stackr/commit/13b1637) fix(workspace): doctor accepts LICENSE-MIT and LICENSE-APACHE
+- [`4947e95`](https://github.com/jasenmichael/stackr/commit/4947e95) docs: list the .cursor removal in the changelog
 - [`89db2ab`](https://github.com/jasenmichael/stackr/commit/89db2ab) chore: drop .cursor/mcp.json
 - [`b7d2cc4`](https://github.com/jasenmichael/stackr/commit/b7d2cc4) docs: list the workspace adoption commits in the changelog
 - [`bdbf3c7`](https://github.com/jasenmichael/stackr/commit/bdbf3c7) docs: add LICENSE-MIT and LICENSE-APACHE
