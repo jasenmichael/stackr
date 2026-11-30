@@ -16,7 +16,7 @@ jobs:
     if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -32,7 +32,7 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
@@ -46,7 +46,7 @@ jobs:
     if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.89
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --locked --all-targets
@@ -56,7 +56,7 @@ jobs:
     if: "github.event_name == 'push' && github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - run: docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example .
       - run: docker run --rm stackr-stack-example
 
@@ -69,7 +69,7 @@ jobs:
       matrix:
         base: ["debian:bookworm", "ubuntu:24.04"]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - run: tests/e2e/core-apps/run.sh "${{ matrix.base }}"
         env:
           E2E_FULL: "0"
