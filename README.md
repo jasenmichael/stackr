@@ -56,4 +56,4 @@ The window is the CLI with a screen. It does not install tools on its own, and i
 
 ## License
 
-MIT OR Apache-2.0
+Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.

@@ -42,4 +42,4 @@ so it ships with 0.1.0.
 
 ## Phase 5: Approved decisions
 
-- [ ] T9 `LICENSE-MIT`, `LICENSE-APACHE` (D12)
+- [x] T9 `LICENSE-MIT`, `LICENSE-APACHE` (D12)
