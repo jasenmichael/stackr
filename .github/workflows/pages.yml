@@ -34,7 +34,7 @@ jobs:
         env:
           NUXT_APP_BASE_URL: /stackr/
       - run: sh scripts/build-install-sh.sh build/website/public/install.sh
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: build/website/public
       - id: deploy
