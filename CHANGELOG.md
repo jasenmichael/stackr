@@ -14,6 +14,8 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Commits
 
+- [`89db2ab`](https://github.com/jasenmichael/stackr/commit/89db2ab) chore: drop .cursor/mcp.json
+- [`b7d2cc4`](https://github.com/jasenmichael/stackr/commit/b7d2cc4) docs: list the workspace adoption commits in the changelog
 - [`bdbf3c7`](https://github.com/jasenmichael/stackr/commit/bdbf3c7) docs: add LICENSE-MIT and LICENSE-APACHE
 - [`0cf643b`](https://github.com/jasenmichael/stackr/commit/0cf643b) chore: link agent skills through .agents/skills and add skill routing
 - [`4d1ff19`](https://github.com/jasenmichael/stackr/commit/4d1ff19) docs: move SPEC.md to the root, CLAUDE.md imports AGENTS.md, plain VERSION
