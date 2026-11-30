@@ -14,6 +14,10 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Commits
 
+- [`bdbf3c7`](https://github.com/jasenmichael/stackr/commit/bdbf3c7) docs: add LICENSE-MIT and LICENSE-APACHE
+- [`0cf643b`](https://github.com/jasenmichael/stackr/commit/0cf643b) chore: link agent skills through .agents/skills and add skill routing
+- [`4d1ff19`](https://github.com/jasenmichael/stackr/commit/4d1ff19) docs: move SPEC.md to the root, CLAUDE.md imports AGENTS.md, plain VERSION
+- [`12985a6`](https://github.com/jasenmichael/stackr/commit/12985a6) chore: add workspace config, agent docs folders and tooling
 - [`1f8c4ff`](https://github.com/jasenmichael/stackr/commit/1f8c4ff) docs: build the docs site with Docus and write build output to build/
 - [`228a0e3`](https://github.com/jasenmichael/stackr/commit/228a0e3) refactor: move crates and npm into src/, e2e into tests/, add VERSION
 - [`b0afa94`](https://github.com/jasenmichael/stackr/commit/b0afa94) feat: publish stackr-gui and keep crate versions matched
@@ -49,7 +53,16 @@ tests. Docker E2E stays on the merge into `main`.
   Docker E2E suites in `tests/e2e/`.
 - **`VERSION` file.** The root `VERSION` file holds the version. `stackr release --write`
   writes it, then copies it into `Cargo.toml`, `Cargo.lock`, and `src/npm/package.json`.
-  A test fails when any of them does not match.
+  A test fails when any of them does not match. It is one plain semver line.
+- **Workspace layout.** `.agents/workspace.json` describes the packages, agent skill profiles
+  and root allowlist; `node scripts/workspace/doctor.mjs` (`mise run doctor`) checks the repo
+  against it. `SPEC.md` is back at the root, `CLAUDE.md` imports `AGENTS.md`, AGENTS.md routes
+  each task to its skills, and `mise run setup` links the agent skills (including this repo's
+  own `skills/`) into `.agents/skills`. Changes get a spec and plan in
+  `.agents/docs/changes/<id>-<slug>/`; new decisions are ADRs in `.agents/docs/adrs/`.
+  `mise.toml` pins the tools and wraps the CI commands (`mise run ci`).
+- **License files.** [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE) for the
+  declared `MIT OR Apache-2.0`.
 - **Skills docs.** [docs/skills.md](docs/skills.md) explains the two bundled agent skills, how `stackr skills install` installs them, and how to ask an agent to use them.
 - **Local development.** [docs/development.md](docs/development.md) covers the day-to-day build, the short test commands, and a mock release in `target/distrib`. The mock does not tag or publish.
 - **A merge to `main` publishes the next version.** `fix:` and `perf:` raise the
