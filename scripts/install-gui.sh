@@ -75,8 +75,8 @@ fi
 say "building release stackr and stackr-gui"
 cargo build --release -p stackr-cli -p stackr-gui
 
-cli="$root/target/release/stackr"
-gui="$root/target/release/stackr-gui"
+cli="$root/build/target/release/stackr"
+gui="$root/build/target/release/stackr-gui"
 [ -f "$cli" ] || die "build finished but $cli is missing"
 [ -f "$gui" ] || die "build finished but $gui is missing"
 

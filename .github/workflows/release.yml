@@ -251,7 +251,7 @@ jobs:
       - name: Pack the archive
         run: |
           name="stackr-gui-${{ matrix.triple }}.tar.gz"
-          tar -C target/release -czf "$name" stackr-gui
+          tar -C build/target/release -czf "$name" stackr-gui
           sha256sum "$name" > "$name.sha256"
           mkdir -p "$RUNNER_TEMP/gui"
           mv "$name" "$name.sha256" "$RUNNER_TEMP/gui/"

@@ -58,7 +58,7 @@ Compiling the Linux window as well needs the desktop headers. Users who only run
 ```sh
 sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev
 cargo build --release -p stackr-cli -p stackr-gui
-install -m 755 target/release/stackr target/release/stackr-gui ~/.local/bin/
+install -m 755 build/target/release/stackr build/target/release/stackr-gui ~/.local/bin/
 ```
 
 `stackr gui` on a normal Linux desktop needs no compiler. It downloads the window from the same release as the CLI.
@@ -162,7 +162,7 @@ is set. The editor setting is `$XDG_CONFIG_HOME/stackr-gui/settings.json`, or
 `~/.config/stackr-gui/settings.json`. A blank editor uses `$VISUAL`, then
 `$EDITOR`, then the first of `cursor`, `code`, `cosmic-edit`, and `xdg-open`, then `vi`.
 
-What the pages do is specified in [spec-gui.md](spec-gui.md).
+What the pages do is specified in [spec-gui.md](../.agents/docs/spec-gui.md).
 
 ## Where things live
 

@@ -20,7 +20,7 @@ src/crates/stackr/            `stackr` binary (package `stackr-cli`, because cra
   tests/                      integration tests (fixture apps, temp HOME, no network)
 src/crates/stackr-gui/        `stackr-gui` binary (crates.io and Linux release archives): gpui window, runs the `stackr` CLI, no `stackr-core`
 src/npm/                      the `@jasenmichael/stackr` npm package
-src/website/                  docs website (Docus): landing, docs/ pages, a page per core app
+src/website/                  docs website (Docus): landing, docs/ pages, a page per core app; `npm run dev` serves MCP at /mcp
 core-apps -> src/crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
 skills    -> src/crates/stackr-core/skills
 .agents/skills, .claude/skills -> ../skills
@@ -28,6 +28,7 @@ docs/                         human guide, also the website's docs pages (guide,
 ROADMAP.md                    where stackr is headed
 .agents/docs/                 spec, decisions, testing notes, GUI spec
 tests/e2e/                    Docker E2E (real core apps, needs network)
+build/                        all build output, git-ignored: build/target (cargo, via .cargo/config.toml), build/website
 ```
 
 ## Rules

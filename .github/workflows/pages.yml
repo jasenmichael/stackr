@@ -22,9 +22,20 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
-      - run: python3 docs/build_site.py
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/website/package-lock.json
+      - run: npm ci
+        working-directory: src/website
+      - run: npm run generate
+        working-directory: src/website
+        env:
+          NUXT_APP_BASE_URL: /stackr/
+      - run: sh scripts/build-install-sh.sh build/website/public/install.sh
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/_site
+          path: build/website/public
       - id: deploy
         uses: actions/deploy-pages@v4

@@ -52,8 +52,13 @@ tests. Docker E2E stays on the merge into `main`.
   from the same release. The release no longer carries an extra npm tarball made by
   dist. The release job publishes the crates with `CARGO_REGISTRY_TOKEN` and
   publishes npm with GitHub OIDC.
-- **Docs site.** Human pages stay in `docs/`. The spec and decisions live in
-  `.agents/docs/`. `ROADMAP.md` stays at the repo root. A merge to `main` publishes the site.
+- **Docs site.** The site is a [Docus](https://docus.dev) app in `src/website`. It
+  replaces the Python generator. Human pages stay in `docs/`, and the site builds its
+  Guide pages from them. A Core apps section has an overview and one page per core app,
+  built from the app files. `npm run dev` also serves an MCP server at `/mcp`. The spec
+  and decisions live in `.agents/docs/`. A merge to `main` publishes the site.
+- **Build outputs.** Builds write to `build/`, which git ignores. Cargo uses
+  `build/target`, and the site builds into `build/website`.
 - **The window ships in the release.** `stackr gui` downloads
   `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` for this CLI's version, checks the
   release signature, installs it, and opens it. Other commands do not install it.

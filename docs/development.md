@@ -13,12 +13,12 @@ Rust 1.89 or newer. <https://rustup.rs>
 
 ```sh
 cargo build --release -p stackr-cli
-./target/release/stackr --version
-./target/release/stackr list
-install -m 755 target/release/stackr ~/.local/bin/stackr
+./build/target/release/stackr --version
+./build/target/release/stackr list
+install -m 755 build/target/release/stackr ~/.local/bin/stackr
 ```
 
-`cargo build -p stackr-cli` writes `target/debug/stackr`. `cargo run -p stackr-cli -- list` builds that and runs it. `~/.local/bin` must be on `PATH`.
+`cargo build -p stackr-cli` writes `build/target/debug/stackr`. `cargo run -p stackr-cli -- list` builds that and runs it. `~/.local/bin` must be on `PATH`.
 
 ## Desktop window
 
@@ -34,12 +34,12 @@ A window also needs a Vulkan driver and `WAYLAND_DISPLAY` or `DISPLAY`. On Debia
 
 ```sh
 cargo build --release -p stackr-cli -p stackr-gui
-./target/release/stackr-gui
+./build/target/release/stackr-gui
 ```
 
 `scripts/install-gui.sh` compiles this checkout and copies both binaries to `~/.local/bin` (or `STACKR_INSTALL_DIR`). That is the from-source install. It is not what `stackr gui` does. `stackr gui` downloads the release archive.
 
-A debug window is `cargo run -p stackr-gui`. That binary uses `target/debug/stackr` when that file exists, otherwise `stackr` on `PATH`. Set `STACKR_BIN` to pick a different CLI. `cargo run -p stackr-gui -- --dir /path/to/stackr-dir` passes the directory through.
+A debug window is `cargo run -p stackr-gui`. That binary uses `build/target/debug/stackr` when that file exists, otherwise `stackr` on `PATH`. Set `STACKR_BIN` to pick a different CLI. `cargo run -p stackr-gui -- --dir /path/to/stackr-dir` passes the directory through.
 
 The release workflow builds `stackr-gui-x86_64-unknown-linux-gnu.tar.gz` and `stackr-gui-aarch64-unknown-linux-gnu.tar.gz` and uploads them next to the CLI archives. The CLI archives stay musl. The window does not, because it links Wayland, XKB, and Vulkan. The mock release section below builds this machine's copies of those files.
 
@@ -62,7 +62,7 @@ Leave the Docker suites alone while working. Each one takes many minutes. `tests
 
 ## Mock release
 
-This writes the release files for this computer into `target/distrib`. It does not tag, push, or publish. Do not run `dist host`. That command uploads the files to GitHub.
+This writes the release files for this computer into `build/distrib`. It does not tag, push, or publish. Do not run `dist host`. That command uploads the files to GitHub.
 
 A normal `cargo build` on Linux produces a glibc binary. That is the binary you run while developing. The published Linux CLI is musl (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`). Musl is linked into the file, so one archive runs on different distros and in containers. `dist` is the program that builds that archive. The window stays a glibc build because it links Wayland, XKB, and Vulkan.
 
@@ -86,10 +86,11 @@ On macOS, skip those two lines. `dist build` there builds the macOS CLI archive.
 ```sh
 cd ~/dev/stackr
 dist build
-ls -l target/distrib
+rm -rf build/distrib && mv target/distrib build/distrib && rmdir target
+ls -l build/distrib
 ```
 
-On Linux that directory then contains this machine's CLI archive:
+`dist` always writes to `target/distrib` and has no setting for another place, so the second line moves its files under `build/` with the other build outputs. On Linux `build/distrib` then contains this machine's CLI archive:
 
 ```text
 stackr-cli-<arch>-unknown-linux-musl.tar.gz
@@ -103,10 +104,10 @@ The window is a second archive. On Linux, with the desktop libraries from above 
 ```sh
 cargo build --release -p stackr-gui --locked
 arch="$(uname -m)"
-mkdir -p target/distrib
-tar -C target/release -czf "target/distrib/stackr-gui-${arch}-unknown-linux-gnu.tar.gz" stackr-gui
+mkdir -p build/distrib
+tar -C build/target/release -czf "build/distrib/stackr-gui-${arch}-unknown-linux-gnu.tar.gz" stackr-gui
 (
-  cd target/distrib
+  cd build/distrib
   sha256sum "stackr-gui-${arch}-unknown-linux-gnu.tar.gz" > "stackr-gui-${arch}-unknown-linux-gnu.tar.gz.sha256"
 )
 ```
@@ -116,10 +117,38 @@ That tarball contains one file, `stackr-gui`.
 Stamp `install.sh` into the same directory. This fills the public key into a copy of `scripts/install.sh`. It does not publish.
 
 ```sh
-sh scripts/build-install-sh.sh target/distrib/install.sh
-ls -l target/distrib
+sh scripts/build-install-sh.sh build/distrib/install.sh
+ls -l build/distrib
 ```
 
-On Linux, list the CLI archive with `tar -tzf target/distrib/stackr-cli-$(uname -m)-unknown-linux-musl.tar.gz`. The first entry is `stackr-cli-<target>/stackr`.
+On Linux, list the CLI archive with `tar -tzf build/distrib/stackr-cli-$(uname -m)-unknown-linux-musl.tar.gz`. The first entry is `stackr-cli-<target>/stackr`.
 
-A GitHub Release also has the other architectures, `SHA256SUMS`, and `SHA256SUMS.minisig`. This mock has this machine's CLI archive, this machine's Linux window archive, and `install.sh`. The version inside the binary is the version in `Cargo.toml`, which stays `0.0.1` until a merge to `main` writes `0.1.0`. The archive names do not include the version.
+A GitHub Release also has the other architectures, `SHA256SUMS`, and `SHA256SUMS.minisig`. This mock has this machine's CLI archive, this machine's Linux window archive, and `install.sh`. The version inside the binary is the version in `VERSION` (copied into `Cargo.toml`), which stays `0.0.1` until a merge to `main` writes `0.1.0`. The archive names do not include the version.
+
+## Docs website
+
+The site is a [Docus](https://docus.dev) app in `src/website`. It needs Node.js 22 or newer.
+
+```sh
+cd src/website
+npm install
+npm run dev
+```
+
+The site runs at `http://localhost:3000`. `npm run dev` first writes `src/website/content/docs` from the pages in `docs/` and from every core app in `src/crates/stackr-core/core-apps`. That folder is generated and ignored by git, so edit `docs/` or the app file and rerun the command. The landing page is `src/website/content/index.md`.
+
+While `npm run dev` runs, the docs MCP server is at `http://localhost:3000/mcp`. `.cursor/mcp.json` points Cursor at it as `stackr-docs`. The published site is static, so it has no MCP server.
+
+`npm run generate` builds the static site into `build/website/public`. A merge to `main` builds it the same way and publishes it to GitHub Pages with the stamped `install.sh` at the site root.
+
+## Build outputs
+
+Everything a build writes goes under `build/`, which git ignores. Each package in `src/` builds into the folder with its name:
+
+| Source | Output |
+| --- | --- |
+| `src/crates/*` | `build/target` (set in `.cargo/config.toml`) |
+| `src/website` | `build/website` |
+| mock release | `build/distrib` |
+
+`src/website/node_modules` and `src/website/.nuxt` stay next to the site. They are caches, and Nuxt Content expects `.nuxt` there.
