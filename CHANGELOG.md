@@ -14,6 +14,9 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Commits
 
+- [`c94e723`](https://github.com/jasenmichael/stackr/commit/c94e723) fix(release): build only stackr-cli for the CLI archives
+- [`e4aadc0`](https://github.com/jasenmichael/stackr/commit/e4aadc0) chore: release v0.1.0
+- [`937785c`](https://github.com/jasenmichael/stackr/commit/937785c) docs: list the workflow fix in the changelog
 - [`3f0e8d6`](https://github.com/jasenmichael/stackr/commit/3f0e8d6) fix(ci): quote the if: expressions so the workflows parse
 - [`60cbabf`](https://github.com/jasenmichael/stackr/commit/60cbabf) docs: list the skills lock update in the changelog
 - [`6f2be6b`](https://github.com/jasenmichael/stackr/commit/6f2be6b) chore(skills): update jasenmichael/skills to c16d800
@@ -105,6 +108,14 @@ tests. Docker E2E stays on the merge into `main`.
   `actions/checkout` is v6, which runs on Node.js 24. The release workflow runs
   on a version tag, not on a pull request. The release job also builds the Linux
   window archives and adds them to the signed checksums.
+
+### Fixed
+
+- **Release build.** The v0.1.0 release run failed before publishing anything: dist built the
+  Linux musl CLI archives with `cargo build --workspace`, which also compiled `stackr-gui`
+  (`gpui`, `freetype-sys`) without a musl C++ compiler. `precise-builds = true` in
+  `dist-workspace.toml` builds only `stackr-cli` there. The window still comes from the
+  `build-gui` jobs. `v0.1.0` has no GitHub Release; 0.1.1 is the first published version.
 
 ## [0.0.1] - 2026-11-29
 
