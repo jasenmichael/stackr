@@ -1,6 +1,6 @@
-# Building stackr from this repo
+# Developing stackr
 
-Users install the published CLI and then run `stackr gui`. This page is for working on the source.
+Users install the published CLI and then run `stackr gui`. This page is for working on the source: build it, test it, and write a local copy of the release files.
 
 ```sh
 git clone https://github.com/jasenmichael/stackr.git
@@ -41,4 +41,85 @@ cargo build --release -p stackr -p stackr-gui
 
 A debug window is `cargo run -p stackr-gui`. That binary uses `target/debug/stackr` when that file exists, otherwise `stackr` on `PATH`. Set `STACKR_BIN` to pick a different CLI. `cargo run -p stackr-gui -- --dir /path/to/stackr-dir` passes the directory through.
 
-The release workflow builds `stackr-gui-x86_64-unknown-linux-gnu.tar.gz` and `stackr-gui-aarch64-unknown-linux-gnu.tar.gz` and uploads them next to the CLI archives. The CLI archives stay musl. The window does not, because it links Wayland, XKB, and Vulkan.
+The release workflow builds `stackr-gui-x86_64-unknown-linux-gnu.tar.gz` and `stackr-gui-aarch64-unknown-linux-gnu.tar.gz` and uploads them next to the CLI archives. The CLI archives stay musl. The window does not, because it links Wayland, XKB, and Vulkan. The mock release section below builds this machine's copies of those files.
+
+Work on the `development` branch and open the pull request into `main`. Merge with a merge commit or a rebase. A squash turns the pull request into one commit, the version workflow does not see the `feat:` commits, and nothing is published.
+
+## Test
+
+From the repo, these are the checks a pull request runs. They use fixture apps in a temporary home directory. They do not install real tools.
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo run -q -p stackr -- --dir "$(mktemp -d)" app validate
+```
+
+`cargo test -p stackr-gui` checks the window code and does not open a window.
+
+Leave the Docker suites alone while working. Each one takes many minutes. `e2e/core-apps/run.sh` installs real apps. `docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example .` rebuilds stackr inside Docker. Those run after a merge to `main`.
+
+## Mock release
+
+This writes the release files for this computer into `target/distrib`. It does not tag, push, or publish. Do not run `dist host`. That command uploads the files to GitHub.
+
+A normal `cargo build` on Linux produces a glibc binary. That is the binary you run while developing. The published Linux CLI is musl (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`). Musl is linked into the file, so one archive runs on different distros and in containers. `dist` is the program that builds that archive. The window stays a glibc build because it links Wayland, XKB, and Vulkan.
+
+Install `dist` 0.34.0 once. That is the version in `dist-workspace.toml`. The installer puts `dist` in `~/.cargo/bin`, which has to be on `PATH`. Open a new shell if `dist` is not found.
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-installer.sh | sh
+```
+
+On Linux, install the musl linker and the matching Rust target. `uname -m` prints `x86_64` or `aarch64`.
+
+```sh
+sudo apt install musl-tools
+rustup target add "$(uname -m)-unknown-linux-musl"
+```
+
+On macOS, skip those two lines. `dist build` there builds the macOS CLI archive. There is no macOS window.
+
+`dist plan` prints the full release file list and does not compile. The build does compile, and it takes several minutes:
+
+```sh
+cd ~/dev/stackr
+dist build
+ls -l target/distrib
+```
+
+On Linux that directory then contains this machine's CLI archive:
+
+```text
+stackr-<arch>-unknown-linux-musl.tar.gz
+stackr-<arch>-unknown-linux-musl.tar.gz.sha256
+```
+
+`<arch>` is `x86_64` or `aarch64`. On macOS the name is `stackr-<arch>-apple-darwin.tar.gz`. The tarball contains `stackr-<target>/stackr`. `dist` may also write a manifest JSON file in the same directory.
+
+The window is a second archive. On Linux, with the desktop libraries from above already installed:
+
+```sh
+cargo build --release -p stackr-gui --locked
+arch="$(uname -m)"
+mkdir -p target/distrib
+tar -C target/release -czf "target/distrib/stackr-gui-${arch}-unknown-linux-gnu.tar.gz" stackr-gui
+(
+  cd target/distrib
+  sha256sum "stackr-gui-${arch}-unknown-linux-gnu.tar.gz" > "stackr-gui-${arch}-unknown-linux-gnu.tar.gz.sha256"
+)
+```
+
+That tarball contains one file, `stackr-gui`.
+
+Stamp `install.sh` into the same directory. This fills the public key into a copy of `scripts/install.sh`. It does not publish.
+
+```sh
+sh scripts/build-install-sh.sh target/distrib/install.sh
+ls -l target/distrib
+```
+
+On Linux, list the CLI archive with `tar -tzf target/distrib/stackr-$(uname -m)-unknown-linux-musl.tar.gz`. The first entry is `stackr-<target>/stackr`.
+
+A GitHub Release also has the other architectures, `SHA256SUMS`, and `SHA256SUMS.minisig`. This mock has this machine's CLI archive, this machine's Linux window archive, and `install.sh`. The version inside the binary is the version in `Cargo.toml`, which stays `0.0.1` until a merge to `main` writes `0.1.0`. The archive names do not include the version.

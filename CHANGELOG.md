@@ -30,6 +30,7 @@ tests. Docker E2E stays on the merge into `main`.
 
 ### Changed
 
+- **Local development.** [docs/development.md](docs/development.md) covers the day-to-day build, the short test commands, and a mock release in `target/distrib`. The mock does not tag or publish.
 - **A merge to `main` publishes the next version.** `fix:` and `perf:` raise the
   patch. `feat:` raises the minor. A breaking commit raises the major, or the
   minor while the version is `0.x`. `docs:`, `ci:`, `chore:`, `test:`, `style:`,
