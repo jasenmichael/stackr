@@ -30,6 +30,7 @@ tests. Docker E2E stays on the merge into `main`.
 
 ### Changed
 
+- **Skills docs.** [docs/skills.md](docs/skills.md) explains the two bundled agent skills, how `stackr skills install` installs them, and how to ask an agent to use them.
 - **Local development.** [docs/development.md](docs/development.md) covers the day-to-day build, the short test commands, and a mock release in `target/distrib`. The mock does not tag or publish.
 - **A merge to `main` publishes the next version.** `fix:` and `perf:` raise the
   patch. `feat:` raises the minor. A breaking commit raises the major, or the

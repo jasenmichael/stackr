@@ -109,6 +109,8 @@ prints the JSON Schema. stackr only ever edits the `enabled:` and `pin:` lines o
 | `app new/validate/path/edit/pin`, `schema`, `dir`, `skills install` | authoring |
 | `gui` | download the Linux window from the release if needed, then open it |
 
+`skills install` copies the bundled agent skills. See [skills.md](skills.md).
+
 Global flags: `--dir`, `-y/--yes`, `--dry-run`, `--json`, `-v`, `-q`, `--no-color`.
 Exit codes: 0 ok, 1 error, 2 usage, 3 partial failure, 10 `check --exit-code` found updates.
 

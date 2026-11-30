@@ -15,6 +15,7 @@ SITE = "https://jasenmichael.github.io/stackr"
 NAV = [
     ("guide.html", "Guide"),
     ("desktop.html", "Desktop"),
+    ("skills.html", "Skills"),
     ("development.html", "Development"),
     ("docker.html", "Docker"),
     ("release.html", "Release"),
@@ -24,6 +25,7 @@ NAV = [
 PAGES = [
     (ROOT / "guide.md", "guide.html"),
     (ROOT / "desktop.md", "desktop.html"),
+    (ROOT / "skills.md", "skills.html"),
     (ROOT / "development.md", "development.html"),
     (ROOT / "docker.md", "docker.html"),
     (ROOT / "release.md", "release.html"),
@@ -48,6 +50,7 @@ def rewrite_href(href: str) -> str:
     mapping = {
         "guide.md": "guide.html",
         "desktop.md": "desktop.html",
+        "skills.md": "skills.html",
         "development.md": "development.html",
         "docker.md": "docker.html",
         "release.md": "release.html",
