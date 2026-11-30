@@ -3,7 +3,7 @@ resolver = "3"
 members = ["src/crates/stackr-core", "src/crates/stackr", "src/crates/stackr-gui"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -12,7 +12,7 @@ homepage = "https://github.com/jasenmichael/stackr"
 authors = ["jasenmichael"]
 
 [workspace.dependencies]
-stackr-core = { path = "src/crates/stackr-core", version = "=0.0.1" }
+stackr-core = { path = "src/crates/stackr-core", version = "=0.1.0" }
 anyhow = "1.0.105"
 thiserror = "2.0.21"
 serde = { version = "1.0", features = ["derive"] }
