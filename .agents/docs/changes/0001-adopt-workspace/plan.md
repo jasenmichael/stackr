@@ -38,7 +38,7 @@ so it ships with 0.1.0.
 
 ## Phase 4: Tooling and skills
 
-- [ ] T8 `.gitignore` `/data/`; `.agents/skills` managed, `.claude/skills` → `../.agents/skills` (D5); `skills-sync sync`; AGENTS.md routing block; `.agents/skills.lock.json`
+- [x] T8 `.gitignore` `/data/`; `.agents/skills` managed, `.claude/skills` → `../.agents/skills` (D5); `skills-sync sync`; AGENTS.md routing block; `.agents/skills.lock.json`
 
 ## Phase 5: Approved decisions
 

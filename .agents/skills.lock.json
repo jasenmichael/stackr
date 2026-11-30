@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "sources": {
+    "addyosmani/agent-skills": {
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74",
+      "skills": [
+        "accessibility-engineering",
+        "browser-testing-with-devtools",
+        "ci-cd-and-automation",
+        "code-review-and-quality",
+        "code-simplification",
+        "constraint-driven-development",
+        "context-engineering",
+        "debugging-and-error-recovery",
+        "deprecation-and-migration",
+        "documentation-and-adrs",
+        "doubt-driven-development",
+        "frontend-ui-engineering",
+        "idea-refine",
+        "incremental-implementation",
+        "interview-me",
+        "performance-optimization",
+        "planning-and-task-breakdown",
+        "security-and-hardening",
+        "shipping-and-launch",
+        "source-driven-development",
+        "spec-driven-development",
+        "test-driven-development",
+        "using-agent-skills"
+      ]
+    },
+    "jasenmichael/skills": {
+      "commit": "d0affcdd4f194b2a0e66a151191bcf7c4e5ab870",
+      "skills": [
+        "workspace-adopt",
+        "workspace-changes",
+        "workspace-git",
+        "workspace-init",
+        "workspace-release",
+        "workspace-skills"
+      ]
+    },
+    "jakubkrehel/skills": {
+      "commit": "672ae44ace6aaed65b86cbb1e2fd6fbea0e79578",
+      "skills": [
+        "afk",
+        "better-accessibility",
+        "better-colors",
+        "better-interface",
+        "better-layout",
+        "better-motion",
+        "better-typography",
+        "better-ui",
+        "better-writing",
+        "break",
+        "build-design",
+        "explain-interface",
+        "interface-review",
+        "state-machine",
+        "upskill",
+        "variant"
+      ]
+    }
+  }
+}
