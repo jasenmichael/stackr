@@ -347,7 +347,7 @@ jobs:
 
           gh release create "${{ needs.plan.outputs.tag }}" --target "$RELEASE_COMMIT" $PRERELEASE_FLAG --title "$ANNOUNCEMENT_TITLE" --notes-file "$RUNNER_TEMP/notes.txt" artifacts/*
 
-  # Publishes stackr-core. The CLI crate is named stackr and is not published.
+  # Publishes stackr-core, then stackr-cli (the `stackr` command; crates.io `stackr` is a different crate).
   registries:
     needs:
       - host
@@ -367,6 +367,7 @@ jobs:
             exit 1
           fi
           cargo publish -p stackr-core --locked
+          cargo publish -p stackr-cli --locked
 
   # npm trusted publishing. No NPM_TOKEN. No GitHub environment, so the
   # publisher form on npmjs.com leaves Environment blank.

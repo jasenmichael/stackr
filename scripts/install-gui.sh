@@ -73,7 +73,7 @@ if [ "$icd_found" = 0 ]; then
 fi
 
 say "building release stackr and stackr-gui"
-cargo build --release -p stackr -p stackr-gui
+cargo build --release -p stackr-cli -p stackr-gui
 
 cli="$root/target/release/stackr"
 gui="$root/target/release/stackr-gui"

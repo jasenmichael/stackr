@@ -39,7 +39,7 @@ jobs:
       - name: core apps validate and are disabled
         run: |
           d="$(mktemp -d)"
-          cargo run -q -p stackr -- --dir "$d" app validate
+          cargo run -q -p stackr-cli -- --dir "$d" app validate
           ! grep -rL '^enabled: false$' crates/stackr-core/core-apps/*/*.md | grep .
 
   msrv:

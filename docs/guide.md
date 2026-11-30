@@ -26,19 +26,17 @@ npm i -g @jasenmichael/stackr
 
 ### Cargo
 
-Linux or macOS. Needs Rust 1.89 or newer, git, and a C linker (`cc`). On Debian or Ubuntu that linker is in `build-essential`. On macOS it is the Xcode command line tools. Cargo compiles stackr. It does not download a release binary, and it does not need the desktop libraries.
+Linux or macOS. Needs Rust 1.89 or newer and a C linker (`cc`). On Debian or Ubuntu that linker is in `build-essential`. On macOS it is the Xcode command line tools. Cargo compiles stackr. It does not download a release binary, and it does not need the desktop libraries.
 
 ```sh
-cargo install --git https://github.com/jasenmichael/stackr stackr
+cargo install stackr-cli
 ```
 
-The second `stackr` is the crate name. The repository is a workspace, so Cargo does not install anything if that name is left off. `--locked` is not required. The binary goes to `~/.cargo/bin`.
-
-`cargo install stackr` is a different crate on crates.io. Do not use it.
+The crate is `stackr-cli`. The command it installs is `stackr`, in `~/.cargo/bin`. `cargo install stackr` is a different crate on crates.io. Do not use it.
 
 ### From source
 
-Same tools as the Cargo path: git, Rust 1.89 or newer, and a C linker.
+Needs git, Rust 1.89 or newer, and a C linker.
 
 ```sh
 git clone https://github.com/jasenmichael/stackr.git
@@ -50,7 +48,7 @@ Compiling the Linux window as well needs the desktop headers. Users who only run
 
 ```sh
 sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev
-cargo build --release -p stackr -p stackr-gui
+cargo build --release -p stackr-cli -p stackr-gui
 install -m 755 target/release/stackr target/release/stackr-gui ~/.local/bin/
 ```
 

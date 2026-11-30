@@ -1,8 +1,7 @@
 [package]
-name = "stackr"
+# crates.io already has an unrelated crate named stackr. The command is still `stackr`.
+name = "stackr-cli"
 description = "Declarative user-level tool manager"
-# crates.io already has an unrelated crate named stackr, so this one is not published.
-publish = false
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -38,7 +37,3 @@ tokio.workspace = true
 flate2.workspace = true
 tar.workspace = true
 sha2.workspace = true
-
-[package.metadata.dist]
-# publish = false (crates.io name taken) hides it from dist by default
-dist = true

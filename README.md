@@ -23,8 +23,10 @@ npm i -g @jasenmichael/stackr
 Cargo:
 
 ```sh
-cargo install --git https://github.com/jasenmichael/stackr stackr
+cargo install stackr-cli
 ```
+
+The crate is `stackr-cli` because `stackr` on crates.io is a different crate. The command is `stackr`.
 
 On Linux, the shell installer and `npm i -g` also install `stackr-gui` from that same release. `stackr update stackr` updates the window too.
 

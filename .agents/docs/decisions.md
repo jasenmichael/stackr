@@ -47,10 +47,10 @@ Details: `spec-gui.md`.
   archived. See `verify-notes.md`.
 - **Names: `stackr` everywhere users look.** `stackr` is taken on crates.io (an unrelated
   2023 crate) and npm (an unrelated old module). So:
-  - The binary crate is `stackr` (`crates/stackr`). It is `publish = false` because
-    crates.io already has a different crate named `stackr`. Install from git:
-    `cargo install --git https://github.com/jasenmichael/stackr stackr`.
-    The library `stackr-core` is the crate that is published.
+  - The binary crate is `stackr-cli` (`crates/stackr`), because crates.io already has a
+    different crate named `stackr`. Its binary is `stackr`: `cargo install stackr-cli`.
+    The owner chose this on 2026-11-30. Release archives follow the crate name
+    (`stackr-cli-<target>.tar.gz`). Both `stackr-core` and `stackr-cli` are published.
   - npm: the scoped package `@jasenmichael/stackr` (installs `stackr`). The files live in
     `npm/`. The name lives in `dist-workspace.toml` (`npm-scope`/`npm-package`) and
     `selfupdate::NPM_PACKAGE`; a test keeps the two in sync. Confirmed by the owner

@@ -10,12 +10,12 @@ use std::path::{Component, Path, PathBuf};
 /// npm package that installs the `stackr` binary (`stackr` itself is taken on npm).
 /// Must match `npm-scope`/`npm-package` in dist-workspace.toml (a test checks it).
 pub const NPM_PACKAGE: &str = "@jasenmichael/stackr";
-/// How a cargo-installed stackr updates itself. The crate is not on crates.io
-/// (`stackr` there is a different crate), so this builds the git tag. Self-update
-/// appends `--tag <tag>` for the latest release whose signed SHA256SUMS verified
-/// ([`cargo_command`]), so it never builds an unreviewed `main`.
+/// How a cargo-installed stackr updates itself. The crate is `stackr-cli`
+/// (`stackr` on crates.io is a different crate). Self-update appends `--tag <tag>`
+/// for the latest release whose signed SHA256SUMS verified ([`cargo_command`]),
+/// so it builds that git tag and never an unreviewed `main`.
 pub const CARGO_INSTALL: &str =
-    "cargo install --git https://github.com/jasenmichael/stackr stackr --locked";
+    "cargo install --git https://github.com/jasenmichael/stackr stackr-cli --locked";
 /// Shown in a dry-run plan in place of the tag, which is only known after verifying.
 pub const TAG_PLACEHOLDER: &str = "<latest signed release tag>";
 
@@ -34,10 +34,9 @@ pub fn cargo_command(tag: &str) -> Result<String> {
     }
     Ok(format!("{CARGO_INSTALL} --tag {tag} --force"))
 }
-/// Release archives are `<ARCHIVE_PREFIX>-<target>.tar.gz` (the cargo package name).
-/// The binary inside is still `stackr`. `stackr` is taken on crates.io, so the
-/// Release archives are `stackr-<target>.tar.gz`. The binary inside is `stackr`.
-pub const ARCHIVE_PREFIX: &str = "stackr";
+/// Release archives are `<ARCHIVE_PREFIX>-<target>.tar.gz`. dist names them after the
+/// cargo package. The binary inside is `stackr`.
+pub const ARCHIVE_PREFIX: &str = "stackr-cli";
 /// Release asset listing the sha256 of every archive (`<hex>  <name>` lines).
 pub const CHECKSUMS_ASSET: &str = "SHA256SUMS";
 /// Minisign signature over [`CHECKSUMS_ASSET`].
@@ -659,7 +658,7 @@ mod tests {
     fn setup() -> (tempfile::TempDir, Vec<u8>) {
         let t = tempfile::tempdir().unwrap();
         std::fs::write(t.path().join("stackr"), b"old").unwrap();
-        let archive = tar_gz(&[("stackr-x86_64-unknown-linux-musl/stackr", b"new-binary")]);
+        let archive = tar_gz(&[("stackr-cli-x86_64-unknown-linux-musl/stackr", b"new-binary")]);
         (t, archive)
     }
 

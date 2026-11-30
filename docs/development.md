@@ -12,13 +12,13 @@ Rust 1.89 or newer. <https://rustup.rs>
 ## CLI
 
 ```sh
-cargo build --release -p stackr
+cargo build --release -p stackr-cli
 ./target/release/stackr --version
 ./target/release/stackr list
 install -m 755 target/release/stackr ~/.local/bin/stackr
 ```
 
-`cargo build -p stackr` writes `target/debug/stackr`. `cargo run -p stackr -- list` builds that and runs it. `~/.local/bin` must be on `PATH`.
+`cargo build -p stackr-cli` writes `target/debug/stackr`. `cargo run -p stackr-cli -- list` builds that and runs it. `~/.local/bin` must be on `PATH`.
 
 ## Desktop window
 
@@ -33,7 +33,7 @@ sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libx
 A window also needs a Vulkan driver and `WAYLAND_DISPLAY` or `DISPLAY`. On Debian or Ubuntu the software driver is `sudo apt install mesa-vulkan-drivers`.
 
 ```sh
-cargo build --release -p stackr -p stackr-gui
+cargo build --release -p stackr-cli -p stackr-gui
 ./target/release/stackr-gui
 ```
 
@@ -53,7 +53,7 @@ From the repo, these are the checks a pull request runs. They use fixture apps i
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo run -q -p stackr -- --dir "$(mktemp -d)" app validate
+cargo run -q -p stackr-cli -- --dir "$(mktemp -d)" app validate
 ```
 
 `cargo test -p stackr-gui` checks the window code and does not open a window.
@@ -92,11 +92,11 @@ ls -l target/distrib
 On Linux that directory then contains this machine's CLI archive:
 
 ```text
-stackr-<arch>-unknown-linux-musl.tar.gz
-stackr-<arch>-unknown-linux-musl.tar.gz.sha256
+stackr-cli-<arch>-unknown-linux-musl.tar.gz
+stackr-cli-<arch>-unknown-linux-musl.tar.gz.sha256
 ```
 
-`<arch>` is `x86_64` or `aarch64`. On macOS the name is `stackr-<arch>-apple-darwin.tar.gz`. The tarball contains `stackr-<target>/stackr`. `dist` may also write a manifest JSON file in the same directory.
+`<arch>` is `x86_64` or `aarch64`. On macOS the name is `stackr-cli-<arch>-apple-darwin.tar.gz`. dist names the archive after the crate, `stackr-cli`. The tarball contains `stackr-cli-<target>/stackr`, and the command is `stackr`. `dist` may also write a manifest JSON file in the same directory.
 
 The window is a second archive. On Linux, with the desktop libraries from above already installed:
 
@@ -120,6 +120,6 @@ sh scripts/build-install-sh.sh target/distrib/install.sh
 ls -l target/distrib
 ```
 
-On Linux, list the CLI archive with `tar -tzf target/distrib/stackr-$(uname -m)-unknown-linux-musl.tar.gz`. The first entry is `stackr-<target>/stackr`.
+On Linux, list the CLI archive with `tar -tzf target/distrib/stackr-cli-$(uname -m)-unknown-linux-musl.tar.gz`. The first entry is `stackr-cli-<target>/stackr`.
 
 A GitHub Release also has the other architectures, `SHA256SUMS`, and `SHA256SUMS.minisig`. This mock has this machine's CLI archive, this machine's Linux window archive, and `install.sh`. The version inside the binary is the version in `Cargo.toml`, which stays `0.0.1` until a merge to `main` writes `0.1.0`. The archive names do not include the version.

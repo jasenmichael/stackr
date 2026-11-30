@@ -14,9 +14,9 @@ key, and the Linux `stackr-gui` window. Tag `v0.0.1` exists. GitHub has no Relea
 ## Next
 
 - **Publish `v0.1.0`.** Merging into `main` writes the version, tags `v0.1.0`, and starts
-  the release build. That publishes the GitHub Release, `stackr-core` on crates.io,
-  and `@jasenmichael/stackr` from `npm/`. The CLI crate stays named `stackr` and is
-  installed from git. The docs site publishes from `main`.
+  the release build. That publishes the GitHub Release, `stackr-core` and `stackr-cli`
+  on crates.io, and `@jasenmichael/stackr` from `npm/`. `stackr-cli` installs the
+  `stackr` command. The docs site publishes from `main`.
   Steps and secrets: [docs/release.md](docs/release.md).
 - **macOS in CI.** Linux is the tested path today. Run the core-apps E2E on macOS too.
 - **fish support for `env.sh`.** Only POSIX shells (bash, zsh, sh) source it today.

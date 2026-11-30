@@ -322,7 +322,7 @@ Use the `semver` crate. If either side doesn't parse, fall back to string equali
 - `stackr check stackr` compares the running version to the latest GitHub release.
 - `stackr update stackr` detects how stackr was installed from the canonicalized `current_exe()`:
   - path inside `node_modules` → run or print `npm i -g <pkg>@latest`
-  - path under `~/.cargo/bin` → run or print `cargo install --git https://github.com/jasenmichael/stackr stackr --locked`
+  - path under `~/.cargo/bin` → run or print `cargo install --git https://github.com/jasenmichael/stackr stackr-cli --locked` (plus the verified tag)
   - otherwise (release binary) → download the matching release asset, verify the minisign signature over the release `SHA256SUMS` with the embedded public key, check the asset against it, replace atomically (`self_update`/`self-replace` crates **[verify]**).
 - After replacing itself, it runs the **new** binary's `stackr core sync`, so the new core apps are used.
 
@@ -393,7 +393,7 @@ Frontmatter splitting and the `enabled`/`pin` line edits are implemented directl
   - shell: our own `scripts/install.sh`, published at the docs site root and as the `install.sh` release asset:
     `curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh`
   - npm: `npm i -g @jasenmichael/stackr`
-  - cargo: `cargo install --git https://github.com/jasenmichael/stackr stackr`
+  - cargo: `cargo install stackr-cli` (installs the `stackr` binary)
 
 ### 10.6 Core apps
 All ship with `enabled: false`. Nearly all install through `devbox global` (nixpkgs) or as

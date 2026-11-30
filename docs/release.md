@@ -25,11 +25,12 @@ starts that build with `workflow_dispatch`, because a tag push made with
 `GITHUB_TOKEN` does not start a workflow. After `dist generate`, delete the
 `pull_request:` trigger and keep `workflow_dispatch:`.
 
-After the GitHub Release exists, the `registries` job publishes `stackr-core`.
-The `npm` job publishes `@jasenmichael/stackr` from `npm/` with GitHub OIDC.
-There is no `NPM_TOKEN`. The CLI crate is named `stackr` and is not published
-to crates.io, because that name is a different crate. The npm package downloads
-`stackr-<target>.tar.gz` for its own version. A missing `CARGO_REGISTRY_TOKEN`
+After the GitHub Release exists, the `registries` job publishes `stackr-core`,
+then `stackr-cli`. `stackr-cli` is the crate for the `stackr` command, because
+`stackr` on crates.io is a different crate. The `npm` job publishes
+`@jasenmichael/stackr` from `npm/` with GitHub OIDC. There is no `NPM_TOKEN`.
+The npm package downloads `stackr-cli-<target>.tar.gz` for its own version.
+A missing `CARGO_REGISTRY_TOKEN`
 fails the crates job. A trusted publisher that does not match `release.yml`
 fails the npm job. The GitHub Release is already created either way.
 
@@ -56,7 +57,7 @@ Who checks it:
   a bad signature, a different key or a mismatch all stop the update. Nothing is replaced.
 - cargo installs (`~/.cargo/bin/stackr`): `stackr update stackr` verifies the latest
   release's signed `SHA256SUMS` the same way, then runs
-  `cargo install --git … stackr --locked --tag <that tag> --force`. It builds the signed
+  `cargo install --git … stackr-cli --locked --tag <that tag> --force`. It builds the signed
   release tag, never `main`, and refuses while the key is the placeholder. The signature
   covers the release files, not the git tree: trust in the tag's source comes from tag
   protection (below) and GitHub.
@@ -117,7 +118,7 @@ GitHub secret.
    |---|---|
    | `STACKR_SIGNING_KEY` | the whole contents of `stackr-minisign.key` (both lines) |
    | `STACKR_SIGNING_PASSWORD` | the password from step 2 |
-   | `CARGO_REGISTRY_TOKEN` | a crates.io API token that can publish `stackr-core` |
+   | `CARGO_REGISTRY_TOKEN` | a crates.io API token that can publish `stackr-core` and `stackr-cli` |
 
    ```sh
    gh secret set STACKR_SIGNING_KEY --env release < stackr-minisign.key

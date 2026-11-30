@@ -15,7 +15,7 @@ crates/stackr-core/           library: ALL behavior
                               selfupdate, skills, lock, platform
   core-apps/<id>/<id>.md      embedded core apps (all `enabled: false`)
   skills/                     bundled agent skills (embedded)
-crates/stackr/                `stackr` binary (package `stackr`, not on crates.io): clap, prompts, tables
+crates/stackr/                `stackr` binary (package `stackr-cli`, because crates.io `stackr` is taken): clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
 crates/stackr-gui/            `stackr-gui` binary (not published): gpui window, runs the `stackr` CLI, no `stackr-core`
 core-apps -> crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
@@ -53,7 +53,7 @@ Use `stackr app validate [<id>]` as the feedback loop.
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test                      # unit + integration (no network); host needs: see .agents/docs/testing.md
-cargo run -q -p stackr -- --dir "$(mktemp -d)" app validate   # validates all core apps
+cargo run -q -p stackr-cli -- --dir "$(mktemp -d)" app validate   # validates all core apps
 ```
 
 Day-to-day loop is `cargo test`. It uses fixture apps and does not touch the network.
