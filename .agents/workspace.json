@@ -1,0 +1,189 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jasenmichael/skills/main/docs/schema/workspace.schema.json",
+  "project": {
+    "name": "stackr",
+    "description": "Declarative, user-level tool manager: one Markdown file per app, installs into your home directory without sudo.",
+    "kind": "cli",
+    "repo": "jasenmichael/stackr",
+    "license": "MIT OR Apache-2.0",
+    "author": "jasenmichael",
+    "node": "packages",
+    "packages": [
+      {
+        "name": "stackr",
+        "path": "src/crates/stackr",
+        "stack": "rust"
+      },
+      {
+        "name": "stackr-core",
+        "path": "src/crates/stackr-core",
+        "stack": "rust"
+      },
+      {
+        "name": "stackr-gui",
+        "path": "src/crates/stackr-gui",
+        "stack": "rust"
+      },
+      {
+        "name": "npm",
+        "path": "src/npm",
+        "stack": "node"
+      },
+      {
+        "name": "website",
+        "path": "src/website",
+        "stack": "nuxt"
+      }
+    ]
+  },
+  "version": {
+    "strategy": "lockstep",
+    "targets": []
+  },
+  "git": {
+    "main": "main",
+    "merge": "squash",
+    "sync": "merge",
+    "taskBranches": false
+  },
+  "changelog": {
+    "conflicts": "union"
+  },
+  "skills": {
+    "home": "~/.agents/skills",
+    "engine": "git",
+    "profiles": [
+      "core",
+      "ui",
+      "extras"
+    ],
+    "sources": [
+      {
+        "repo": "addyosmani/agent-skills",
+        "skills": [
+          "using-agent-skills",
+          "interview-me",
+          "idea-refine",
+          "spec-driven-development",
+          "planning-and-task-breakdown",
+          "incremental-implementation",
+          "test-driven-development",
+          "debugging-and-error-recovery",
+          "code-review-and-quality",
+          "code-simplification",
+          "security-and-hardening",
+          "documentation-and-adrs",
+          "shipping-and-launch"
+        ],
+        "profile": "core"
+      },
+      {
+        "repo": "jasenmichael/skills",
+        "skills": [
+          "workspace-init",
+          "workspace-adopt",
+          "workspace-skills",
+          "workspace-changes",
+          "workspace-git",
+          "workspace-release"
+        ],
+        "profile": "core"
+      },
+      {
+        "repo": "jakubkrehel/skills",
+        "skills": [
+          "better-interface",
+          "better-ui",
+          "better-typography",
+          "better-colors",
+          "better-accessibility",
+          "better-layout",
+          "better-writing",
+          "interface-review",
+          "build-design"
+        ],
+        "profile": "ui"
+      },
+      {
+        "repo": "addyosmani/agent-skills",
+        "skills": [
+          "frontend-ui-engineering",
+          "browser-testing-with-devtools",
+          "performance-optimization"
+        ],
+        "profile": "ui"
+      },
+      {
+        "repo": "shadcn/ui",
+        "skills": "*",
+        "when": [
+          "components.json",
+          "src/*/components.json"
+        ],
+        "profile": "react"
+      },
+      {
+        "repo": "unovue/shadcn-vue",
+        "skills": [
+          "shadcn-vue"
+        ],
+        "when": [
+          "components.json",
+          "src/*/components.json"
+        ],
+        "profile": "vue"
+      },
+      {
+        "repo": "addyosmani/agent-skills",
+        "skills": [
+          "api-and-interface-design",
+          "observability-and-instrumentation"
+        ],
+        "profile": "api"
+      },
+      {
+        "repo": "addyosmani/agent-skills",
+        "skills": [
+          "context-engineering",
+          "constraint-driven-development",
+          "source-driven-development",
+          "doubt-driven-development",
+          "accessibility-engineering",
+          "ci-cd-and-automation",
+          "deprecation-and-migration"
+        ],
+        "profile": "extras"
+      },
+      {
+        "repo": "jakubkrehel/skills",
+        "skills": [
+          "explain-interface",
+          "break",
+          "state-machine",
+          "variant",
+          "afk",
+          "teardown",
+          "better-motion",
+          "upskill"
+        ],
+        "profile": "extras"
+      },
+      {
+        "path": "skills",
+        "profile": "core",
+        "skills": "*"
+      }
+    ]
+  },
+  "root": {
+    "allow": [
+      "Cargo.toml",
+      "Cargo.lock",
+      ".cargo",
+      "dist-workspace.toml",
+      "core-apps",
+      ".cursor",
+      ".dockerignore"
+    ]
+  }
+}

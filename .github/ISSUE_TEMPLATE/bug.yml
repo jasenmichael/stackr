@@ -1,0 +1,34 @@
+name: Bug report
+description: Something does not work as SPEC.md or the docs say it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The VERSION you are running, or a commit SHA.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Low — workaround exists
+        - High — blocks use, no workaround (hotfix)
+        - Security — please use private vulnerability reporting instead

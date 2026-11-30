@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "notes": "Known skills, the profiles that install them, and how agents route to them. Read by scaffold.mjs (to write .agents/workspace.json), skills-sync.mjs (routing block in AGENTS.md) and doctor.mjs. Entries marked \"verified\": false were not found in the upstream README when this catalog was written; installs report them as missing if they do not exist.",
+  "phases": [
+    { "id": "define", "label": "Define", "command": "/spec", "output": ".agents/docs/changes/<id>-<slug>/spec.md" },
+    { "id": "plan", "label": "Plan", "command": "/plan", "output": ".agents/docs/changes/<id>-<slug>/plan.md" },
+    { "id": "build", "label": "Build", "command": "/build", "output": "commits on feat/<id>-<slug>, draft PR" },
+    { "id": "verify", "label": "Verify", "command": "/test", "output": "passing tests; bugs fixed with a failing test first" },
+    { "id": "review", "label": "Review", "command": "/review", "output": "review findings fixed; PR ready" },
+    { "id": "ship", "label": "Ship", "command": "/ship", "output": "squash-merged PR; spec merged into SPEC.md; release when due" }
+  ],
+  "profiles": {
+    "core": {
+      "description": "Lifecycle skills every project gets: define, plan, build, verify, review, ship, plus this collection.",
+      "sources": [
+        {
+          "repo": "addyosmani/agent-skills",
+          "skills": [
+            "using-agent-skills", "interview-me", "idea-refine", "spec-driven-development",
+            "planning-and-task-breakdown", "incremental-implementation", "test-driven-development",
+            "debugging-and-error-recovery", "code-review-and-quality", "code-simplification",
+            "security-and-hardening", "documentation-and-adrs", "shipping-and-launch"
+          ]
+        },
+        {
+          "repo": "jasenmichael/skills",
+          "skills": ["workspace-init", "workspace-adopt", "workspace-skills", "workspace-changes", "workspace-git", "workspace-release"]
+        }
+      ]
+    },
+    "ui": {
+      "description": "Interface quality for any project with a UI: layout, type, color, copy, accessibility, polish, and UI review.",
+      "sources": [
+        {
+          "repo": "jakubkrehel/skills",
+          "skills": [
+            "better-interface", "better-ui", "better-typography", "better-colors", "better-accessibility",
+            "better-layout", "better-writing", "interface-review", "build-design"
+          ]
+        },
+        { "repo": "addyosmani/agent-skills", "skills": ["frontend-ui-engineering", "browser-testing-with-devtools", "performance-optimization"] }
+      ]
+    },
+    "react": {
+      "description": "shadcn/ui for React projects. Activates only when a components.json exists.",
+      "sources": [{ "repo": "shadcn/ui", "skills": "*", "when": ["components.json", "src/*/components.json"] }]
+    },
+    "vue": {
+      "description": "shadcn-vue for Vue and Nuxt projects. Activates only when a components.json exists.",
+      "sources": [{ "repo": "unovue/shadcn-vue", "skills": ["shadcn-vue"], "when": ["components.json", "src/*/components.json"] }]
+    },
+    "api": {
+      "description": "Service and API projects: interface design and observability.",
+      "sources": [{ "repo": "addyosmani/agent-skills", "skills": ["api-and-interface-design", "observability-and-instrumentation"] }]
+    },
+    "extras": {
+      "description": "Opt-in skills. Useful, but they add context to every session, so they are off by default.",
+      "sources": [
+        {
+          "repo": "addyosmani/agent-skills",
+          "skills": [
+            "context-engineering", "constraint-driven-development", "source-driven-development", "doubt-driven-development",
+            "accessibility-engineering", "ci-cd-and-automation", "deprecation-and-migration"
+          ]
+        },
+        {
+          "repo": "jakubkrehel/skills",
+          "skills": ["explain-interface", "break", "state-machine", "variant", "afk", "teardown", "better-motion", "upskill"]
+        }
+      ]
+    }
+  },
+  "skills": {
+    "using-agent-skills": { "source": "addyosmani/agent-skills", "phase": "meta", "use": "How to pick and chain the lifecycle skills" },
+    "interview-me": { "source": "addyosmani/agent-skills", "phase": "define", "use": "Interrogate an idea one question at a time" },
+    "idea-refine": { "source": "addyosmani/agent-skills", "phase": "define", "use": "Sharpen a rough idea before specifying it" },
+    "spec-driven-development": { "source": "addyosmani/agent-skills", "phase": "define", "use": "Write the spec before any code" },
+    "constraint-driven-development": { "source": "addyosmani/agent-skills", "phase": "define", "use": "Set the quality bar and constraints" },
+    "planning-and-task-breakdown": { "source": "addyosmani/agent-skills", "phase": "plan", "use": "Turn a spec into phases of small, verifiable tasks" },
+    "incremental-implementation": { "source": "addyosmani/agent-skills", "phase": "build", "use": "Build one small task at a time" },
+    "test-driven-development": { "source": "addyosmani/agent-skills", "phase": "build", "use": "Red, green, refactor" },
+    "context-engineering": { "source": "addyosmani/agent-skills", "phase": "build", "use": "Load the right context for the task" },
+    "source-driven-development": { "source": "addyosmani/agent-skills", "phase": "build", "use": "Check official docs before using an API" },
+    "doubt-driven-development": { "source": "addyosmani/agent-skills", "phase": "build", "use": "Challenge assumptions before committing to them" },
+    "frontend-ui-engineering": { "source": "addyosmani/agent-skills", "phase": "build", "use": "Component architecture and front-end engineering" },
+    "api-and-interface-design": { "source": "addyosmani/agent-skills", "phase": "build", "use": "Design APIs and module interfaces" },
+    "browser-testing-with-devtools": { "source": "addyosmani/agent-skills", "phase": "verify", "use": "Verify UI in a real browser" },
+    "debugging-and-error-recovery": { "source": "addyosmani/agent-skills", "phase": "verify", "use": "Find root causes; reproduce with a failing test" },
+    "code-review-and-quality": { "source": "addyosmani/agent-skills", "phase": "review", "use": "Five-axis review before merge" },
+    "code-simplification": { "source": "addyosmani/agent-skills", "phase": "review", "use": "Remove complexity without changing behavior" },
+    "security-and-hardening": { "source": "addyosmani/agent-skills", "phase": "review", "use": "Security review and fixes" },
+    "performance-optimization": { "source": "addyosmani/agent-skills", "phase": "review", "use": "Measure, then optimize" },
+    "accessibility-engineering": { "source": "addyosmani/agent-skills", "phase": "review", "use": "Accessibility audit (better-accessibility wins on UI specifics)" },
+    "git-workflow-and-versioning": { "source": "addyosmani/agent-skills", "phase": "ship", "use": "Not installed: workspace-git replaces it" },
+    "ci-cd-and-automation": { "source": "addyosmani/agent-skills", "phase": "ship", "use": "CI/CD pipelines" },
+    "deprecation-and-migration": { "source": "addyosmani/agent-skills", "phase": "ship", "use": "Deprecate and migrate safely" },
+    "documentation-and-adrs": { "source": "addyosmani/agent-skills", "phase": "ship", "use": "Docs and ADR method (paths come from workspace-changes)" },
+    "observability-and-instrumentation": { "source": "addyosmani/agent-skills", "phase": "ship", "use": "Logs, metrics, traces" },
+    "shipping-and-launch": { "source": "addyosmani/agent-skills", "phase": "ship", "use": "Launch checklist and rollout" },
+
+    "workspace-init": { "source": "jasenmichael/skills", "phase": "meta", "use": "Create a new repo with this layout" },
+    "workspace-adopt": { "source": "jasenmichael/skills", "phase": "meta", "use": "Migrate an existing repo to this layout (report first)" },
+    "workspace-skills": { "source": "jasenmichael/skills", "phase": "meta", "use": "Install, update and link this project's skills" },
+    "workspace-changes": { "source": "jasenmichael/skills", "phase": "define", "use": "Where specs, plans, tasks, ADRs and backlog live; task tags" },
+    "workspace-git": { "source": "jasenmichael/skills", "phase": "build", "use": "Branches, task commits, PRs, hotfixes, syncing PRs" },
+    "workspace-release": { "source": "jasenmichael/skills", "phase": "ship", "use": "VERSION, changelog cut, tags, publishing" },
+
+    "better-interface": { "source": "jakubkrehel/skills", "tags": ["ui"], "role": "review", "use": "Ranked review of a screen or flow across all UI concerns" },
+    "better-ui": { "source": "jakubkrehel/skills", "tags": ["ui"], "use": "Surfaces, radius, shadows, icons, optical alignment" },
+    "better-motion": { "source": "jakubkrehel/skills", "tags": ["ui", "motion"], "verified": false, "use": "What to animate and exact motion values" },
+    "better-typography": { "source": "jakubkrehel/skills", "tags": ["ui"], "use": "Type scale, spacing, wrapping, truncation" },
+    "better-colors": { "source": "jakubkrehel/skills", "tags": ["ui"], "use": "Palettes, semantic tokens, contrast" },
+    "better-accessibility": { "source": "jakubkrehel/skills", "tags": ["ui", "a11y"], "use": "Keyboard, focus, ARIA, forms, WCAG 2.2" },
+    "better-layout": { "source": "jakubkrehel/skills", "tags": ["ui"], "use": "Grouping, alignment, responsive and RTL-safe layout" },
+    "better-writing": { "source": "jakubkrehel/skills", "tags": ["ui", "copy"], "use": "Labels, errors, empty states, confirmations" },
+    "interface-review": { "source": "jakubkrehel/skills", "tags": ["ui"], "role": "review", "use": "Review a branch or PR for UI regressions (user-invoked)" },
+    "explain-interface": { "source": "jakubkrehel/skills", "tags": ["ui"], "use": "Explain how a site or effect was built (user-invoked)" },
+    "break": { "source": "jakubkrehel/skills", "tags": ["ui"], "use": "Stress-test a component in every scenario (user-invoked)" },
+    "build-design": { "source": "jakubkrehel/skills", "tags": ["ui"], "use": "Build UI from a Figma file or design image" },
+    "state-machine": { "source": "jakubkrehel/skills", "tags": ["ui"], "use": "Render every state of a component (user-invoked)" },
+    "variant": { "source": "jakubkrehel/skills", "tags": ["ui"], "use": "Build and compare component variants (user-invoked)" },
+    "afk": { "source": "jakubkrehel/skills", "use": "Unattended improvement pass on a local branch (user-invoked)" },
+    "teardown": { "source": "jakubkrehel/skills", "use": "Technical illustration of an object" },
+    "upskill": { "source": "jakubkrehel/skills", "verified": false, "use": "Propose skills and automations from past sessions (user-invoked)" },
+
+    "shadcn-vue": { "source": "unovue/shadcn-vue", "tags": ["ui"], "verified": false, "use": "shadcn-vue components for Vue/Nuxt" }
+  },
+  "tags": {
+    "ui": {
+      "description": "Creates or changes something a person sees or touches.",
+      "load": ["better-layout", "better-ui", "better-typography", "better-colors", "better-writing", "better-accessibility", "better-motion", "frontend-ui-engineering", "build-design"],
+      "loadSources": ["shadcn/ui", "unovue/shadcn-vue"],
+      "review": ["better-interface", "interface-review"],
+      "verify": ["browser-testing-with-devtools"]
+    },
+    "a11y": { "description": "Accessibility work.", "load": ["better-accessibility", "accessibility-engineering"], "review": ["better-interface"] },
+    "copy": { "description": "Interface text.", "load": ["better-writing"], "review": ["better-interface"] },
+    "motion": { "description": "Animation and transitions.", "load": ["better-motion", "better-ui"], "review": ["better-interface"] },
+    "api": { "description": "Public API, endpoint or module interface.", "load": ["api-and-interface-design"], "review": ["code-review-and-quality"] },
+    "security": { "description": "Auth, input handling, secrets, permissions.", "load": ["security-and-hardening"], "review": ["security-and-hardening"] },
+    "perf": { "description": "Performance-sensitive work.", "load": ["performance-optimization"], "review": ["performance-optimization"] },
+    "data": { "description": "Schema, migrations or data shape changes.", "load": ["deprecation-and-migration"], "review": ["code-review-and-quality"] },
+    "docs": { "description": "Human docs in docs/ or README.", "load": ["documentation-and-adrs"], "review": [] },
+    "infra": { "description": "CI, build, deploy, docker.", "load": ["ci-cd-and-automation"], "review": ["code-review-and-quality"] }
+  },
+  "precedence": [
+    "workspace-* skills decide paths, branches, commits, PRs, changelog and versions. Where another skill says where to write a file or how to branch, follow workspace-*.",
+    "addyosmani/agent-skills decide method: how to specify, plan, build, test, review and ship.",
+    "better-* skills decide UI specifics; better-accessibility wins over accessibility-engineering on UI details.",
+    "shadcn / shadcn-vue decide component APIs and composition; better-* decide how the result looks, reads and behaves."
+  ]
+}

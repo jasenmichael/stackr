@@ -1,0 +1,11 @@
+* text=auto eol=lf
+
+# Parallel PRs each add lines under [Unreleased]. The built-in union driver keeps both sides
+# instead of conflicting. It applies to local merges and rebases (which is how workspace-git syncs).
+CHANGELOG.md merge=union
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.woff2 binary
