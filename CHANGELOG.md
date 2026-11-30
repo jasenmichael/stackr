@@ -14,6 +14,21 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Commits
 
+- [`1f8c4ff`](https://github.com/jasenmichael/stackr/commit/1f8c4ff) docs: build the docs site with Docus and write build output to build/
+- [`228a0e3`](https://github.com/jasenmichael/stackr/commit/228a0e3) refactor: move crates and npm into src/, e2e into tests/, add VERSION
+- [`b0afa94`](https://github.com/jasenmichael/stackr/commit/b0afa94) feat: publish stackr-gui and keep crate versions matched
+- [`056891f`](https://github.com/jasenmichael/stackr/commit/056891f) feat: publish the CLI to crates.io as stackr-cli
+- [`3d19d37`](https://github.com/jasenmichael/stackr/commit/3d19d37) docs: add the agent skills page
+- [`42e8e34`](https://github.com/jasenmichael/stackr/commit/42e8e34) docs: document local develop, test, and release
+- [`bdb326a`](https://github.com/jasenmichael/stackr/commit/bdb326a) feat: install the Linux window with stackr
+- [`7907e5c`](https://github.com/jasenmichael/stackr/commit/7907e5c) docs: serve install.sh from the docs site and shorten the cargo command
+- [`14e1581`](https://github.com/jasenmichael/stackr/commit/14e1581) docs: set npm trust on the package after the first publish
+- [`e88ddb5`](https://github.com/jasenmichael/stackr/commit/e88ddb5) ci: publish npm with OIDC and no GitHub environment
+- [`dc8f222`](https://github.com/jasenmichael/stackr/commit/dc8f222) fix: keep the CLI crate named stackr
+- [`9d409e3`](https://github.com/jasenmichael/stackr/commit/9d409e3) ci: publish npm with GitHub OIDC
+- [`4ebf766`](https://github.com/jasenmichael/stackr/commit/4ebf766) docs: keep the roadmap at the repo root
+- [`88c8cc2`](https://github.com/jasenmichael/stackr/commit/88c8cc2) docs: list the docs site commit in the changelog
+- [`46c4e08`](https://github.com/jasenmichael/stackr/commit/46c4e08) docs: list the publish commits in the changelog
 - [`d48e499`](https://github.com/jasenmichael/stackr/commit/d48e499) docs: add the docs site and keep agent notes out of docs/
 - [`dd3a97d`](https://github.com/jasenmichael/stackr/commit/dd3a97d) feat: publish stackr-cli and the matching npm package
 - [`3f8a7ef`](https://github.com/jasenmichael/stackr/commit/3f8a7ef) feat: publish the next version from commit messages
