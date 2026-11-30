@@ -367,10 +367,13 @@ mod tests {
             NPM_PACKAGE_JSON.contains(&format!("\"version\": \"{v}\"")),
             "src/npm/package.json"
         );
+        // VERSION is one plain semver line (workspace layout); rewriting it stays that way.
+        assert_eq!(ROOT_VERSION.trim(), v, "VERSION is a plain version line");
         let out = rewrite_version_file(ROOT_VERSION, "9.9.9").unwrap();
-        assert_eq!(version_file_value(&out).unwrap(), "9.9.9");
-        assert!(out.starts_with('#'), "comments are kept");
-        assert_eq!(out.lines().count(), ROOT_VERSION.lines().count());
+        assert_eq!(out.trim(), "9.9.9");
+        // A file with comments keeps them.
+        let commented = rewrite_version_file("# note\n1.2.3\n", "9.9.9").unwrap();
+        assert_eq!(commented, "# note\n9.9.9\n");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Roadmap
 
-Where stackr is headed. [SPEC.md](.agents/docs/SPEC.md) is the source of truth;
+Where stackr is headed. [SPEC.md](SPEC.md) is the source of truth;
 [decisions.md](.agents/docs/decisions.md) records why things are the way they are.
 
 ## Done (through 0.0.1)

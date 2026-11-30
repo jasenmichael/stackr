@@ -27,10 +27,10 @@ so it ships with 0.1.0.
 
 ## Phase 2: Docs and agent files
 
-- [ ] T4 `CLAUDE.md`: symlink → one-line file `@AGENTS.md`
-- [ ] T5 `git mv .agents/docs/SPEC.md SPEC.md` and update every reference (D7)
-- [ ] T6 Plain `VERSION` (D6); its comment moves into docs/release.md
-- [ ] T7 ADR 0003: the decision log (D8)
+- [x] T4 `CLAUDE.md`: symlink → one-line file `@AGENTS.md`
+- [x] T5 `git mv .agents/docs/SPEC.md SPEC.md` and update every reference (D7)
+- [x] T6 Plain `VERSION` (D6); its comment moves into docs/release.md
+- [x] T7 ADR 0003: the decision log (D8)
 
 ## Phase 3: Source moves
 

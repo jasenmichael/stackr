@@ -1,6 +1,6 @@
 # AGENTS.md: working on stackr
 
-stackr is a declarative, user-level tool manager written in Rust. `.agents/docs/SPEC.md`
+stackr is a declarative, user-level tool manager written in Rust. `SPEC.md`
 is the source of truth. `.agents/docs/decisions.md` records choices the spec left open.
 `docs/` is the human guide and the docs website. Agent notes live in `.agents/docs/`.
 
@@ -8,7 +8,8 @@ is the source of truth. `.agents/docs/decisions.md` records choices the spec lef
 
 ```
 Cargo.toml                    workspace
-VERSION                       the version (CI writes it; do not edit by hand)
+SPEC.md                       the product as it should be today (source of truth)
+VERSION                       the version, one semver line (CI writes it; do not edit by hand)
 src/crates/stackr-core/       library: ALL behavior
   src/                        dirs, settings, app, frontmatter, source, registry, graph,
                               plan, planner, runner, pathenv, probe, version, check, state,
@@ -23,10 +24,14 @@ src/npm/                      the `@jasenmichael/stackr` npm package
 src/website/                  docs website (Docus): landing, docs/ pages, a page per core app; `npm run dev` serves MCP at /mcp
 core-apps -> src/crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
 skills    -> src/crates/stackr-core/skills
-.agents/skills, .claude/skills -> ../skills
+.agents/skills/               managed skill links (`mise run setup`); .claude/skills -> ../.agents/skills
+.agents/workspace.json        workspace config: packages, skill profiles, root allowlist
 docs/                         human guide, also the website's docs pages (guide, desktop, skills, development, release, docker)
 ROADMAP.md                    where stackr is headed
-.agents/docs/                 spec, decisions, testing notes, GUI spec
+.agents/docs/                 decisions, verify and testing notes, GUI and stacks specs,
+                              adrs/, changes/<id>-<slug>/ (spec + plan per change), templates/
+scripts/workspace/            vendored workspace tools (doctor, skills-sync, …); `mise run doctor`
+mise.toml                     tool pins and tasks (lint, test, build, ci, doctor, setup)
 tests/e2e/                    Docker E2E (real core apps, needs network)
 build/                        all build output, git-ignored: build/target (cargo, via .cargo/config.toml), build/website
 ```
