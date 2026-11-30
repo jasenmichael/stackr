@@ -8,7 +8,7 @@ Four ways. Each one installs the `stackr` command. Pick one.
 
 ### Shell
 
-Linux or macOS, x86_64 or aarch64. Needs `curl` or `wget`, `tar`, and `sha256sum` (macOS: `shasum`). No compiler. `minisign` is optional. With it, the installer checks the release signature. Without it, the installer checks the sha256 only.
+Linux or macOS, x86_64 or aarch64. Needs `curl` or `wget`, `tar`, and `sha256sum` (macOS: `shasum`). No compiler. `minisign` is optional. With it, the installer checks the release signature. Without it, the installer checks the sha256 only. On Linux this also installs `stackr-gui` from that same release.
 
 ```sh
 curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh
@@ -18,7 +18,7 @@ The binary goes to `~/.local/bin`. That directory has to be on `PATH`.
 
 ### npm
 
-Linux or macOS. Needs Node.js 18 or newer, npm, and `tar`. No compiler. The package downloads the GitHub release binary for the same version number.
+Linux or macOS. Needs Node.js 18 or newer, npm, and `tar`. No compiler. The package downloads the GitHub release binary for the same version number. On Linux it also installs `stackr-gui` from that release.
 
 ```sh
 npm i -g @jasenmichael/stackr
@@ -66,7 +66,7 @@ stackr check                    # latest vs installed (cached; --refresh to bypa
 stackr update --yes
 stackr doctor                   # read-only diagnosis; --fix [--yes] to repair
 stackr setup                    # interactive picker (or: setup --apps a,b --yes)
-stackr gui                      # Linux: download the window from the release, then open it
+stackr gui                      # Linux: open the window. Downloads it if this install did not.
 ```
 
 ## App files

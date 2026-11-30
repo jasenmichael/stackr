@@ -23,6 +23,13 @@ function archiveName() {
   return `stackr-${targetTriple()}.tar.gz`;
 }
 
+function guiArchiveName() {
+  if (process.platform !== "linux") return null;
+  const arch = { x64: "x86_64", arm64: "aarch64" }[process.arch];
+  if (!arch) return null;
+  return `stackr-gui-${arch}-unknown-linux-gnu.tar.gz`;
+}
+
 function download(url, dest) {
   return new Promise((resolve, reject) => {
     const req = https.get(url, { headers: { "user-agent": "stackr-npm" } }, (res) => {
@@ -61,6 +68,19 @@ async function main() {
   const dest = path.join(__dirname, "bin", "stackr");
   fs.copyFileSync(unpacked, dest);
   fs.chmodSync(dest, 0o755);
+
+  const guiArchive = guiArchiveName();
+  if (guiArchive && process.env.npm_config_prefix) {
+    const guiTar = path.join(vendor, guiArchive);
+    await download(`${release}/v${version}/${guiArchive}`, guiTar);
+    const guiOut = path.join(vendor, "gui");
+    fs.mkdirSync(guiOut, { recursive: true });
+    const extractedGui = spawnSync("tar", ["-xzf", guiTar, "-C", guiOut], { stdio: "inherit" });
+    if (extractedGui.status !== 0) process.exit(extractedGui.status || 1);
+    const guiDest = path.join(process.env.npm_config_prefix, "bin", "stackr-gui");
+    fs.copyFileSync(path.join(guiOut, "stackr-gui"), guiDest);
+    fs.chmodSync(guiDest, 0o755);
+  }
 }
 
 if (require.main === module) {
@@ -70,4 +90,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { targetTriple, archiveName };
+module.exports = { targetTriple, archiveName, guiArchiveName };

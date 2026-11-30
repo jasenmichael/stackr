@@ -67,11 +67,24 @@ impl Fixture {
             format!("{}  {}\n", sha256(&a), archive()),
         )
         .unwrap();
+        let gui_name = format!(
+            "stackr-gui-{}-unknown-linux-gnu.tar.gz",
+            std::env::consts::ARCH
+        );
+        let gui = tar_gz("stackr-gui", b"#!/bin/sh\necho gui-test\n");
+        std::fs::write(rel.join(&gui_name), &gui).unwrap();
+        std::fs::write(
+            rel.join(format!("{gui_name}.sha256")),
+            format!("{}  {gui_name}\n", sha256(&gui)),
+        )
+        .unwrap();
         f.write_sums(&format!(
-            "{}  install.sh\n{}  {}\n",
+            "{}  install.sh\n{}  {}\n{}  {}\n",
             "b".repeat(64),
             sha256(&a),
-            archive()
+            archive(),
+            sha256(&gui),
+            gui_name
         ));
         f.write_sig("GOOD", &format!("stackr-release {TAG}"));
         std::fs::create_dir_all(f.shims()).unwrap();
@@ -232,6 +245,11 @@ fn signed_release_installs_with_minisign() {
         stderr(&o)
     );
     assert!(f.installed());
+    if cfg!(target_os = "linux") {
+        let gui = f.bin().join("stackr-gui");
+        assert!(gui.is_file(), "window installed next to the cli");
+        assert_eq!(std::fs::read(&gui).unwrap(), b"#!/bin/sh\necho gui-test\n");
+    }
 }
 
 #[test]

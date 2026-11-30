@@ -149,6 +149,35 @@ chmod 755 "$INSTALL_DIR/.stackr.tmp.$$"
 mv -f "$INSTALL_DIR/.stackr.tmp.$$" "$INSTALL_DIR/stackr"
 say "installed $INSTALL_DIR/stackr ($("$INSTALL_DIR/stackr" --version 2>/dev/null || echo "$VERSION"))"
 
+# The window ships in the same release, Linux only. Same checksum rules as the CLI.
+if [ "$os" = unknown-linux-musl ]; then
+  gui_archive="stackr-gui-$arch-unknown-linux-gnu.tar.gz"
+  say "downloading $gui_archive ($VERSION)"
+  fetch "$base/$gui_archive" "$tmp/$gui_archive" || die "window download failed: $base/$gui_archive"
+  if [ -f "$tmp/SHA256SUMS" ]; then
+    want="$(awk -v n="$gui_archive" '{ f = $2; sub(/^\*/, "", f); if (f == n) { print tolower($1); exit } }' "$tmp/SHA256SUMS")"
+    [ -n "$want" ] || die "the signed SHA256SUMS doesn't list $gui_archive"
+  else
+    fetch "$base/$gui_archive.sha256" "$tmp/$gui_archive.sha256" ||
+      die "checksum download failed: $base/$gui_archive.sha256"
+    want="$(cut -d' ' -f1 <"$tmp/$gui_archive.sha256" | tr 'A-F' 'a-f')"
+  fi
+  case "$want" in
+    *[!0-9a-f]* | "") die "malformed checksum for $gui_archive" ;;
+  esac
+  [ "${#want}" -eq 64 ] || die "malformed checksum for $gui_archive"
+  got="$(sha256 "$tmp/$gui_archive")"
+  [ "$want" = "$got" ] || die "sha256 mismatch for $gui_archive (expected $want, got $got)"
+  mkdir "$tmp/gui"
+  tar -xzf "$tmp/$gui_archive" -C "$tmp/gui"
+  gui="$tmp/gui/stackr-gui"
+  [ -f "$gui" ] || die "'stackr-gui' not found inside $gui_archive"
+  cp "$gui" "$INSTALL_DIR/.stackr-gui.tmp.$$"
+  chmod 755 "$INSTALL_DIR/.stackr-gui.tmp.$$"
+  mv -f "$INSTALL_DIR/.stackr-gui.tmp.$$" "$INSTALL_DIR/stackr-gui"
+  say "installed $INSTALL_DIR/stackr-gui"
+fi
+
 case ":$PATH:" in
   *":$INSTALL_DIR:"* | *":$INSTALL_DIR/:"*) ;;
   *)

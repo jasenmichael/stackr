@@ -1099,6 +1099,7 @@ fn self_update(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
             )?;
         }
     }
+    install_matching_gui(sx, ui, &plan.exe, &latest)?;
     drop(lock);
     // Run the *new* binary's core sync so its core apps are used.
     let mut cmd = std::process::Command::new(&plan.exe);
@@ -1111,6 +1112,24 @@ fn self_update(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
     }
     let st = cmd.status()?;
     Ok(if st.success() { 0 } else { 1 })
+}
+
+/// Linux: install the window from the same release the CLI just updated to.
+/// The binary lands next to the CLI. macOS has no window build.
+fn install_matching_gui(sx: &Stackr, ui: &Ui, cli: &Path, version: &str) -> Result<()> {
+    if std::env::consts::OS != "linux" {
+        return Ok(());
+    }
+    let Some(dest) = cli.parent() else {
+        bail!("stackr has no directory to install the window next to");
+    };
+    ui.info(&format!("installing stackr-gui {version}"));
+    let client = sx.client();
+    stackr_core::selfupdate::install_gui_release(client.as_ref(), dest, version, &mut |l| {
+        ui.info(l)
+    })
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    Ok(())
 }
 
 /// Refresh PATH once so probes match a new terminal.
