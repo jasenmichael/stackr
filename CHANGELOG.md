@@ -14,6 +14,8 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Commits
 
+- [`6f2be6b`](https://github.com/jasenmichael/stackr/commit/6f2be6b) chore(skills): update jasenmichael/skills to c16d800
+- [`08c6336`](https://github.com/jasenmichael/stackr/commit/08c6336) docs: list the doctor license fix in the changelog
 - [`13b1637`](https://github.com/jasenmichael/stackr/commit/13b1637) fix(workspace): doctor accepts LICENSE-MIT and LICENSE-APACHE
 - [`4947e95`](https://github.com/jasenmichael/stackr/commit/4947e95) docs: list the .cursor removal in the changelog
 - [`89db2ab`](https://github.com/jasenmichael/stackr/commit/89db2ab) chore: drop .cursor/mcp.json
