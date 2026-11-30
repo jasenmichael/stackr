@@ -19,6 +19,10 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Commits
 
+- [`8252fed`](https://github.com/jasenmichael/stackr/commit/8252fed) fix(release): sign in Rust instead of installing minisign with apt
+- [`365aa0f`](https://github.com/jasenmichael/stackr/commit/365aa0f) chore: release v0.1.1
+- [`2529aaf`](https://github.com/jasenmichael/stackr/commit/2529aaf) Merge pull request #7 from jasenmichael/hotfix/release-precise-builds
+- [`02bdaef`](https://github.com/jasenmichael/stackr/commit/02bdaef) docs: list the release build fix in the changelog
 - [`c94e723`](https://github.com/jasenmichael/stackr/commit/c94e723) fix(release): build only stackr-cli for the CLI archives
 - [`e4aadc0`](https://github.com/jasenmichael/stackr/commit/e4aadc0) chore: release v0.1.0
 - [`937785c`](https://github.com/jasenmichael/stackr/commit/937785c) docs: list the workflow fix in the changelog
@@ -120,7 +124,12 @@ tests. Docker E2E stays on the merge into `main`.
   Linux musl CLI archives with `cargo build --workspace`, which also compiled `stackr-gui`
   (`gpui`, `freetype-sys`) without a musl C++ compiler. `precise-builds = true` in
   `dist-workspace.toml` builds only `stackr-cli` there. The window still comes from the
-  `build-gui` jobs. `v0.1.0` has no GitHub Release; 0.1.1 is the first published version.
+  `build-gui` jobs. `v0.1.0` has no GitHub Release.
+- **Release signing.** The v0.1.1 release run failed before publishing anything: the signing
+  step installed the `minisign` program with `apt`, and the runner had no such package.
+  `scripts/sign-release.sh` now signs with the `sign_release` example (the `minisign` Rust
+  crate) and checks the result with `verify_release`. `v0.1.1` has no GitHub Release either;
+  0.1.2 is the first published version.
 
 ## [0.0.1] - 2026-11-29
 
