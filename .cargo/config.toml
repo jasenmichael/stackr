@@ -1,0 +1,3 @@
+# Build outputs live under build/, one folder per src/ package. Rust uses build/target.
+[build]
+target-dir = "build/target"

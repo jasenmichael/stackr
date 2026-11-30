@@ -1,0 +1,41 @@
+name: Pages
+
+# The docs site. A merge into main publishes it. Other branches do not.
+"on":
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/website/package-lock.json
+      - run: npm ci
+        working-directory: src/website
+      - run: npm run generate
+        working-directory: src/website
+        env:
+          NUXT_APP_BASE_URL: /stackr/
+      - run: sh scripts/build-install-sh.sh build/website/public/install.sh
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/website/public
+      - id: deploy
+        uses: actions/deploy-pages@v4

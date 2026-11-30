@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Core-apps E2E with docker compose (real installers, needs network).
+#   tests/e2e/core-apps/run.sh [--fresh] [base-image]     default base: debian:bookworm
+#
+# 1. `build` service: compiles stackr into a local release ($RELEASE).
+# 2. Build the image (base OS + `dev` user only), `up`, then inside the container:
+#    install stackr with scripts/install.sh, install the app set (e2e.sh install).
+# 3. `down`, rebuild, `up` a new container on the same host dirs: stackr and the apps
+#    must still be there without reinstalling (e2e.sh persist).
+#
+# /home/dev and /nix are host dirs under tests/e2e/.data/<base>/ and are kept between runs, so
+# a rerun only installs what's missing. --fresh wipes them first. E2E_FULL=1 (releases)
+# runs every sudo-free core app, starts fresh, and uninstalls everything at the end.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+fresh=0
+if [ "${1:-}" = --fresh ]; then fresh=1; shift; fi
+[ "${E2E_FULL:-0}" = 1 ] && fresh=1
+export E2E_FULL="${E2E_FULL:-0}" E2E_UNINSTALL="${E2E_UNINSTALL:-${E2E_FULL:-0}}"
+export BASE="${1:-debian:bookworm}"
+TAG=$(echo "$BASE" | tr ':/.' '---')
+data_root="${E2E_DATA:-$(dirname "$here")/.data}"
+export TAG DATA="$data_root/$TAG" RELEASE="$data_root/release"
+E2E_UID=$(id -u) E2E_GID=$(id -g)
+export E2E_UID E2E_GID
+
+dc() { docker compose -f "$here/compose.yml" -p "stackr-e2e-$TAG" "$@"; }
+trap 'dc down >/dev/null 2>&1 || true' EXIT
+
+if [ "$fresh" = 1 ] && [ -d "$DATA" ]; then
+  chmod -R u+w "$DATA" && rm -rf "$DATA"
+fi
+# Created here (not by Docker) so they're owned by the host user, i.e. by `dev`.
+mkdir -p "$DATA/home" "$DATA/nix" "$RELEASE"
+
+dc --profile build run --rm build
+
+rc=0
+dc build stackr
+dc up -d stackr
+dc exec -T stackr bash /opt/e2e.sh install || rc=$?
+dc down
+
+dc build stackr
+dc up -d stackr
+dc exec -T stackr bash /opt/e2e.sh persist || rc=$?
+exit $rc

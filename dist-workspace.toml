@@ -7,9 +7,11 @@ members = ["cargo:."]
 cargo-dist-version = "0.34.0"
 # CI backends to support
 ci = "github"
-# The installers to generate for each app
-# Shell installs use our own scripts/install.sh (published as the `install.sh` asset).
-installers = ["npm"]
+# The installers to generate for each app.
+# Shell installs use scripts/install.sh (published as the install.sh asset).
+# The npm package is the committed tree in src/npm/, published by the release job.
+# No npm-scope/npm-package here: dist would build its own npm tarball into the release.
+installers = []
 # Target platforms to build apps for (Rust target-triple syntax)
 targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-apple-darwin", "x86_64-unknown-linux-musl"]
 # Path that installers should place binaries in
@@ -21,10 +23,6 @@ hosting = "github"
 install-updater = false
 # stackr's self-update and docs expect .tar.gz archives (no xz dependency)
 unix-archive = ".tar.gz"
-# npm: `stackr` is taken, so the package is `@jasenmichael/stackr` (installs `stackr`).
-# Change it here AND in selfupdate::NPM_PACKAGE (a test keeps them in sync).
-npm-scope = "@jasenmichael"
-npm-package = "stackr"
 # Per-archive sha256 files, used by `stackr update stackr`
 checksum = "sha256"
 # GitHub artifact attestations (build provenance) for every release artifact

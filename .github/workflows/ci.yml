@@ -1,25 +1,22 @@
 name: CI
 
+# A pull request runs lint, fmt, clippy, and cargo test.
+# A merge into main runs those, plus the Docker E2E jobs.
+# Pushes to other branches do not start CI.
 on:
+  pull_request:
   push:
     branches: [main]
-    tags: ["v*"]
-  pull_request:
-  workflow_dispatch:
-    inputs:
-      full:
-        description: "Full core-apps E2E (every sudo-free app)"
-        type: boolean
-        default: false
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   lint:
+    if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -28,50 +25,51 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
 
   test:
+    if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
       - name: core apps validate and are disabled
         run: |
           d="$(mktemp -d)"
-          cargo run -q -- --dir "$d" app validate
-          ! grep -rL '^enabled: false$' crates/stackr-core/core-apps/*/*.md | grep .
+          cargo run -q -p stackr-cli -- --dir "$d" app validate
+          ! grep -rL '^enabled: false$' src/crates/stackr-core/core-apps/*/*.md | grep .
 
   msrv:
+    if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@1.89
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --locked --all-targets
 
-  # Docker builds (fixture stack and real installers) are not part of the dev loop.
-  # Manual dispatch, or a v* tag. The full core-app set is a tag, or dispatch with `full`.
+  # Docker E2E runs on a merge into main, not on pull request updates.
   e2e-stack-example:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: "github.event_name == 'push' && github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example .
+      - uses: actions/checkout@v6
+      - run: docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example .
       - run: docker run --rm stackr-stack-example
 
-  # Real core apps from the network. Same trigger as e2e-stack-example. Quick set on
-  # manual dispatch; full set on a v* tag or when `full` is checked.
+  # Real core apps from the network. Same trigger as e2e-stack-example.
+  # Quick set. The full app set is E2E_FULL=1, started by hand, not on every merge.
   e2e-core-apps:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: "github.event_name == 'push' && github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     runs-on: ubuntu-latest
     strategy:
       matrix:
         base: ["debian:bookworm", "ubuntu:24.04"]
     steps:
-      - uses: actions/checkout@v4
-      - run: e2e/core-apps/run.sh "${{ matrix.base }}"
+      - uses: actions/checkout@v6
+      - run: tests/e2e/core-apps/run.sh "${{ matrix.base }}"
         env:
-          E2E_FULL: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.full) && '1' || '0' }}
+          E2E_FULL: "0"

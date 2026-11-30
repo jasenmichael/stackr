@@ -22,7 +22,7 @@ ENV HOME=/home/dev STACKR_DIR=/home/dev/.stackr SHELL=/bin/bash
 
 # Install stackr into ~/.local/bin. Pin a version for reproducible images.
 ARG STACKR_VERSION=v0.0.1
-RUN curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh \
+RUN curl -fsSL https://jasenmichael.github.io/stackr/install.sh \
     | STACKR_VERSION="$STACKR_VERSION" sh
 # The PATH refresh reads a *login* shell's PATH, so put user bin dirs in ~/.profile.
 RUN echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile
@@ -100,7 +100,7 @@ breaks; it's just a full download again.
 | `cargo` apps (→ `~/.cargo/bin`) | ✅ | ✅ | ✅ |
 | apt/deb, `sudo` system services (docker, ollama, tailscale) | ✅ | ❌ | ❌ |
 
-`e2e/core-apps/run.sh` proves the last column. Its image is only the base OS and a user;
+`tests/e2e/core-apps/run.sh` proves the last column. Its image is only the base OS and a user;
 `/home/dev` and `/nix` are bind-mounted host directories. It installs stackr (with
 `install.sh`) and a set of devbox and npm apps, then runs `down`, rebuilds the image, and starts a
 new container on the same directories. stackr and every app must still work there without
@@ -108,10 +108,10 @@ being reinstalled.
 
 ## Example
 
-`e2e/stack-example/` is a runnable example with a local fixture stack (no network needed
+`tests/e2e/stack-example/` is a runnable example with a local fixture stack (no network needed
 beyond the Docker build):
 
 ```sh
-docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example .
+docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example .
 docker run --rm stackr-stack-example
 ```

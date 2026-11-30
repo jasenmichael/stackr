@@ -2,7 +2,7 @@
 # Release-time signing (run by .github/workflows/release.yml, host job, before the
 # GitHub Release is created). Writes <dir>/SHA256SUMS over the release files and signs
 # it with minisign into <dir>/SHA256SUMS.minisig, then verifies the signature with
-# crates/stackr-core/minisign.pub so a secret/public key mismatch fails the release.
+# src/crates/stackr-core/minisign.pub so a secret/public key mismatch fails the release.
 #
 #   STACKR_SIGNING_KEY="$(cat stackr-signing.key)" [STACKR_SIGNING_PASSWORD=...] \
 #     scripts/sign-release.sh <artifacts-dir> <tag>
@@ -12,11 +12,11 @@ set -euo pipefail
 dir="$1"
 tag="$2"
 repo="$(pwd)"
-pub="$repo/crates/stackr-core/minisign.pub"
+pub="$repo/src/crates/stackr-core/minisign.pub"
 die() { printf 'sign-release: error: %s\n' "$*" >&2; exit 1; }
 
 [ -n "${STACKR_SIGNING_KEY:-}" ] || die "the STACKR_SIGNING_KEY secret is not set (see docs/release.md)"
-grep -q PLACEHOLDER "$pub" && die "crates/stackr-core/minisign.pub is still the placeholder (see docs/release.md)"
+grep -q PLACEHOLDER "$pub" && die "src/crates/stackr-core/minisign.pub is still the placeholder (see docs/release.md)"
 command -v minisign >/dev/null || die "minisign is not installed"
 
 key="$(mktemp "${RUNNER_TEMP:-/tmp}/minisign.XXXXXX")"
@@ -45,7 +45,7 @@ cat SHA256SUMS
 printf '%s\n' "${STACKR_SIGNING_PASSWORD:-}" |
   minisign -S -s "$key" -m SHA256SUMS -x SHA256SUMS.minisig -t "stackr-release $tag" >/dev/null
 minisign -V -p "$pub" -m SHA256SUMS -x SHA256SUMS.minisig -q ||
-  die "the signature doesn't verify with crates/stackr-core/minisign.pub: STACKR_SIGNING_KEY doesn't match the embedded public key"
+  die "the signature doesn't verify with src/crates/stackr-core/minisign.pub: STACKR_SIGNING_KEY doesn't match the embedded public key"
 # Same verifier and rules as the clients (minisign-verify, no legacy signatures,
 # trusted comment = "stackr-release <tag>"), so CI can't ship a signature they'd refuse.
 (cd "$repo" && cargo run -q --locked -p stackr-core --example verify_release -- \

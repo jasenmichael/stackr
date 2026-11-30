@@ -1,6 +1,9 @@
 #!/bin/sh
-# Build stackr and stackr-gui from this git checkout and copy both into
-# ~/.local/bin. Linux only. No sudo. This does not download a GitHub release.
+# Developer install: build stackr and stackr-gui from this git checkout and copy
+# both into ~/.local/bin. Linux only. No sudo.
+#
+# Users do not run this. `stackr gui` downloads the published window from the
+# same GitHub release as the CLI. See docs/development.md.
 #
 #   git clone https://github.com/jasenmichael/stackr.git
 #   cd stackr
@@ -70,10 +73,10 @@ if [ "$icd_found" = 0 ]; then
 fi
 
 say "building release stackr and stackr-gui"
-cargo build --release -p stackr -p stackr-gui
+cargo build --release -p stackr-cli -p stackr-gui
 
-cli="$root/target/release/stackr"
-gui="$root/target/release/stackr-gui"
+cli="$root/build/target/release/stackr"
+gui="$root/build/target/release/stackr-gui"
 [ -f "$cli" ] || die "build finished but $cli is missing"
 [ -f "$gui" ] || die "build finished but $gui is missing"
 

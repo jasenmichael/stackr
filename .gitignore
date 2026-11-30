@@ -1,2 +1,9 @@
+/build
+/tests/e2e/.data
+/src/website/node_modules
+/src/website/.data
+/src/website/content/docs
+/src/website/.nuxt
+/src/website/dist
 /target
-/e2e/.data
+/data

@@ -2,14 +2,116 @@
 
 All notable changes to stackr. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/). **0.0.1** is ready to tag once the release
-signing key is in the repo and the `release` environment secrets exist
-([docs/release.md](docs/release.md)). Do not push `v0.0.1` before that: the
-release build refuses the placeholder key.
+[Semantic Versioning](https://semver.org/). Unreleased lists each commit,
+newest first, then the behavior those commits leave in place. A tagged version
+links to that tag's commit history.
+
+`v0.0.1` is tag [`71bfb0b`](https://github.com/jasenmichael/stackr/commit/71bfb0b).
+GitHub has no Release for that tag. A merge to `main` creates the next tag from
+the commits. Signing is in [docs/release.md](docs/release.md).
 
 ## [Unreleased]
 
+### Commits
+
+- [`3f0e8d6`](https://github.com/jasenmichael/stackr/commit/3f0e8d6) fix(ci): quote the if: expressions so the workflows parse
+- [`60cbabf`](https://github.com/jasenmichael/stackr/commit/60cbabf) docs: list the skills lock update in the changelog
+- [`6f2be6b`](https://github.com/jasenmichael/stackr/commit/6f2be6b) chore(skills): update jasenmichael/skills to c16d800
+- [`08c6336`](https://github.com/jasenmichael/stackr/commit/08c6336) docs: list the doctor license fix in the changelog
+- [`13b1637`](https://github.com/jasenmichael/stackr/commit/13b1637) fix(workspace): doctor accepts LICENSE-MIT and LICENSE-APACHE
+- [`4947e95`](https://github.com/jasenmichael/stackr/commit/4947e95) docs: list the .cursor removal in the changelog
+- [`89db2ab`](https://github.com/jasenmichael/stackr/commit/89db2ab) chore: drop .cursor/mcp.json
+- [`b7d2cc4`](https://github.com/jasenmichael/stackr/commit/b7d2cc4) docs: list the workspace adoption commits in the changelog
+- [`bdbf3c7`](https://github.com/jasenmichael/stackr/commit/bdbf3c7) docs: add LICENSE-MIT and LICENSE-APACHE
+- [`0cf643b`](https://github.com/jasenmichael/stackr/commit/0cf643b) chore: link agent skills through .agents/skills and add skill routing
+- [`4d1ff19`](https://github.com/jasenmichael/stackr/commit/4d1ff19) docs: move SPEC.md to the root, CLAUDE.md imports AGENTS.md, plain VERSION
+- [`12985a6`](https://github.com/jasenmichael/stackr/commit/12985a6) chore: add workspace config, agent docs folders and tooling
+- [`1f8c4ff`](https://github.com/jasenmichael/stackr/commit/1f8c4ff) docs: build the docs site with Docus and write build output to build/
+- [`228a0e3`](https://github.com/jasenmichael/stackr/commit/228a0e3) refactor: move crates and npm into src/, e2e into tests/, add VERSION
+- [`b0afa94`](https://github.com/jasenmichael/stackr/commit/b0afa94) feat: publish stackr-gui and keep crate versions matched
+- [`056891f`](https://github.com/jasenmichael/stackr/commit/056891f) feat: publish the CLI to crates.io as stackr-cli
+- [`3d19d37`](https://github.com/jasenmichael/stackr/commit/3d19d37) docs: add the agent skills page
+- [`42e8e34`](https://github.com/jasenmichael/stackr/commit/42e8e34) docs: document local develop, test, and release
+- [`bdb326a`](https://github.com/jasenmichael/stackr/commit/bdb326a) feat: install the Linux window with stackr
+- [`7907e5c`](https://github.com/jasenmichael/stackr/commit/7907e5c) docs: serve install.sh from the docs site and shorten the cargo command
+- [`14e1581`](https://github.com/jasenmichael/stackr/commit/14e1581) docs: set npm trust on the package after the first publish
+- [`e88ddb5`](https://github.com/jasenmichael/stackr/commit/e88ddb5) ci: publish npm with OIDC and no GitHub environment
+- [`dc8f222`](https://github.com/jasenmichael/stackr/commit/dc8f222) fix: keep the CLI crate named stackr
+- [`9d409e3`](https://github.com/jasenmichael/stackr/commit/9d409e3) ci: publish npm with GitHub OIDC
+- [`4ebf766`](https://github.com/jasenmichael/stackr/commit/4ebf766) docs: keep the roadmap at the repo root
+- [`88c8cc2`](https://github.com/jasenmichael/stackr/commit/88c8cc2) docs: list the docs site commit in the changelog
+- [`46c4e08`](https://github.com/jasenmichael/stackr/commit/46c4e08) docs: list the publish commits in the changelog
+- [`d48e499`](https://github.com/jasenmichael/stackr/commit/d48e499) docs: add the docs site and keep agent notes out of docs/
+- [`dd3a97d`](https://github.com/jasenmichael/stackr/commit/dd3a97d) feat: publish stackr-cli and the matching npm package
+- [`3f8a7ef`](https://github.com/jasenmichael/stackr/commit/3f8a7ef) feat: publish the next version from commit messages
+- [`e562026`](https://github.com/jasenmichael/stackr/commit/e562026) docs: record d2d9356 in the unreleased list
+- [`d2d9356`](https://github.com/jasenmichael/stackr/commit/d2d9356) docs: record the changelog commit in the unreleased list
+- [`d5b247f`](https://github.com/jasenmichael/stackr/commit/d5b247f) docs: list each unreleased commit in the changelog
+- [`0e03549`](https://github.com/jasenmichael/stackr/commit/0e03549) feat: install the desktop window from the GitHub release
+- [`43bb5b4`](https://github.com/jasenmichael/stackr/commit/43bb5b4) ci: run short tests on the pull request, Docker E2E on merge
+- [`2fe3366`](https://github.com/jasenmichael/stackr/commit/2fe3366) ci: do not start the release build from a pull request
+- [`18381a2`](https://github.com/jasenmichael/stackr/commit/18381a2) ci: run only when a pull request merges to main
+
+`43bb5b4` replaces the merge-only rule in `18381a2`. A pull request runs the short
+tests. Docker E2E stays on the merge into `main`.
+
+### Changed
+
+- **Layout.** The crates live in `src/crates/`, the npm package in `src/npm/`, and the
+  Docker E2E suites in `tests/e2e/`.
+- **`VERSION` file.** The root `VERSION` file holds the version. `stackr release --write`
+  writes it, then copies it into `Cargo.toml`, `Cargo.lock`, and `src/npm/package.json`.
+  A test fails when any of them does not match. It is one plain semver line.
+- **Workspace layout.** `.agents/workspace.json` describes the packages, agent skill profiles
+  and root allowlist; `node scripts/workspace/doctor.mjs` (`mise run doctor`) checks the repo
+  against it. `SPEC.md` is back at the root, `CLAUDE.md` imports `AGENTS.md`, AGENTS.md routes
+  each task to its skills, and `mise run setup` links the agent skills (including this repo's
+  own `skills/`) into `.agents/skills`. Changes get a spec and plan in
+  `.agents/docs/changes/<id>-<slug>/`; new decisions are ADRs in `.agents/docs/adrs/`.
+  `mise.toml` pins the tools and wraps the CI commands (`mise run ci`).
+- **License files.** [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE) for the
+  declared `MIT OR Apache-2.0`.
+- **Skills docs.** [docs/skills.md](docs/skills.md) explains the two bundled agent skills, how `stackr skills install` installs them, and how to ask an agent to use them.
+- **Local development.** [docs/development.md](docs/development.md) covers the day-to-day build, the short test commands, and a mock release in `target/distrib`. The mock does not tag or publish.
+- **A merge to `main` publishes the next version.** `fix:` and `perf:` raise the
+  patch. `feat:` raises the minor. A breaking commit raises the major, or the
+  minor while the version is `0.x`. `docs:`, `ci:`, `chore:`, `test:`, `style:`,
+  and `refactor:` do not publish. The workflow writes `VERSION`, `Cargo.toml`,
+  `Cargo.lock`, and `src/npm/package.json`, tags `vX.Y.Z`, and starts the release build.
+- **crates.io and npm.** The release publishes `stackr-core`, `stackr-cli`, and
+  `stackr-gui` to crates.io at the same version. `cargo install stackr-cli` installs
+  the `stackr` command, because `stackr` on crates.io is a different crate.
+  `stackr-cli` requires exactly that `stackr-core`. A cargo install gets the window
+  from `stackr-gui` at the same version, and `stackr update stackr` updates both from
+  crates.io. Release archives are `stackr-cli-<target>.tar.gz`.
+  `@jasenmichael/stackr` lives in `src/npm/` and downloads that archive and the window
+  from the same release. The release no longer carries an extra npm tarball made by
+  dist. The release job publishes the crates with `CARGO_REGISTRY_TOKEN` and
+  publishes npm with GitHub OIDC.
+- **Docs site.** The site is a [Docus](https://docus.dev) app in `src/website`. It
+  replaces the Python generator. Human pages stay in `docs/`, and the site builds its
+  Guide pages from them. A Core apps section has an overview and one page per core app,
+  built from the app files. `npm run dev` also serves an MCP server at `/mcp`. The spec
+  and decisions live in `.agents/docs/`. A merge to `main` publishes the site.
+- **Build outputs.** Builds write to `build/`, which git ignores. Cargo uses
+  `build/target`, and the site builds into `build/website`.
+- **The window ships in the release.** `stackr gui` downloads
+  `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` for this CLI's version, checks the
+  release signature, installs it, and opens it. Other commands do not install it.
+  Users do not compile the window. This replaces the `0.0.1` behavior, where
+  `stackr gui` built the checkout and the window was left out of the release.
+- **CI.** A pull request runs fmt, clippy, and `cargo test`. Docker E2E runs only
+  when that pull request is merged into `main` (the quick set, not every app).
+  `actions/checkout` is v6, which runs on Node.js 24. The release workflow runs
+  on a version tag, not on a pull request. The release job also builds the Linux
+  window archives and adds them to the signed checksums.
+
 ## [0.0.1] - 2026-11-29
+
+Tagged [`71bfb0b`](https://github.com/jasenmichael/stackr/commit/71bfb0b).
+History from the first changelog commit:
+[`7cfa42f`..`71bfb0b`](https://github.com/jasenmichael/stackr/compare/7cfa42f...71bfb0b).
+Full tag history: [commits on `v0.0.1`](https://github.com/jasenmichael/stackr/commits/v0.0.1).
 
 ### Added
 
@@ -160,4 +262,5 @@ release build refuses the placeholder key.
 - **npm:** installs pass `--allow-scripts=<package>`, so npm 11 runs the install script
   that creates Claude Code's `claude` command.
 
-[Unreleased]: https://github.com/jasenmichael/stackr/commits/main
+[Unreleased]: https://github.com/jasenmichael/stackr/compare/v0.0.1...development
+[0.0.1]: https://github.com/jasenmichael/stackr/tree/71bfb0b

@@ -1,12 +1,12 @@
 #!/bin/sh
 # Build the published install.sh: scripts/install.sh with the release minisign public
-# key (crates/stackr-core/minisign.pub, the one place the key lives) stamped in.
+# key (src/crates/stackr-core/minisign.pub, the one place the key lives) stamped in.
 # Run from the repo root by dist (extra-artifacts). Fails while the key is a placeholder,
 # so no release can ship without a real signing key.
 #
 #   sh scripts/build-install-sh.sh [out]      # default out: ./install.sh
 set -eu
-pub=crates/stackr-core/minisign.pub
+pub=src/crates/stackr-core/minisign.pub
 out="${1:-install.sh}"
 die() { printf 'build-install-sh: error: %s\n' "$*" >&2; exit 1; }
 [ -f "$pub" ] || die "$pub not found (run from the repo root)"

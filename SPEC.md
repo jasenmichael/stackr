@@ -156,7 +156,7 @@ source: { type: devbox, package: jq }
 official installer in **single-user** mode on Linux (`--no-daemon`): the store lives in
 `/nix`, everything else in `$HOME`, and no daemon is needed, so it works in containers.
 Creating `/nix` needs root once, so `nix` has `sudo: true`. `devbox` is a `github-release`
-app (Jetify's script writes to `/usr/local/bin` through sudo). See docs/decisions.md for why
+app (Jetify's script writes to `/usr/local/bin` through sudo). See .agents/docs/decisions.md for why
 stackr doesn't let Devbox install Nix itself.
 
 Both exercise the PATH refresh (§6.3): the `nix` app's `env:` line loads
@@ -322,7 +322,7 @@ Use the `semver` crate. If either side doesn't parse, fall back to string equali
 - `stackr check stackr` compares the running version to the latest GitHub release.
 - `stackr update stackr` detects how stackr was installed from the canonicalized `current_exe()`:
   - path inside `node_modules` → run or print `npm i -g <pkg>@latest`
-  - path under `~/.cargo/bin` → run or print `cargo install --git https://github.com/jasenmichael/stackr stackr --locked`
+  - path under `~/.cargo/bin` → verify the latest signed release, then `cargo install stackr-cli --locked --force --version X.Y.Z` and, on Linux, the same for `stackr-gui`
   - otherwise (release binary) → download the matching release asset, verify the minisign signature over the release `SHA256SUMS` with the embedded public key, check the asset against it, replace atomically (`self_update`/`self-replace` crates **[verify]**).
 - After replacing itself, it runs the **new** binary's `stackr core sync`, so the new core apps are used.
 
@@ -390,11 +390,10 @@ Frontmatter splitting and the `enabled`/`pin` line edits are implemented directl
   `SHA256SUMS` (docs/release.md).
 - Targets: `x86_64`/`aarch64` Linux **musl** (static, so binaries work across distros and containers) and `x86_64`/`aarch64` macOS.
 - The user-visible name is `stackr` everywhere. `stackr` is taken on crates.io and npm, so:
-  - shell: our own `scripts/install.sh`, also published as the `install.sh` release asset:
-    `curl -fsSL https://github.com/jasenmichael/stackr/releases/latest/download/install.sh | sh`
+  - shell: our own `scripts/install.sh`, published at the docs site root and as the `install.sh` release asset:
+    `curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh`
   - npm: `npm i -g @jasenmichael/stackr`
-  - cargo: `cargo install --git https://github.com/jasenmichael/stackr stackr --locked`
-    (the `stackr` package is `publish = false` until a crates.io name is chosen).
+  - cargo: `cargo install stackr-cli` (installs the `stackr` binary)
 
 ### 10.6 Core apps
 All ship with `enabled: false`. Nearly all install through `devbox global` (nixpkgs) or as
@@ -411,7 +410,7 @@ global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
 - **System services (`sudo: true`, official scripts):** `docker`, `ollama`, `tailscale`.
 
 `nix` → `devbox` → `node` → `claude-code` in one run is the canonical test of the PATH refresh.
-docs/decisions.md records each choice and the apps that were researched but not added.
+.agents/docs/decisions.md records each choice and the apps that were researched but not added.
 
 ---
 
@@ -453,7 +452,7 @@ what's missing. docs/docker.md has the recommended mounts and an example.
 ## 13. Later phases (shape only, don't build in v1)
 
 ### 13.1 API + web UI — recommended direction
-`stackr-webui` and `stackr-gui` are frontends. Both run the `stackr` CLI. Neither links `stackr-core` to install, update, or uninstall. When a front end sets `STACKR_SUDO_PASSWORD_STDIN=1`, stdin is a FIFO, and a step needs sudo, the CLI writes `sudo needed: <id>` on stderr, reads one password line from stdin, passes it to the system `sudo -S -v`, and continues that same run. The UI shows the field and writes the line. Without the variable a pipe is never a password. Details: [docs/spec-gui.md](docs/spec-gui.md).
+`stackr-webui` and `stackr-gui` are frontends. Both run the `stackr` CLI. Neither links `stackr-core` to install, update, or uninstall. When a front end sets `STACKR_SUDO_PASSWORD_STDIN=1`, stdin is a FIFO, and a step needs sudo, the CLI writes `sudo needed: <id>` on stderr, reads one password line from stdin, passes it to the system `sudo -S -v`, and continues that same run. The UI shows the field and writes the line. Without the variable a pipe is never a password. Details: [spec-gui.md](.agents/docs/spec-gui.md).
 
 The original plan was Bun + Elysia + HTMX-over-WebSocket + vanilla TS + Tailwind CDN/shadcn, as a separate web UI talking to a Rust REST API. Problems with that:
 - **HTMX expects HTML responses, and the REST API returns JSON.** You'd need a third rendering layer (the Bun server) to turn one into the other. That's two servers, two languages and two runtimes for one local tool.
@@ -465,20 +464,16 @@ The original plan was Bun + Elysia + HTMX-over-WebSocket + vanilla TS + Tailwind
 If you still want Bun/Elysia, keep the Rust JSON API as the only backend and treat the Bun layer purely as an HTML renderer.
 
 ### 13.2 Desktop GUI
-`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io, not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run `sudo` itself. `scripts/install-gui.sh` builds this checkout and copies `stackr` and `stackr-gui` to `~/.local/bin`. On Linux every `stackr` command installs `stackr-gui` when that binary is missing, warns on failure, and continues. `stackr gui` launches that binary and retries a failed install. When it is not installed, the installer is `scripts/install-gui.sh` from the checkout that contains the running `stackr`, or a clone of tag `v` plus this stackr version. `--dry-run` prints the path or the install and does not build or launch. A published GUI binary, and `stackr install gui`, are still later (§13.3).
+`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io, not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run `sudo` itself. The release builds it as `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` and uploads it next to the musl CLI archives. When no `stackr-gui` is found, `stackr gui` downloads that archive for the running CLI's version, checks the release signature, installs `stackr-gui` to `~/.local/bin`, and opens it. A cargo-installed CLI instead runs `cargo install stackr-gui --locked --force --version <CLI version>`. `--dry-run` prints the URL or that command and does not install. `scripts/install-gui.sh` only builds a git checkout (see docs/development.md).
 
-What the window does: [docs/spec-gui.md](docs/spec-gui.md).
+What the window does: [spec-gui.md](.agents/docs/spec-gui.md).
 
 ### 13.3 Companion installers: `webui` and `gui`
 `stackr-webui` (§13.1) and `stackr-gui` (§13.2) ship separately, each with its own installer
 (`scripts/install-webui.sh`, `scripts/install-gui.sh`) that can also be curl'd directly.
-- `stackr gui` is implemented as in §13.2: it launches `stackr-gui` and installs it when
-  missing by running `scripts/install-gui.sh` (checkout, or a clone of the matching tag).
-  `stackr install gui`, `stackr webui`, and `stackr install webui` are still later.
-- When a GUI binary is published, stackr downloads that installer with curl (or wget), pinned
-  to the **same release tag as the running stackr**, verifies it against that release's
-  checksums, then runs it. That download is not built yet. `stackr gui` clones the tag
-  instead, and does not checksum-verify the git checkout.
+- `stackr gui` is implemented as in §13.2: it downloads the published window for this
+  CLI's version and opens it. `stackr install gui`, `stackr webui`, and `stackr install webui`
+  are still later.
 - The ids `webui` and `gui` are reserved like `stackr`, so user apps can't take them.
 
 ---

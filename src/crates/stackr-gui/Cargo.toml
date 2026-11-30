@@ -1,0 +1,24 @@
+[package]
+name = "stackr-gui"
+description = "stackr desktop window. Runs the stackr CLI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "stackr-gui"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+gpui = "=0.2.2"
+serde.workspace = true
+serde_json.workspace = true
+
+[package.metadata.dist]
+# The window is built by the release workflow's build-gui job, not by dist.
+dist = false
