@@ -40,7 +40,7 @@ jobs:
         run: |
           d="$(mktemp -d)"
           cargo run -q -p stackr-cli -- --dir "$d" app validate
-          ! grep -rL '^enabled: false$' crates/stackr-core/core-apps/*/*.md | grep .
+          ! grep -rL '^enabled: false$' src/crates/stackr-core/core-apps/*/*.md | grep .
 
   msrv:
     if: github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')
@@ -57,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example .
+      - run: docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example .
       - run: docker run --rm stackr-stack-example
 
   # Real core apps from the network. Same trigger as e2e-stack-example.
@@ -70,6 +70,6 @@ jobs:
         base: ["debian:bookworm", "ubuntu:24.04"]
     steps:
       - uses: actions/checkout@v6
-      - run: e2e/core-apps/run.sh "${{ matrix.base }}"
+      - run: tests/e2e/core-apps/run.sh "${{ matrix.base }}"
         env:
           E2E_FULL: "0"

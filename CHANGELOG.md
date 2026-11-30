@@ -30,20 +30,25 @@ tests. Docker E2E stays on the merge into `main`.
 
 ### Changed
 
+- **Layout.** The crates live in `src/crates/`, the npm package in `src/npm/`, and the
+  Docker E2E suites in `tests/e2e/`.
+- **`VERSION` file.** The root `VERSION` file holds the version. `stackr release --write`
+  writes it, then copies it into `Cargo.toml`, `Cargo.lock`, and `src/npm/package.json`.
+  A test fails when any of them does not match.
 - **Skills docs.** [docs/skills.md](docs/skills.md) explains the two bundled agent skills, how `stackr skills install` installs them, and how to ask an agent to use them.
 - **Local development.** [docs/development.md](docs/development.md) covers the day-to-day build, the short test commands, and a mock release in `target/distrib`. The mock does not tag or publish.
 - **A merge to `main` publishes the next version.** `fix:` and `perf:` raise the
   patch. `feat:` raises the minor. A breaking commit raises the major, or the
   minor while the version is `0.x`. `docs:`, `ci:`, `chore:`, `test:`, `style:`,
-  and `refactor:` do not publish. The workflow writes `Cargo.toml`,
-  `Cargo.lock`, and `npm/package.json`, tags `vX.Y.Z`, and starts the release build.
+  and `refactor:` do not publish. The workflow writes `VERSION`, `Cargo.toml`,
+  `Cargo.lock`, and `src/npm/package.json`, tags `vX.Y.Z`, and starts the release build.
 - **crates.io and npm.** The release publishes `stackr-core`, `stackr-cli`, and
   `stackr-gui` to crates.io at the same version. `cargo install stackr-cli` installs
   the `stackr` command, because `stackr` on crates.io is a different crate.
   `stackr-cli` requires exactly that `stackr-core`. A cargo install gets the window
   from `stackr-gui` at the same version, and `stackr update stackr` updates both from
   crates.io. Release archives are `stackr-cli-<target>.tar.gz`.
-  `@jasenmichael/stackr` lives in `npm/` and downloads that archive and the window
+  `@jasenmichael/stackr` lives in `src/npm/` and downloads that archive and the window
   from the same release. The release no longer carries an extra npm tarball made by
   dist. The release job publishes the crates with `CARGO_REGISTRY_TOKEN` and
   publishes npm with GitHub OIDC.

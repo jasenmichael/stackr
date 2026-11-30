@@ -229,27 +229,32 @@ fn release_version(write: bool, dry_run: bool) -> Result<i32> {
         return Ok(0);
     };
     if write && !dry_run {
-        let toml_path = root.join("Cargo.toml");
-        let lock_path = root.join("Cargo.lock");
-        let toml = std::fs::read_to_string(&toml_path)
-            .with_context(|| format!("reading {}", toml_path.display()))?;
-        let lock = std::fs::read_to_string(&lock_path)
-            .with_context(|| format!("reading {}", lock_path.display()))?;
-        let pkg_path = root.join("npm/package.json");
-        let pkg = std::fs::read_to_string(&pkg_path)
-            .with_context(|| format!("reading {}", pkg_path.display()))?;
-        let toml = stackr_core::release_version::rewrite_workspace_version(&toml, &next)?;
-        let lock = stackr_core::release_version::rewrite_lock_versions(&lock, &next)?;
-        let pkg = stackr_core::release_version::rewrite_package_version(&pkg, &next)?;
-        std::fs::write(&toml_path, toml)
-            .with_context(|| format!("writing {}", toml_path.display()))?;
-        std::fs::write(&lock_path, lock)
-            .with_context(|| format!("writing {}", lock_path.display()))?;
-        std::fs::write(&pkg_path, pkg)
-            .with_context(|| format!("writing {}", pkg_path.display()))?;
+        use stackr_core::release_version as rv;
+        edit_file(&root.join("VERSION"), |t| {
+            rv::rewrite_version_file(t, &next)
+        })?;
+        let version = rv::version_file_value(&read_file(&root.join("VERSION"))?)?;
+        edit_file(&root.join("Cargo.toml"), |t| {
+            rv::rewrite_workspace_version(t, &version)
+        })?;
+        edit_file(&root.join("Cargo.lock"), |t| {
+            rv::rewrite_lock_versions(t, &version)
+        })?;
+        edit_file(&root.join("src/npm/package.json"), |t| {
+            rv::rewrite_package_version(t, &version)
+        })?;
     }
     println!("{next}");
     Ok(0)
+}
+
+fn read_file(path: &Path) -> Result<String> {
+    std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))
+}
+
+fn edit_file(path: &Path, f: impl FnOnce(&str) -> stackr_core::Result<String>) -> Result<()> {
+    let text = f(&read_file(path)?)?;
+    std::fs::write(path, text).with_context(|| format!("writing {}", path.display()))
 }
 
 fn git_stdout(root: &Path, args: &[&str]) -> Result<String> {

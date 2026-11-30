@@ -5,8 +5,8 @@ There are three tiers. Only the first runs on every `cargo test`.
 | Tier | Command | Network | Runs real installers | Where |
 |---|---|---|---|---|
 | Unit + integration | `cargo test` | no (loopback only) | no, fixture apps in a temp HOME | your machine, CI |
-| Fixture-stack Docker E2E | `docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
-| Real core-apps E2E | `e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (`/home/dev` and `/nix` under `e2e/.data/`) |
+| Fixture-stack Docker E2E | `docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
+| Real core-apps E2E | `tests/e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (`/home/dev` and `/nix` under `tests/e2e/.data/`) |
 
 A pull request runs `cargo test` (plus fmt and clippy). Pushes to other branches do
 not start CI. Both Docker tiers run only when that pull request is merged into `main`.
@@ -41,14 +41,14 @@ What it needs on the host:
 Tests never execute a real tool from your machine. The first-run tests use `app validate`, which
 doesn't probe, because probing core apps would run e.g. a real `devbox version`.
 
-## 2. Fixture-stack Docker E2E (`e2e/stack-example/`)
+## 2. Fixture-stack Docker E2E (`tests/e2e/stack-example/`)
 
 Needs Docker and network access for the build only: `rust:1-bookworm` and `debian:bookworm-slim`
 images, plus crates. It builds stackr from the checkout, then runs
 `stackr stack add … --enable default --install --yes` with a local fixture stack and checks
 `doctor`. No real installers run. CI runs this Docker build only on manual dispatch or a `v*` tag.
 
-## 3. Real core-apps E2E (`e2e/core-apps/`)
+## 3. Real core-apps E2E (`tests/e2e/core-apps/`)
 
 **Run it only in Docker.** It installs real core apps for user `dev`, which has passwordless
 sudo inside the image (nix declares `sudo: true`).
@@ -56,11 +56,11 @@ sudo inside the image (nix declares `sudo: true`).
 It's a `docker compose` setup (`compose.yml`) with two services:
 
 - `build` (one-shot): compiles a static musl stackr from the checkout and lays it out like a
-  GitHub release under `e2e/.data/release/`. Crates and build output live in named volumes,
+  GitHub release under `tests/e2e/.data/release/`. Crates and build output live in named volumes,
   so a code change only recompiles stackr.
 - `stackr`: the base OS (`debian:bookworm` by default) plus a `dev` user with your uid/gid.
   **The image holds no stackr and no apps.** `/home/dev` and `/nix` are host directories under
-  `e2e/.data/<base>/`, and the test scripts are mounted read-only.
+  `tests/e2e/.data/<base>/`, and the test scripts are mounted read-only.
 
 `run.sh` does:
 
@@ -86,9 +86,9 @@ Two sizes:
   with `full`). `E2E_UNINSTALL=1` adds the uninstall phase to a quick run.
 
 ```sh
-e2e/core-apps/run.sh                         # quick, reuses e2e/.data/debian-bookworm
-e2e/core-apps/run.sh --fresh ubuntu:24.04    # quick, from empty dirs
-E2E_FULL=1 e2e/core-apps/run.sh              # full (releases)
+tests/e2e/core-apps/run.sh                         # quick, reuses tests/e2e/.data/debian-bookworm
+tests/e2e/core-apps/run.sh --fresh ubuntu:24.04    # quick, from empty dirs
+E2E_FULL=1 tests/e2e/core-apps/run.sh              # full (releases)
 ```
 
 Needs:
@@ -101,7 +101,7 @@ Needs:
   rate limit. That phase is informational only.
 
 `$USER` is deliberately left unset in the image, as in most images: the `nix` app's `env.sh`
-line sets it. To remove the data, run `chmod -R u+w e2e/.data && rm -rf e2e/.data`; the Nix
+line sets it. To remove the data, run `chmod -R u+w tests/e2e/.data && rm -rf tests/e2e/.data`; the Nix
 store is read-only.
 
 ## 4. `stackr-gui` window checks (manual, no desktop needed)

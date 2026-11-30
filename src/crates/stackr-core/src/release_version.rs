@@ -64,6 +64,41 @@ pub fn next_version(current: &str, messages: &[impl AsRef<str>]) -> Result<Optio
     Ok(Some(version.to_string()))
 }
 
+/// The version in the repo's `VERSION` file: the one line that is not blank and
+/// not a `#` comment.
+pub fn version_file_value(text: &str) -> Result<String> {
+    let mut lines = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let (Some(value), None) = (lines.next(), lines.next()) else {
+        return Err(Error::Other(
+            "VERSION must have exactly one line that is not a comment".into(),
+        ));
+    };
+    Version::parse(value)
+        .map_err(|e| Error::Other(format!("VERSION '{value}' is not semver: {e}")))?;
+    Ok(value.to_string())
+}
+
+/// Replace the version line of a `VERSION` file and keep its comments.
+pub fn rewrite_version_file(text: &str, new_version: &str) -> Result<String> {
+    let old = version_file_value(text)?;
+    let mut out = String::new();
+    for line in text.split_inclusive('\n') {
+        let (raw, nl) = line_parts(line);
+        if raw.trim() == old {
+            out.push_str(new_version);
+        } else {
+            out.push_str(raw);
+        }
+        if nl {
+            out.push('\n');
+        }
+    }
+    Ok(out)
+}
+
 /// Split `git log --pretty=format:%x1e%B` into commit messages.
 pub fn split_commits(log: &str) -> Vec<String> {
     log.split('\u{1e}')
@@ -108,7 +143,7 @@ pub fn rewrite_workspace_version(toml: &str, new_version: &str) -> Result<String
         let updated = if in_package && version_value(trimmed).is_some() {
             saw_package = true;
             assign_version(raw, new_version)
-        } else if trimmed.contains("path = \"crates/stackr-core\"") {
+        } else if trimmed.contains("path = \"src/crates/stackr-core\"") {
             saw_dep = true;
             replace_inline_version(raw, new_version)?
         } else {
@@ -316,19 +351,51 @@ mod tests {
         assert_eq!(split_commits(log), vec!["feat: one\n\nbody", "fix: two"]);
     }
 
+    const ROOT_TOML: &str = include_str!("../../../../Cargo.toml");
+    const ROOT_VERSION: &str = include_str!("../../../../VERSION");
+    const NPM_PACKAGE_JSON: &str = include_str!("../../../npm/package.json");
+
+    #[test]
+    fn version_file_is_the_source_of_truth() {
+        let v = version_file_value(ROOT_VERSION).unwrap();
+        assert_eq!(workspace_version(ROOT_TOML).unwrap(), v, "Cargo.toml");
+        assert!(
+            ROOT_TOML.contains(&format!("version = \"={v}\" }}")),
+            "stackr-core dependency"
+        );
+        assert!(
+            NPM_PACKAGE_JSON.contains(&format!("\"version\": \"{v}\"")),
+            "src/npm/package.json"
+        );
+        let out = rewrite_version_file(ROOT_VERSION, "9.9.9").unwrap();
+        assert_eq!(version_file_value(&out).unwrap(), "9.9.9");
+        assert!(out.starts_with('#'), "comments are kept");
+        assert_eq!(out.lines().count(), ROOT_VERSION.lines().count());
+    }
+
+    #[test]
+    fn version_file_needs_one_semver_line() {
+        assert_eq!(version_file_value("# c\n\n1.2.3\n").unwrap(), "1.2.3");
+        assert!(version_file_value("# only comments\n").is_err());
+        assert!(version_file_value("1.2.3\n1.2.4\n").is_err());
+        assert!(version_file_value("latest\n").is_err());
+    }
+
     #[test]
     fn rewrite_sets_both_workspace_versions() {
-        let toml = include_str!("../../../Cargo.toml");
+        let toml = ROOT_TOML;
         let current = workspace_version(toml).unwrap();
         let out = rewrite_workspace_version(toml, "9.9.9").unwrap();
         assert_eq!(workspace_version(&out).unwrap(), "9.9.9");
         assert!(
-            out.contains("stackr-core = { path = \"crates/stackr-core\", version = \"=9.9.9\" }")
+            out.contains(
+                "stackr-core = { path = \"src/crates/stackr-core\", version = \"=9.9.9\" }"
+            )
         );
         assert!(out.contains("anyhow = \"1.0.105\""));
         assert!(!out.contains(&format!("version = \"{current}\"")));
         let lock = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Cargo.lock"),
         )
         .unwrap();
         let lock = rewrite_lock_versions(&lock, "9.9.9").unwrap();
@@ -340,9 +407,8 @@ mod tests {
 
     #[test]
     fn package_json_version_tracks_the_workspace() {
-        let toml = include_str!("../../../Cargo.toml");
-        let current = workspace_version(toml).unwrap();
-        let pkg = include_str!("../../../npm/package.json");
+        let current = workspace_version(ROOT_TOML).unwrap();
+        let pkg = NPM_PACKAGE_JSON;
         assert!(pkg.contains(&format!("\"version\": \"{current}\"")));
         let out = rewrite_package_version(pkg, "9.9.9").unwrap();
         assert!(out.contains("\"version\": \"9.9.9\""));

@@ -50,7 +50,7 @@ Needs git, Rust 1.89 or newer, and a C linker.
 ```sh
 git clone https://github.com/jasenmichael/stackr.git
 cd stackr
-cargo install --path crates/stackr
+cargo install --path src/crates/stackr
 ```
 
 Compiling the Linux window as well needs the desktop headers. Users who only run `stackr gui` do not install these.

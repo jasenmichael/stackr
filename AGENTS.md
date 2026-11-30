@@ -8,30 +8,33 @@ is the source of truth. `.agents/docs/decisions.md` records choices the spec lef
 
 ```
 Cargo.toml                    workspace
-crates/stackr-core/           library: ALL behavior
+VERSION                       the version (CI writes it; do not edit by hand)
+src/crates/stackr-core/       library: ALL behavior
   src/                        dirs, settings, app, frontmatter, source, registry, graph,
                               plan, planner, runner, pathenv, probe, version, check, state,
                               doctor, setup, coresync, stacks, events, exec, github,
-                              selfupdate, skills, lock, platform
+                              selfupdate, skills, lock, platform, release_version
   core-apps/<id>/<id>.md      embedded core apps (all `enabled: false`)
   skills/                     bundled agent skills (embedded)
-crates/stackr/                `stackr` binary (package `stackr-cli`, because crates.io `stackr` is taken): clap, prompts, tables
+src/crates/stackr/            `stackr` binary (package `stackr-cli`, because crates.io `stackr` is taken): clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
-crates/stackr-gui/            `stackr-gui` binary (crates.io and Linux release archives): gpui window, runs the `stackr` CLI, no `stackr-core`
-core-apps -> crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
-skills    -> crates/stackr-core/skills
+src/crates/stackr-gui/        `stackr-gui` binary (crates.io and Linux release archives): gpui window, runs the `stackr` CLI, no `stackr-core`
+src/npm/                      the `@jasenmichael/stackr` npm package
+src/website/                  docs website (Docus): landing, docs/ pages, a page per core app
+core-apps -> src/crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
+skills    -> src/crates/stackr-core/skills
 .agents/skills, .claude/skills -> ../skills
-docs/                         human guide and the docs website (guide, desktop, skills, development, release, docker)
+docs/                         human guide, also the website's docs pages (guide, desktop, skills, development, release, docker)
 ROADMAP.md                    where stackr is headed
 .agents/docs/                 spec, decisions, testing notes, GUI spec
-e2e/                          Docker E2E (real core apps, needs network)
+tests/e2e/                    Docker E2E (real core apps, needs network)
 ```
 
 ## Rules
 
 - **Core does no terminal I/O and never prompts.** It returns `Plan`s and reports, and
-  streams progress through an `EventSink`. Prompts, colors and tables live in `crates/stackr`.
-  `crates/stackr-gui` draws its own window and runs the `stackr` binary. It does not link
+  streams progress through an `EventSink`. Prompts, colors and tables live in `src/crates/stackr`.
+  `src/crates/stackr-gui` draws its own window and runs the `stackr` binary. It does not link
   `stackr-core` and it does not run `sudo`.
 - Errors: `thiserror` (`stackr_core::Error`) in core, `anyhow` in the binaries.
 - No `unwrap()`/`expect()` outside tests, except `expect` on compile-time-constant regexes.
@@ -44,7 +47,7 @@ e2e/                          Docker E2E (real core apps, needs network)
 
 ## App file schema
 
-Run `stackr schema` (generated from `crates/stackr-core/src/app.rs` with schemars).
+Run `stackr schema` (generated from `src/crates/stackr-core/src/app.rs` with schemars).
 Use `stackr app validate [<id>]` as the feedback loop.
 
 ## Commands
@@ -57,9 +60,9 @@ cargo run -q -p stackr-cli -- --dir "$(mktemp -d)" app validate   # validates al
 ```
 
 Day-to-day loop is `cargo test`. It uses fixture apps and does not touch the network.
-Do not run `e2e/core-apps/run.sh` or the `e2e/stack-example` Docker build while iterating.
+Do not run `tests/e2e/core-apps/run.sh` or the `tests/e2e/stack-example` Docker build while iterating.
 Those download Nix or rebuild stackr inside Docker (many minutes). Run the quick
-core-apps set only when install or persistence behavior changes, and reuse `e2e/.data`
+core-apps set only when install or persistence behavior changes, and reuse `tests/e2e/.data`
 (no `--fresh`). `E2E_FULL=1` is not started by CI.
 Work on the `development` branch and open a pull request into `main`. Do not push
 feature work to `main`. A pull request runs fmt, clippy, and `cargo test`. Docker

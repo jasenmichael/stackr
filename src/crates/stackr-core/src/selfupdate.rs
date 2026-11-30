@@ -8,7 +8,7 @@ use serde::Serialize;
 use std::path::{Component, Path, PathBuf};
 
 /// npm package that installs the `stackr` binary (`stackr` itself is taken on npm).
-/// Must match the name in `npm/package.json` (a test checks it).
+/// Must match the name in `src/npm/package.json` (a test checks it).
 pub const NPM_PACKAGE: &str = "@jasenmichael/stackr";
 /// crates.io crate of the `stackr` binary (`stackr` on crates.io is a different crate).
 pub const CLI_CRATE: &str = "stackr-cli";
@@ -39,7 +39,7 @@ pub const CHECKSUMS_ASSET: &str = "SHA256SUMS";
 pub const SIGNATURE_ASSET: &str = "SHA256SUMS.minisig";
 
 /// The minisign public key that signs stackr releases, embedded at build time from
-/// `crates/stackr-core/minisign.pub` (the one place the key lives; the release
+/// `src/crates/stackr-core/minisign.pub` (the one place the key lives; the release
 /// workflow also stamps it into the published `install.sh`).
 ///
 /// Key rotation: generate a new keypair, replace `minisign.pub` and the
@@ -278,7 +278,7 @@ fn release_key(text: &str) -> Result<minisign_verify::PublicKey> {
     if text.contains(PLACEHOLDER_MARKER) {
         return Err(Error::Other(
             "self-update is disabled: this stackr build has no release signing key \
-             (crates/stackr-core/minisign.pub is still the placeholder), so it can't verify \
+             (src/crates/stackr-core/minisign.pub is still the placeholder), so it can't verify \
              a new release. Reinstall with install.sh, npm or cargo instead."
                 .into(),
         ));

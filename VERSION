@@ -1,0 +1,12 @@
+# stackr version. This file is the source of truth for the version in this repo.
+#
+# Do not edit it by hand. On a merge to main, .github/workflows/version.yml runs
+# `stackr release --write`. That writes the next version here, then copies it into:
+#
+#   Cargo.toml             [workspace.package] version
+#   Cargo.toml             stackr-core dependency (version = "=X.Y.Z")
+#   Cargo.lock             stackr-cli, stackr-core, stackr-gui
+#   src/npm/package.json   "version"
+#
+# A test fails when any of those files does not match this one.
+0.0.1

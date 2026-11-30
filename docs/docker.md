@@ -100,7 +100,7 @@ breaks; it's just a full download again.
 | `cargo` apps (→ `~/.cargo/bin`) | ✅ | ✅ | ✅ |
 | apt/deb, `sudo` system services (docker, ollama, tailscale) | ✅ | ❌ | ❌ |
 
-`e2e/core-apps/run.sh` proves the last column. Its image is only the base OS and a user;
+`tests/e2e/core-apps/run.sh` proves the last column. Its image is only the base OS and a user;
 `/home/dev` and `/nix` are bind-mounted host directories. It installs stackr (with
 `install.sh`) and a set of devbox and npm apps, then runs `down`, rebuilds the image, and starts a
 new container on the same directories. stackr and every app must still work there without
@@ -108,10 +108,10 @@ being reinstalled.
 
 ## Example
 
-`e2e/stack-example/` is a runnable example with a local fixture stack (no network needed
+`tests/e2e/stack-example/` is a runnable example with a local fixture stack (no network needed
 beyond the Docker build):
 
 ```sh
-docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example .
+docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example .
 docker run --rm stackr-stack-example
 ```

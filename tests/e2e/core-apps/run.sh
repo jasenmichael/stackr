@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Core-apps E2E with docker compose (real installers, needs network).
-#   e2e/core-apps/run.sh [--fresh] [base-image]     default base: debian:bookworm
+#   tests/e2e/core-apps/run.sh [--fresh] [base-image]     default base: debian:bookworm
 #
 # 1. `build` service: compiles stackr into a local release ($RELEASE).
 # 2. Build the image (base OS + `dev` user only), `up`, then inside the container:
@@ -8,7 +8,7 @@
 # 3. `down`, rebuild, `up` a new container on the same host dirs: stackr and the apps
 #    must still be there without reinstalling (e2e.sh persist).
 #
-# /home/dev and /nix are host dirs under e2e/.data/<base>/ and are kept between runs, so
+# /home/dev and /nix are host dirs under tests/e2e/.data/<base>/ and are kept between runs, so
 # a rerun only installs what's missing. --fresh wipes them first. E2E_FULL=1 (releases)
 # runs every sudo-free core app, starts fresh, and uninstalls everything at the end.
 set -euo pipefail

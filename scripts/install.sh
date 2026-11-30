@@ -16,7 +16,7 @@
 #                       default: https://github.com/jasenmichael/stackr/releases
 set -eu
 
-# Release signing public key. Stamped in from crates/stackr-core/minisign.pub when the
+# Release signing public key. Stamped in from src/crates/stackr-core/minisign.pub when the
 # release builds this script (scripts/build-install-sh.sh); don't edit it here.
 MINISIGN_PUBKEY='@STACKR_MINISIGN_PUBKEY@'
 

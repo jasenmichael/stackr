@@ -16,7 +16,7 @@ services:
       - ${DATA:?}/home:/home/dev
       - ${DATA:?}/nix:/nix
       - ${RELEASE:?}:/release:ro
-      - ../../scripts/install.sh:/opt/install.sh:ro
+      - ../../../scripts/install.sh:/opt/install.sh:ro
       - ./e2e.sh:/opt/e2e.sh:ro
     environment:
       - E2E_FULL
@@ -32,7 +32,7 @@ services:
     image: stackr-e2e-build
     pull_policy: build
     volumes:
-      - ../..:/src:ro
+      - ../../..:/src:ro
       - ./build.sh:/opt/build.sh:ro
       - ${RELEASE:?}:/out
       - cargo-registry:/usr/local/cargo/registry

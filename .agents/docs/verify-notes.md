@@ -60,7 +60,7 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
 
 ## Real core-apps E2E (Docker), 2026-11-28
 
-`e2e/core-apps/run.sh` on **debian:bookworm** and **ubuntu:24.04**, at commit `4e8e946`
+`tests/e2e/core-apps/run.sh` on **debian:bookworm** and **ubuntu:24.04**, at commit `4e8e946`
 (static musl stackr build): **17/17 phases green on both**.
 - One `stackr install --yes` installed node 26.13.1 (fnm), bun 1.4.5, rust 1.100.1,
   ripgrep 16.0.0 (`cargo install`, built in the same run right after rust: the §6.3 PATH

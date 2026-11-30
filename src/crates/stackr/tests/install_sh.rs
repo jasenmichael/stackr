@@ -13,7 +13,7 @@ const KEY: &str = "RWTESTKEYTESTKEYTESTKEYTESTKEYTESTKEYTESTKEYTESTKEY0000";
 const TAG: &str = "v1.0.0";
 
 fn repo() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
 fn target() -> String {
@@ -370,7 +370,8 @@ fn build_install_sh_requires_a_real_key() {
         .current_dir(repo())
         .output()
         .unwrap();
-    let pubkey = std::fs::read_to_string(repo().join("crates/stackr-core/minisign.pub")).unwrap();
+    let pubkey =
+        std::fs::read_to_string(repo().join("src/crates/stackr-core/minisign.pub")).unwrap();
     if pubkey.contains("PLACEHOLDER") {
         assert!(!o.status.success());
         assert!(

@@ -9,7 +9,7 @@ cargo-dist-version = "0.34.0"
 ci = "github"
 # The installers to generate for each app.
 # Shell installs use scripts/install.sh (published as the install.sh asset).
-# The npm package is the committed tree in npm/, published by the release job.
+# The npm package is the committed tree in src/npm/, published by the release job.
 # No npm-scope/npm-package here: dist would build its own npm tarball into the release.
 installers = []
 # Target platforms to build apps for (Rust target-triple syntax)

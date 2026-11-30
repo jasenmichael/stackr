@@ -58,7 +58,7 @@ cargo run -q -p stackr-cli -- --dir "$(mktemp -d)" app validate
 
 `cargo test -p stackr-gui` checks the window code and does not open a window.
 
-Leave the Docker suites alone while working. Each one takes many minutes. `e2e/core-apps/run.sh` installs real apps. `docker build -f e2e/stack-example/Dockerfile -t stackr-stack-example .` rebuilds stackr inside Docker. Those run after a merge to `main`.
+Leave the Docker suites alone while working. Each one takes many minutes. `tests/e2e/core-apps/run.sh` installs real apps. `docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example .` rebuilds stackr inside Docker. Those run after a merge to `main`.
 
 ## Mock release
 
