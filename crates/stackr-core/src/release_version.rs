@@ -92,6 +92,8 @@ pub fn workspace_version(toml: &str) -> Result<String> {
 }
 
 /// Set `[workspace.package] version` and the `stackr-core` path dependency to `new_version`.
+/// The dependency is written as `=new_version`, so a crates.io install of `stackr-cli`
+/// uses the `stackr-core` from the same release.
 pub fn rewrite_workspace_version(toml: &str, new_version: &str) -> Result<String> {
     let mut in_package = false;
     let mut saw_package = false;
@@ -250,6 +252,7 @@ fn replace_inline_version(line: &str, new_version: &str) -> Result<String> {
     };
     let mut out = String::new();
     out.push_str(&line[..value_at]);
+    out.push('=');
     out.push_str(new_version);
     out.push_str(&line[value_at + end..]);
     Ok(out)
@@ -320,7 +323,7 @@ mod tests {
         let out = rewrite_workspace_version(toml, "9.9.9").unwrap();
         assert_eq!(workspace_version(&out).unwrap(), "9.9.9");
         assert!(
-            out.contains("stackr-core = { path = \"crates/stackr-core\", version = \"9.9.9\" }")
+            out.contains("stackr-core = { path = \"crates/stackr-core\", version = \"=9.9.9\" }")
         );
         assert!(out.contains("anyhow = \"1.0.105\""));
         assert!(!out.contains(&format!("version = \"{current}\"")));

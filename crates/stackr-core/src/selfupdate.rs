@@ -8,31 +8,27 @@ use serde::Serialize;
 use std::path::{Component, Path, PathBuf};
 
 /// npm package that installs the `stackr` binary (`stackr` itself is taken on npm).
-/// Must match `npm-scope`/`npm-package` in dist-workspace.toml (a test checks it).
+/// Must match the name in `npm/package.json` (a test checks it).
 pub const NPM_PACKAGE: &str = "@jasenmichael/stackr";
-/// How a cargo-installed stackr updates itself. The crate is `stackr-cli`
-/// (`stackr` on crates.io is a different crate). Self-update appends `--tag <tag>`
-/// for the latest release whose signed SHA256SUMS verified ([`cargo_command`]),
-/// so it builds that git tag and never an unreviewed `main`.
-pub const CARGO_INSTALL: &str =
-    "cargo install --git https://github.com/jasenmichael/stackr stackr-cli --locked";
-/// Shown in a dry-run plan in place of the tag, which is only known after verifying.
-pub const TAG_PLACEHOLDER: &str = "<latest signed release tag>";
+/// crates.io crate of the `stackr` binary (`stackr` on crates.io is a different crate).
+pub const CLI_CRATE: &str = "stackr-cli";
+/// crates.io crate of the `stackr-gui` binary.
+pub const GUI_CRATE: &str = "stackr-gui";
+/// Shown in a dry-run plan in place of the version, which is only known after verifying.
+pub const VERSION_PLACEHOLDER: &str = "<latest signed release version>";
 
-/// The cargo command that installs release `tag` (validated, as it goes to `sh -c`).
-pub fn cargo_command(tag: &str) -> Result<String> {
-    let ok = !tag.is_empty()
-        && tag.len() <= 64
-        && tag
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+' | '_'))
-        && !tag.starts_with('-');
-    if !ok {
+/// `cargo install <krate>` of exactly the version of release `tag` (`v1.2.3` or `1.2.3`).
+/// The tag comes from a verified release and still goes to `sh -c`, so it is validated.
+pub fn cargo_command(krate: &str, tag: &str) -> Result<String> {
+    let version = tag.strip_prefix('v').unwrap_or(tag);
+    if semver::Version::parse(version).is_err() {
         return Err(Error::Other(format!(
-            "refusing to update: release tag '{tag}' is not a plain version tag"
+            "refusing to install: release tag '{tag}' is not a plain version tag"
         )));
     }
-    Ok(format!("{CARGO_INSTALL} --tag {tag} --force"))
+    Ok(format!(
+        "cargo install {krate} --locked --force --version {version}"
+    ))
 }
 /// Release archives are `<ARCHIVE_PREFIX>-<target>.tar.gz`. dist names them after the
 /// cargo package. The binary inside is `stackr`.
@@ -107,7 +103,9 @@ pub fn plan() -> Result<SelfUpdatePlan> {
     );
     let command = match method {
         InstallMethod::Npm => Some(format!("npm i -g {NPM_PACKAGE}@latest")),
-        InstallMethod::Cargo => Some(format!("{CARGO_INSTALL} --tag {TAG_PLACEHOLDER} --force")),
+        InstallMethod::Cargo => Some(format!(
+            "cargo install {CLI_CRATE} --locked --force --version {VERSION_PLACEHOLDER}"
+        )),
         InstallMethod::Release => None,
     };
     Ok(SelfUpdatePlan {
@@ -967,8 +965,15 @@ mod tests {
         let reg = fake(archive.clone(), Some(sums.clone()), Some(sig));
         let tag = verified_latest_tag_with_key(&pk, "0.1.0", &reg).unwrap();
         assert_eq!(tag, "v9.9.9");
-        let cmd = cargo_command(&tag).unwrap();
-        assert!(cmd.ends_with("--locked --tag v9.9.9 --force"), "{cmd}");
+        let cmd = cargo_command(CLI_CRATE, &tag).unwrap();
+        assert_eq!(
+            cmd,
+            "cargo install stackr-cli --locked --force --version 9.9.9"
+        );
+        assert_eq!(
+            cargo_command(GUI_CRATE, "0.1.0").unwrap(),
+            "cargo install stackr-gui --locked --force --version 0.1.0"
+        );
         // No verified signature: no tag, so cargo never builds anything.
         let (_, other) = keypair();
         let bad = sign(&other, sums.as_bytes(), &trusted_comment("v9.9.9"));
@@ -977,8 +982,8 @@ mod tests {
             .to_string();
         assert!(e.contains("different key"), "{e}");
         // The tag reaches `sh -c`: anything but a plain version tag is refused.
-        for t in ["v1.0.0; rm -rf ~", "--git=evil", "", "v1 0"] {
-            assert!(cargo_command(t).is_err(), "{t}");
+        for t in ["v1.0.0; rm -rf ~", "--git=evil", "", "v1 0", "nightly"] {
+            assert!(cargo_command(CLI_CRATE, t).is_err(), "{t}");
         }
     }
 

@@ -17,7 +17,7 @@ crates/stackr-core/           library: ALL behavior
   skills/                     bundled agent skills (embedded)
 crates/stackr/                `stackr` binary (package `stackr-cli`, because crates.io `stackr` is taken): clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
-crates/stackr-gui/            `stackr-gui` binary (not published): gpui window, runs the `stackr` CLI, no `stackr-core`
+crates/stackr-gui/            `stackr-gui` binary (crates.io and Linux release archives): gpui window, runs the `stackr` CLI, no `stackr-core`
 core-apps -> crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
 skills    -> crates/stackr-core/skills
 .agents/skills, .claude/skills -> ../skills

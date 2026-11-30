@@ -37,11 +37,15 @@ tests. Docker E2E stays on the merge into `main`.
   minor while the version is `0.x`. `docs:`, `ci:`, `chore:`, `test:`, `style:`,
   and `refactor:` do not publish. The workflow writes `Cargo.toml`,
   `Cargo.lock`, and `npm/package.json`, tags `vX.Y.Z`, and starts the release build.
-- **crates.io and npm.** The release publishes `stackr-core` and `stackr-cli` to
-  crates.io. `cargo install stackr-cli` installs the `stackr` command, because
-  `stackr` on crates.io is a different crate. Release archives are
-  `stackr-cli-<target>.tar.gz`. `@jasenmichael/stackr` lives in `npm/` and downloads
-  that archive. The release job publishes the crates with `CARGO_REGISTRY_TOKEN` and
+- **crates.io and npm.** The release publishes `stackr-core`, `stackr-cli`, and
+  `stackr-gui` to crates.io at the same version. `cargo install stackr-cli` installs
+  the `stackr` command, because `stackr` on crates.io is a different crate.
+  `stackr-cli` requires exactly that `stackr-core`. A cargo install gets the window
+  from `stackr-gui` at the same version, and `stackr update stackr` updates both from
+  crates.io. Release archives are `stackr-cli-<target>.tar.gz`.
+  `@jasenmichael/stackr` lives in `npm/` and downloads that archive and the window
+  from the same release. The release no longer carries an extra npm tarball made by
+  dist. The release job publishes the crates with `CARGO_REGISTRY_TOKEN` and
   publishes npm with GitHub OIDC.
 - **Docs site.** Human pages stay in `docs/`. The spec and decisions live in
   `.agents/docs/`. `ROADMAP.md` stays at the repo root. A merge to `main` publishes the site.

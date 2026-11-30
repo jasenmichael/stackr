@@ -9,7 +9,7 @@ const MANIFEST: &str = r#"
 version = "0.0.1"
 
 [workspace.dependencies]
-stackr-core = { path = "crates/stackr-core", version = "0.0.1" }
+stackr-core = { path = "crates/stackr-core", version = "=0.0.1" }
 "#;
 
 const LOCK: &str = r#"
@@ -84,7 +84,7 @@ fn feat_commit_sets_the_minor_and_a_second_look_stays_there() {
         .stdout("0.1.0\n");
     let toml = std::fs::read_to_string(repo.join("Cargo.toml")).unwrap();
     assert!(toml.contains("version = \"0.1.0\"\n"));
-    assert!(toml.contains("version = \"0.1.0\" }"));
+    assert!(toml.contains("version = \"=0.1.0\" }"));
     let pkg = std::fs::read_to_string(repo.join("npm/package.json")).unwrap();
     assert!(pkg.contains("\"version\": \"0.1.0\""));
 

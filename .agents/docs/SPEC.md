@@ -322,7 +322,7 @@ Use the `semver` crate. If either side doesn't parse, fall back to string equali
 - `stackr check stackr` compares the running version to the latest GitHub release.
 - `stackr update stackr` detects how stackr was installed from the canonicalized `current_exe()`:
   - path inside `node_modules` → run or print `npm i -g <pkg>@latest`
-  - path under `~/.cargo/bin` → run or print `cargo install --git https://github.com/jasenmichael/stackr stackr-cli --locked` (plus the verified tag)
+  - path under `~/.cargo/bin` → verify the latest signed release, then `cargo install stackr-cli --locked --force --version X.Y.Z` and, on Linux, the same for `stackr-gui`
   - otherwise (release binary) → download the matching release asset, verify the minisign signature over the release `SHA256SUMS` with the embedded public key, check the asset against it, replace atomically (`self_update`/`self-replace` crates **[verify]**).
 - After replacing itself, it runs the **new** binary's `stackr core sync`, so the new core apps are used.
 
@@ -464,7 +464,7 @@ The original plan was Bun + Elysia + HTMX-over-WebSocket + vanilla TS + Tailwind
 If you still want Bun/Elysia, keep the Rust JSON API as the only backend and treat the Bun layer purely as an HTML renderer.
 
 ### 13.2 Desktop GUI
-`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io, not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run `sudo` itself. The release builds it as `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` and uploads it next to the musl CLI archives. `stackr gui` downloads that archive for the running CLI's version, checks the release signature, installs `stackr-gui` to `~/.local/bin`, and opens it. `--dry-run` prints the URL and does not download. `scripts/install-gui.sh` only builds a git checkout (see docs/development.md).
+`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io, not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run `sudo` itself. The release builds it as `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` and uploads it next to the musl CLI archives. When no `stackr-gui` is found, `stackr gui` downloads that archive for the running CLI's version, checks the release signature, installs `stackr-gui` to `~/.local/bin`, and opens it. A cargo-installed CLI instead runs `cargo install stackr-gui --locked --force --version <CLI version>`. `--dry-run` prints the URL or that command and does not install. `scripts/install-gui.sh` only builds a git checkout (see docs/development.md).
 
 What the window does: [spec-gui.md](spec-gui.md).
 

@@ -26,8 +26,10 @@ starts that build with `workflow_dispatch`, because a tag push made with
 `pull_request:` trigger and keep `workflow_dispatch:`.
 
 After the GitHub Release exists, the `registries` job publishes `stackr-core`,
-then `stackr-cli`. `stackr-cli` is the crate for the `stackr` command, because
-`stackr` on crates.io is a different crate. The `npm` job publishes
+`stackr-cli`, and `stackr-gui`, all at the release version. `stackr-cli` is the
+crate for the `stackr` command, because `stackr` on crates.io is a different
+crate. `stackr-cli` depends on exactly `=X.Y.Z` of `stackr-core`. The job installs
+the desktop headers first, because `cargo publish` compiles `stackr-gui`. The `npm` job publishes
 `@jasenmichael/stackr` from `npm/` with GitHub OIDC. There is no `NPM_TOKEN`.
 The npm package downloads `stackr-cli-<target>.tar.gz` for its own version.
 A missing `CARGO_REGISTRY_TOKEN`
@@ -57,10 +59,11 @@ Who checks it:
   a bad signature, a different key or a mismatch all stop the update. Nothing is replaced.
 - cargo installs (`~/.cargo/bin/stackr`): `stackr update stackr` verifies the latest
   release's signed `SHA256SUMS` the same way, then runs
-  `cargo install --git … stackr-cli --locked --tag <that tag> --force`. It builds the signed
-  release tag, never `main`, and refuses while the key is the placeholder. The signature
-  covers the release files, not the git tree: trust in the tag's source comes from tag
-  protection (below) and GitHub.
+  `cargo install stackr-cli --locked --force --version <that version>`, and on Linux the
+  same for `stackr-gui`. It installs exactly the signed release's version from crates.io
+  and refuses while the key is the placeholder. The signature covers the release files,
+  not the crates: trust in the crates comes from crates.io and the release job that
+  publishes them.
 - npm installs (`npm i -g @jasenmichael/stackr@latest`) rely on npm's own trust model
   (registry account, provenance). stackr does not check a minisign signature on that path.
 - `install.sh` does the same when `minisign` is on the user's PATH. Without minisign it warns
@@ -118,7 +121,7 @@ GitHub secret.
    |---|---|
    | `STACKR_SIGNING_KEY` | the whole contents of `stackr-minisign.key` (both lines) |
    | `STACKR_SIGNING_PASSWORD` | the password from step 2 |
-   | `CARGO_REGISTRY_TOKEN` | a crates.io API token that can publish `stackr-core` and `stackr-cli` |
+   | `CARGO_REGISTRY_TOKEN` | a crates.io API token that can publish `stackr-core`, `stackr-cli`, and `stackr-gui` |
 
    ```sh
    gh secret set STACKR_SIGNING_KEY --env release < stackr-minisign.key

@@ -28,7 +28,7 @@ cargo install stackr-cli
 
 The crate is `stackr-cli` because `stackr` on crates.io is a different crate. The command is `stackr`.
 
-On Linux, the shell installer and `npm i -g` also install `stackr-gui` from that same release. `stackr update stackr` updates the window too.
+On Linux, the shell installer and `npm i -g` also install `stackr-gui` from that same release. A cargo install gets the window from the `stackr-gui` crate at the same version. `stackr update stackr` updates the window too.
 
 Open the window on Linux:
 

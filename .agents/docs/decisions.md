@@ -50,11 +50,17 @@ Details: `spec-gui.md`.
   - The binary crate is `stackr-cli` (`crates/stackr`), because crates.io already has a
     different crate named `stackr`. Its binary is `stackr`: `cargo install stackr-cli`.
     The owner chose this on 2026-11-30. Release archives follow the crate name
-    (`stackr-cli-<target>.tar.gz`). Both `stackr-core` and `stackr-cli` are published.
+    (`stackr-cli-<target>.tar.gz`). `stackr-core`, `stackr-cli`, and `stackr-gui` are
+    published at the same version. The workspace pins `stackr-core` with `=X.Y.Z`.
+  - Versions stay matched per install path (owner, 2026-11-30). A cargo install gets
+    `stackr-cli` and, on Linux, `stackr-gui` from crates.io at exactly the release
+    version (`cargo install <crate> --locked --force --version X.Y.Z`). The shell
+    installer and npm get the release binaries of that same version.
   - npm: the scoped package `@jasenmichael/stackr` (installs `stackr`). The files live in
-    `npm/`. The name lives in `dist-workspace.toml` (`npm-scope`/`npm-package`) and
-    `selfupdate::NPM_PACKAGE`; a test keeps the two in sync. Confirmed by the owner
-    (2026-11-28). The release job publishes `npm/`. dist does not generate a second package.
+    `npm/`. `npm/package.json` and `selfupdate::NPM_PACKAGE` must agree; a test checks it.
+    Confirmed by the owner (2026-11-28). The release job publishes `npm/`.
+    `dist-workspace.toml` has no `npm-scope`/`npm-package`, because with them dist builds
+    a second npm tarball into the release.
   - Shell installs use our own POSIX `scripts/install.sh`, published as the `install.sh`
     release asset (dist `extra-artifacts`). It replaces dist's generated
     installer script. It picks the Linux musl or macOS archive, verifies its sha256,

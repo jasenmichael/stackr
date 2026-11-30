@@ -12,6 +12,7 @@ use stackr_core::events::Event;
 use stackr_core::exec::ExecOpts;
 use stackr_core::plan::{Plan, RunReport, StepStatus};
 use stackr_core::planner::{InstallOpts, UninstallOpts};
+use stackr_core::selfupdate::InstallMethod;
 use stackr_core::stacks::{OnConflict, StackOutcome, parse_source};
 use stackr_core::{Stackr, source};
 use std::collections::BTreeSet;
@@ -357,7 +358,24 @@ fn gui_release_url() -> Result<String> {
     ))
 }
 
-/// Download the released `stackr-gui` for this CLI version into the install dir.
+/// A cargo-installed CLI gets the window from crates.io, at this CLI's version.
+fn cargo_gui_command() -> Result<Option<String>> {
+    let cargo = stackr_core::selfupdate::plan()
+        .map(|p| p.method == InstallMethod::Cargo)
+        .unwrap_or(false);
+    if !cargo {
+        return Ok(None);
+    }
+    if std::env::consts::OS != "linux" {
+        bail!("stackr-gui is Linux only");
+    }
+    let c = stackr_core::selfupdate::cargo_command(stackr_core::selfupdate::GUI_CRATE, GUI_VERSION)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    Ok(Some(c))
+}
+
+/// Install `stackr-gui` for this CLI version: `cargo install` for a cargo-installed
+/// CLI, otherwise the release download into the install dir.
 /// `STACKR_GUI_INSTALL` runs that script instead (tests).
 fn install_gui_now() -> Result<PathBuf> {
     if let Some(path) = std::env::var_os("STACKR_GUI_INSTALL") {
@@ -385,6 +403,12 @@ fn install_gui_now() -> Result<PathBuf> {
             )
         });
     }
+    if let Some(c) = cargo_gui_command()? {
+        eprintln!("stackr-gui is not installed; running {c}");
+        run_sh(&c)?;
+        return find_installed_gui()
+            .with_context(|| format!("`{c}` finished but {GUI_BIN} was not found"));
+    }
     let install_dir = gui_install_dir();
     std::fs::create_dir_all(&install_dir)
         .with_context(|| format!("creating {}", install_dir.display()))?;
@@ -407,7 +431,10 @@ fn launch_gui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
             println!("{}", bin.display());
             return Ok(0);
         }
-        println!("would download {}", gui_release_url()?);
+        match cargo_gui_command()? {
+            Some(c) => println!("would run {c}"),
+            None => println!("would download {}", gui_release_url()?),
+        }
         return Ok(0);
     }
     let bin = if let Some(bin) = find_installed_gui() {
@@ -1066,27 +1093,33 @@ fn self_update(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
         return Ok(1);
     }
     let lock = sx.lock()?;
-    match &plan.command {
-        Some(c) => {
-            // cargo builds from git: pin it to the latest release whose signed
-            // SHA256SUMS verifies, never `main`. npm relies on npm's own trust model.
-            let c = if plan.method == stackr_core::selfupdate::InstallMethod::Cargo {
-                let client = sx.client();
-                let tag = stackr_core::selfupdate::verified_latest_tag(client.as_ref())?;
-                ui.info(&format!(
-                    "signature ok: release {tag} is signed by the stackr release key"
-                ));
-                stackr_core::selfupdate::cargo_command(&tag)?
-            } else {
-                c.clone()
-            };
-            let c = &c;
-            let st = std::process::Command::new("sh").arg("-c").arg(c).status()?;
-            if !st.success() {
-                bail!("`{c}` failed ({st})");
+    match plan.method {
+        // crates.io: the CLI and the window at exactly the version of the latest
+        // release whose signed SHA256SUMS verifies.
+        InstallMethod::Cargo => {
+            let client = sx.client();
+            let tag = stackr_core::selfupdate::verified_latest_tag(client.as_ref())?;
+            ui.info(&format!(
+                "signature ok: release {tag} is signed by the stackr release key"
+            ));
+            run_sh(&stackr_core::selfupdate::cargo_command(
+                stackr_core::selfupdate::CLI_CRATE,
+                &tag,
+            )?)?;
+            if std::env::consts::OS == "linux" {
+                run_sh(&stackr_core::selfupdate::cargo_command(
+                    stackr_core::selfupdate::GUI_CRATE,
+                    &tag,
+                )?)?;
             }
         }
-        None => {
+        // npm relies on npm's own trust model. Its postinstall also installs the window.
+        InstallMethod::Npm => {
+            if let Some(c) = &plan.command {
+                run_sh(c)?;
+            }
+        }
+        InstallMethod::Release => {
             let work = sx.layout.cache().join("downloads");
             std::fs::create_dir_all(&work)?;
             let client = sx.client();
@@ -1097,9 +1130,9 @@ fn self_update(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
                 &work,
                 &mut |l| ui.info(l),
             )?;
+            install_matching_gui(sx, ui, &plan.exe, &latest)?;
         }
     }
-    install_matching_gui(sx, ui, &plan.exe, &latest)?;
     drop(lock);
     // Run the *new* binary's core sync so its core apps are used.
     let mut cmd = std::process::Command::new(&plan.exe);
@@ -1112,6 +1145,14 @@ fn self_update(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
     }
     let st = cmd.status()?;
     Ok(if st.success() { 0 } else { 1 })
+}
+
+fn run_sh(c: &str) -> Result<()> {
+    let st = std::process::Command::new("sh").arg("-c").arg(c).status()?;
+    if !st.success() {
+        bail!("`{c}` failed ({st})");
+    }
+    Ok(())
 }
 
 /// Linux: install the window from the same release the CLI just updated to.

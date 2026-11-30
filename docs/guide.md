@@ -26,13 +26,22 @@ npm i -g @jasenmichael/stackr
 
 ### Cargo
 
-Linux or macOS. Needs Rust 1.89 or newer and a C linker (`cc`). On Debian or Ubuntu that linker is in `build-essential`. On macOS it is the Xcode command line tools. Cargo compiles stackr. It does not download a release binary, and it does not need the desktop libraries.
+Linux or macOS. Needs Rust 1.89 or newer and a C linker (`cc`). On Debian or Ubuntu that linker is in `build-essential`. On macOS it is the Xcode command line tools. Cargo compiles stackr from crates.io. It does not download a release binary.
 
 ```sh
 cargo install stackr-cli
 ```
 
 The crate is `stackr-cli`. The command it installs is `stackr`, in `~/.cargo/bin`. `cargo install stackr` is a different crate on crates.io. Do not use it.
+
+The Linux window is the `stackr-gui` crate, at the same version. `stackr gui` runs `cargo install stackr-gui --locked --version <this stackr's version>` the first time, or install it yourself. Compiling it needs the desktop headers. On Debian or Ubuntu:
+
+```sh
+sudo apt install pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev
+cargo install stackr-gui
+```
+
+`stackr update stackr` on a cargo install updates both crates to the same new version.
 
 ### From source
 

@@ -185,21 +185,13 @@ async fn update_stackr_dry_run_plans_self_update() {
 }
 
 #[test]
-fn npm_package_name_matches_dist_config() {
-    let dist = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dist-workspace.toml"),
+fn npm_package_name_matches_npm_dir() {
+    let pkg = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../npm/package.json"),
     )
     .unwrap();
-    let get = |k: &str| {
-        dist.lines()
-            .find_map(|l| {
-                let (key, v) = l.split_once('=')?;
-                (key.trim() == k).then(|| v.trim().trim_matches('"').to_string())
-            })
-            .unwrap_or_default()
-    };
-    let name = format!("{}/{}", get("npm-scope"), get("npm-package"));
-    assert_eq!(name, stackr_core::selfupdate::NPM_PACKAGE);
+    let pkg: serde_json::Value = serde_json::from_str(&pkg).unwrap();
+    assert_eq!(pkg["name"], stackr_core::selfupdate::NPM_PACKAGE);
 }
 
 #[test]
