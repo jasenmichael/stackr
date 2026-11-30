@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Release-time signing (run by .github/workflows/release.yml, host job, before the
 # GitHub Release is created). Writes <dir>/SHA256SUMS over the release files and signs
-# it with minisign into <dir>/SHA256SUMS.minisig, then verifies the signature with
+# it into <dir>/SHA256SUMS.minisig with the `sign_release` example (pure Rust, the
+# `minisign` crate; no minisign package needed), then verifies the signature with
 # src/crates/stackr-core/minisign.pub so a secret/public key mismatch fails the release.
 #
 #   STACKR_SIGNING_KEY="$(cat stackr-signing.key)" [STACKR_SIGNING_PASSWORD=...] \
 #     scripts/sign-release.sh <artifacts-dir> <tag>
 #
-# Never echoes the key or password. Needs `minisign` on PATH.
+# Never echoes the key or password. Needs cargo (preinstalled on GitHub's Ubuntu runners).
 set -euo pipefail
 dir="$1"
 tag="$2"
@@ -17,12 +18,7 @@ die() { printf 'sign-release: error: %s\n' "$*" >&2; exit 1; }
 
 [ -n "${STACKR_SIGNING_KEY:-}" ] || die "the STACKR_SIGNING_KEY secret is not set (see docs/release.md)"
 grep -q PLACEHOLDER "$pub" && die "src/crates/stackr-core/minisign.pub is still the placeholder (see docs/release.md)"
-command -v minisign >/dev/null || die "minisign is not installed"
-
-key="$(mktemp "${RUNNER_TEMP:-/tmp}/minisign.XXXXXX")"
-trap 'rm -f "$key"' EXIT
-chmod 600 "$key"
-printf '%s\n' "$STACKR_SIGNING_KEY" >"$key"
+command -v cargo >/dev/null || die "cargo is not installed"
 
 cd "$dir"
 out="$(pwd)"
@@ -41,14 +37,14 @@ sha256sum -- "${files[@]}" >SHA256SUMS
 printf 'SHA256SUMS:\n'
 cat SHA256SUMS
 
-# minisign reads the password from stdin when the key is encrypted.
-printf '%s\n' "${STACKR_SIGNING_PASSWORD:-}" |
-  minisign -S -s "$key" -m SHA256SUMS -x SHA256SUMS.minisig -t "stackr-release $tag" >/dev/null
-minisign -V -p "$pub" -m SHA256SUMS -x SHA256SUMS.minisig -q ||
-  die "the signature doesn't verify with src/crates/stackr-core/minisign.pub: STACKR_SIGNING_KEY doesn't match the embedded public key"
+# The key and password reach the example through the environment, never argv.
+(cd "$repo" && cargo run -q --locked -p stackr-core --example sign_release -- \
+  "$out/SHA256SUMS" "$out/SHA256SUMS.minisig" "$tag") ||
+  die "signing failed (see above)"
 # Same verifier and rules as the clients (minisign-verify, no legacy signatures,
-# trusted comment = "stackr-release <tag>"), so CI can't ship a signature they'd refuse.
+# trusted comment = "stackr-release <tag>"), and the committed public key: a
+# STACKR_SIGNING_KEY that doesn't match minisign.pub fails here.
 (cd "$repo" && cargo run -q --locked -p stackr-core --example verify_release -- \
   "$pub" "$out/SHA256SUMS" "$out/SHA256SUMS.minisig" "$tag") ||
-  die "stackr's own verifier rejects the signature (see above)"
+  die "the signature doesn't verify with src/crates/stackr-core/minisign.pub (see above): does STACKR_SIGNING_KEY match it?"
 printf 'signed SHA256SUMS for %s\n' "$tag"

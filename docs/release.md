@@ -45,10 +45,14 @@ Before the GitHub Release is created, the host job runs `scripts/sign-release.sh
 
 1. It writes `SHA256SUMS`: the sha256 of every release file (archives, `install.sh`, npm
    tarball), skipping the per-file `.sha256` sidecars and dist manifests.
-2. It signs it with minisign into `SHA256SUMS.minisig`, with the trusted comment
-   `stackr-release <tag>`. The trusted comment is covered by the signature, so a signature
+2. It signs it into `SHA256SUMS.minisig` with the `sign_release` example
+   (`src/crates/stackr-core/examples/sign_release.rs`). The example uses the `minisign` Rust
+   crate, so the runner needs no minisign package; it reads `STACKR_SIGNING_KEY` and
+   `STACKR_SIGNING_PASSWORD` from the environment. The signature is prehashed, like
+   `minisign -S`, with the trusted comment `stackr-release <tag>`. The trusted comment is covered by the signature, so a signature
    can't be replayed onto another release.
-3. It verifies the new signature with `src/crates/stackr-core/minisign.pub`. If the secret key in
+3. It verifies the new signature with `src/crates/stackr-core/minisign.pub`, using the
+   `verify_release` example (the same check `stackr update stackr` runs). If the secret key in
    the repo secrets doesn't match the committed public key, the release fails here.
 
 Both files are uploaded with the rest of the release.
@@ -196,7 +200,7 @@ There is no `NPM_TOKEN` secret on this repo. Nothing to delete.
 ## Regenerating release.yml
 
 `dist-workspace.toml` sets `allow-dirty = ["ci"]` because of the hand-added steps
-("Install minisign" and "Sign release checksums (minisign)" in the `host` job, before
+("Sign release checksums (minisign)" in the `host` job, before
 "Create GitHub Release", plus `environment: release` on that job). After any
 `dist generate`, put those back. Also delete the `pull_request:` trigger `dist`
 adds under `on:`, and keep `workflow_dispatch:`. A pull request must not start the
