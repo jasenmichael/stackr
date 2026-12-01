@@ -16,6 +16,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [](https://github.com/jasenmichael/stackr/commit/d8af00d) fix(gui): accept 3-tone brand in mark pixel test
 - [`47b9e20`](https://github.com/jasenmichael/stackr/commit/47b9e20) docs: list turquoise brand commit in changelog
 - [`22e5c39`](https://github.com/jasenmichael/stackr/commit/22e5c39) feat(ui): turquoise alerts, 3-tone brand, app services
 - [`00189c3`](https://github.com/jasenmichael/stackr/commit/00189c3) docs: list brand commit in changelog
