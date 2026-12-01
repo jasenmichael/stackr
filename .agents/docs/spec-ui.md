@@ -36,8 +36,8 @@ and the docs site offer light mode.
 **Refresh**; status chips All/Installed/Enabled/Off/Updates/Pinned; **Refresh versions**
 + **Update all** + *N shown*; Category row; Sort + Stack row; cards with primary
 actions always visible (Config / Enable / Install / …); expand for config / Validate /
-Enable+install / Diff/Reset / pin / user config (gui: Open recipe + Open user config;
-web: path copy + form).
+Enable+install / Diff/Reset / pin / user config (both: structured cwd/env/service
+override form + Save; gui also Open recipe + Open in editor).
 
 ## Dashboard (required elements, same order)
 

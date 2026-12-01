@@ -16,6 +16,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`cfa3757`](https://github.com/jasenmichael/stackr/commit/cfa3757) docs: sync v0.4.0 guides and PR facts for structured editors
 - [`3307d4e`](https://github.com/jasenmichael/stackr/commit/3307d4e) feat(ui): structured host service editor in gui and webui
 - [`26a90fc`](https://github.com/jasenmichael/stackr/commit/26a90fc) feat(ui): structured user config editor in gui and webui
 - [`b2ce854`](https://github.com/jasenmichael/stackr/commit/b2ce854) docs: refresh v0.4.0 changelog and 0009 status for merge gate

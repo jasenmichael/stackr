@@ -4277,10 +4277,14 @@ impl StackrWindow {
             ("apps/", "recipe markdown (created on first use)", false),
             (
                 "config/apps/",
-                "per-app overrides — edit on Apps (Open user config)",
+                "per-app overrides — edit on Apps (User config form)",
                 false,
             ),
-            ("services/", "host service.yml — edit on Services", false),
+            (
+                "services/",
+                "host service.yml — Config form on Services",
+                false,
+            ),
             ("run/", "runtime pids / status (do not hand-edit)", false),
         ];
         let mut paths = div().flex().flex_col().gap(px(6.));
