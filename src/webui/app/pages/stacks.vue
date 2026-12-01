@@ -16,6 +16,19 @@ const form = reactive({
   conflict: 'refuse' as 'refuse' | 'keep' | 'replace',
 })
 
+type StackCard = {
+  name: string
+  kind: string
+  source: string
+  apps: string[]
+  version?: string
+  ref?: string
+  subdir?: string
+  commit?: string
+  synced_at?: string
+  isCore: boolean
+}
+
 const rows = computed(() => {
   const d = data.value?.data as {
     core?: { version?: string; apps?: string[] }
@@ -29,8 +42,8 @@ const rows = computed(() => {
       synced_at?: string
     }>
   } | null
-  if (!d) return [] as Array<Record<string, unknown>>
-  const out: Array<Record<string, unknown>> = []
+  if (!d) return [] as StackCard[]
+  const out: StackCard[] = []
   if (d.core) {
     out.push({
       name: 'core',
@@ -45,7 +58,7 @@ const rows = computed(() => {
     out.push({
       name,
       kind: s.kind || 'stack',
-      source: s.source,
+      source: s.source || '',
       ref: s.ref,
       subdir: s.subdir,
       commit: s.commit,
@@ -56,6 +69,21 @@ const rows = computed(() => {
   }
   return out
 })
+
+const onlyCore = computed(
+  () => rows.value.length > 0 && rows.value.every(r => r.isCore),
+)
+
+/** Mirror gui `stack_lines`. */
+function stackLines(row: StackCard): Array<[string, string]> {
+  const out: Array<[string, string]> = [['source', row.source]]
+  if (row.version) out.push(['version', row.version])
+  if (row.ref) out.push(['ref', row.ref])
+  if (row.subdir) out.push(['subdir', row.subdir])
+  if (row.commit) out.push(['commit', row.commit.slice(0, 12)])
+  if (row.synced_at) out.push(['synced', row.synced_at])
+  return out
+}
 
 function addArgs(): string[] | string {
   const source = form.source.trim()
@@ -125,42 +153,65 @@ async function remove(name: string, purgeFiles = false) {
   if (purgeFiles) args.push('--purge-files')
   await runArgs(`remove-${name}`, args, true)
 }
+
+function openApp(id: string) {
+  navigateTo({ path: '/apps', query: { q: id } })
+}
 </script>
 
 <template>
-  <div>
+  <div class="page-stacks">
     <header class="header">
-      <h1>Stacks</h1>
-      <p>App collections copied into apps/. Core is built into the CLI.</p>
+      <div class="header-row">
+        <div>
+          <h1>Stacks</h1>
+          <p>App collections from a directory or git repo, copied into apps/ disabled.</p>
+        </div>
+        <div class="header-actions">
+          <button
+            type="button"
+            class="btn primary"
+            :disabled="!!busy"
+            @click="runArgs('sync-all', ['stack', 'sync'], true)"
+          >
+            {{ busy === 'sync-all' ? '…' : 'Sync all' }}
+          </button>
+        </div>
+      </div>
     </header>
     <div class="content">
-      <div class="card">
+      <div class="card stack-add">
         <strong>Add a stack</strong>
-        <p class="muted" style="margin: 0.35rem 0 0.75rem; font-size: 0.9rem">
-          A local directory or a git URL. Apps copy into apps/ disabled unless you enable them here.
+        <p class="muted add-blurb">
+          A local directory or a git URL (https, ssh, file://, or ending in .git). Its apps are copied into apps/ disabled unless you enable them here.
         </p>
-        <div class="toolbar" style="flex-direction: column; align-items: stretch">
-          <input v-model="form.source" class="input" placeholder="~/stacks/dev or https://github.com/org/repo.git">
+        <div class="add-fields">
+          <input
+            v-model="form.source"
+            class="input input-wide"
+            placeholder="~/stacks/dev or https://github.com/org/repo.git"
+            aria-label="Stack source"
+          >
           <div class="toolbar">
-            <input v-model="form.gitRef" class="input" style="max-width: 10rem" placeholder="ref (optional)">
-            <input v-model="form.subdir" class="input" style="max-width: 12rem" placeholder="subdir (optional)">
-            <input v-model="form.name" class="input" style="max-width: 10rem" placeholder="name (optional)">
+            <input v-model="form.gitRef" class="input input-sm" placeholder="ref (optional)" aria-label="Git ref">
+            <input v-model="form.subdir" class="input input-md" placeholder="subdir (optional)" aria-label="Subdir">
+            <input v-model="form.name" class="input input-sm" placeholder="name (optional)" aria-label="Stack name">
           </div>
           <div class="toolbar">
-            <span class="muted" style="font-size: 0.85rem; width: 5.5rem">Enable</span>
-            <button type="button" class="btn" :class="{ primary: form.enable === 'none' }" @click="form.enable = 'none'; form.install = false">
+            <span class="field-label">Enable</span>
+            <button type="button" class="chip" :class="{ active: form.enable === 'none' }" @click="form.enable = 'none'; form.install = false">
               None
             </button>
-            <button type="button" class="btn" :class="{ primary: form.enable === 'default' }" @click="form.enable = 'default'">
+            <button type="button" class="chip" :class="{ active: form.enable === 'default' }" @click="form.enable = 'default'">
               Stack default
             </button>
-            <button type="button" class="btn" :class="{ primary: form.enable === 'all' }" @click="form.enable = 'all'">
+            <button type="button" class="chip" :class="{ active: form.enable === 'all' }" @click="form.enable = 'all'">
               All
             </button>
             <button
               type="button"
-              class="btn"
-              :class="{ primary: form.install }"
+              class="chip"
+              :class="{ active: form.install }"
               :disabled="form.enable === 'none'"
               @click="form.install = !form.install"
             >
@@ -168,14 +219,14 @@ async function remove(name: string, purgeFiles = false) {
             </button>
           </div>
           <div class="toolbar">
-            <span class="muted" style="font-size: 0.85rem; width: 5.5rem">On conflict</span>
-            <button type="button" class="btn" :class="{ primary: form.conflict === 'refuse' }" @click="form.conflict = 'refuse'">
+            <span class="field-label">On conflict</span>
+            <button type="button" class="chip" :class="{ active: form.conflict === 'refuse' }" @click="form.conflict = 'refuse'">
               Refuse
             </button>
-            <button type="button" class="btn" :class="{ primary: form.conflict === 'keep' }" @click="form.conflict = 'keep'">
+            <button type="button" class="chip" :class="{ active: form.conflict === 'keep' }" @click="form.conflict = 'keep'">
               Keep mine
             </button>
-            <button type="button" class="btn" :class="{ primary: form.conflict === 'replace' }" @click="form.conflict = 'replace'">
+            <button type="button" class="chip" :class="{ active: form.conflict === 'replace' }" @click="form.conflict = 'replace'">
               Replace
             </button>
           </div>
@@ -183,13 +234,7 @@ async function remove(name: string, purgeFiles = false) {
             <button type="button" class="btn primary" :disabled="!!busy" @click="previewAdd">
               {{ busy === 'add' ? '…' : 'Preview add' }}
             </button>
-            <button type="button" class="btn" :disabled="!!busy" @click="runArgs('sync-all', ['stack', 'sync'], true)">
-              Sync all
-            </button>
-            <button type="button" class="btn" :disabled="pending" @click="refresh()">
-              Refresh
-            </button>
-            <span v-if="note" class="muted" style="font-size: 0.85rem">{{ note }}</span>
+            <span v-if="note" class="muted note">{{ note }}</span>
           </div>
           <pre v-if="plan" class="plan-box">{{ plan }}</pre>
         </div>
@@ -201,56 +246,171 @@ async function remove(name: string, purgeFiles = false) {
       <div v-else-if="pending" class="muted">
         Loading stacks…
       </div>
-      <div v-else-if="!rows.length" class="card muted">
+      <div v-else-if="!rows.length" class="muted">
         No stacks.
       </div>
-      <div v-for="row in rows" :key="String(row.name)" class="card">
-        <div class="card-row">
-          <div>
-            <strong>{{ row.name }}</strong>
-            <span class="pill" style="margin-left: 0.5rem">{{ row.isCore ? 'built in' : row.kind }}</span>
-            <div class="muted" style="margin-top: 0.35rem; font-size: 0.9rem">
-              {{ row.source }}
-              <template v-if="row.ref">
-                @ {{ row.ref }}
-              </template>
-              <template v-if="row.subdir">
-                / {{ row.subdir }}
-              </template>
-            </div>
-            <div v-if="Array.isArray(row.apps) && row.apps.length" class="muted" style="margin-top: 0.5rem; font-size: 0.85rem">
-              {{ row.apps.slice(0, 40).join(', ') }}{{ row.apps.length > 40 ? ` … +${row.apps.length - 40}` : '' }}
-            </div>
-          </div>
-          <div v-if="row.version || row.synced_at" class="muted" style="font-size: 0.85rem">
-            {{ row.version || row.synced_at }}
-          </div>
+      <p v-if="onlyCore" class="muted only-core">
+        Only the built-in core stack. Add a directory or git repo above to bring in more apps.
+      </p>
+
+      <div v-for="row in rows" :key="row.name" class="card stack-card">
+        <div class="stack-head">
+          <strong class="stack-name">{{ row.name }}</strong>
+          <span class="muted kind">{{ row.isCore ? 'built in' : row.kind }}</span>
+          <span class="muted app-count">
+            {{ row.apps.length }} app{{ row.apps.length === 1 ? '' : 's' }}
+          </span>
         </div>
-        <div class="toolbar" style="margin-top: 0.75rem">
-          <button type="button" class="btn primary" :disabled="!!busy" @click="sync(String(row.name))">
+        <div v-for="[k, v] in stackLines(row)" :key="k" class="kv">
+          <span class="muted kv-k">{{ k }}</span>
+          <span class="kv-v">{{ v }}</span>
+        </div>
+        <div v-if="row.apps.length" class="app-chips">
+          <button
+            v-for="id in row.apps.slice(0, 40)"
+            :key="id"
+            type="button"
+            class="chip"
+            @click="openApp(id)"
+          >
+            {{ id }}
+          </button>
+          <span v-if="row.apps.length > 40" class="muted">… {{ row.apps.length - 40 }} more</span>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="btn primary" :disabled="!!busy" @click="sync(row.name)">
             Sync
           </button>
-          <button type="button" class="btn" :disabled="!!busy" @click="sync(String(row.name), true)">
+          <button type="button" class="btn" :disabled="!!busy" @click="sync(row.name, true)">
             Sync, replace changed
           </button>
           <template v-if="!row.isCore">
-            <button type="button" class="btn" :disabled="!!busy" @click="remove(String(row.name))">
+            <button type="button" class="btn" :disabled="!!busy" @click="remove(row.name)">
               Remove
             </button>
-            <button type="button" class="btn danger" :disabled="!!busy" @click="remove(String(row.name), true)">
+            <button type="button" class="btn" :disabled="!!busy" @click="remove(row.name, true)">
               Remove and delete its app files
             </button>
           </template>
         </div>
-        <div class="muted" style="margin-top: 0.5rem; font-size: 0.85rem">
+        <p class="muted foot-note">
           <template v-if="row.isCore">
             Sync keeps app files you changed. Replace changed takes the embedded version, keeps enabled and pin, and writes a backup.
           </template>
           <template v-else>
             Sync keeps app files you changed. Remove stops tracking and leaves the files; delete also removes app dirs that are not enabled or installed.
           </template>
-        </div>
+        </p>
       </div>
     </div>
+    <p class="page-hint muted">
+      Enter in the Add form shows the plan. Nothing is copied until Run.
+    </p>
   </div>
 </template>
+
+<style scoped>
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.stack-add,
+.stack-card,
+.add-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.add-blurb {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.input-wide {
+  max-width: none;
+}
+
+.input-sm {
+  max-width: 10rem;
+}
+
+.input-md {
+  max-width: 12rem;
+}
+
+.field-label {
+  width: 5.5rem;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.note {
+  font-size: 0.85rem;
+}
+
+.only-core {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.stack-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.stack-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.kind {
+  font-size: 0.75rem;
+}
+
+.app-count {
+  font-size: 0.9rem;
+}
+
+.kv {
+  display: flex;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.kv-k {
+  width: 4.5rem;
+  flex-shrink: 0;
+}
+
+.kv-v {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.foot-note {
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.page-hint {
+  margin: 0;
+  padding: 0.75rem 1.75rem 1.25rem;
+  font-size: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+</style>
