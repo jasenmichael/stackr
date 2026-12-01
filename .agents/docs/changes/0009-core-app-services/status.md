@@ -9,8 +9,8 @@ PR: #11 https://github.com/jasenmichael/stackr/pull/11 — **merge-ready**
 - Product for v0.4.0 complete: brand, app services, gui≡webui, structured User config +
   standalone service editors, draft-then-save Add service, MCP **Settings only** (docs + UI)
 - Blockers: none
-- Next human step only: wait for CI green on HEAD, then merge #11 → version workflow tags
-  **v0.4.0**
+- CI: green on HEAD (`6ec8346` + follow-up) — lint / ubuntu+macos / msrv
+- Next human step only: merge #11 → version workflow tags **v0.4.0**
 
 ## Do not redo
 - Do not rename PR off `release v0.4.0`

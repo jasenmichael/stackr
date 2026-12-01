@@ -16,6 +16,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`6ec8346`](https://github.com/jasenmichael/stackr/commit/6ec8346) docs: seal MCP Settings-only for v0.4.0 release
 - [`45d5938`](https://github.com/jasenmichael/stackr/commit/45d5938) style(gui): rustfmt after guidelines copy edits
 - [`2743fed`](https://github.com/jasenmichael/stackr/commit/2743fed) fix(ui): align webui and gui with Web Interface Guidelines
 - [`2191bc6`](https://github.com/jasenmichael/stackr/commit/2191bc6) fix(ui): drop host stub wording for service vocabulary
