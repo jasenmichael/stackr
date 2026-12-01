@@ -12,7 +12,7 @@ pub const SCHEMA_VERSION: u32 = 1;
 pub const RESERVED_ID: &str = "stackr";
 /// Ids no app may use: stackr itself and its future companions
 /// (`stackr install webui` / `gui`, see SPEC §13.3).
-pub const RESERVED_IDS: &[&str] = &[RESERVED_ID, "webui", "gui"];
+pub const RESERVED_IDS: &[&str] = &[RESERVED_ID, "webui", "gui", "mcp", "mcp-server", "services"];
 
 /// Whether `id` is reserved.
 pub fn is_reserved(id: &str) -> bool {
@@ -103,6 +103,46 @@ pub struct AppDef {
     /// Default: `step_timeout` from stackr.yml (1h).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeout: Option<String>,
+    /// Long-running services this app can expose (webui/api/openapi/mcp).
+    /// Source of truth in the app md; user settings may override port/url/cwd.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub services: Vec<ServiceDef>,
+}
+
+/// What a service exposes to clients.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ServiceType {
+    /// HTTP UI.
+    Webui,
+    /// HTTP API.
+    Api,
+    /// OpenAPI document endpoint.
+    Openapi,
+    /// MCP over HTTP.
+    Mcp,
+}
+
+/// One service declared on an app recipe (`services:` in frontmatter).
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ServiceDef {
+    /// Stable id within the app (e.g. `default`).
+    pub id: String,
+    /// Interface kind.
+    #[serde(rename = "type")]
+    pub kind: ServiceType,
+    /// Command to start the service (run with user cwd/env when set).
+    pub start: String,
+    /// Default listen port.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<u16>,
+    /// Default open URL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// Default working directory (`~` allowed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
 }
 
 /// `source` (§4.3).
@@ -309,6 +349,21 @@ mod tests {
         );
         assert_eq!(d.depends, vec!["node"]);
         assert_eq!(body, "# Claude\n");
+        assert!(d.services.is_empty());
+    }
+
+    #[test]
+    fn parses_services_on_app() {
+        let t = "---\nschema: 1\nlabel: OpenCode\nenabled: false\ndescription: d\nexposes: [opencode]\nsource: { type: npm, package: \"@opencode/cli\" }\nservices:\n  - id: default\n    type: webui\n    start: opencode serve --port 4096\n    port: 4096\n    url: http://127.0.0.1:4096/\n---\n";
+        let (d, _) = parse_app_text(t).unwrap();
+        assert_eq!(d.services.len(), 1);
+        assert_eq!(d.services[0].id, "default");
+        assert_eq!(d.services[0].kind, ServiceType::Webui);
+        assert_eq!(d.services[0].port, Some(4096));
+        assert!(parse_app_text(
+            "---\nschema: 1\nlabel: x\nenabled: true\ndescription: d\nsource: { type: script }\nservices:\n  - id: default\n    type: no-such\n    start: x\n---\n"
+        )
+        .is_err());
     }
 
     #[test]

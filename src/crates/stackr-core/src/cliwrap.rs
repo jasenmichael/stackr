@@ -1,0 +1,65 @@
+//! Invoke the `stackr` CLI from companions (no prompts; prefer `--json` / `--yes`).
+
+use crate::error::{Error, Result};
+use serde_json::Value;
+use std::ffi::OsStr;
+use std::path::Path;
+use std::process::Command;
+
+/// Resolve the `stackr` binary: `STACKR_BIN`, else `stackr` on PATH.
+pub fn stackr_bin() -> String {
+    std::env::var("STACKR_BIN").unwrap_or_else(|_| "stackr".into())
+}
+
+/// Run `stackr` with `--dir` when `dir` is set, plus `args`. Captures stdout.
+pub fn run(dir: Option<&Path>, args: &[&str]) -> Result<String> {
+    let mut cmd = Command::new(stackr_bin());
+    if let Some(d) = dir {
+        cmd.arg("--dir").arg(d);
+    }
+    cmd.args(args);
+    let out = cmd
+        .output()
+        .map_err(|e| Error::Other(format!("failed to run '{}': {e}", stackr_bin())))?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return Err(Error::Other(format!(
+            "stackr {} failed ({}): {}",
+            args.join(" "),
+            out.status,
+            stderr.trim()
+        )));
+    }
+    String::from_utf8(out.stdout).map_err(|e| Error::Other(format!("stdout not utf8: {e}")))
+}
+
+/// Like [`run`], then parse stdout as JSON.
+pub fn run_json(dir: Option<&Path>, args: &[&str]) -> Result<Value> {
+    let mut full = vec!["--json"];
+    full.extend_from_slice(args);
+    let text = run(dir, &full)?;
+    serde_json::from_str(text.trim())
+        .map_err(|e| Error::Other(format!("invalid JSON from stackr: {e}")))
+}
+
+/// Convenience: `stackr --json list`.
+pub fn list_apps(dir: Option<&Path>) -> Result<Value> {
+    run_json(dir, &["list"])
+}
+
+/// Convenience: `stackr --json info <id>`.
+pub fn info_app(dir: Option<&Path>, id: impl AsRef<OsStr>) -> Result<Value> {
+    let id = id.as_ref().to_string_lossy();
+    run_json(dir, &["info", id.as_ref()])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stackr_bin_default() {
+        // Don't assert PATH contents; just that the helper returns something.
+        assert!(!stackr_bin().is_empty());
+    }
+}

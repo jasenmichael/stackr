@@ -12,6 +12,11 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Companions (WIP).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` Nuxt scaffold. CLI: `stackr webui|mcp|mcp-server|services`.
+- **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
+
 ### Commits
 
 - [`c94e723`](https://github.com/jasenmichael/stackr/commit/c94e723) fix(release): build only stackr-cli for the CLI archives
@@ -94,8 +99,8 @@ tests. Docker E2E stays on the merge into `main`.
 - **Docs site.** The site is a [Docus](https://docus.dev) app in `src/website`. It
   replaces the Python generator. Human pages stay in `docs/`, and the site builds its
   Guide pages from them. A Core apps section has an overview and one page per core app,
-  built from the app files. `npm run dev` also serves an MCP server at `/mcp`. The spec
-  and decisions live in `.agents/docs/`. A merge to `main` publishes the site.
+  built from the app files. The site is static (no MCP). The spec and decisions live in
+  `.agents/docs/`. A merge to `main` publishes the site.
 - **Build outputs.** Builds write to `build/`, which git ignores. Cargo uses
   `build/target`, and the site builds into `build/website`.
 - **The window ships in the release.** `stackr gui` downloads

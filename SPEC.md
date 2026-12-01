@@ -449,6 +449,16 @@ what's missing. docs/docker.md has the recommended mounts and an example.
 
 ---
 
+## 12b. Companions and services (in progress)
+
+See change `0008-companions-webui-mcp-services` and ADR 0004. Summary:
+
+- App md may declare `services:` (`type`: webui|api|openapi|mcp, `start`, optional `port`/`url`/`cwd`). Md is source of truth.
+- `$STACKR_DIR/config/apps/<id>.yml` holds user overrides (`cwd`, `service_env`, per-service port/url).
+- Companions: `stackr-webui`, `stackr-mcp` (stdio), `stackr-mcp-server` (HTTP), `stackr-services`. No `stackr-api` binary. Mutate via CLI wrappers.
+- Flat configs: `webui.yml`, `mcp-server.yml` beside `stackr.yml`. Runtime under `run/`.
+- Reserved ids also include `mcp`, `mcp-server`, `services`.
+
 ## 13. Later phases (shape only, don't build in v1)
 
 ### 13.1 API + web UI — recommended direction
@@ -459,7 +469,7 @@ The original plan was Bun + Elysia + HTMX-over-WebSocket + vanilla TS + Tailwind
 - **shadcn/ui is a React component library.** It doesn't work with vanilla TS/HTMX without a build. Similar-looking class-based kits exist **[verify which]**.
 - **Tailwind's Play CDN is meant for prototyping, not production** **[verify]**. Use the Tailwind standalone CLI at build time instead (no Node needed).
 
-**Recommendation:** `stackr serve` in the same binary (behind a cargo feature), using axum. It serves the JSON API at `/api/*` and the HTMX UI at `/` with server-side templates (askama or maud). Live install logs stream over **SSE**. Everything calls `stackr-core` directly, and the app `.md` bodies render as the docs pages. Bind to `127.0.0.1` by default, and require a token if bound elsewhere, because this endpoint runs shell commands.
+**Superseded by §12b / ADR 0004:** split companions + CLI wrappers. Historical note — earlier recommendation was `stackr serve` in the same binary (behind a cargo feature), using axum. It serves the JSON API at `/api/*` and the HTMX UI at `/` with server-side templates (askama or maud). Live install logs stream over **SSE**. Everything calls `stackr-core` directly, and the app `.md` bodies render as the docs pages. Bind to `127.0.0.1` by default, and require a token if bound elsewhere, because this endpoint runs shell commands.
 
 If you still want Bun/Elysia, keep the Rust JSON API as the only backend and treat the Bun layer purely as an HTML renderer.
 

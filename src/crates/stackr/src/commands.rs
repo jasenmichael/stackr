@@ -90,6 +90,18 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             cmd: SkillsCmd::Install,
         } => return skills_install(&ui, g.dir.as_deref()),
         Command::Gui => return launch_gui(g.dir.as_deref(), g.dry_run),
+        Command::Webui => {
+            return launch_companion("stackr-webui", g.dir.as_deref(), &[], g.dry_run);
+        }
+        Command::Mcp { args } => {
+            return launch_companion("stackr-mcp", g.dir.as_deref(), args, g.dry_run);
+        }
+        Command::McpServer { args } => {
+            return launch_companion("stackr-mcp-server", g.dir.as_deref(), args, g.dry_run);
+        }
+        Command::Services { args } => {
+            return launch_companion("stackr-services", g.dir.as_deref(), args, g.dry_run);
+        }
         Command::Release { write } => return release_version(*write, g.dry_run),
         _ => {}
     }
@@ -195,8 +207,31 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         | Command::Schema
         | Command::Skills { .. }
         | Command::Gui
+        | Command::Webui
+        | Command::Mcp { .. }
+        | Command::McpServer { .. }
+        | Command::Services { .. }
         | Command::Release { .. } => Ok(0),
     }
+}
+
+/// Exec a companion binary, forwarding `--dir` when set.
+fn launch_companion(bin: &str, dir: Option<&str>, args: &[String], dry_run: bool) -> Result<i32> {
+    let mut cmd_args: Vec<String> = Vec::new();
+    if let Some(d) = dir {
+        cmd_args.push("--dir".into());
+        cmd_args.push(d.to_string());
+    }
+    cmd_args.extend(args.iter().cloned());
+    if dry_run {
+        println!("would run: {bin} {}", cmd_args.join(" "));
+        return Ok(0);
+    }
+    let status = std::process::Command::new(bin)
+        .args(&cmd_args)
+        .status()
+        .with_context(|| format!("running {bin} (is it on PATH?)"))?;
+    Ok(status.code().unwrap_or(1))
 }
 
 /// Print the next version, or write it into the workspace manifest and lockfile.

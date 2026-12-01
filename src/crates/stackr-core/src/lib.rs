@@ -5,6 +5,7 @@
 
 pub mod app;
 pub mod check;
+pub mod cliwrap;
 pub mod coresync;
 pub mod dirs;
 pub mod doctor;
@@ -34,6 +35,7 @@ pub mod stacks;
 pub mod state;
 pub mod sudo;
 mod testutil;
+pub mod userconfig;
 pub mod version;
 
 pub use error::{Error, Result};

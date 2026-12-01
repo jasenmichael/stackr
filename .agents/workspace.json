@@ -33,6 +33,11 @@
         "name": "website",
         "path": "src/website",
         "stack": "nuxt"
+      },
+      {
+        "name": "webui",
+        "path": "src/webui",
+        "stack": "nuxt"
       }
     ]
   },

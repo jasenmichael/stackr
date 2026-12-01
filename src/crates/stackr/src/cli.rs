@@ -161,6 +161,24 @@ pub enum Command {
     },
     /// Open the desktop window. Installs stackr-gui first when it is not installed.
     Gui,
+    /// Start the local web UI (`stackr-webui` on PATH, or `npm run dev` in src/webui when developing).
+    Webui,
+    /// Run the stdio MCP CLI (`stackr-mcp`). For agents that spawn an MCP server.
+    Mcp {
+        /// Extra args forwarded to stackr-mcp
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Run the HTTP MCP server (`stackr-mcp-server`) on loopback.
+    McpServer {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Run the services manager (`stackr-services`).
+    Services {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
     /// Print the next release version from commits since the last `v*` tag.
     ///
     /// `--write` sets that version in VERSION, then copies it into the files VERSION

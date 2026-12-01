@@ -139,6 +139,21 @@ impl Layout {
     pub fn lock(&self) -> PathBuf {
         self.root.join(".lock")
     }
+    /// Per-app user settings (`config/apps/<id>.yml`).
+    pub fn app_user_config(&self, id: &str) -> PathBuf {
+        self.root
+            .join("config")
+            .join("apps")
+            .join(format!("{id}.yml"))
+    }
+    /// Directory for companion runtime files (pids, status).
+    pub fn run(&self) -> PathBuf {
+        self.root.join("run")
+    }
+    /// Host-only service folder (`services/<id>/`).
+    pub fn service_dir(&self, id: &str) -> PathBuf {
+        self.root.join("services").join(id)
+    }
 }
 
 #[cfg(test)]
