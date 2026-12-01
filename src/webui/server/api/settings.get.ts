@@ -11,7 +11,7 @@ const PATH_BLURBS: Record<string, string> = {
   'state.json': 'install bookkeeping (not for hand-edit)',
   apps: 'recipe markdown',
   'config/apps': 'per-app overrides — edit on Apps',
-  services: 'host service.yml — edit on Services',
+  services: 'standalone service.yml — Add service on Services',
   run: 'runtime pids / status (do not hand-edit)',
   cache: 'version check cache',
   logs: 'command logs',

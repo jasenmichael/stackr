@@ -248,7 +248,7 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
           Inventory under <code>$STACKR_DIR</code>. Edit <code>stackr.yml</code> and
           <code>mcp-server.yml</code> in the cards above. Per-app overrides live on Apps;
-          host services on Services. <code>webui.yml</code> is reserved (unused). Copy a path
+          standalone services on Services. <code>webui.yml</code> is reserved (unused). Copy a path
           for your editor.
         </div>
         <div

@@ -34,7 +34,7 @@ $STACKR_DIR (default ~/.stackr)
 │       ├── <id>.md.bak    #   backup made when a core update replaced a modified file
 │       └── …              #   helper scripts/files referenced by relative path
 ├── config/apps/<id>.yml   # optional user overrides (cwd, service_env, ports)
-├── services/<id>/         # host services (service.yml)
+├── services/<id>/         # standalone services (service.yml; not a stackr app)
 ├── run/                   # runtime status (pids; run/mcp-server.yml)
 ├── .core-version          # stackr version whose core apps were last synced into apps/
 ├── state.json             # which apps stackr itself installed (§5)
@@ -524,7 +524,7 @@ See change `0008-companions-webui-mcp-services` and ADR 0004. Summary:
 - `$STACKR_DIR/config/apps/<id>.yml` holds user overrides (`cwd`, `service_env`, per-service port/url).
 - **Core services** (always listed by `stackr services`): `mcp-server` first — same Start/Stop
   path as host/app; config `mcp-server.yml`, status `run/mcp-server.yml`.
-- Host services: `$STACKR_DIR/services/<id>/service.yml` (same optional hooks).
+- Standalone services: `$STACKR_DIR/services/<id>/service.yml` (same optional hooks; not a stackr app).
 - Packages: `stackr-webui`, `stackr-mcp` (stdio), `stackr-mcp-server` (HTTP), `stackr-services`. No `stackr-api` binary. Mutate via CLI wrappers.
 - Flat configs beside `stackr.yml`: `mcp-server.yml` (HTTP MCP bind; both UIs edit/save);
   `webui.yml` (reserved name, not consumed yet). Runtime under `run/`.

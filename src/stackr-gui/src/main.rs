@@ -221,7 +221,7 @@ struct StackrWindow {
     stackr_yml: StackrYmlDraft,
     /// In-window draft of `$STACKR_DIR/mcp-server.yml`.
     mcp_draft: McpServerDraft,
-    /// Expanded host service id on Services (not Apps `expanded`).
+    /// Expanded standalone service id on Services (not Apps `expanded`).
     svc_expanded: Option<String>,
     /// True while Add service form is open and nothing is on disk yet.
     host_svc_is_new: bool,
@@ -1889,8 +1889,7 @@ impl StackrWindow {
                         .to_string()
                 }
                 Page::Services => {
-                    "Host services under $STACKR_DIR/services. Start and stop via the CLI."
-                        .to_string()
+                    "App services and standalone services. Start and stop via the CLI.".to_string()
                 }
                 Page::Doctor => "Problems only. One fix at a time.".to_string(),
                 Page::Settings => {

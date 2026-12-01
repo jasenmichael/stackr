@@ -64,5 +64,5 @@ export default defineEventHandler(async (event) => {
   mkdirSync(dir, { recursive: true })
   const path = join(dir, 'service.yml')
   writeFileSync(path, yaml, 'utf8')
-  return { ok: true, id, path, raw: yaml, kind: 'host' }
+  return { ok: true, id, path, raw: yaml, kind: 'standalone' }
 })

@@ -26,9 +26,9 @@ Built into `stackr-services` (always listed). Ready to Start/Stop from both UIs.
 
 More core packages can join this list later (same Start/Stop path).
 
-### 2. Host services
+### 2. Standalone services
 
-Folder per id:
+Not a stackr app — only the process. Folder per id:
 
 ```text
 $STACKR_DIR/services/<id>/

@@ -89,7 +89,7 @@ export default defineEventHandler(async (event) => {
       status: statusR.ok ? statusR.stdout.trim() : (statusR.stderr || 'unknown'),
       statusOk: statusR.ok,
       bin: statusR.bin,
-      note: 'App service — edit recipe services: or user config overrides. Not a host service.yml.',
+      note: 'App service — edit recipe services: or user config overrides. Not a standalone service.yml.',
     }
   }
 
@@ -113,13 +113,13 @@ export default defineEventHandler(async (event) => {
   return {
     ok: true,
     id,
-    kind: 'host',
+    kind: 'standalone',
     path: yml,
     exists: existsSync(yml),
     raw,
     status: statusR.ok ? statusR.stdout.trim() : (statusR.stderr || 'unknown'),
     statusOk: statusR.ok,
     bin: statusR.bin,
-    note: 'Edit service.yml on disk. Stopping the manager does not stop the process.',
+    note: 'Standalone service — not a stackr app. Stopping the manager does not stop the process.',
   }
 })

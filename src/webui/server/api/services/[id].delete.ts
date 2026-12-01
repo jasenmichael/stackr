@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'invalid service id' })
   }
   if (id === 'mcp-server' || id.includes('/')) {
-    throw createError({ statusCode: 400, statusMessage: 'only standalone host services can be deleted here' })
+    throw createError({ statusCode: 400, statusMessage: 'only standalone services can be deleted here' })
   }
   const dir = join(stackrDir(), 'services', id)
   if (!existsSync(dir)) {

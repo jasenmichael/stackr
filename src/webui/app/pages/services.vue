@@ -140,7 +140,11 @@ async function loadDetail(id: string) {
   try {
     const d = await $fetch<NonNullable<typeof detail.value>>(`/api/services/${encodeURIComponent(id)}`)
     detail.value = d
-    if (d.kind === 'host' || (!d.kind && !id.includes('/') && id !== 'mcp-server')) {
+    if (
+      d.kind === 'standalone'
+      || d.kind === 'host'
+      || (!d.kind && !id.includes('/') && id !== 'mcp-server')
+    ) {
       applyHostFields(id, d.raw || '')
     }
   }

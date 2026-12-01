@@ -71,7 +71,7 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
   state.json              # what stackr installed (not “is it on PATH”)
   apps/<id>/<id>.md       # recipes (core sync + your apps)
   config/apps/<id>.yml    # optional user overrides (cwd, service_env, ports)
-  services/<id>/          # host services (stackr-services)
+  services/<id>/          # standalone services (not a stackr app)
   mcp-server.yml          # optional HTTP MCP bind
   webui.yml               # reserved (not consumed yet)
   run/                    # runtime status (pids)

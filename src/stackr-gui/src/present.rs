@@ -1037,7 +1037,7 @@ pub fn confirm_blurb(args: &[String]) -> String {
     if args.len() >= 2 && args[0] == "app" && args[1] == "pin" {
         format!("This edits the pin line. This runs `stackr {cmd}`.")
     } else if args.first().map(String::as_str) == Some("services") {
-        format!("Starts or stops a host service. This runs `stackr {cmd}`.")
+        format!("Starts or stops a service. This runs `stackr {cmd}`.")
     } else {
         format!("No file changes. This runs `stackr {cmd}`.")
     }
@@ -1409,7 +1409,7 @@ pub fn save_mcp_server_draft(root: &Path, draft: &McpServerDraft) -> Result<()> 
     Ok(())
 }
 
-/// Editable `$STACKR_DIR/services/<id>/service.yml` (host services).
+/// Editable `$STACKR_DIR/services/<id>/service.yml` (standalone services).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct HostServiceDraft {
     pub name: String,

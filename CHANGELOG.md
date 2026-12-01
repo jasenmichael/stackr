@@ -70,8 +70,8 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 ### Fixed
 
 - **User config editor (gui ≡ webui).** Apps Config uses structured fields: working directory, env key/value rows, per-recipe service port/url/cwd overrides (no `KEY=value` / `id=… port=…` line protocol). Gui also keeps Open in editor.
-- **Host service editor (gui ≡ webui).** Services Config uses structured fields (name, start, cwd, port, hooks) instead of opening a file editor / raw YAML. Core MCP → Settings fields; app services → Apps User config.
-- **Add service is draft-then-save.** Add service opens an empty form; disk write only on Save; Cancel discards; Delete removes standalone `services/<id>/`. MCP no longer listed on Services (Settings only).
+- **Standalone service editor (gui ≡ webui).** Services Config uses structured fields (name, start, cwd, port, hooks). Vocabulary is **service** / **standalone service** / **Add service** (not “host stub”). MCP → Settings only; app services → User config.
+- **Add service is draft-then-save.** Empty form first; disk write only on Save; Cancel discards; Delete removes `services/<id>/`.
 - **Brand mark.** Solid pink / turquoise / ginger slabs (not striped); transparent outside rounded navy card (`?v=11`). Gui no longer double-rounds the mark (pale rim).
 - **gui ≡ webui page chrome.** Setup / Stacks / Services / Doctor match desktop: header actions, row layout, badges/chips, Doctor `--yes` argv, sticky sidebar foot (main scrolls only).
 - **`stackr services` without `--dir`.** Package launch always passes the resolved `$STACKR_DIR` so gui Services list works when launched without an explicit dir.
