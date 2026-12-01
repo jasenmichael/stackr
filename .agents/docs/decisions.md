@@ -110,10 +110,13 @@ Details: `spec-gui.md`.
   8787). Owner, 2026-12-01.
 - **PR `cargo test` = one Linux + one macOS host.** Matrix `ubuntu-latest` +
   `macos-latest` (fail-fast false). Lint / clippy / MSRV stay Linux-only. Release still
-  builds every cargo-dist target (both musl + both apple-darwin). **Docker E2E is
-  local-only** (removed from Actions): stage quick then `E2E_FULL=1` before merge;
-  `.data` mounts reuse installs; `E2E_FULL` no longer auto-wipes or auto-uninstalls.
-  Owner, 2026-12-01.
+  builds every cargo-dist target (both musl + both apple-darwin) on its own runners —
+  a red/cancelled PR macOS job does **not** stop apple-darwin artifacts from shipping.
+  Keep the PR macOS job: Darwin-only paths exist (`sudo`, platform tests). When GitHub
+  cancels it for runner capacity (no steps), `.github/workflows/ci-macos-retry.yml`
+  re-queues that job (capped). **Docker E2E is local-only** (removed from Actions):
+  stage quick then `E2E_FULL=1` before merge; `.data` mounts reuse installs; `E2E_FULL`
+  no longer auto-wipes or auto-uninstalls. Owner, 2026-12-01.
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
 - **Embedded assets live in the core crate** (`src/stackr-core/{core-apps,skills}`), so
   `cargo publish` can include them. The root-level `core-apps/` and `skills/` from §10.1
