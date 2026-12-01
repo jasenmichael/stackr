@@ -3303,7 +3303,12 @@ impl StackrWindow {
                             .gap(px(8.))
                             .child(self.user_cfg_cell(UserFocus::SvcPort(i), &port_ph, 90., cx))
                             .child(self.user_cfg_cell(UserFocus::SvcUrl(i), &url_ph, 220., cx))
-                            .child(self.user_cfg_cell(UserFocus::SvcCwd(i), "~/… optional", 160., cx)),
+                            .child(self.user_cfg_cell(
+                                UserFocus::SvcCwd(i),
+                                "~/… optional",
+                                160.,
+                                cx,
+                            )),
                     ),
             );
         }
@@ -3831,11 +3836,7 @@ impl StackrWindow {
             .child(div().text_xs().text_color(rgb(c_muted())).child("Id"))
             .child(self.host_svc_cell(
                 HostSvcFocus::Id,
-                if is_new {
-                    "my-service…"
-                } else {
-                    "id…"
-                },
+                if is_new { "my-service…" } else { "id…" },
                 220.,
                 cx,
             ))
