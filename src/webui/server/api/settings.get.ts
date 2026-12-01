@@ -3,9 +3,29 @@ import { join } from 'node:path'
 import { stackrBin, stackrDir } from '../utils/stackr'
 import { parseStackrYml, SETTINGS_DEFAULTS } from '../utils/settingsParse'
 
+const PATH_BLURBS: Record<string, string> = {
+  'stackr.yml': 'global CLI settings (jobs, timeouts, shell)',
+  'webui.yml': 'reserved — not consumed yet',
+  'mcp-server.yml': 'HTTP MCP host/port (edit in MCP card above)',
+  'env.sh': 'rewritten by installs — hand-edit only if you know why',
+  'state.json': 'install bookkeeping (not for hand-edit)',
+  apps: 'recipe markdown',
+  'config/apps': 'per-app overrides — edit on Apps',
+  services: 'host service.yml — edit on Services',
+  run: 'runtime pids / status (do not hand-edit)',
+  cache: 'version check cache',
+  logs: 'command logs',
+}
+
 function pathInfo(root: string, rel: string) {
   const path = join(root, rel)
-  return { rel, path, exists: existsSync(path) }
+  return {
+    rel,
+    path,
+    exists: existsSync(path),
+    blurb: PATH_BLURBS[rel] || '',
+    kind: rel.includes('.') ? 'file' : 'dir',
+  }
 }
 
 export default defineEventHandler(() => {
@@ -46,7 +66,7 @@ export default defineEventHandler(() => {
       effective,
       unknown,
       defaults: SETTINGS_DEFAULTS,
-      note: 'stackr never writes stackr.yml — edit the file yourself.',
+      note: 'CLI never auto-writes stackr.yml. Save below is your intentional edit (same as Save stackr.yml on desktop).',
     },
     paths: [
       pathInfo(dir, 'stackr.yml'),

@@ -98,7 +98,7 @@ Both UIs share the Services page (contract: [.agents/docs/spec-ui.md](../.agents
 | List core / host / app | yes | yes |
 | Start / Stop (incl. `mcp-server`) | yes | yes |
 | View / edit host `service.yml` | Open in editor | expand + save |
-| View / edit `mcp-server.yml` | Open mcp-server.yml | expand + save |
+| View / edit `mcp-server.yml` | Settings form Save (+ Open in editor) | Settings host/port Save |
 | Create host service | stub via editor | create form |
 | MCP status URL | Services + Settings | Services card + Settings |
 

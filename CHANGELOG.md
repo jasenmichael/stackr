@@ -16,7 +16,7 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 - **Core services + hooks.** `stackr services` lists kind `core`|`host`|`app`. Core `mcp-server` Start/Stop from both UIs. App/host optional `pre_start` / `post_start` / `pre_stop` / `post_stop`. Apps may declare multiple `services:` (ports).
 - **`source: repo` + install hooks.** Git clone source; optional `pre_install` / `setup` / `post_install` lifecycle on apps.
-- **GUI ↔ web UI parity.** Single contract [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md): same pages and config for apps, services, MCP, stackr.yml, skills. Web: human `info` labels, filters/stack ownership, validate/diff/reset, MCP start/stop + mcp-server.yml, service create/edit, stackr.yml save. Gui: Open user config / service.yml / mcp-server.yml, Install skills.
+- **GUI ↔ web UI parity.** Single contract [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md): same pages and config for apps, services, MCP, stackr.yml, skills. Web: human `info` labels, filters/stack ownership, validate/diff/reset, MCP start/stop + mcp-server.yml, service create/edit, stackr.yml save. Gui: Save stackr.yml + mcp-server.yml forms, Start/Stop mcp on Settings, Open user config / service.yml / editor, Install skills.
 - **Services UI.** `stackr-gui` Services page (Ctrl+5): list / start / stop via `stackr services`.
 - **Web UI shell.** Dark shell mirroring the desktop; finds CLI via `STACKR_BIN` / build output; mutate through `POST /api/run`.
 - **Brand theme.** Docs site forced dark with the same zinc/green/IBM Plex tokens as gui and webui (`src/website/app.css`). Landing “See it” SVGs (`gui.svg`, `agents.svg`, `cli.svg`) use those surfaces — not the old mint mockups.
@@ -29,6 +29,7 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Changed
 
+- **Settings edit/save (both UIs).** Desktop Settings edits/saves `stackr.yml` and `mcp-server.yml` in-window (Open in editor still available). MCP Start/Stop on Settings matches webui. Path inventory clarifies reserved `webui.yml` and CLI-owned `env.sh`. Docs/SPEC say CLI never auto-writes `stackr.yml`; UIs may save intentional edits.
 - **License.** Single [GNU GPL v3](LICENSE) (`GPL-3.0-only`). Removed dual `MIT OR Apache-2.0` / `LICENSE-MIT` / `LICENSE-APACHE`. Crates + npm match.
 - **Naming.** “Companions” → **packages** (libs + independent binaries). Docs path `docs/packages.md`; release job `build-packages`.
 - **Layout.** Packages live under `src/<name>/` (no `src/crates/`). Build outputs mirror that: `build/stackr`, `build/website`, `build/webui`, and `build/<package>` for release package builds. Cargo / dist / `.dockerignore` stay at repo root (tooling).

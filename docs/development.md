@@ -93,7 +93,7 @@ cargo test -p stackr-gui                # no window
 
 Checkout finds/builds `build/stackr/{debug,release}/stackr-gui`. Prod `stackr gui`
 installs from the GitHub Release onto `PATH`. Pages, actions, and settings surfaces
-(stackr.yml, config paths, user config, service.yml) match the web UI —
+(edit/save stackr.yml + mcp-server.yml, config paths, user config, service.yml) match the web UI —
 [desktop.md](desktop.md).
 
 ## MCP stdio (`stackr-mcp`)

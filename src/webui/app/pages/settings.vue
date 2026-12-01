@@ -159,7 +159,7 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
         <strong>Global settings</strong>
         <span class="pill" style="margin-left: 0.5rem">{{ data?.settings?.exists ? 'stackr.yml' : 'defaults' }}</span>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          Core never auto-writes this file. Save here is an intentional user edit.
+          {{ data?.settings?.note || 'CLI never auto-writes stackr.yml. Save here is your intentional edit.' }}
         </div>
         <div class="settings-grid" style="margin-top: 0.75rem">
           <div v-for="(val, key) in effective" :key="String(key)" class="settings-row">
@@ -236,9 +236,34 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
 
       <div class="card">
         <strong>Config paths</strong>
-        <div v-for="p in (data?.paths ?? [])" :key="p.rel" class="settings-row">
-          <code>{{ p.rel }}</code>
-          <span class="pill" :class="p.exists ? 'on' : ''">{{ p.exists ? 'present' : 'missing' }}</span>
+        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
+          Inventory under <code>$STACKR_DIR</code>. Edit <code>stackr.yml</code> and
+          <code>mcp-server.yml</code> in the cards above. Per-app overrides live on Apps;
+          host services on Services. <code>webui.yml</code> is reserved (unused). Copy a path
+          for your editor.
+        </div>
+        <div
+          v-for="p in (data?.paths ?? [])"
+          :key="p.rel"
+          class="settings-row"
+          style="align-items: start; margin-top: 0.65rem"
+        >
+          <div>
+            <code>{{ p.rel }}</code>
+            <div v-if="p.blurb" class="muted" style="font-size: 0.8rem; margin-top: 0.15rem">
+              {{ p.blurb }}
+            </div>
+          </div>
+          <div class="toolbar" style="flex-shrink: 0">
+            <span class="pill" :class="p.exists ? 'on' : ''">{{ p.exists ? 'present' : 'missing' }}</span>
+            <button
+              type="button"
+              class="btn"
+              @click="navigator.clipboard.writeText(p.path); note = `copied ${p.path}`"
+            >
+              Copy path
+            </button>
+          </div>
         </div>
       </div>
     </div>

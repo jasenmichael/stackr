@@ -54,7 +54,8 @@ stackr must expand `~` and `$HOME` itself, because `.env` files and quoted shell
 
 ## 3. Global settings: `stackr.yml`
 
-Optional. stackr never writes to it, so plain YAML is fine.
+Optional. The CLI never auto-writes this file (plain YAML is fine). The desktop and
+web UIs may create or save intentional user edits.
 
 ```yaml
 shell: bash                    # shell used to run app commands (default: bash)
@@ -516,7 +517,8 @@ See change `0008-companions-webui-mcp-services` and ADR 0004. Summary:
   path as host/app; config `mcp-server.yml`, status `run/mcp-server.yml`.
 - Host services: `$STACKR_DIR/services/<id>/service.yml` (same optional hooks).
 - Packages: `stackr-webui`, `stackr-mcp` (stdio), `stackr-mcp-server` (HTTP), `stackr-services`. No `stackr-api` binary. Mutate via CLI wrappers.
-- Flat configs: `webui.yml`, `mcp-server.yml` beside `stackr.yml`. Runtime under `run/`.
+- Flat configs beside `stackr.yml`: `mcp-server.yml` (HTTP MCP bind; both UIs edit/save);
+  `webui.yml` (reserved name, not consumed yet). Runtime under `run/`.
 - Reserved ids also include `mcp`, `mcp-server`, `services`.
 - Release: same GitHub Release / `VERSION` as the CLI. Archives are
   `<bin>-<arch>-unknown-linux-gnu.tar.gz` for gui, mcp, mcp-server, services, and webui.
@@ -580,7 +582,7 @@ release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `
 3. Installed = `exposes` commands found on the PATH of a fresh login shell. No binary-location config anywhere.
 4. `state.json` only records which apps stackr installed.
 5. Purge is the `--purge` flag (plus a per-app toggle in `setup`). The `id::purge` syntax was dropped.
-6. `stackr.yml` holds global settings only. stackr never writes it.
+6. `stackr.yml` holds global settings only. The CLI never auto-writes it; UIs may save user edits.
 7. `install <id>` also enables the app.
 
 ## 16. Open questions

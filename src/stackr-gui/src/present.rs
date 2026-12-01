@@ -957,6 +957,172 @@ pub struct GuiSettings {
     pub editor: String,
 }
 
+/// Editable `$STACKR_DIR/stackr.yml` fields (SPEC §3). UI may write; CLI never auto-writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StackrYmlDraft {
+    pub shell: String,
+    pub jobs: String,
+    pub check_ttl: String,
+    pub github_token_env: String,
+    pub path_refresh_timeout: String,
+    pub step_timeout: String,
+    /// Empty = omit key (core default None); `"true"` / `"false"`.
+    pub require_checksum: String,
+}
+
+impl Default for StackrYmlDraft {
+    fn default() -> Self {
+        Self {
+            shell: "bash".into(),
+            jobs: "8".into(),
+            check_ttl: "6h".into(),
+            github_token_env: "GITHUB_TOKEN".into(),
+            path_refresh_timeout: "10s".into(),
+            step_timeout: "1h".into(),
+            require_checksum: String::new(),
+        }
+    }
+}
+
+impl StackrYmlDraft {
+    pub fn from_yaml(text: &str) -> Self {
+        let mut d = Self::default();
+        for raw in text.lines() {
+            let line = raw.split('#').next().unwrap_or("").trim();
+            if line.is_empty() {
+                continue;
+            }
+            let Some((key, val)) = line.split_once(':') else {
+                continue;
+            };
+            let key = key.trim();
+            let val = unquote_yaml(val.trim());
+            match key {
+                "shell" => d.shell = val,
+                "jobs" => d.jobs = val,
+                "check_ttl" => d.check_ttl = val,
+                "github_token_env" => d.github_token_env = val,
+                "path_refresh_timeout" => d.path_refresh_timeout = val,
+                "step_timeout" => d.step_timeout = val,
+                "require_checksum" => d.require_checksum = val,
+                _ => {}
+            }
+        }
+        d
+    }
+
+    pub fn to_yaml(&self) -> String {
+        let mut lines = vec![
+            format!("shell: {}", self.shell.trim()),
+            format!(
+                "jobs: {}",
+                self.jobs.trim().parse::<usize>().unwrap_or(8).max(1)
+            ),
+            format!("check_ttl: {}", self.check_ttl.trim()),
+            format!("github_token_env: {}", self.github_token_env.trim()),
+            format!("path_refresh_timeout: {}", self.path_refresh_timeout.trim()),
+            format!("step_timeout: {}", self.step_timeout.trim()),
+        ];
+        match self.require_checksum.trim() {
+            "true" | "false" => lines.push(format!(
+                "require_checksum: {}",
+                self.require_checksum.trim()
+            )),
+            _ => {}
+        }
+        format!("{}\n", lines.join("\n"))
+    }
+}
+
+/// Editable `$STACKR_DIR/mcp-server.yml` (loopback host/port).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct McpServerDraft {
+    pub host: String,
+    pub port: String,
+}
+
+impl Default for McpServerDraft {
+    fn default() -> Self {
+        Self {
+            host: "127.0.0.1".into(),
+            port: "3921".into(),
+        }
+    }
+}
+
+impl McpServerDraft {
+    pub fn from_yaml(text: &str) -> Self {
+        let mut d = Self::default();
+        for raw in text.lines() {
+            let line = raw.split('#').next().unwrap_or("").trim();
+            if let Some(rest) = line.strip_prefix("host:") {
+                d.host = unquote_yaml(rest.trim());
+            } else if let Some(rest) = line.strip_prefix("port:") {
+                d.port = rest.trim().to_string();
+            }
+        }
+        d
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        let host = self.host.trim();
+        if !matches!(host, "127.0.0.1" | "localhost" | "::1") {
+            anyhow::bail!("host must be loopback (127.0.0.1, localhost, or ::1)");
+        }
+        let port: u16 = self.port.trim().parse().context("port must be 1–65535")?;
+        if port == 0 {
+            anyhow::bail!("port must be 1–65535");
+        }
+        let _ = port;
+        Ok(())
+    }
+
+    pub fn to_yaml(&self) -> Result<String> {
+        self.validate()?;
+        Ok(format!(
+            "host: {}\nport: {}\n",
+            self.host.trim(),
+            self.port.trim().parse::<u16>().unwrap_or(3921)
+        ))
+    }
+}
+
+fn unquote_yaml(s: &str) -> String {
+    let t = s.trim();
+    if (t.starts_with('"') && t.ends_with('"')) || (t.starts_with('\'') && t.ends_with('\'')) {
+        t[1..t.len() - 1].to_string()
+    } else {
+        t.to_string()
+    }
+}
+
+pub fn load_stackr_yml_draft(root: &Path) -> StackrYmlDraft {
+    let path = root.join("stackr.yml");
+    std::fs::read_to_string(path)
+        .map(|t| StackrYmlDraft::from_yaml(&t))
+        .unwrap_or_default()
+}
+
+pub fn save_stackr_yml_draft(root: &Path, draft: &StackrYmlDraft) -> Result<()> {
+    let path = root.join("stackr.yml");
+    std::fs::write(&path, draft.to_yaml()).with_context(|| format!("write {}", path.display()))?;
+    Ok(())
+}
+
+pub fn load_mcp_server_draft(root: &Path) -> McpServerDraft {
+    let path = root.join("mcp-server.yml");
+    std::fs::read_to_string(path)
+        .map(|t| McpServerDraft::from_yaml(&t))
+        .unwrap_or_default()
+}
+
+pub fn save_mcp_server_draft(root: &Path, draft: &McpServerDraft) -> Result<()> {
+    let yaml = draft.to_yaml()?;
+    let path = root.join("mcp-server.yml");
+    std::fs::write(&path, yaml).with_context(|| format!("write {}", path.display()))?;
+    Ok(())
+}
+
 pub fn settings_path() -> PathBuf {
     let base = std::env::var("XDG_CONFIG_HOME")
         .ok()
@@ -1334,6 +1500,58 @@ mod tests {
         assert_eq!(pick_desktop_editor(|c| c == "code"), Some("code"));
         assert_eq!(pick_desktop_editor(|_| false), None);
         assert!(!editor_program(&GuiSettings::default()).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stackr_yml_draft_roundtrip() {
+        let dir = std::env::temp_dir().join(format!(
+            "stackr-yml-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let draft = StackrYmlDraft {
+            shell: "zsh".into(),
+            jobs: "4".into(),
+            check_ttl: "2h".into(),
+            github_token_env: "GH_TOKEN".into(),
+            path_refresh_timeout: "5s".into(),
+            step_timeout: "30m".into(),
+            require_checksum: "true".into(),
+        };
+        save_stackr_yml_draft(&dir, &draft).unwrap();
+        let loaded = load_stackr_yml_draft(&dir);
+        assert_eq!(loaded.shell, "zsh");
+        assert_eq!(loaded.jobs, "4");
+        assert_eq!(loaded.require_checksum, "true");
+        assert!(dir.join("stackr.yml").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mcp_server_draft_rejects_non_loopback() {
+        let bad = McpServerDraft {
+            host: "0.0.0.0".into(),
+            port: "3921".into(),
+        };
+        assert!(bad.validate().is_err());
+        let good = McpServerDraft::default();
+        assert!(good.to_yaml().unwrap().contains("127.0.0.1"));
+        let dir = std::env::temp_dir().join(format!(
+            "mcp-yml-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        save_mcp_server_draft(&dir, &good).unwrap();
+        assert_eq!(load_mcp_server_draft(&dir).port, "3921");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -67,13 +67,13 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
 
 ```text
 ~/.stackr/
-  stackr.yml              # optional settings (stackr never writes this)
+  stackr.yml              # optional settings (CLI never auto-writes; UIs may save)
   state.json              # what stackr installed (not “is it on PATH”)
   apps/<id>/<id>.md       # recipes (core sync + your apps)
   config/apps/<id>.yml    # optional user overrides (cwd, service_env, ports)
   services/<id>/          # host services (stackr-services)
   mcp-server.yml          # optional HTTP MCP bind
-  webui.yml               # optional webui settings
+  webui.yml               # reserved (not consumed yet)
   run/                    # runtime status (pids)
   env.sh                  # PATH/env lines sourced from your shell rc
   cache/  logs/  .lock

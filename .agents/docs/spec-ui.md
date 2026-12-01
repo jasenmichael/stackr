@@ -82,11 +82,11 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 | | MCP status URL | `run/mcp-server.yml` | required |
 | **Doctor** | List issues; one-click fixes with plan | `doctor --json` + fix argv | required |
 | **Settings** | Stack directory; CLI binary | `dir`, process env | required |
-| | Effective global settings; edit `stackr.yml` | `$STACKR_DIR/stackr.yml` (CLI never auto-writes; UI may save user edits) | required |
-| | Config path inventory | layout paths | required |
+| | Effective global settings; edit/save `stackr.yml` | `$STACKR_DIR/stackr.yml` (CLI never auto-writes; both UIs Save intentional edits; gui also Open in editor) | required |
+| | Config path inventory | layout paths (present/missing + open/copy; `webui.yml` reserved unused) | required |
 | | Check / Update stackr | `check stackr` / `update stackr` | required |
-| | MCP HTTP: host/port config | `mcp-server.yml` | required |
-| | MCP HTTP: start / stop / show URL | `stackr mcp-server` + `run/mcp-server.yml` | required |
+| | MCP HTTP: host/port config | `mcp-server.yml` (both UIs Save) | required |
+| | MCP HTTP: start / stop / show URL | `services start\|stop mcp-server` + `run/mcp-server.yml` (Settings page both UIs; also Services) | required |
 | | Skills install | `skills install` (+ optional `--dir`) | required |
 | | Prod vs dev note | — | required |
 
@@ -101,7 +101,7 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 
 | Item | Why |
 | --- | --- |
-| Preferred editor + Open recipe/user-config/service.yml/stackr.yml in that editor | Native process launch |
+| Preferred editor + Open recipe/user-config/service.yml/stackr.yml/mcp-server.yml in that editor | Native process launch (forms still Save in-window) |
 | Keyboard: Ctrl+1–7, Ctrl+F, Ctrl+R, Tab fields, Ctrl+V/W/U | Window focus model |
 | In-window sudo password (`STACKR_SUDO_PASSWORD_STDIN`) | FIFO to child |
 | Full-screen run log / Stop process tree | gpui run view |

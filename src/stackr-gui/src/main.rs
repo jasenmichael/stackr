@@ -21,13 +21,14 @@ use gpui::{
     WindowBounds, WindowOptions, div, prelude::*, px, rgb, size, svg,
 };
 use present::{
-    AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention,
-    can_install, card_actions, card_error, caret_text, categories, command_line, confirm_blurb,
-    counts, delete_word, detail_lines, editor_program, finish_line, info_lines, load_settings,
-    missing_count, one_line, parse_doctor, parse_info, parse_list, paste_line, pin_button,
-    pin_label, pin_version_arg, plan_lines, plan_step_count, platform_note, preview_error,
-    progress_lines, save_settings, settings_path, sudo_needed, sudo_reply, update_available,
-    update_count, version_label, view_rows, wants_plan,
+    AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, McpServerDraft, SortKey, StackrYmlDraft,
+    StatusFilter, attention, can_install, card_actions, card_error, caret_text, categories,
+    command_line, confirm_blurb, counts, delete_word, detail_lines, editor_program, finish_line,
+    info_lines, load_mcp_server_draft, load_settings, load_stackr_yml_draft, missing_count,
+    one_line, parse_doctor, parse_info, parse_list, paste_line, pin_button, pin_label,
+    pin_version_arg, plan_lines, plan_step_count, platform_note, preview_error, progress_lines,
+    save_mcp_server_draft, save_settings, save_stackr_yml_draft, settings_path, sudo_needed,
+    sudo_reply, update_available, update_count, version_label, view_rows, wants_plan,
 };
 use run::{LineKind, Outcome, Run, elapsed_label};
 use services::{ServiceRow, parse_services};
@@ -96,6 +97,15 @@ enum Field {
     StackRef,
     StackSubdir,
     StackName,
+    StackrShell,
+    StackrJobs,
+    StackrCheckTtl,
+    StackrGithubToken,
+    StackrPathRefresh,
+    StackrStepTimeout,
+    StackrRequireChecksum,
+    McpHost,
+    McpPort,
 }
 
 enum Msg {
@@ -160,6 +170,10 @@ struct StackrWindow {
     field: Field,
     settings: GuiSettings,
     settings_path: std::path::PathBuf,
+    /// In-window draft of `$STACKR_DIR/stackr.yml` (Save writes the file).
+    stackr_yml: StackrYmlDraft,
+    /// In-window draft of `$STACKR_DIR/mcp-server.yml`.
+    mcp_draft: McpServerDraft,
     status: SharedString,
     stack_dir: String,
     rx: Receiver<Msg>,
@@ -236,6 +250,8 @@ impl StackrWindow {
             field: Field::Search,
             settings: load_settings(&settings_path),
             settings_path,
+            stackr_yml: StackrYmlDraft::default(),
+            mcp_draft: McpServerDraft::default(),
             status: "Loading apps…".into(),
             stack_dir: String::new(),
             rx,
@@ -455,7 +471,10 @@ impl StackrWindow {
                         }
                     }
                 }
-                Msg::Dir(path) => self.stack_dir = path,
+                Msg::Dir(path) => {
+                    self.stack_dir = path;
+                    self.load_config_drafts();
+                }
                 Msg::Stacks(ticket, body) => {
                     if ticket == self.stacks_gen {
                         self.stacks_loading = false;
@@ -724,6 +743,42 @@ impl StackrWindow {
         }
     }
 
+    fn load_config_drafts(&mut self) {
+        let Some(root) = self.stack_root() else {
+            return;
+        };
+        self.stackr_yml = load_stackr_yml_draft(&root);
+        self.mcp_draft = load_mcp_server_draft(&root);
+    }
+
+    fn save_stackr_yml(&mut self) {
+        let Some(root) = self.stack_root() else {
+            self.push_log("stack directory unknown; cannot save stackr.yml".into());
+            return;
+        };
+        match save_stackr_yml_draft(&root, &self.stackr_yml) {
+            Ok(()) => {
+                self.push_log(format!("saved {}", root.join("stackr.yml").display()));
+                self.stackr_yml = load_stackr_yml_draft(&root);
+            }
+            Err(e) => self.push_log(format!("could not save stackr.yml: {e:#}")),
+        }
+    }
+
+    fn save_mcp_yml(&mut self) {
+        let Some(root) = self.stack_root() else {
+            self.push_log("stack directory unknown; cannot save mcp-server.yml".into());
+            return;
+        };
+        match save_mcp_server_draft(&root, &self.mcp_draft) {
+            Ok(()) => {
+                self.push_log(format!("saved {}", root.join("mcp-server.yml").display()));
+                self.mcp_draft = load_mcp_server_draft(&root);
+            }
+            Err(e) => self.push_log(format!("could not save mcp-server.yml: {e:#}")),
+        }
+    }
+
     fn open_config(&mut self, id: &str) {
         let dir = self.dir.clone();
         let editor = editor_program(&self.settings);
@@ -846,15 +901,48 @@ impl StackrWindow {
         self.dir.as_ref().map(std::path::PathBuf::from)
     }
 
+    /// Open a path under `$STACKR_DIR`. Files can be created with a stub when missing.
     fn open_stack_file(&mut self, rel: &str) {
+        self.open_stack_path(rel, false, false);
+    }
+
+    fn open_stack_path(&mut self, rel: &str, create_if_missing: bool, as_dir: bool) {
         let Some(root) = self.stack_root() else {
             self.push_log("stack directory unknown".into());
             return;
         };
         let path = root.join(rel);
         if !path.exists() {
-            self.push_log(format!("missing {}", path.display()));
-            return;
+            if !create_if_missing {
+                self.push_log(format!("missing {}", path.display()));
+                return;
+            }
+            if as_dir {
+                if let Err(e) = std::fs::create_dir_all(&path) {
+                    self.push_log(format!("could not create {}: {e}", path.display()));
+                    return;
+                }
+            } else {
+                if let Some(parent) = path.parent()
+                    && let Err(e) = std::fs::create_dir_all(parent)
+                {
+                    self.push_log(format!("could not create {}: {e}", parent.display()));
+                    return;
+                }
+                let stub = match rel {
+                    "stackr.yml" => {
+                        "shell: bash\njobs: 8\ncheck_ttl: 6h\npath_refresh_timeout: 10s\nstep_timeout: 1h\n"
+                    }
+                    "mcp-server.yml" => "host: 127.0.0.1\nport: 3921\n",
+                    "webui.yml" => "# optional web UI overrides\n",
+                    "env.sh" => "# shell env lines for installed apps (stackr appends here)\n",
+                    _ => "",
+                };
+                if let Err(e) = std::fs::write(&path, stub) {
+                    self.push_log(format!("could not create {}: {e}", path.display()));
+                    return;
+                }
+            }
         }
         let editor = editor_program(&self.settings);
         let tx = self.tx.clone();
@@ -934,7 +1022,9 @@ impl StackrWindow {
         } else if matches!(page, Page::Stacks) {
             self.field = Field::StackSource;
         } else if matches!(page, Page::Settings) {
-            self.field = Field::Editor;
+            self.load_config_drafts();
+            self.load_services();
+            self.field = Field::StackrShell;
         } else {
             self.field = Field::Search;
         }
@@ -989,7 +1079,18 @@ impl StackrWindow {
                 Field::StackSubdir,
                 Field::StackName,
             ],
-            Page::Settings => vec![Field::Editor],
+            Page::Settings => vec![
+                Field::StackrShell,
+                Field::StackrJobs,
+                Field::StackrCheckTtl,
+                Field::StackrGithubToken,
+                Field::StackrPathRefresh,
+                Field::StackrStepTimeout,
+                Field::StackrRequireChecksum,
+                Field::McpHost,
+                Field::McpPort,
+                Field::Editor,
+            ],
             Page::Dashboard | Page::Setup | Page::Services | Page::Doctor => Vec::new(),
         }
     }
@@ -1069,6 +1170,14 @@ impl StackrWindow {
                 Field::StackSource | Field::StackRef | Field::StackSubdir | Field::StackName => {
                     self.submit_add()
                 }
+                Field::StackrShell
+                | Field::StackrJobs
+                | Field::StackrCheckTtl
+                | Field::StackrGithubToken
+                | Field::StackrPathRefresh
+                | Field::StackrStepTimeout
+                | Field::StackrRequireChecksum => self.save_stackr_yml(),
+                Field::McpHost | Field::McpPort => self.save_mcp_yml(),
                 Field::Search => {}
             }
             return;
@@ -1081,6 +1190,15 @@ impl StackrWindow {
             Field::StackRef => &mut self.add_form.git_ref,
             Field::StackSubdir => &mut self.add_form.subdir,
             Field::StackName => &mut self.add_form.name,
+            Field::StackrShell => &mut self.stackr_yml.shell,
+            Field::StackrJobs => &mut self.stackr_yml.jobs,
+            Field::StackrCheckTtl => &mut self.stackr_yml.check_ttl,
+            Field::StackrGithubToken => &mut self.stackr_yml.github_token_env,
+            Field::StackrPathRefresh => &mut self.stackr_yml.path_refresh_timeout,
+            Field::StackrStepTimeout => &mut self.stackr_yml.step_timeout,
+            Field::StackrRequireChecksum => &mut self.stackr_yml.require_checksum,
+            Field::McpHost => &mut self.mcp_draft.host,
+            Field::McpPort => &mut self.mcp_draft.port,
             Field::Search => &mut self.query,
         };
         if mods.control && !mods.alt && !mods.platform {
@@ -3568,30 +3686,57 @@ impl StackrWindow {
         let focused = self.field == Field::Editor;
         let text = caret_text(&self.settings.editor, "cursor, code, xdg-open", focused);
         let root = self.stack_root();
-        let yml_raw = root
-            .as_ref()
-            .map(|r| r.join("stackr.yml"))
-            .and_then(|p| std::fs::read_to_string(p).ok());
-        let path_rows: &[(&str, &str)] = &[
-            ("stackr.yml", "global settings (stackr never writes this)"),
-            ("webui.yml", "web UI flat config"),
-            ("mcp-server.yml", "HTTP MCP bind"),
-            ("env.sh", "shell env lines for installed apps"),
-            ("apps/", "recipe markdown"),
+        let yml = &self.stackr_yml;
+        let mcp = &self.mcp_draft;
+        let mcp_running = self
+            .services
+            .iter()
+            .find(|s| s.id == "mcp-server")
+            .map(|s| s.running())
+            .unwrap_or(false);
+        // Inventory under $STACKR_DIR — Open/Create for folders + reserved files.
+        let path_rows: &[(&str, &str, bool)] = &[
+            ("stackr.yml", "edit in form above (or Open in editor)", true),
+            (
+                "webui.yml",
+                "reserved — not consumed yet (Open/Create stub only)",
+                true,
+            ),
+            (
+                "mcp-server.yml",
+                "edit in form above (or Open in editor)",
+                true,
+            ),
+            (
+                "env.sh",
+                "rewritten by installs — Open only if you know why",
+                true,
+            ),
+            ("apps/", "recipe markdown (created on first use)", false),
             (
                 "config/apps/",
-                "per-app overrides (cwd, service_env, ports)",
+                "per-app overrides — edit on Apps (Open user config)",
+                false,
             ),
-            ("services/", "host service.yml folders"),
-            ("run/", "runtime pids / status"),
+            ("services/", "host service.yml — edit on Services", false),
+            ("run/", "runtime pids / status (do not hand-edit)", false),
         ];
         let mut paths = div().flex().flex_col().gap(px(6.));
-        for (rel, blurb) in path_rows {
+        for (rel, blurb, file) in path_rows {
+            let disk_rel = rel.trim_end_matches('/');
             let exists = root
                 .as_ref()
-                .map(|r| r.join(rel.trim_end_matches('/')).exists())
+                .map(|r| r.join(disk_rel).exists())
                 .unwrap_or(false);
-            let open_rel = rel.trim_end_matches('/').to_string();
+            let open_rel = disk_rel.to_string();
+            let is_file = *file;
+            let btn = if exists {
+                "Open"
+            } else if is_file {
+                "Create"
+            } else {
+                "Create folder"
+            };
             paths = paths.child(
                 div()
                     .flex()
@@ -3622,12 +3767,10 @@ impl StackrWindow {
                                     .text_color(rgb(if exists { GREEN } else { MUTED }))
                                     .child(if exists { "present" } else { "missing" }),
                             )
-                            .when(exists && !rel.ends_with('/'), |el| {
-                                el.child(outline_btn("Open", cx, move |this, cx| {
-                                    this.open_stack_file(&open_rel);
-                                    cx.notify();
-                                }))
-                            }),
+                            .child(outline_btn(btn, cx, move |this, cx| {
+                                this.open_stack_path(&open_rel, true, !is_file);
+                                cx.notify();
+                            })),
                     ),
             );
         }
@@ -3662,35 +3805,169 @@ impl StackrWindow {
                     .child("Global settings (stackr.yml)"),
             )
             .child(div().text_xs().text_color(rgb(MUTED)).child(
-                "Effective defaults when the file is missing: shell bash, jobs 8, check_ttl 6h, path_refresh_timeout 10s, step_timeout 1h. Edit the file yourself — stackr never writes it.",
+                "CLI never auto-writes this file. Save here (or Open in editor) is your intentional edit. Same file as webui Settings.",
             ))
             .child(
                 div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
                     .p(px(12.))
                     .bg(rgb(CARD))
                     .border_1()
                     .border_color(rgb(BORDER))
                     .rounded(px(10.))
-                    .text_xs()
-                    .text_color(rgb(MUTED))
-                    .child(match &yml_raw {
-                        Some(t) if !t.trim().is_empty() => t.clone(),
-                        Some(_) => "(empty stackr.yml — defaults apply)".into(),
-                        None => "(no stackr.yml — defaults apply)".into(),
-                    }),
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(self.text_field(Field::StackrShell, &yml.shell, "shell", 120., cx))
+                            .child(self.text_field(Field::StackrJobs, &yml.jobs, "jobs", 80., cx))
+                            .child(self.text_field(
+                                Field::StackrCheckTtl,
+                                &yml.check_ttl,
+                                "check_ttl",
+                                100.,
+                                cx,
+                            ))
+                            .child(self.text_field(
+                                Field::StackrPathRefresh,
+                                &yml.path_refresh_timeout,
+                                "path_refresh_timeout",
+                                140.,
+                                cx,
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(self.text_field(
+                                Field::StackrStepTimeout,
+                                &yml.step_timeout,
+                                "step_timeout",
+                                120.,
+                                cx,
+                            ))
+                            .child(self.text_field(
+                                Field::StackrGithubToken,
+                                &yml.github_token_env,
+                                "github_token_env",
+                                160.,
+                                cx,
+                            ))
+                            .child(self.text_field(
+                                Field::StackrRequireChecksum,
+                                &yml.require_checksum,
+                                "require_checksum (true/false/blank)",
+                                220.,
+                                cx,
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(primary_btn("Save stackr.yml", cx, |this, cx| {
+                                this.save_stackr_yml();
+                                cx.notify();
+                            }))
+                            .child(outline_btn("Open in editor", cx, |this, cx| {
+                                this.open_stack_path("stackr.yml", true, false);
+                                cx.notify();
+                            })),
+                    ),
             )
-            .when(yml_raw.is_some(), |el| {
-                el.child(div().flex().child(outline_btn("Open stackr.yml", cx, |this, cx| {
-                    this.open_stack_file("stackr.yml");
-                    cx.notify();
-                })))
-            })
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("MCP HTTP server"),
+            )
+            .child(div().text_xs().text_color(rgb(MUTED)).child(
+                "mcp-server.yml — loopback host/port only. Start/Stop here or on Services. Skills: stackr skills install.",
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(12.))
+                    .bg(rgb(CARD))
+                    .border_1()
+                    .border_color(rgb(BORDER))
+                    .rounded(px(10.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(self.text_field(Field::McpHost, &mcp.host, "host", 140., cx))
+                            .child(self.text_field(Field::McpPort, &mcp.port, "port", 100., cx))
+                            .child(primary_btn("Save mcp-server.yml", cx, |this, cx| {
+                                this.save_mcp_yml();
+                                cx.notify();
+                            }))
+                            .child(outline_btn("Open in editor", cx, |this, cx| {
+                                this.open_stack_path("mcp-server.yml", true, false);
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(if mcp_running { GREEN } else { MUTED }))
+                                    .child(if mcp_running {
+                                        "running"
+                                    } else {
+                                        "stopped"
+                                    }),
+                            )
+                            .child(if mcp_running {
+                                danger_btn("Stop mcp-server", cx, |this, cx| {
+                                    this.ask(vec![
+                                        "services".into(),
+                                        "stop".into(),
+                                        "mcp-server".into(),
+                                    ]);
+                                    cx.notify();
+                                })
+                                .into_any_element()
+                            } else {
+                                primary_btn("Start mcp-server", cx, |this, cx| {
+                                    this.ask(vec![
+                                        "services".into(),
+                                        "start".into(),
+                                        "mcp-server".into(),
+                                    ]);
+                                    cx.notify();
+                                })
+                                .into_any_element()
+                            })
+                            .child(outline_btn("Install skills", cx, |this, cx| {
+                                this.ask(vec!["skills".into(), "install".into()]);
+                                cx.notify();
+                            })),
+                    ),
+            )
             .child(
                 div()
                     .text_sm()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("Config paths"),
             )
+            .child(div().text_xs().text_color(rgb(MUTED)).child(
+                "Map of $STACKR_DIR. stackr.yml and mcp-server.yml edit above. Apps/Services pages own per-app and host service files.",
+            ))
             .child(
                 div()
                     .p(px(12.))
@@ -3704,40 +3981,10 @@ impl StackrWindow {
                 div()
                     .text_sm()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child("MCP HTTP + skills"),
-            )
-            .child(div().text_xs().text_color(rgb(MUTED)).child(
-                "mcp-server.yml (loopback host/port). Start/stop on Settings (both UIs) or CLI. Skills: stackr skills install.",
-            ))
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .child(outline_btn("Open mcp-server.yml", cx, |this, cx| {
-                        let root = this.stack_root();
-                        if let Some(root) = root {
-                            let path = root.join("mcp-server.yml");
-                            if !path.is_file() {
-                                let _ = std::fs::write(&path, "host: 127.0.0.1\nport: 3921\n");
-                            }
-                        }
-                        this.open_stack_file("mcp-server.yml");
-                        cx.notify();
-                    }))
-                    .child(outline_btn("Install skills", cx, |this, cx| {
-                        this.ask(vec!["skills".into(), "install".into()]);
-                        cx.notify();
-                    })),
-            )
-            .child(
-                div()
-                    .text_sm()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("Preferred editor"),
             )
             .child(div().text_xs().text_color(rgb(MUTED)).child(
-                "Opens recipe, user config, service.yml, and stackr.yml. Blank uses $VISUAL, then $EDITOR, then cursor, code, cosmic-edit, or xdg-open.",
+                "Desktop-only. Opens recipe, user config, service.yml, and YAML when you choose Open in editor. Blank uses $VISUAL, then $EDITOR, then cursor, code, cosmic-edit, or xdg-open.",
             ))
             .child(
                 div()
@@ -3764,7 +4011,7 @@ impl StackrWindow {
                     )
                     .child(text),
             )
-            .child(div().flex().child(primary_btn("Save", cx, |this, cx| {
+            .child(div().flex().child(primary_btn("Save editor", cx, |this, cx| {
                 this.save_editor();
                 cx.notify();
             })))
