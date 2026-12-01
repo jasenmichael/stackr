@@ -45,4 +45,4 @@ stackr mcp                 # stdio MCP for agents
 
 ## License
 
-Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
+Licensed under [GNU GPL v3](LICENSE) (`GPL-3.0-only`).

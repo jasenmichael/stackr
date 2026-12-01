@@ -20,6 +20,7 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Changed
 
+- **License.** Single [GNU GPL v3](LICENSE) (`GPL-3.0-only`). Removed dual `MIT OR Apache-2.0` / `LICENSE-MIT` / `LICENSE-APACHE`.
 - **Layout.** Packages live under `src/<name>/` (no `src/crates/`). Build outputs mirror that: `build/stackr`, `build/website`, `build/webui`, and `build/<package>` for release package builds.
 - **Docs site.** Landing page with install one-liner and screenshots; guide pages for CLI, apps, packages, agents/MCP, services, webui, stacks, and from-source development.
 - **Docs alignment.** SPEC §10.1 / §13, ROADMAP, AGENTS.md, decisions, and docker docs match packages + flat `src/`.

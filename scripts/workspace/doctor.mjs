@@ -25,8 +25,7 @@ export const ROOT_NODE = [
   '.prettierrc', '.prettierrc.json', 'prettier.config.js', 'prettier.config.mjs', '.prettierignore',
   'vitest.config.ts', 'vitest.config.mts', 'vitest.workspace.ts', 'turbo.json', 'dist',
 ];
-// License files GitHub detects at the root: LICENSE, LICENSE.md/.txt, and one file per license
-// for dual-licensed projects (LICENSE-MIT, LICENSE-APACHE, as Rust crates do).
+// License files GitHub detects at the root: LICENSE, LICENSE.md/.txt, or LICENSE-<ID>.
 export const isLicenseFile = (name) => /^LICENSE(-[A-Za-z0-9.]+)?(\.(md|txt))?$/.test(name);
 const REQUIRED_FILES = ['AGENTS.md', 'CLAUDE.md', 'README.md', 'SPEC.md', 'ROADMAP.md', 'CHANGELOG.md', 'VERSION'];
 const REQUIRED_DIRS = ['.agents/docs/changes', '.agents/docs/adrs', '.agents/docs/templates', '.agents/skills', 'docs', '.github/workflows'];

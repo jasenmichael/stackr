@@ -49,7 +49,7 @@ Out of this window: webui/mcp/services packages (SPEC §12b / §13), macOS windo
 
 ## Tech Stack
 
-- Rust workspace already at edition 2024, `rust-version` 1.89, license `MIT OR Apache-2.0` (see owner if switching). Crate `stackr-gui`, binary `stackr-gui`, published to crates.io at the workspace version (dist does not build it; the release's `build-packages` job does). Path: `src/stackr-gui`. It depends on `gpui`, `anyhow`, `serde`, and `serde_json`. It does not depend on `stackr-core`. It finds `stackr` via `STACKR_BIN`, else a sibling of its executable, else `stackr` on `PATH`.
+- Rust workspace already at edition 2024, `rust-version` 1.89, license `GPL-3.0-only`. Crate `stackr-gui`, binary `stackr-gui`, published to crates.io at the workspace version (dist does not build it; the release's `build-packages` job does). Path: `src/stackr-gui`. It depends on `gpui`, `anyhow`, `serde`, and `serde_json`. It does not depend on `stackr-core`. It finds `stackr` via `STACKR_BIN`, else a sibling of its executable, else `stackr` on `PATH`.
 - Errors: `anyhow` in this binary, `thiserror` stays in core. Same split as `src/stackr`.
 - UI toolkit: crates.io crate `gpui` **0.2.2** (published 2025-10-22, crate index `updated_at` 2026-10-30, `max_version` 0.2.2). Apache-2.0. Homepage <https://gpui.rs>. Repository <https://github.com/zed-industries/zed>.
 - `gpui` 0.2.2 default features, from the crates.io API: `font-kit`, `wayland`, `x11`, `windows-manifest`. Linux windowing is in the default feature set. `rust_version` on that release is `null`. Edition is 2024.

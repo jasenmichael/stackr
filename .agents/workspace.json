@@ -5,7 +5,7 @@
     "description": "Declarative, user-level tool manager: one Markdown file per app, installs into your home directory without sudo.",
     "kind": "cli",
     "repo": "jasenmichael/stackr",
-    "license": "MIT OR Apache-2.0",
+    "license": "GPL-3.0-only",
     "author": "jasenmichael",
     "node": "packages",
     "packages": [
