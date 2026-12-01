@@ -64,6 +64,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Fixed
 
+- **User config editor (gui ≡ webui).** Apps Config uses structured fields: working directory, env key/value rows, per-recipe service port/url/cwd overrides (no `KEY=value` / `id=… port=…` line protocol). Gui also keeps Open in editor.
 - **Brand mark.** Solid pink / turquoise / ginger slabs (not striped); transparent outside rounded navy card (`?v=11`). Gui no longer double-rounds the mark (pale rim).
 - **gui ≡ webui page chrome.** Setup / Stacks / Services / Doctor match desktop: header actions, row layout, badges/chips, Doctor `--yes` argv, sticky sidebar foot (main scrolls only).
 - **`stackr services` without `--dir`.** Package launch always passes the resolved `$STACKR_DIR` so gui Services list works when launched without an explicit dir.

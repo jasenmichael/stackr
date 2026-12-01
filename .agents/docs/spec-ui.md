@@ -67,7 +67,7 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 | | Enable+install | `enable <id> --install` | required |
 | | Pin current / Unpin / Pin typed version | `app pin` | required |
 | | Open / show recipe path | `app path` | required (gui: editor; web: path + copy) |
-| | User config read/write | `config/apps/<id>.yml` | required (gui: editor; web: form) |
+| | User config read/write | `config/apps/<id>.yml` | required (both: structured form for cwd / env / per-service overrides; gui also Open in editor) |
 | | Validate | `app validate <id>` | required |
 | | Diff / Reset vs core | `app diff` / `app reset` | required |
 | **Setup** | Category groups, All/None, purge chips, Review plan | `setup --apps … [--purge …]` | required |

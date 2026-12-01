@@ -303,6 +303,15 @@ fn yes_no(b: bool) -> String {
     if b { "yes".into() } else { "no".into() }
 }
 
+/// One recipe service from `stackr info` (for user-config override rows).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InfoService {
+    pub id: String,
+    pub label: String,
+    pub port: Option<u16>,
+    pub url: Option<String>,
+}
+
 /// Config from `stackr info <id> --json`. Commands are the resolved ones.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppInfo {
@@ -311,6 +320,7 @@ pub struct AppInfo {
     pub depends: String,
     pub exposes: String,
     pub services: String,
+    pub service_list: Vec<InfoService>,
     pub sudo: bool,
     pub install: Option<String>,
     pub update: Option<String>,
@@ -335,12 +345,14 @@ pub fn parse_info(json: &str) -> Result<AppInfo> {
                 .join(" · ")
         })
         .filter(|s| !s.is_empty());
+    let service_list = parse_info_services(&fm["services"]);
     Ok(AppInfo {
         file: v["file"].as_str().unwrap_or("").to_string(),
         source: source_label(&fm["source"]),
         depends: join_strings(&fm["depends"]),
         exposes: join_strings(&fm["exposes"]),
-        services: format_services(&fm["services"]),
+        services: format_services(&service_list),
+        service_list,
         sudo: fm["sudo"].as_bool().unwrap_or(false),
         install: cmd_text(&resolved["install"]),
         update: cmd_text(&resolved["update"]),
@@ -353,22 +365,260 @@ pub fn parse_info(json: &str) -> Result<AppInfo> {
     })
 }
 
-fn format_services(v: &serde_json::Value) -> String {
+fn parse_info_services(v: &serde_json::Value) -> Vec<InfoService> {
     let Some(arr) = v.as_array() else {
-        return String::new();
+        return Vec::new();
     };
     arr.iter()
-        .map(|s| {
-            let id = s["id"].as_str().unwrap_or("?");
-            let label = s["label"].as_str().unwrap_or(id);
-            let kind = s["type"].as_str().unwrap_or("service");
-            match s["port"].as_u64() {
-                Some(p) => format!("{label} ({kind}, :{p})"),
-                None => format!("{label} ({kind})"),
-            }
+        .filter_map(|s| {
+            let id = s["id"].as_str()?.to_string();
+            let label = s["label"].as_str().unwrap_or(&id).to_string();
+            Some(InfoService {
+                id,
+                label,
+                port: s["port"].as_u64().map(|p| p as u16),
+                url: s["url"].as_str().map(str::to_string),
+            })
+        })
+        .collect()
+}
+
+fn format_services(list: &[InfoService]) -> String {
+    list.iter()
+        .map(|s| match s.port {
+            Some(p) => format!("{} (:{p})", s.label),
+            None => s.label.clone(),
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// In-window draft of `config/apps/<id>.yml`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UserConfigDraft {
+    pub cwd: String,
+    pub env_rows: Vec<(String, String)>,
+    pub services: Vec<UserSvcDraft>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserSvcDraft {
+    pub id: String,
+    pub label: String,
+    pub port: String,
+    pub url: String,
+    pub cwd: String,
+    pub recipe_port: Option<u16>,
+    pub recipe_url: Option<String>,
+}
+
+/// Which user-config cell receives keystrokes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UserFocus {
+    Cwd,
+    EnvKey(usize),
+    EnvVal(usize),
+    SvcPort(usize),
+    SvcUrl(usize),
+    SvcCwd(usize),
+}
+
+pub fn empty_user_config_draft(services: &[InfoService]) -> UserConfigDraft {
+    UserConfigDraft {
+        cwd: String::new(),
+        env_rows: vec![(String::new(), String::new())],
+        services: services
+            .iter()
+            .map(|s| UserSvcDraft {
+                id: s.id.clone(),
+                label: s.label.clone(),
+                port: String::new(),
+                url: String::new(),
+                cwd: String::new(),
+                recipe_port: s.port,
+                recipe_url: s.url.clone(),
+            })
+            .collect(),
+    }
+}
+
+/// Load allowlisted user config into a draft, seeded by recipe services.
+pub fn load_user_config_draft(root: &Path, id: &str, services: &[InfoService]) -> UserConfigDraft {
+    let mut draft = empty_user_config_draft(services);
+    let path = root.join("config").join("apps").join(format!("{id}.yml"));
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return draft;
+    };
+    let mut mode = "root";
+    let mut cur_id: Option<String> = None;
+    let mut cur_port = String::new();
+    let mut cur_url = String::new();
+    let mut cur_cwd = String::new();
+    let flush = |draft: &mut UserConfigDraft,
+                 cur_id: &mut Option<String>,
+                 cur_port: &mut String,
+                 cur_url: &mut String,
+                 cur_cwd: &mut String| {
+        if let Some(id) = cur_id.take() {
+            if let Some(row) = draft.services.iter_mut().find(|s| s.id == id) {
+                row.port = std::mem::take(cur_port);
+                row.url = std::mem::take(cur_url);
+                row.cwd = std::mem::take(cur_cwd);
+            }
+        } else {
+            cur_port.clear();
+            cur_url.clear();
+            cur_cwd.clear();
+        }
+    };
+    for raw in text.lines() {
+        let trimmed = raw.split('#').next().unwrap_or("").trim_end();
+        let indent = trimmed.len() - trimmed.trim_start().len();
+        let line = trimmed.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if indent == 0 {
+            flush(
+                &mut draft,
+                &mut cur_id,
+                &mut cur_port,
+                &mut cur_url,
+                &mut cur_cwd,
+            );
+            mode = "root";
+            if let Some(rest) = line.strip_prefix("cwd:") {
+                draft.cwd = unquote_yaml(rest.trim());
+            } else if line == "service_env:" {
+                mode = "env";
+                draft.env_rows.clear();
+            } else if line == "services:" {
+                mode = "services";
+            }
+            continue;
+        }
+        if mode == "env" && indent >= 2 {
+            if let Some((k, v)) = line.split_once(':') {
+                draft
+                    .env_rows
+                    .push((k.trim().to_string(), unquote_yaml(v.trim())));
+            }
+            continue;
+        }
+        if mode == "services" {
+            if let Some(rest) = line.strip_prefix("- id:") {
+                flush(
+                    &mut draft,
+                    &mut cur_id,
+                    &mut cur_port,
+                    &mut cur_url,
+                    &mut cur_cwd,
+                );
+                cur_id = Some(unquote_yaml(rest.trim()));
+            } else if let Some(rest) = line.strip_prefix("port:") {
+                cur_port = rest.trim().to_string();
+            } else if let Some(rest) = line.strip_prefix("url:") {
+                cur_url = unquote_yaml(rest.trim());
+            } else if let Some(rest) = line.strip_prefix("cwd:") {
+                cur_cwd = unquote_yaml(rest.trim());
+            }
+        }
+    }
+    flush(
+        &mut draft,
+        &mut cur_id,
+        &mut cur_port,
+        &mut cur_url,
+        &mut cur_cwd,
+    );
+    if draft.env_rows.is_empty() {
+        draft.env_rows.push((String::new(), String::new()));
+    }
+    draft
+}
+
+fn yaml_scalar_gui(s: &str) -> String {
+    if s.chars().all(|c| {
+        c.is_ascii_alphanumeric()
+            || matches!(c, '_' | '.' | '/' | '~' | '@' | '$' | '+' | ':' | '-')
+    }) {
+        s.to_string()
+    } else {
+        format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+    }
+}
+
+/// Write allowlisted user config. Empty draft removes optional file content (writes empty or deletes).
+pub fn save_user_config_draft(root: &Path, id: &str, draft: &UserConfigDraft) -> Result<PathBuf> {
+    let dir = root.join("config").join("apps");
+    std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+    let path = dir.join(format!("{id}.yml"));
+    let mut lines: Vec<String> = Vec::new();
+    if !draft.cwd.trim().is_empty() {
+        lines.push(format!("cwd: {}", yaml_scalar_gui(draft.cwd.trim())));
+    }
+    let env: Vec<_> = draft
+        .env_rows
+        .iter()
+        .filter(|(k, _)| !k.trim().is_empty())
+        .collect();
+    if !env.is_empty() {
+        lines.push("service_env:".into());
+        for (k, v) in env {
+            lines.push(format!("  {}: {}", k.trim(), yaml_scalar_gui(v)));
+        }
+    }
+    let svcs: Vec<_> = draft
+        .services
+        .iter()
+        .filter(|s| {
+            !s.port.trim().is_empty() || !s.url.trim().is_empty() || !s.cwd.trim().is_empty()
+        })
+        .collect();
+    if !svcs.is_empty() {
+        lines.push("services:".into());
+        for s in svcs {
+            lines.push(format!("  - id: {}", yaml_scalar_gui(&s.id)));
+            if !s.port.trim().is_empty() {
+                lines.push(format!("    port: {}", s.port.trim()));
+            }
+            if !s.url.trim().is_empty() {
+                lines.push(format!("    url: {}", yaml_scalar_gui(s.url.trim())));
+            }
+            if !s.cwd.trim().is_empty() {
+                lines.push(format!("    cwd: {}", yaml_scalar_gui(s.cwd.trim())));
+            }
+        }
+    }
+    let body = if lines.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", lines.join("\n"))
+    };
+    std::fs::write(&path, body).with_context(|| format!("writing {}", path.display()))?;
+    Ok(path)
+}
+
+pub fn user_focus_value(draft: &UserConfigDraft, focus: UserFocus) -> &str {
+    match focus {
+        UserFocus::Cwd => draft.cwd.as_str(),
+        UserFocus::EnvKey(i) => draft.env_rows.get(i).map(|r| r.0.as_str()).unwrap_or(""),
+        UserFocus::EnvVal(i) => draft.env_rows.get(i).map(|r| r.1.as_str()).unwrap_or(""),
+        UserFocus::SvcPort(i) => draft.services.get(i).map(|s| s.port.as_str()).unwrap_or(""),
+        UserFocus::SvcUrl(i) => draft.services.get(i).map(|s| s.url.as_str()).unwrap_or(""),
+        UserFocus::SvcCwd(i) => draft.services.get(i).map(|s| s.cwd.as_str()).unwrap_or(""),
+    }
+}
+
+pub fn user_focus_value_mut(draft: &mut UserConfigDraft, focus: UserFocus) -> Option<&mut String> {
+    match focus {
+        UserFocus::Cwd => Some(&mut draft.cwd),
+        UserFocus::EnvKey(i) => draft.env_rows.get_mut(i).map(|r| &mut r.0),
+        UserFocus::EnvVal(i) => draft.env_rows.get_mut(i).map(|r| &mut r.1),
+        UserFocus::SvcPort(i) => draft.services.get_mut(i).map(|s| &mut s.port),
+        UserFocus::SvcUrl(i) => draft.services.get_mut(i).map(|s| &mut s.url),
+        UserFocus::SvcCwd(i) => draft.services.get_mut(i).map(|s| &mut s.cwd),
+    }
 }
 
 pub fn info_lines(info: &AppInfo) -> Vec<(String, String)> {
@@ -1608,7 +1858,9 @@ mod tests {
         .unwrap();
         assert_eq!(info.source, "devbox jq");
         assert_eq!(info.depends, "nix");
-        assert_eq!(info.services, "Demo UI (webui, :8787)");
+        assert_eq!(info.services, "Demo UI (:8787)");
+        assert_eq!(info.service_list.len(), 1);
+        assert_eq!(info.service_list[0].id, "default");
         assert!(info.sudo);
         assert_eq!(info.install.as_deref(), Some("devbox global add jq"));
         assert!(info.uninstall.is_none());

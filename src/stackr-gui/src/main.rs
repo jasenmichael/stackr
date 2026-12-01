@@ -22,13 +22,15 @@ use gpui::{
 };
 use present::{
     AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, McpServerDraft, SortKey, StackrYmlDraft,
-    StatusFilter, attention, can_install, card_actions, card_error, caret_text, categories,
-    command_line, confirm_blurb, counts, delete_word, detail_lines, editor_program, finish_line,
-    info_lines, load_mcp_server_draft, load_settings, load_stackr_yml_draft, missing_count,
-    one_line, parse_doctor, parse_info, parse_list, paste_line, pin_button, pin_label,
-    pin_version_arg, plan_lines, plan_step_count, platform_note, preview_error, progress_lines,
-    save_mcp_server_draft, save_settings, save_stackr_yml_draft, settings_path, sudo_needed,
-    sudo_reply, update_available, update_count, version_label, view_rows, wants_plan,
+    StatusFilter, UserConfigDraft, UserFocus, attention, can_install, card_actions, card_error,
+    caret_text, categories, command_line, confirm_blurb, counts, delete_word, detail_lines,
+    editor_program, empty_user_config_draft, finish_line, info_lines, load_mcp_server_draft,
+    load_settings, load_stackr_yml_draft, load_user_config_draft, missing_count, one_line,
+    parse_doctor, parse_info, parse_list, paste_line, pin_button, pin_label, pin_version_arg,
+    plan_lines, plan_step_count, platform_note, preview_error, progress_lines,
+    save_mcp_server_draft, save_settings, save_stackr_yml_draft, save_user_config_draft,
+    settings_path, sudo_needed, sudo_reply, update_available, update_count, user_focus_value,
+    user_focus_value_mut, version_label, view_rows, wants_plan,
 };
 use run::{LineKind, Outcome, Run, elapsed_label};
 use services::{ServiceRow, parse_services};
@@ -145,6 +147,7 @@ enum Field {
     StackrRequireChecksum,
     McpHost,
     McpPort,
+    UserConfig,
 }
 
 enum Msg {
@@ -206,6 +209,8 @@ struct StackrWindow {
     sudo_for: Option<String>,
     password: String,
     pin_draft: String,
+    user_cfg: UserConfigDraft,
+    user_focus: UserFocus,
     field: Field,
     settings: GuiSettings,
     settings_path: std::path::PathBuf,
@@ -286,6 +291,8 @@ impl StackrWindow {
             sudo_for: None,
             password: String::new(),
             pin_draft: String::new(),
+            user_cfg: UserConfigDraft::default(),
+            user_focus: UserFocus::Cwd,
             field: Field::Search,
             settings: load_settings(&settings_path),
             settings_path,
@@ -445,6 +452,9 @@ impl StackrWindow {
                         && let Ok(info) = parse_info(json)
                     {
                         self.has_purge.insert(id.clone(), info.purge.is_some());
+                        if self.expanded.as_deref() == Some(id.as_str()) {
+                            self.reload_user_cfg(&id, &info.service_list);
+                        }
                     }
                     self.infos.insert(
                         id.clone(),
@@ -843,6 +853,44 @@ impl StackrWindow {
     }
 
     /// `$STACKR_DIR/config/apps/<id>.yml` — create empty file if missing, then open.
+    fn reload_user_cfg(&mut self, id: &str, services: &[present::InfoService]) {
+        if let Some(root) = self.stack_root() {
+            self.user_cfg = load_user_config_draft(&root, id, services);
+        } else {
+            self.user_cfg = empty_user_config_draft(services);
+        }
+        self.user_focus = UserFocus::Cwd;
+    }
+
+    fn save_user_cfg(&mut self) {
+        let Some(id) = self.expanded.clone() else {
+            return;
+        };
+        let Some(root) = self.stack_root() else {
+            self.push_log("stack directory unknown; cannot save user config".into());
+            return;
+        };
+        for (i, s) in self.user_cfg.services.iter().enumerate() {
+            if !s.port.trim().is_empty() && s.port.trim().parse::<u16>().is_err() {
+                self.push_log(format!("Port for {} must be a number (row {i}).", s.id));
+                return;
+            }
+        }
+        match save_user_config_draft(&root, &id, &self.user_cfg) {
+            Ok(path) => {
+                self.push_log(format!("saved {}", path.display()));
+                let services = self
+                    .infos
+                    .get(&id)
+                    .and_then(|r| r.as_ref().ok())
+                    .map(|i| i.service_list.clone())
+                    .unwrap_or_default();
+                self.reload_user_cfg(&id, &services);
+            }
+            Err(e) => self.push_log(format!("user config save: {e:#}")),
+        }
+    }
+
     fn open_user_config(&mut self, id: &str) {
         let Some(root) = self.stack_root() else {
             self.push_log("stack directory unknown; cannot open user config".into());
@@ -1134,7 +1182,9 @@ impl StackrWindow {
             return Vec::new();
         }
         match self.page {
-            Page::Apps if self.expanded.is_some() => vec![Field::Search, Field::Pin],
+            Page::Apps if self.expanded.is_some() => {
+                vec![Field::Search, Field::Pin, Field::UserConfig]
+            }
             Page::Apps => vec![Field::Search],
             Page::Stacks => vec![
                 Field::StackSource,
@@ -1241,7 +1291,42 @@ impl StackrWindow {
                 | Field::StackrStepTimeout
                 | Field::StackrRequireChecksum => self.save_stackr_yml(),
                 Field::McpHost | Field::McpPort => self.save_mcp_yml(),
+                Field::UserConfig => self.save_user_cfg(),
                 Field::Search => {}
+            }
+            return;
+        }
+        if self.field == Field::UserConfig {
+            let focus = self.user_focus;
+            if let Some(target) = user_focus_value_mut(&mut self.user_cfg, focus) {
+                if mods.control && !mods.alt && !mods.platform {
+                    match key {
+                        "v" => {
+                            if let Some(item) = cx.read_from_clipboard()
+                                && let Some(text) = item.text()
+                                && let Some(text) = paste_line(&text)
+                            {
+                                target.push_str(&text);
+                            }
+                        }
+                        "u" => target.clear(),
+                        "w" => {
+                            delete_word(target);
+                        }
+                        _ => {}
+                    }
+                } else {
+                    match key {
+                        "backspace" => {
+                            target.pop();
+                        }
+                        "space" => target.push(' '),
+                        other if other.chars().count() == 1 && !mods.modified() => {
+                            target.push_str(other);
+                        }
+                        _ => {}
+                    }
+                }
             }
             return;
         }
@@ -1263,6 +1348,7 @@ impl StackrWindow {
             Field::McpHost => &mut self.mcp_draft.host,
             Field::McpPort => &mut self.mcp_draft.port,
             Field::Search => &mut self.query,
+            Field::UserConfig => unreachable!("handled above"),
         };
         if mods.control && !mods.alt && !mods.platform {
             match key {
@@ -2693,12 +2779,15 @@ impl StackrWindow {
                         if this.expanded.as_deref() == Some(id.as_str()) {
                             this.expanded = None;
                             this.pin_draft.clear();
-                            if this.field == Field::Pin {
+                            this.user_cfg = UserConfigDraft::default();
+                            if matches!(this.field, Field::Pin | Field::UserConfig) {
                                 this.field = Field::Search;
                             }
                         } else {
                             this.expanded = Some(id.clone());
                             this.pin_draft.clear();
+                            this.user_cfg = UserConfigDraft::default();
+                            this.user_focus = UserFocus::Cwd;
                             this.load_info(&id);
                         }
                         cx.notify();
@@ -2880,6 +2969,7 @@ impl StackrWindow {
                         cx.notify();
                     })),
             )
+            .child(self.user_config_panel(cx))
             .child({
                 let validate_id = open_id.clone();
                 let enable_install_id = open_id.clone();
@@ -2927,11 +3017,178 @@ impl StackrWindow {
                         this.open_config(&recipe_id);
                         cx.notify();
                     }))
-                    .child(outline_btn("Open user config", cx, move |this, cx| {
+                    .child(outline_btn("Open in editor", cx, move |this, cx| {
                         this.open_user_config(&user_id);
                         cx.notify();
                     }))
             })
+    }
+
+    fn user_cfg_cell(
+        &self,
+        focus: UserFocus,
+        placeholder: &str,
+        width: f32,
+        cx: &mut Cx<Self>,
+    ) -> impl IntoElement {
+        let active = self.field == Field::UserConfig && self.user_focus == focus;
+        let value = user_focus_value(&self.user_cfg, focus);
+        let shown = caret_text(value, placeholder, active);
+        div()
+            .w(px(width))
+            .px(px(10.))
+            .py(px(6.))
+            .border_1()
+            .border_color(rgb(if active { c_text() } else { c_border() }))
+            .rounded(px(8.))
+            .bg(rgb(c_card()))
+            .text_sm()
+            .text_color(rgb(if active || !value.is_empty() {
+                c_text()
+            } else {
+                c_muted()
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, window, cx| {
+                    this.field = Field::UserConfig;
+                    this.user_focus = focus;
+                    window.focus(&this.focus);
+                    cx.notify();
+                }),
+            )
+            .child(shown)
+    }
+
+    fn user_config_panel(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let mut panel = div()
+            .mt(px(10.))
+            .p(px(12.))
+            .bg(rgb(c_card()))
+            .border_1()
+            .border_color(rgb(c_border()))
+            .rounded(px(10.))
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("User config"),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(c_muted()))
+                    .child("Overrides only. Recipe stays source of truth. Enter saves."),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(c_muted()))
+                    .child("Working directory"),
+            )
+            .child(self.user_cfg_cell(UserFocus::Cwd, "~/… optional", 320., cx));
+
+        panel = panel.child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(rgb(c_muted()))
+                        .child("Environment variables"),
+                )
+                .child(chip("Add variable", false, cx, |this, cx| {
+                    this.user_cfg.env_rows.push((String::new(), String::new()));
+                    this.user_focus = UserFocus::EnvKey(this.user_cfg.env_rows.len() - 1);
+                    this.field = Field::UserConfig;
+                    cx.notify();
+                })),
+        );
+        for i in 0..self.user_cfg.env_rows.len() {
+            let idx = i;
+            panel = panel.child(
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    .items_center()
+                    .child(self.user_cfg_cell(UserFocus::EnvKey(i), "KEY", 120., cx))
+                    .child(self.user_cfg_cell(UserFocus::EnvVal(i), "value", 180., cx))
+                    .child(outline_btn("Remove", cx, move |this, cx| {
+                        if this.user_cfg.env_rows.len() <= 1 {
+                            this.user_cfg.env_rows[0] = (String::new(), String::new());
+                        } else {
+                            this.user_cfg.env_rows.remove(idx);
+                        }
+                        this.user_focus = UserFocus::Cwd;
+                        cx.notify();
+                    })),
+            );
+        }
+
+        panel = panel.child(div().text_xs().text_color(rgb(c_muted())).child(
+            if self.user_cfg.services.is_empty() {
+                "This app has no recipe services to override."
+            } else {
+                "Service overrides — blank keeps the recipe default."
+            },
+        ));
+        for (i, svc) in self.user_cfg.services.iter().enumerate() {
+            let port_ph = svc
+                .recipe_port
+                .map(|p| p.to_string())
+                .unwrap_or_else(|| "port".into());
+            let url_ph = svc.recipe_url.clone().unwrap_or_else(|| "url".into());
+            panel = panel.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .p(px(8.))
+                    .border_1()
+                    .border_color(rgb(c_border()))
+                    .rounded(px(8.))
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                                    .child(svc.label.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(c_muted()))
+                                    .child(svc.id.clone()),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(self.user_cfg_cell(UserFocus::SvcPort(i), &port_ph, 90., cx))
+                            .child(self.user_cfg_cell(UserFocus::SvcUrl(i), &url_ph, 220., cx))
+                            .child(self.user_cfg_cell(UserFocus::SvcCwd(i), "cwd", 160., cx)),
+                    ),
+            );
+        }
+
+        panel.child(div().flex().gap(px(8.)).child(primary_btn(
+            "Save user config",
+            cx,
+            |this, cx| {
+                this.save_user_cfg();
+                cx.notify();
+            },
+        )))
     }
 
     fn doctor_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {

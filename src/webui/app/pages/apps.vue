@@ -30,7 +30,27 @@ const pinDraft = ref('')
 const detail = ref<Record<string, unknown> | null>(null)
 const detailLoading = ref(false)
 const purgeById = reactive<Record<string, boolean>>({})
-const userForm = reactive({ cwd: '', envText: '', servicesText: '' })
+type EnvRow = { key: string; value: string }
+type SvcRow = {
+  id: string
+  label: string
+  port: string
+  url: string
+  cwd: string
+  recipePort?: number | null
+  recipeUrl?: string | null
+}
+const userForm = reactive<{
+  path: string
+  cwd: string
+  envRows: EnvRow[]
+  svcRows: SvcRow[]
+}>({
+  path: '',
+  cwd: '',
+  envRows: [{ key: '', value: '' }],
+  svcRows: [],
+})
 
 const stackOwners = computed(() => {
   const d = stacksData.value?.data as {
@@ -234,18 +254,43 @@ async function loadDetail(id: string, a?: Record<string, unknown>) {
     detail.value = d
     const resolved = ((d.info as { resolved?: Record<string, unknown> } | undefined)?.resolved) || {}
     purgeById[id] = !!cmdText(resolved.purge)
-    const p = (d.userConfig as { parsed?: { cwd?: string; service_env?: Record<string, string>; services?: Array<Record<string, unknown>> } })?.parsed
+    const uc = d.userConfig as {
+      path?: string
+      parsed?: {
+        cwd?: string | null
+        service_env?: Record<string, string>
+        services?: Array<Record<string, unknown>>
+      }
+    } | undefined
+    const p = uc?.parsed
+    userForm.path = String(uc?.path || `config/apps/${id}.yml`)
     userForm.cwd = p?.cwd ? String(p.cwd) : ''
-    userForm.envText = Object.entries(p?.service_env || {}).map(([k, v]) => `${k}=${v}`).join('\n')
-    userForm.servicesText = (p?.services || [])
+    const envEntries = Object.entries(p?.service_env || {})
+    userForm.envRows = envEntries.length
+      ? envEntries.map(([key, value]) => ({ key, value: String(value) }))
+      : [{ key: '', value: '' }]
+    const overrides = new Map(
+      (p?.services || [])
+        .filter(s => s && s.id)
+        .map(s => [String(s.id), s] as const),
+    )
+    const fm = ((d.info as { frontmatter?: Record<string, unknown> } | undefined)?.frontmatter) || {}
+    const recipe = Array.isArray(fm.services) ? fm.services as Array<Record<string, unknown>> : []
+    userForm.svcRows = recipe
+      .filter(s => s && s.id)
       .map((s) => {
-        const bits = [`id=${s.id}`]
-        if (s.port != null) bits.push(`port=${s.port}`)
-        if (s.url) bits.push(`url=${s.url}`)
-        if (s.cwd) bits.push(`cwd=${s.cwd}`)
-        return bits.join(' ')
+        const sid = String(s.id)
+        const ov = overrides.get(sid)
+        return {
+          id: sid,
+          label: String(s.label || sid),
+          port: ov?.port != null ? String(ov.port) : '',
+          url: ov?.url != null ? String(ov.url) : '',
+          cwd: ov?.cwd != null ? String(ov.cwd) : '',
+          recipePort: typeof s.port === 'number' ? s.port : null,
+          recipeUrl: s.url != null ? String(s.url) : null,
+        }
       })
-      .join('\n')
     pinDraft.value = String(a?.version ?? '').trim()
   }
   catch (e: unknown) {
@@ -332,29 +377,29 @@ async function saveUserConfig(id: string) {
   note.value = ''
   try {
     const service_env: Record<string, string> = {}
-    for (const line of userForm.envText.split('\n')) {
-      const t = line.trim()
-      if (!t || t.startsWith('#')) continue
-      const eq = t.indexOf('=')
-      if (eq <= 0) continue
-      service_env[t.slice(0, eq).trim()] = t.slice(eq + 1)
+    for (const row of userForm.envRows) {
+      const k = row.key.trim()
+      if (!k) continue
+      service_env[k] = row.value
     }
     const services: Array<{ id: string; port?: number; url?: string; cwd?: string }> = []
-    for (const line of userForm.servicesText.split('\n')) {
-      const t = line.trim()
-      if (!t || t.startsWith('#')) continue
-      const row: { id: string; port?: number; url?: string; cwd?: string } = { id: '' }
-      for (const p of t.split(/\s+/)) {
-        const eq = p.indexOf('=')
-        if (eq <= 0) continue
-        const k = p.slice(0, eq)
-        const v = p.slice(eq + 1)
-        if (k === 'id') row.id = v
-        else if (k === 'port') row.port = Number.parseInt(v, 10)
-        else if (k === 'url') row.url = v
-        else if (k === 'cwd') row.cwd = v
+    for (const s of userForm.svcRows) {
+      const portRaw = s.port.trim()
+      const url = s.url.trim()
+      const cwd = s.cwd.trim()
+      if (!portRaw && !url && !cwd) continue
+      const row: { id: string; port?: number; url?: string; cwd?: string } = { id: s.id }
+      if (portRaw) {
+        const n = Number.parseInt(portRaw, 10)
+        if (!Number.isFinite(n)) {
+          note.value = `Port for ${s.id} must be a number.`
+          return
+        }
+        row.port = n
       }
-      if (row.id) services.push(row)
+      if (url) row.url = url
+      if (cwd) row.cwd = cwd
+      services.push(row)
     }
     await $fetch(`/api/apps/${encodeURIComponent(id)}/user-config`, {
       method: 'PUT',
@@ -650,24 +695,17 @@ const emptyMsg = computed(() => {
               </button>
             </div>
 
-            <div class="card user-config">
-              <strong>User config</strong>
-              <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-                <code>{{ (detail?.userConfig as { path?: string })?.path || `config/apps/${a.id}.yml` }}</code>
-                — overrides only. Recipe stays source of truth.
-              </div>
-              <label class="field-label">cwd</label>
-              <input v-model="userForm.cwd" class="input" placeholder="~/… optional">
-              <label class="field-label">service_env (KEY=value per line)</label>
-              <textarea v-model="userForm.envText" class="input" rows="2" />
-              <label class="field-label">services (id=… port=… url=… cwd=… per line)</label>
-              <textarea v-model="userForm.servicesText" class="input" rows="2" />
-              <div class="toolbar" style="margin-top: 0.5rem">
-                <button type="button" class="btn primary" :disabled="busy === `${a.id}-user`" @click="saveUserConfig(String(a.id))">
-                  {{ busy === `${a.id}-user` ? '…' : 'Save user config' }}
-                </button>
-              </div>
-            </div>
+            <UserConfigEditor
+              :path="userForm.path || `config/apps/${a.id}.yml`"
+              :cwd="userForm.cwd"
+              :env-rows="userForm.envRows"
+              :svc-rows="userForm.svcRows"
+              :busy="busy === `${a.id}-user`"
+              @update:cwd="userForm.cwd = $event"
+              @update:env-rows="userForm.envRows = $event"
+              @update:svc-rows="userForm.svcRows = $event"
+              @save="saveUserConfig(String(a.id))"
+            />
 
             <pre v-if="plan" class="plan-box">{{ plan }}</pre>
           </div>
@@ -792,20 +830,8 @@ const emptyMsg = computed(() => {
   font-family: var(--mono);
   word-break: break-word;
 }
-.field-label {
-  display: block;
-  margin-top: 0.65rem;
-  font-size: 0.75rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
 .pin-input {
   max-width: 12rem;
-}
-.user-config {
-  margin-top: 0.85rem;
-  background: var(--bg);
 }
 .page-foot {
   padding: 1rem 1.75rem;
