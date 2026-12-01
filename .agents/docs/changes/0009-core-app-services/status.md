@@ -2,18 +2,17 @@
 
 Updated: 2026-12-01
 Branch: development
-PR: #11 https://github.com/jasenmichael/stackr/pull/11 — **not merge-ready until CI green on HEAD**
+PR: #11 https://github.com/jasenmichael/stackr/pull/11 — CI green on `3307d4e`; docs/PR refresh in flight
 
 ## Now
-- Open task: wait for CI on `dd99240`+docs push; then merge for v0.4.0
-- Done: turquoise brand, solid 3-tone icon, app services, gui≡webui page parity (Setup/Stacks/Services/Doctor), sticky webui sidebar, services `--dir` fix, changelog/PR refresh
-- Blockers: CI must be green (lint / ubuntu+macos test / msrv). Manual smoke still recommended (gui+webui pages, favicon `?v=11`)
-- Tree: clean after this status commit
+- Done: turquoise brand, solid 3-tone icon, app services, gui≡webui page parity, sticky webui sidebar, services `--dir`, structured User config + host service Config forms (both UIs), human docs + CHANGELOG + PR body refresh
+- Blockers: none for CI. Manual smoke still recommended before merge (gui Services Config fields; webui same; favicon `?v=11`)
+- Tree: push this status with docs/PR update
 
 ## Next
-1. Confirm CI green on latest HEAD
+1. Optional: quick gui + webui smoke of Services Config / Apps User config
 2. Merge #11 → version workflow tags v0.4.0
-3. Spot-check gui + webui after merge tag
+3. Spot-check after tag
 
 ## Do not redo
 - Do not rename PR off `release v0.4.0`

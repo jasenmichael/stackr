@@ -16,6 +16,9 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`3307d4e`](https://github.com/jasenmichael/stackr/commit/3307d4e) feat(ui): structured host service editor in gui and webui
+- [`26a90fc`](https://github.com/jasenmichael/stackr/commit/26a90fc) feat(ui): structured user config editor in gui and webui
+- [`b2ce854`](https://github.com/jasenmichael/stackr/commit/b2ce854) docs: refresh v0.4.0 changelog and 0009 status for merge gate
 - [`dd99240`](https://github.com/jasenmichael/stackr/commit/dd99240) test(lock): retry re-acquire after drop for macOS CI flake
 - [`ab734dc`](https://github.com/jasenmichael/stackr/commit/ab734dc) fix(webui): pin sidebar foot; scroll only main content
 - [`d5bafb8`](https://github.com/jasenmichael/stackr/commit/d5bafb8) fix(gui): stack Services toolbar so blurb does not stretch a dead gap
@@ -82,8 +85,9 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Docs
 
-- SPEC / spec-ui / desktop / webui / development / ROADMAP / CHANGELOG / icon README match
-  pink/turquoise/ginger brand, light mode, Settings save, Apps chrome, and app services.
+- SPEC / spec-ui / desktop / webui / apps / services / development / ROADMAP / CHANGELOG /
+  icon README match pink/turquoise/ginger brand, light mode, Settings save, Apps chrome,
+  structured user-config + host-service forms, and app services.
 
 ## [0.3.0] - 2026-12-01
 

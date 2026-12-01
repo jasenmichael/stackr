@@ -35,7 +35,7 @@ Doctor → Settings.
 | --- | --- |
 | **Dashboard** | Same tiles and Versions controls as desktop |
 | **Apps** | Same as desktop: search/Refresh; status chips; Refresh versions / Update all; Category; Sort; Stack; always-visible card actions; expand for info / Validate / Enable+install / Diff/Reset / pin / user-config form |
-| **Services** | Create host service; edit `service.yml` in place; Start/Stop (core + host + app) |
+| **Services** | New host stub; host Config form (name/start/cwd/port/hooks); Start/Stop; core → MCP settings; app → User config on Apps |
 | **Settings** | Edit/save `stackr.yml`; MCP host/port save + **Start/Stop mcp-server**; skills install; path inventory (`webui.yml` reserved/unused); appearance note (theme toggle in sidebar). Same contract as desktop (gui also offers Open in editor) |
 
 ### APIs

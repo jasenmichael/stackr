@@ -56,8 +56,8 @@ Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings (Ct
 | Page | Highlights |
 | --- | --- |
 | **Dashboard** | Versions (Refresh versions / Update all / Reload); tiles Apps, Enabled, Installed, Missing, Updates, Doctor, Services up; attention + Install missing |
-| **Apps** | Same chrome as webui: search + Refresh; status chips; Refresh versions / Update all; Category; Sort; Stack; cards always show Config / Enable / Install / …; expand for info, Validate, Enable+install, Diff/Reset, pin, Open recipe + **Open user config** |
-| **Services** | Core + host + app; Start / Stop; **Open service.yml** / mcp-server.yml |
+| **Apps** | Same chrome as webui: search + Refresh; status chips; Refresh versions / Update all; Category; Sort; Stack; cards always show Config / Enable / Install / …; expand for info, Validate, Enable+install, Diff/Reset, pin, Open recipe + **User config** form (cwd / env / service overrides; Open in editor optional) |
+| **Services** | Core + host + app; Start / Stop; host **Config** form (name/start/cwd/port/hooks); core → MCP settings; app → User config on Apps |
 | **Settings** | Directory; Check/Update stackr; **edit/save stackr.yml** (form + Open in editor); **edit/save mcp-server.yml** + Start/Stop; config path inventory; **Install skills**; **Appearance** light/dark (dark default); preferred editor (desktop-only) |
 
 Mutate: dry-run plan → confirm → `--yes`. Brand: dark zinc (default) / light option, pink

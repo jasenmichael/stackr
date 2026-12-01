@@ -101,7 +101,7 @@ Recipe markdown stays the source of truth for `source`, service `type` / `start`
 | Always-visible card actions (Config / Enable / Install / …) | yes | yes |
 | View resolved recipe / commands | Apps → Config (`info --json`) | Apps → expand (human source labels) |
 | Open recipe `.md` | Open recipe (preferred editor) | path + copy |
-| Edit user overrides | Open user config | form → Save user config |
+| Edit user overrides | Config form (cwd / env / service port·url·cwd) + Save; Open in editor optional | same structured form → Save |
 | Pin / unpin / pin version | yes | yes (pin field prefills installed version) |
 | Validate / Enable+install / Diff / Reset / Purge | yes | yes |
 
