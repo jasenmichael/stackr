@@ -5,7 +5,7 @@ There are three tiers. Only the first runs on every `cargo test`.
 | Tier | Command | Network | Runs real installers | Where |
 |---|---|---|---|---|
 | Unit + integration | `cargo test` | no (loopback only) | no, fixture apps in a temp HOME | your machine, CI |
-| Fixture-stack Docker E2E | `docker build -f docker/stack-example/Dockerfile -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
+| Fixture-stack Docker E2E | `docker build -f docker/stack-example/Dockerfile --ignorefile docker/.dockerignore -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
 | Real core-apps E2E | `tests/e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (`/home/dev` and `/nix` under `tests/e2e/.data/`) |
 
 A pull request runs `cargo test` (plus fmt and clippy). Pushes to other branches do

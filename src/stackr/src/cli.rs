@@ -186,7 +186,7 @@ pub enum Command {
     /// `feat:` is a minor, and a breaking commit is a major (a minor while the
     /// version is `0.x`).
     Release {
-        /// Write VERSION, then Cargo.toml, Cargo.lock, and src/npm/package.json.
+        /// Write VERSION, then src/Cargo.toml, src/Cargo.lock, and src/npm/package.json.
         #[arg(long)]
         write: bool,
     },

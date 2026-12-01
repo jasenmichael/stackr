@@ -8,7 +8,7 @@ Published crates and `@jasenmichael/stackr` are **GPL-3.0-only** (root [`LICENSE
 
 A merge to `main` publishes the next version when the merged commits ask for one.
 `.github/workflows/version.yml` reads the commits since the last `v*` tag, writes
-the version into the root `VERSION` file, copies it into `Cargo.toml`, `Cargo.lock`,
+the version into the root `VERSION` file, copies it into `src/Cargo.toml`, `src/Cargo.lock`,
 and `src/npm/package.json`, commits
 `chore: release vX.Y.Z`, pushes that tag, and starts `.github/workflows/release.yml`.
 

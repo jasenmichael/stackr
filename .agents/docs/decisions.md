@@ -92,12 +92,15 @@ Details: `spec-gui.md`.
 - **Naming: packages, not companions.** Gui, mcp, mcp-server, services, and webui are
   workspace packages / independent release binaries (SPEC §12b / §13). Historical change
   folder `0008-companions-…` and ADR `0004-companions-…` keep those path ids.
-- **Layout:** packages under `src/<name>/` (no `src/crates/`). Cargo workspace + lockfile stay
-  at the repo root (Cargo rule). `.cargo/config.toml` sets `target-dir = build/stackr`.
-  `dist-workspace.toml` configures cargo-dist at repo root. `.dockerignore` stays at repo
-  root because Docker context is `.` for `docker build -f docker/… .`. All Dockerfiles live
-  under `docker/`. Build outputs mirror src: `build/stackr`, `build/website`, `build/webui`,
-  and `build/<package>` for release package builds.
+- **Layout:** packages under `src/<name>/` (no `src/crates/`). The **Cargo workspace lives in
+  `src/`** (`src/Cargo.toml`, `src/Cargo.lock`, `src/.cargo/config.toml` with
+  `target-dir = ../build/stackr`). The git root is not a Cargo project — use
+  `--manifest-path src/Cargo.toml` or `mise run …` from the root. `dist-workspace.toml`
+  stays at the git root and points at `cargo:src`. **`.dockerignore` lives under
+  `docker/`**; builds keep context `.` and pass `--ignorefile docker/.dockerignore`.
+  All Dockerfiles live under `docker/`. Build outputs mirror src: `build/stackr`,
+  `build/website`, `build/webui`, and `build/<package>` for release package builds.
+  Owner, 2026-12-01 (overrides earlier “Cargo/.dockerignore must stay at repo root”).
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
 - **Embedded assets live in the core crate** (`src/stackr-core/{core-apps,skills}`), so
   `cargo publish` can include them. The root-level `core-apps/` and `skills/` from §10.1

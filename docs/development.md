@@ -8,7 +8,7 @@ Users who only install releases can ignore this page — use [guide.md](guide.md
 | | Production | Development |
 | --- | --- | --- |
 | How you get it | `curl` install script, `cargo install stackr-cli`, or `npm i -g @jasenmichael/stackr` | `git clone` + `cargo` / `pnpm` from the repo |
-| `stackr` on `PATH` | Yes (`~/.local/bin` or cargo/npm bin dir) | No — run from the project (`cargo run -p stackr-cli -- …` or `./build/stackr/debug/stackr`) |
+| `stackr` on `PATH` | Yes (`~/.local/bin` or cargo/npm bin dir) | No — run from the project (`cargo run --manifest-path src/Cargo.toml -p stackr-cli -- …` or `./build/stackr/debug/stackr`) |
 | Packages (gui, webui, mcp, …) | First `stackr <name>` downloads the matching release into `~/.local/bin` (on `PATH`) | Checkout CLI cargo-builds into `build/stackr/` (or runs Nuxt from `src/webui`). Never installs those bins onto `PATH` |
 | Must be in project dir | No | Yes |
 
@@ -47,20 +47,25 @@ docs/                human docs (copied into the site)
 build/               outputs: stackr, website, webui, …
 ```
 
-Cargo workspace root: `Cargo.toml` (must stay at repo root). Target dir: `build/stackr`
-(`.cargo/config.toml`). `dist-workspace.toml` and `.dockerignore` also stay at the repo root
-(cargo-dist / Docker context). License: root [`LICENSE`](../LICENSE) — **GPL-3.0-only**.
+Cargo workspace root: [`src/Cargo.toml`](../src/Cargo.toml) (git root is not a Cargo
+project). Target dir: `build/stackr` via [`src/.cargo/config.toml`](../src/.cargo/config.toml).
+From the git root use `--manifest-path src/Cargo.toml` or `mise run …`.
+`dist-workspace.toml` stays at the git root (`members = ["cargo:src"]`). Docker ignore
+rules: [`docker/.dockerignore`](../docker/.dockerignore) with
+`docker build … --ignorefile docker/.dockerignore`. License: root
+[`LICENSE`](../LICENSE) — **GPL-3.0-only**.
 
 ## CLI (`stackr-cli`)
 
 ```sh
-cargo build -p stackr-cli
-cargo run -q -p stackr-cli -- list
-cargo run -q -p stackr-cli -- --dir "$(mktemp -d)" app validate
+cargo build --manifest-path src/Cargo.toml -p stackr-cli
+cargo run -q --manifest-path src/Cargo.toml -p stackr-cli -- list
+cargo run -q --manifest-path src/Cargo.toml -p stackr-cli -- --dir "$(mktemp -d)" app validate
 ./build/stackr/debug/stackr --help
 ```
 
-Release binary: `cargo build --release -p stackr-cli` → `build/stackr/release/stackr`.
+Release binary: `cargo build --release --manifest-path src/Cargo.toml -p stackr-cli` →
+`build/stackr/release/stackr`.
 
 Do **not** copy `build/stackr/*/stackr` onto `PATH` while developing — that mixes prod and
 dev. Use `cargo run` or the path under `build/` explicitly.
@@ -68,8 +73,8 @@ dev. Use `cargo run` or the path under `build/` explicitly.
 ## Library (`stackr-core`)
 
 ```sh
-cargo test -p stackr-core
-cargo doc -p stackr-core --no-deps --open
+cargo test --manifest-path src/Cargo.toml -p stackr-core
+cargo doc --manifest-path src/Cargo.toml -p stackr-core --no-deps --open
 ```
 
 No binary. Core apps and skills are embedded from `src/stackr-core/core-apps` and
@@ -85,10 +90,10 @@ sudo apt install build-essential pkg-config libwayland-dev \
 ```
 
 ```sh
-cargo run -p stackr-cli -- gui          # preferred: builds gui if needed
-cargo run -p stackr-gui
-cargo run -p stackr-gui -- --dir /path/to/stackr-dir
-cargo test -p stackr-gui                # no window
+cargo run --manifest-path src/Cargo.toml -p stackr-cli -- gui   # preferred
+cargo run --manifest-path src/Cargo.toml -p stackr-gui
+cargo run --manifest-path src/Cargo.toml -p stackr-gui -- --dir /path/to/stackr-dir
+cargo test --manifest-path src/Cargo.toml -p stackr-gui         # no window
 ```
 
 Checkout finds/builds `build/stackr/{debug,release}/stackr-gui`. Prod `stackr gui`
@@ -99,29 +104,29 @@ installs from the GitHub Release onto `PATH`. Pages, actions, and settings surfa
 ## MCP stdio (`stackr-mcp`)
 
 ```sh
-cargo run -q -p stackr-cli -- mcp
-cargo run -q -p stackr-mcp
-cargo test -p stackr-mcp
+cargo run -q --manifest-path src/Cargo.toml -p stackr-cli -- mcp
+cargo run -q --manifest-path src/Cargo.toml -p stackr-mcp
+cargo test --manifest-path src/Cargo.toml -p stackr-mcp
 ```
 
 ## MCP HTTP (`stackr-mcp-server`)
 
 ```sh
-cargo run -q -p stackr-cli -- mcp-server -- --dir ~/.stackr
+cargo run -q --manifest-path src/Cargo.toml -p stackr-cli -- mcp-server -- --dir ~/.stackr
 # → http://127.0.0.1:3921/mcp
 ```
 
 ## Services (`stackr-services`)
 
 ```sh
-cargo run -q -p stackr-cli -- services -- --dir ~/.stackr list
-cargo test -p stackr-services
+cargo run -q --manifest-path src/Cargo.toml -p stackr-cli -- services -- --dir ~/.stackr list
+cargo test --manifest-path src/Cargo.toml -p stackr-services
 ```
 
 ## Web UI (`src/webui`)
 
 ```sh
-cargo run -p stackr-cli -- webui        # preferred from checkout
+cargo run --manifest-path src/Cargo.toml -p stackr-cli -- webui   # preferred from checkout
 # or:
 cd src/webui
 pnpm install                            # or bun install
@@ -157,17 +162,20 @@ Published by the release job. Version locksteps with `VERSION`. Local changes: e
 PR checks:
 
 ```sh
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+mise run lint
+mise run test
+# or:
+cargo fmt --check --manifest-path src/Cargo.toml
+cargo clippy --manifest-path src/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src/Cargo.toml
 ```
 
-Host needs for `cargo test`: [.agents/docs/testing.md](../.agents/docs/testing.md).
+Host needs for tests: [.agents/docs/testing.md](../.agents/docs/testing.md).
 
 Docker E2E (slow; after merge to `main`, not while iterating):
 
 ```sh
-docker build -f docker/stack-example/Dockerfile -t stackr-stack-example .
+docker build -f docker/stack-example/Dockerfile --ignorefile docker/.dockerignore -t stackr-stack-example .
 tests/e2e/core-apps/run.sh debian:bookworm
 ```
 
@@ -193,11 +201,11 @@ Contributions are under the same **GPL-3.0-only** license as the project.
 
 | Package | Dev command | Output |
 | --- | --- | --- |
-| stackr-cli | `cargo run -p stackr-cli -- …` | `build/stackr/…/stackr` |
-| stackr-core | `cargo test -p stackr-core` | (lib) |
-| stackr-gui | `cargo run -p stackr-cli -- gui` | `build/stackr/…/stackr-gui` |
-| stackr-mcp | `cargo run -p stackr-cli -- mcp` | binary under `build/stackr/` |
-| stackr-mcp-server | `cargo run -p stackr-cli -- mcp-server` | binary under `build/stackr/` |
-| stackr-services | `cargo run -p stackr-cli -- services -- …` | binary under `build/stackr/` |
-| webui | `cargo run -p stackr-cli -- webui` | Nuxt from `src/webui` |
+| stackr-cli | `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- …` | `build/stackr/…/stackr` |
+| stackr-core | `cargo test --manifest-path src/Cargo.toml -p stackr-core` | (lib) |
+| stackr-gui | `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- gui` | `build/stackr/…/stackr-gui` |
+| stackr-mcp | `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- mcp` | binary under `build/stackr/` |
+| stackr-mcp-server | `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- mcp-server` | binary under `build/stackr/` |
+| stackr-services | `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- services -- …` | binary under `build/stackr/` |
+| webui | `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- webui` | Nuxt from `src/webui` |
 | website | `cd src/website && npm run dev` | `build/website` on generate |

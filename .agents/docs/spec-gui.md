@@ -104,7 +104,7 @@ The crate is a workspace member. `cargo test` and clippy stay free of a display 
 ## Project Structure
 
 ```
-Cargo.toml                         # member src/stackr-gui
+src/Cargo.toml                     # workspace (member stackr-gui)
 src/stackr-gui/
   Cargo.toml                       # bin stackr-gui, gpui 0.2.2, no stackr-core
   build.rs                         # Linux: link the versioned libxkbcommon sonames

@@ -7,3 +7,6 @@
 /src/website/dist
 /target
 /data
+
+# Nested Cargo target if someone runs cargo inside src/ without config
+/src/target/

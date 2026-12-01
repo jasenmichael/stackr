@@ -23,7 +23,8 @@ webui dark shell; shared brand theme. Tags through `v0.3.0` exist.
   the branch stays at the last tag (`0.3.0`) until merge.
 - **Harden packages.** Real MCP tools, richer services lifecycle, webui mutate plans +
   websockets; Bun `--compile` for webui when it sticks.
-- **macOS in CI.** Linux is the tested path today. Package/darwin archives later.
+- **macOS PR CI.** PR `cargo test` is Linux-only. Release still ships
+  `aarch64-apple-darwin` / `x86_64-apple-darwin` CLI archives via cargo-dist.
 - **fish support for `env.sh`.** Only POSIX shells (bash, zsh, sh) source it today.
 - **Shadowing in `doctor`.** Warn when an app's command is shadowed earlier on PATH.
 - **More `check` coverage** for script apps that have no shorthand (docker, ollama,

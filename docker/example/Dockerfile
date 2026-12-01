@@ -1,5 +1,5 @@
 # Sample image: install stackr. See docs/docker.md and docker/README.md.
-#   docker build -f docker/example/Dockerfile -t stackr-example .
+#   docker build -f docker/example/Dockerfile --ignorefile docker/.dockerignore -t stackr-example .
 # Fuller fixture: docker/stack-example/Dockerfile
 
 FROM debian:bookworm-slim

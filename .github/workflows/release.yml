@@ -258,7 +258,7 @@ jobs:
           do
             pkg="${spec%%:*}"
             bin="${spec##*:}"
-            cargo build --release --locked --target-dir "build/${pkg}" -p "$pkg"
+            cargo build --release --locked --manifest-path src/Cargo.toml --target-dir "build/${pkg}" -p "$pkg"
             name="${bin}-${{ matrix.triple }}.tar.gz"
             tar -C "build/${pkg}/release" -czf "$name" "$bin"
             sha256sum "$name" > "$name.sha256"

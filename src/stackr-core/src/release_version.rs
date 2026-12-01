@@ -351,7 +351,7 @@ mod tests {
         assert_eq!(split_commits(log), vec!["feat: one\n\nbody", "fix: two"]);
     }
 
-    const ROOT_TOML: &str = include_str!("../../../Cargo.toml");
+    const ROOT_TOML: &str = include_str!("../../Cargo.toml");
     const ROOT_VERSION: &str = include_str!("../../../VERSION");
     const NPM_PACKAGE_JSON: &str = include_str!("../../npm/package.json");
 

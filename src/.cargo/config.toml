@@ -1,0 +1,4 @@
+# Build outputs live under repo build/, one folder per src/ package.
+# Rust workspace shares ../build/stackr (Cargo one target-dir).
+[build]
+target-dir = "../build/stackr"

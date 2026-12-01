@@ -266,12 +266,12 @@ fn find_installed_package(bin: &str) -> Option<PathBuf> {
     None
 }
 
-/// Repo root when this `stackr` was built from a checkout (`Cargo.toml` + `src/…`).
+/// Repo root when this `stackr` was built from a checkout (`src/Cargo.toml` + packages).
 fn workspace_root_from_exe() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let mut dir = exe.parent()?.to_path_buf();
     for _ in 0..8 {
-        if dir.join("Cargo.toml").is_file()
+        if dir.join("src/Cargo.toml").is_file()
             && (dir.join("src/stackr-services").is_dir() || dir.join("src/stackr").is_dir())
         {
             return Some(dir);
@@ -308,7 +308,14 @@ fn ensure_workspace_package(bin: &str) -> Result<PathBuf> {
     }
     eprintln!("building {bin} from workspace ({})", root.display());
     let status = std::process::Command::new("cargo")
-        .args(["build", "-p", bin, "--locked"])
+        .args([
+            "build",
+            "--manifest-path",
+            "src/Cargo.toml",
+            "-p",
+            bin,
+            "--locked",
+        ])
         .current_dir(&root)
         .status()
         .with_context(|| format!("cargo build -p {bin}"))?;
@@ -560,10 +567,10 @@ fn release_version(write: bool, dry_run: bool) -> Result<i32> {
             rv::rewrite_version_file(t, &next)
         })?;
         let version = rv::version_file_value(&read_file(&root.join("VERSION"))?)?;
-        edit_file(&root.join("Cargo.toml"), |t| {
+        edit_file(&root.join("src/Cargo.toml"), |t| {
             rv::rewrite_workspace_version(t, &version)
         })?;
-        edit_file(&root.join("Cargo.lock"), |t| {
+        edit_file(&root.join("src/Cargo.lock"), |t| {
             rv::rewrite_lock_versions(t, &version)
         })?;
         edit_file(&root.join("src/npm/package.json"), |t| {

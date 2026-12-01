@@ -9,7 +9,7 @@ const MANIFEST: &str = r#"
 version = "0.0.1"
 
 [workspace.dependencies]
-stackr-core = { path = "src/stackr-core", version = "=0.0.1" }
+stackr-core = { path = "stackr-core", version = "=0.0.1" }
 "#;
 
 const LOCK: &str = r#"
@@ -45,8 +45,9 @@ fn repo_with(message: &str) -> (Env, std::path::PathBuf) {
     let e = Env::bare();
     let repo = e.tmp.path().join("repo");
     std::fs::create_dir_all(&repo).unwrap();
-    std::fs::write(repo.join("Cargo.toml"), MANIFEST).unwrap();
-    std::fs::write(repo.join("Cargo.lock"), LOCK).unwrap();
+    std::fs::create_dir_all(repo.join("src")).unwrap();
+    std::fs::write(repo.join("src/Cargo.toml"), MANIFEST).unwrap();
+    std::fs::write(repo.join("src/Cargo.lock"), LOCK).unwrap();
     std::fs::write(repo.join("VERSION"), VERSION).unwrap();
     std::fs::create_dir_all(repo.join("src/npm")).unwrap();
     std::fs::write(repo.join("src/npm/package.json"), PACKAGE_JSON).unwrap();
@@ -56,7 +57,7 @@ fn repo_with(message: &str) -> (Env, std::path::PathBuf) {
     git(&repo, &["config", "user.name", "test"]);
     git(
         &repo,
-        &["add", "VERSION", "Cargo.toml", "Cargo.lock", "src"],
+        &["add", "VERSION", "src/Cargo.toml", "src/Cargo.lock", "src"],
     );
     git(&repo, &["commit", "-m", "chore: start"]);
     git(&repo, &["tag", "v0.0.1"]);
@@ -88,12 +89,12 @@ fn feat_commit_sets_the_minor_and_a_second_look_stays_there() {
         .assert()
         .success()
         .stdout("0.1.0\n");
-    let toml = std::fs::read_to_string(repo.join("Cargo.toml")).unwrap();
+    let toml = std::fs::read_to_string(repo.join("src/Cargo.toml")).unwrap();
     assert!(toml.contains("version = \"0.1.0\"\n"));
     assert!(toml.contains("version = \"=0.1.0\" }"));
     let pkg = std::fs::read_to_string(repo.join("src/npm/package.json")).unwrap();
     assert!(pkg.contains("\"version\": \"0.1.0\""));
-    let lock = std::fs::read_to_string(repo.join("Cargo.lock")).unwrap();
+    let lock = std::fs::read_to_string(repo.join("src/Cargo.lock")).unwrap();
     assert!(lock.contains("name = \"stackr-gui\"\nversion = \"0.1.0\""));
     assert_eq!(
         std::fs::read_to_string(repo.join("VERSION")).unwrap(),
@@ -118,7 +119,7 @@ fn docs_commits_do_not_release() {
         .assert()
         .success()
         .stdout("none\n");
-    let toml = std::fs::read_to_string(repo.join("Cargo.toml")).unwrap();
+    let toml = std::fs::read_to_string(repo.join("src/Cargo.toml")).unwrap();
     assert!(toml.contains("version = \"0.0.1\""));
     assert_eq!(
         std::fs::read_to_string(repo.join("VERSION")).unwrap(),

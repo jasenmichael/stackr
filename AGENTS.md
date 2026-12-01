@@ -8,12 +8,11 @@ is the source of truth. `.agents/docs/decisions.md` records choices the spec lef
 
 ```
 LICENSE                       GNU GPL v3 (`GPL-3.0-only`); GitHub detects this name
-Cargo.toml / Cargo.lock       workspace — must stay at repo root (Cargo rule)
-.cargo/config.toml            cargo target-dir = build/stackr (must stay at root)
-dist-workspace.toml           cargo-dist — must stay at repo root
-.dockerignore                 repo-root context for `docker build -f docker/… .`
+dist-workspace.toml           cargo-dist (points at cargo:src); stays at git root
 SPEC.md                       product as it should be today (source of truth)
 VERSION                       one semver line (CI writes it; do not edit by hand)
+src/Cargo.toml + Cargo.lock   Rust workspace (packages are siblings under src/)
+src/.cargo/config.toml        target-dir = ../build/stackr
 src/stackr-core/              library: ALL behavior (+ embedded core-apps/, skills/)
 src/stackr/                   `stackr` binary (package `stackr-cli`); clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
@@ -26,13 +25,13 @@ src/website/                  docs site (Docus); brand in app.css (pink/turquois
 src/npm/                      @jasenmichael/stackr
 core-apps -> src/stackr-core/core-apps
 skills    -> src/stackr-core/skills
-docker/                       all Dockerfiles + compose (docs/docker.md)
+docker/                       Dockerfiles + compose + .dockerignore (docs/docker.md)
 .agents/skills/               managed skill links (`mise run setup`)
 .agents/workspace.json        packages, skill profiles, root allowlist
 docs/                         human guide (website generates from these pages)
 ROADMAP.md / .agents/docs/    roadmap; decisions; ADRs; changes/; templates/
 scripts/                      install, sign-release, pack-webui, workspace tools
-mise.toml                     tool pins and tasks
+mise.toml                     tool pins and tasks (cargo --manifest-path src/Cargo.toml)
 tests/e2e/                    Docker E2E (real core apps, needs network)
 build/                        git-ignored; mirrors src/ (stackr, website, webui, packages)
 ```
@@ -68,13 +67,15 @@ Use `stackr app validate [<id>]` as the feedback loop.
 ```sh
 mise run setup                  # once per clone: links agent skills into .agents/skills (incl. skills/ here)
 mise run doctor                 # workspace layout check (scripts/workspace/doctor.mjs)
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test                      # unit + integration (no network); host needs: see .agents/docs/testing.md
-cargo run -q -p stackr-cli -- --dir "$(mktemp -d)" app validate   # validates all core apps
+cargo fmt --check --manifest-path src/Cargo.toml
+cargo clippy --manifest-path src/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src/Cargo.toml   # unit + integration; see .agents/docs/testing.md
+# or: mise run lint / mise run test
+cargo run -q --manifest-path src/Cargo.toml -p stackr-cli -- --dir "$(mktemp -d)" app validate
 ```
 
-Day-to-day loop is `cargo test`. It uses fixture apps and does not touch the network.
+Day-to-day loop is `mise run test` (or cargo with `--manifest-path src/Cargo.toml`).
+It uses fixture apps and does not touch the network.
 Do not run `tests/e2e/core-apps/run.sh` or the `tests/e2e/stack-example` Docker build while iterating.
 Those download Nix or rebuild stackr inside Docker (many minutes). Run the quick
 core-apps set only when install or persistence behavior changes, and reuse `tests/e2e/.data`

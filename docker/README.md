@@ -1,12 +1,11 @@
 # Docker
 
-All Dockerfiles and compose files live here. E2E scripts and fixture data stay under
-`tests/e2e/`. Human guide: [docs/docker.md](../docs/docker.md).
+All Dockerfiles, compose files, and the build-context ignore file live here. E2E scripts
+and fixture data stay under `tests/e2e/`. Human guide: [docs/docker.md](../docs/docker.md).
 
-**Why `.dockerignore` is still at the repo root:** Docker reads ignore rules from the
-**build context** root, not from next to the Dockerfile. Builds use
-`docker build -f docker/…/Dockerfile .` (context = repo root), so the ignore file must
-be `/ .dockerignore`. Putting one only under `docker/` would not apply.
+**Ignore file:** [`docker/.dockerignore`](./.dockerignore). Builds still use context `.`
+(`docker build -f docker/…/Dockerfile .`) and must pass
+`--ignorefile docker/.dockerignore` so Docker does not look for a root `.dockerignore`.
 
 | Path | What |
 | --- | --- |
@@ -16,10 +15,10 @@ be `/ .dockerignore`. Putting one only under `docker/` would not apply.
 
 ```sh
 # Sample
-docker build -f docker/example/Dockerfile -t stackr-example .
+docker build -f docker/example/Dockerfile --ignorefile docker/.dockerignore -t stackr-example .
 
 # Fixture stack E2E (from repo root)
-docker build -f docker/stack-example/Dockerfile -t stackr-stack-example .
+docker build -f docker/stack-example/Dockerfile --ignorefile docker/.dockerignore -t stackr-stack-example .
 docker run --rm stackr-stack-example
 
 # Core-apps E2E (network; slow)

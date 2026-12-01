@@ -15,10 +15,9 @@ All Dockerfiles and compose files live under [docker/](../docker/). See [docker/
 | [docker/stack-example/Dockerfile](../docker/stack-example/Dockerfile) | Fixture stack build (`tests/e2e/stack-example/stack`) |
 | [docker/core-apps/](../docker/core-apps/) | Persistence E2E compose; run via `tests/e2e/core-apps/run.sh` |
 
-Root `.dockerignore` keeps `build/`, `.git`, and cargo target junk out of the build context
-when the Dockerfile is built from the repo root (`docker build -f docker/…/Dockerfile .`).
-The ignore file must live at the **context** root, not only under `docker/`. See
-[docker/README.md](../docker/README.md).
+[`docker/.dockerignore`](../docker/.dockerignore) keeps `build/`, `.git`, and cargo target
+junk out of the build context. Builds use context `.` and pass
+`--ignorefile docker/.dockerignore` (see [docker/README.md](../docker/README.md)).
 
 ```dockerfile
 FROM debian:bookworm-slim
@@ -125,6 +124,6 @@ being reinstalled.
 beyond the Docker build):
 
 ```sh
-docker build -f docker/stack-example/Dockerfile -t stackr-stack-example .
+docker build -f docker/stack-example/Dockerfile --ignorefile docker/.dockerignore -t stackr-stack-example .
 docker run --rm stackr-stack-example
 ```

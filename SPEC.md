@@ -389,13 +389,12 @@ Finally, write `.core-version`.
 ```
 stackr/
 ├── LICENSE                    # GNU GPL v3 (GPL-3.0-only); name GitHub detects
-├── Cargo.toml                 # workspace (must stay at repo root)
-├── Cargo.lock
-├── .cargo/config.toml         # target-dir = build/stackr
-├── dist-workspace.toml        # cargo-dist: release archives / CI plan
-├── .dockerignore              # context = repo root for `docker build -f docker/… .`
+├── dist-workspace.toml        # cargo-dist at git root; members = cargo:src
 ├── VERSION                    # one semver line; CI writes it
 ├── src/
+│   ├── Cargo.toml             # Rust workspace (not at git root)
+│   ├── Cargo.lock
+│   ├── .cargo/config.toml     # target-dir = ../build/stackr
 │   ├── stackr-core/           # lib — ALL logic, no terminal I/O, no prompts
 │   ├── stackr/                # bin package stackr-cli — clap, prompts, tables
 │   ├── stackr-gui/            # Linux window (gpui); runs CLI, no stackr-core
@@ -408,7 +407,7 @@ stackr/
 ├── build/                     # git-ignored; mirrors src/ (stackr, website, webui, …)
 ├── core-apps -> src/stackr-core/core-apps
 ├── skills    -> src/stackr-core/skills
-├── docker/                    # all Dockerfiles + compose (see docs/docker.md)
+├── docker/                    # Dockerfiles + compose + .dockerignore (docs/docker.md)
 ├── docs/                      # human guide (website generates from these)
 ├── tests/e2e/                 # E2E scripts + fixture data (images in docker/)
 ├── AGENTS.md
@@ -431,7 +430,7 @@ IBM Plex — `stackr-gui`, `stackr-webui`, and the docs site
 - `stackr.execute(plan, sink: impl EventSink) -> RunReport`. Events: `StepStarted`, `Output{app, line, stream}`, `PathRefreshed{changed}`, `StepFinished{status, duration}`, `PlanFinished`. The CLI prints them. The future API streams them over SSE.
 - `stackr.set_enabled(ids, bool)` / `set_pin(id, Option<String>)` do the line-level frontmatter edits (§4.1).
 
-### 10.3 Crates in use (see `Cargo.toml`)
+### 10.3 Crates in use (see `src/Cargo.toml`)
 `clap` (derive), `serde`, `serde-saphyr` (YAML), `schemars`, `semver`, `regex`, `ureq` (rustls),
 `which`, `inquire`, `comfy-table`, `include_dir`, `dirs`, `std::fs` file lock (no `fs4`),
 `similar`, `anyhow` + `thiserror`, `termimad`, `strsim`, `minisign` / `minisign-verify`,

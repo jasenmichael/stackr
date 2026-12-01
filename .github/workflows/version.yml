@@ -48,7 +48,7 @@ jobs:
         if: steps.plan.outputs.version == 'release'
         run: |
           set -euo pipefail
-          v="$(cargo run -q -p stackr-cli --locked -- release)"
+          v="$(cargo run -q --manifest-path src/Cargo.toml -p stackr-cli --locked -- release)"
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Write the version, tag it, and start the release build
@@ -62,10 +62,10 @@ jobs:
             exit 0
           fi
           if ! git rev-parse "v${VERSION}" >/dev/null 2>&1; then
-            cargo run -q -p stackr-cli --locked -- release --write
+            cargo run -q --manifest-path src/Cargo.toml -p stackr-cli --locked -- release --write
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add VERSION Cargo.toml Cargo.lock src/npm/package.json
+            git add VERSION src/Cargo.toml src/Cargo.lock src/npm/package.json
             if ! git diff --cached --quiet; then
               git commit -m "chore: release v${VERSION}"
               git push origin HEAD:main

@@ -196,12 +196,8 @@
   },
   "root": {
     "allow": [
-      "Cargo.toml",
-      "Cargo.lock",
-      ".cargo",
       "dist-workspace.toml",
-      "core-apps",
-      ".dockerignore"
+      "core-apps"
     ]
   }
 }

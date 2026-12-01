@@ -1,8 +1,8 @@
 # Tool versions and the task contract for this repo.
 # The tasks wrap the commands CI runs today (.github/workflows/ci.yml); CI itself still calls
-# cargo directly. Rust builds go to build/stackr (.cargo/config.toml), the docs site to
-# build/website. Versions are written by `stackr release --write` (.github/workflows/version.yml),
-# not by a mise task: see docs/release.md.
+# cargo with --manifest-path src/Cargo.toml. Rust builds go to build/stackr
+# (src/.cargo/config.toml). Versions are written by `stackr release --write`
+# (.github/workflows/version.yml), not by a mise task: see docs/release.md.
 
 [tools]
 rust = "stable"   # MSRV 1.89 is checked in CI (msrv job)
@@ -18,15 +18,18 @@ run = "node scripts/workspace/skills-sync.mjs sync"
 
 [tasks.lint]
 description = "rustfmt and clippy, as CI runs them"
-run = ["cargo fmt --check", "cargo clippy --all-targets -- -D warnings"]
+run = [
+  "cargo fmt --check --manifest-path src/Cargo.toml",
+  "cargo clippy --manifest-path src/Cargo.toml --all-targets -- -D warnings",
+]
 
 [tasks.test]
 description = "Unit and integration tests (no network)"
-run = "cargo test --locked"
+run = "cargo test --locked --manifest-path src/Cargo.toml"
 
 [tasks.build]
 description = "Release build of the workspace (stackr, stackr-core, stackr-gui)"
-run = "cargo build --release --locked"
+run = "cargo build --release --locked --manifest-path src/Cargo.toml"
 
 [tasks."build:website"]
 description = "Generate the docs site into build/website/public"

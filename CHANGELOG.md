@@ -16,6 +16,8 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`470fba8`](https://github.com/jasenmichael/stackr/commit/470fba8) chore: move Cargo workspace to src/; dockerignore under docker/; Linux-only PR CI
+- [`c10f42e`](https://github.com/jasenmichael/stackr/commit/c10f42e) docs: list Settings-only seal commit; mark 0009 CI green
 - [`6ec8346`](https://github.com/jasenmichael/stackr/commit/6ec8346) docs: seal MCP Settings-only for v0.4.0 release
 - [`45d5938`](https://github.com/jasenmichael/stackr/commit/45d5938) style(gui): rustfmt after guidelines copy edits
 - [`2743fed`](https://github.com/jasenmichael/stackr/commit/2743fed) fix(ui): align webui and gui with Web Interface Guidelines
@@ -72,6 +74,9 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Changed
 
+- **Repo layout.** Cargo workspace + lock + `.cargo` live under `src/` (git root is not a
+  Cargo project). `docker/.dockerignore` + `--ignorefile` replace root `.dockerignore`.
+  PR CI `cargo test` is Linux-only; release still ships apple-darwin CLI via cargo-dist.
 - **Brand: pink / turquoise / ginger.** App mark stack top→bottom `#F3C6B6` / `#2EC4B6` /
   `#D9621C`. UI alerts (Updates, Doctor, warn pills) use turquoise instead of amber/yellow.
   Website warning token + gui.svg match. Favicons / tray / `RenderImage` (`?v=11` on webui).

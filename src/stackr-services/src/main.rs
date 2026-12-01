@@ -264,7 +264,7 @@ fn find_mcp_server_bin() -> Result<PathBuf> {
                     return Ok(p);
                 }
             }
-            if d.join("Cargo.toml").is_file() && d.join("src/stackr-mcp-server").is_dir() {
+            if d.join("src/Cargo.toml").is_file() && d.join("src/stackr-mcp-server").is_dir() {
                 for profile in ["debug", "release"] {
                     let p = d
                         .join("build/stackr")

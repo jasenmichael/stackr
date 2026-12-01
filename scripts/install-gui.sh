@@ -22,7 +22,7 @@ die() { say "error: $*"; exit 1; }
 
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$root"
-[ -f Cargo.toml ] || die "not a stackr checkout: $root"
+[ -f src/Cargo.toml ] || die "not a stackr checkout: $root"
 
 command -v cargo >/dev/null 2>&1 || die "need cargo. Install Rust 1.89 or newer: https://rustup.rs"
 command -v rustc >/dev/null 2>&1 || die "need rustc 1.89 or newer: https://rustup.rs"
@@ -73,7 +73,7 @@ if [ "$icd_found" = 0 ]; then
 fi
 
 say "building release stackr and stackr-gui"
-cargo build --release -p stackr-cli -p stackr-gui
+cargo build --release --manifest-path src/Cargo.toml -p stackr-cli -p stackr-gui
 
 cli="$root/build/stackr/release/stackr"
 gui="$root/build/stackr/release/stackr-gui"
