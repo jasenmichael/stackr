@@ -16,6 +16,16 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`dd99240`](https://github.com/jasenmichael/stackr/commit/dd99240) test(lock): retry re-acquire after drop for macOS CI flake
+- [`ab734dc`](https://github.com/jasenmichael/stackr/commit/ab734dc) fix(webui): pin sidebar foot; scroll only main content
+- [`d5bafb8`](https://github.com/jasenmichael/stackr/commit/d5bafb8) fix(gui): stack Services toolbar so blurb does not stretch a dead gap
+- [`fb8c6c0`](https://github.com/jasenmichael/stackr/commit/fb8c6c0) fix(webui): match Doctor layout to GUI; close nav badge gap
+- [`e3e150c`](https://github.com/jasenmichael/stackr/commit/e3e150c) fix(services): always pass --dir to package bins; align webui Services
+- [`fd13c79`](https://github.com/jasenmichael/stackr/commit/fd13c79) fix(webui): open Apps from stack chips via ?q=
+- [`07f23b9`](https://github.com/jasenmichael/stackr/commit/07f23b9) fix(webui): match Stacks page layout to desktop GUI
+- [`1f5974d`](https://github.com/jasenmichael/stackr/commit/1f5974d) fix(webui): match Setup page layout to desktop GUI
+- [`1950c9c`](https://github.com/jasenmichael/stackr/commit/1950c9c) fix(gui): ship clean brand mark without pale sidebar rim
+- [`ff0c171`](https://github.com/jasenmichael/stackr/commit/ff0c171) docs: bump icon cache note to v=10
 - [`380213c`](https://github.com/jasenmichael/stackr/commit/380213c) fix(brand): kill icon edge halo; transparent corners
 - [`9724c8b`](https://github.com/jasenmichael/stackr/commit/9724c8b) fix(brand): solid stack slabs from user icon
 - [`888a371`](https://github.com/jasenmichael/stackr/commit/888a371) fix(gui): use as_chunks in brand mark test
@@ -50,11 +60,13 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 - **Brand: pink / turquoise / ginger.** App mark stack top→bottom `#F3C6B6` / `#2EC4B6` /
   `#D9621C`. UI alerts (Updates, Doctor, warn pills) use turquoise instead of amber/yellow.
-  Website warning token + gui.svg match. Favicons / tray / `RenderImage` (`?v=8` on webui).
+  Website warning token + gui.svg match. Favicons / tray / `RenderImage` (`?v=11` on webui).
 
 ### Fixed
 
-- **Brand mark.** Solid pink / turquoise / ginger slabs (not striped); transparent outside rounded navy card (`?v=10`).
+- **Brand mark.** Solid pink / turquoise / ginger slabs (not striped); transparent outside rounded navy card (`?v=11`). Gui no longer double-rounds the mark (pale rim).
+- **gui ≡ webui page chrome.** Setup / Stacks / Services / Doctor match desktop: header actions, row layout, badges/chips, Doctor `--yes` argv, sticky sidebar foot (main scrolls only).
+- **`stackr services` without `--dir`.** Package launch always passes the resolved `$STACKR_DIR` so gui Services list works when launched without an explicit dir.
 - **Apps page parity (gui ≡ webui).** Same header blurb, search/Refresh, status chips,
   Refresh versions / Update all, Category / Sort / Stack, always-visible card actions,
   expand extras (Validate / Enable+install / Diff / Reset / pin / user config).
