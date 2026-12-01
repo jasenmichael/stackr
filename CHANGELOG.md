@@ -16,7 +16,10 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
-- [](https://github.com/jasenmichael/stackr/commit/7739451a) chore: rename webui/website dirs to stackr-webui/stackr-website
+- [`fa31c0d`](https://github.com/jasenmichael/stackr/commit/fa31c0d) docs: list stackr-webui/website rename in Unreleased
+- [`7739451`](https://github.com/jasenmichael/stackr/commit/7739451) chore: rename webui/website dirs to stackr-webui/stackr-website
+- [`ddb5947`](https://github.com/jasenmichael/stackr/commit/ddb5947) fix: release --write for src/ workspace path; pin CARGO_TARGET_DIR
+- [`fc73cd1`](https://github.com/jasenmichael/stackr/commit/fc73cd1) docs: fix Unreleased layout commit links
 - [`43015c5`](https://github.com/jasenmichael/stackr/commit/43015c5) docs: list layout move commit in Unreleased
 - [`f2ca0bf`](https://github.com/jasenmichael/stackr/commit/f2ca0bf) chore: move Cargo workspace to src/; dockerignore under docker/; Linux-only PR CI
 - [`c10f42e`](https://github.com/jasenmichael/stackr/commit/c10f42e) docs: list Settings-only seal commit; mark 0009 CI green
