@@ -135,9 +135,7 @@ npm install
 npm run dev
 ```
 
-The site runs at `http://localhost:3000`. `npm run dev` first writes `src/website/content/docs` from the pages in `docs/` and from every core app in `src/crates/stackr-core/core-apps`. That folder is generated and ignored by git, so edit `docs/` or the app file and rerun the command. The landing page is `src/website/content/index.md`.
-
-While `npm run dev` runs, the docs MCP server is at `http://localhost:3000/mcp`. To use it from an editor such as Cursor, add that URL as an MCP server in your own editor config. The published site is static, so it has no MCP server.
+The site runs at `http://localhost:3000`. `npm run dev` first writes `src/website/content/docs` from the pages in `docs/` and from every core app in `src/crates/stackr-core/core-apps`. That folder is generated and ignored by git, so edit `docs/` or the app file and rerun the command. The landing page is `src/website/content/index.md`. Static agent docs still ship as `llms.txt` and `/raw/...` pages. There is no MCP server on the docs site.
 
 `npm run generate` builds the static site into `build/website/public`. A merge to `main` builds it the same way and publishes it to GitHub Pages with the stamped `install.sh` at the site root.
 

@@ -11,13 +11,8 @@ export default defineNuxtConfig({
     name: 'stackr',
     url: 'https://jasenmichael.github.io/stackr',
   },
-  // GitHub Pages serves static files, so the MCP server only runs under `nuxt dev`.
-  $development: {
-    mcp: { enabled: true, name: 'stackr docs' },
-  },
-  $production: {
-    mcp: { enabled: false },
-  },
+  // Docs site is static (GitHub Pages). No MCP server here — that belongs in stackr-mcp / webui later.
+  mcp: false,
   // Pages serves the site under /stackr/; a robots.txt only works at a domain root.
   robots: { robotsTxt: false },
   llms: {
