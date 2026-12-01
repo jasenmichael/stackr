@@ -1,23 +1,20 @@
 # Status
 
 Updated: 2026-12-01
-Branch: development (via feat/0009)
-PR: #11 https://github.com/jasenmichael/stackr/pull/11
+Branch: development
+PR: #11 https://github.com/jasenmichael/stackr/pull/11 — release ready (CI green, CLEAN)
 
 ## Now
-- Open task: all ticked; on release PR
-- Done this session: services + pink/turquoise/ginger brand + docs; landing on development for #11
-- Works: local fmt/clippy on touched crates
-- Broken / unknown: awaiting CI after push
-- Tree: clean after commit
+- Open task: none — ready to merge for v0.4.0
+- Done: turquoise brand, 3-tone icon, app services, docs, PR body, CI pass
+- Works: lint/msrv/test ubuntu+macos green
+- Tree: clean after this status commit
 
 ## Next
-1. CI green on #11
-2. Merge release → tag v0.4.0
-3. Blockers: none
+1. Merge #11 → version workflow tags v0.4.0
+2. Blockers: none
 
 ## Do not redo
-- Do not put ports on exposes
-- Do not restore amber alert color
+- Do not rename PR off `release v0.4.0`
 
 <!-- Agents: rewrite this file at every handoff. See workspace-continue. -->
