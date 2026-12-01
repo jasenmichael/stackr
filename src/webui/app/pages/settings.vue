@@ -132,6 +132,14 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
       </div>
 
       <div class="card">
+        <strong>Appearance</strong>
+        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
+          Dark is default. Accent is ginger <code>#D9621C</code> with pink <code>#F3C6B6</code>
+          (same as the app mark). Use the Light/Dark control in the sidebar footer.
+        </div>
+      </div>
+
+      <div class="card">
         <div class="muted" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em">
           Stack directory
         </div>

@@ -25,6 +25,7 @@ export default defineNuxtConfig({
   colorMode: {
     preference: 'dark',
     fallback: 'dark',
+    classSuffix: '',
   },
   llms: {
     domain: 'https://jasenmichael.github.io/stackr',

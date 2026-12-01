@@ -17,11 +17,12 @@ webui dark shell; shared brand theme. Tags through `v0.3.0` exist.
 
 ## Next
 
-- **Land `v0.4.0`.** On `development` / PR #11: gui ≡ webui Apps chrome; cropped brand mark
-  (no neon rim) for tray/favicon/`RenderImage`; sidebar panel toggle + ≤148px icon rail +
-  snap; Settings edit/save `stackr.yml` + `mcp-server.yml` in both UIs (MCP Start/Stop on
-  Settings). Steps: [docs/release.md](docs/release.md). `VERSION` on the branch stays at
-  the last tag (`0.3.0`) until merge; `stackr release` prints `0.4.0`.
+- **Land `v0.4.0`.** On `development` / PR #11: gui ≡ webui Apps chrome; ginger/pink brand
+  mark + UI accent (`#D9621C` / `#F3C6B6`); light mode option (dark default); sidebar panel
+  toggle + ≤148px icon rail + snap; Settings edit/save `stackr.yml` + `mcp-server.yml` in
+  both UIs (MCP Start/Stop on Settings). Steps: [docs/release.md](docs/release.md).
+  `VERSION` on the branch stays at the last tag (`0.3.0`) until merge; `stackr release`
+  prints `0.4.0`.
 - **Harden packages.** Real MCP tools, richer services lifecycle, webui mutate plans +
   websockets; Bun `--compile` for webui when it sticks.
 - **macOS in CI.** Linux is the tested path today. Package/darwin archives later.

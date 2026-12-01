@@ -16,6 +16,8 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- _(brand + light mode commit listed after push)_
+- [`6b8de31`](https://github.com/jasenmichael/stackr/commit/6b8de31) docs: include 930f05b in Unreleased commits
 - [`930f05b`](https://github.com/jasenmichael/stackr/commit/930f05b) docs: list the docs cut commit in the changelog
 - [`290bae6`](https://github.com/jasenmichael/stackr/commit/290bae6) docs: cut CHANGELOG/ROADMAP for release v0.4.0
 - [`ae4c727`](https://github.com/jasenmichael/stackr/commit/ae4c727) fix(ci): sync Cargo.lock workspace versions after main merge
@@ -29,14 +31,22 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
   `mcp-server.yml`. Gui: form fields + Save + Open in editor; web: textarea/form Save.
   MCP Start/Stop on Settings (and Services). Path inventory clarifies reserved `webui.yml`
   and CLI-owned `env.sh`. CLI never auto-writes `stackr.yml`; UI Save is intentional.
+- **Light mode (dark default).** Gui Settings Appearance toggle; webui sidebar Light/Dark;
+  docs site color-mode toggle. Surfaces stay zinc; accent is brand ginger.
+
+### Changed
+
+- **Brand colors.** App mark + UI accent: ginger `#D9621C` and pink `#F3C6B6` (replaces
+  red/blue mark vs green UI mismatch). Favicons / tray / `RenderImage` / website primary
+  orange ramp updated (`?v=7` on webui).
 
 ### Fixed
 
 - **Apps page parity (gui ≡ webui).** Same header blurb, search/Refresh, status chips,
   Refresh versions / Update all, Category / Sort / Stack, always-visible card actions,
   expand extras (Validate / Enable+install / Diff / Reset / pin / user config).
-- **Brand mark crop.** Tray, favicon, and in-window brand use the cropped orange/purple/blue
-  stack on navy (no JPEG gray matte / neon rim). Gui paints via sync `RenderImage`.
+- **Brand mark crop + recolor.** Cropped past JPEG neon rim, then recolored to ginger/pink
+  on navy. Gui paints via sync `RenderImage`.
 - **Sidebar hit targets + icon rail.** Panel-layout toggle; mid-width no longer wraps labels
   vertically; icons centered on the ≤148px rail; thin resizer; drag snaps ≤148 → 56 or
   148–180 → default open width.
@@ -45,8 +55,8 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Docs
 
-- SPEC / spec-ui / spec-gui / desktop / webui / guide / agents / services / cli / ROADMAP /
-  CHANGELOG match Settings save, Apps chrome, brand, and sidebar facts.
+- SPEC / spec-ui / desktop / webui / development / ROADMAP / CHANGELOG / icon README match
+  ginger/pink brand, light mode, Settings save, and Apps chrome.
 
 ## [0.3.0] - 2026-12-01
 

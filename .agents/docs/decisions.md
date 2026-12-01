@@ -74,13 +74,13 @@ Details: `spec-gui.md`.
   `wiremock` against the `RegistryClient` HTTP implementation.
 - **Brand / theme:** Dark zinc ink shared by `stackr-gui`, `stackr-webui`, and the docs
   site (`src/website/app.css`): bg `#09090b`, panel `#0c0c0e`, card `#18181b`, border
-  `#27272a`, text `#fafafa` / muted `#a1a1aa`, accent green `#4ade80`, fonts IBM Plex
-  Sans + Mono. Docs force dark (`docus.colorMode: dark`). Owner, 2026-11-30.
-- **Brand mark crop:** Source JPEG includes gray matte + neon orange→cyan rim. Canonical
-  rasters inset past that rim into the navy card and use a rounded alpha mask
-  (`assets/icon/README.md`). Tray/favicon/gui brand must use those rasters — not the raw
-  JPEG. Gui paints the mark via `ImageSource::Render` (gpui 0.2.2 treats `img("icon.png")`
-  as a URI). Owner, 2026-12-01.
+  `#27272a`, text `#fafafa` / muted `#a1a1aa`, accent ginger `#D9621C` (+ pink `#F3C6B6`),
+  fonts IBM Plex; dark default with optional light mode. Prior green `#4ade80` retired.
+  Sans + Mono. Docs/site prefer dark but allow light toggle. Owner, 2026-11-30 / 2026-12-01.
+- **Brand mark:** Crop past JPEG matte/neon rim, then recolor warm→ginger `#D9621C`,
+  cool→pink `#F3C6B6` (`assets/icon/README.md`). Tray/favicon/gui brand must use those
+  rasters. Gui paints via `ImageSource::Render` (gpui URI trap on `img("icon.png")`).
+  Owner, 2026-12-01.
 - **Sidebar chrome:** Panel-layout toggle at top (no “Collapse” text). Icon rail when
   width ≤ 148px; drag release snaps ≤148 → 56 or 148–180 → default so labels never wrap
   vertically; resizer must not overlap nav hits. Same thresholds in gui and webui.

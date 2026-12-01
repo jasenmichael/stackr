@@ -8,9 +8,9 @@ Same pages, same Dashboard elements (Versions + Apps/Enabled/Installed/Missing/U
 
 ## Icon + sidebar
 
-Brand art: orange/purple/blue stack on navy (`assets/icon/stackr.png`, from
-`stackr-source.jpeg` after crop past the JPEG gray matte and neon rim — see
-`assets/icon/README.md`). Same mark is the webui tab favicon and in-window brand.
+Brand art: ginger `#D9621C` + pink `#F3C6B6` stack on navy (`assets/icon/stackr.png`,
+from `stackr-source.jpeg` after crop + recolor — see `assets/icon/README.md`). Same
+mark is the webui tab favicon and in-window brand.
 Gui embeds `stackr-48.png` as a sync `RenderImage` (gpui mis-parses `img("icon.png")`
 as a URI). On launch, stackr installs:
 
@@ -58,9 +58,10 @@ Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings (Ct
 | **Dashboard** | Versions (Refresh versions / Update all / Reload); tiles Apps, Enabled, Installed, Missing, Updates, Doctor, Services up; attention + Install missing |
 | **Apps** | Same chrome as webui: search + Refresh; status chips; Refresh versions / Update all; Category; Sort; Stack; cards always show Config / Enable / Install / …; expand for info, Validate, Enable+install, Diff/Reset, pin, Open recipe + **Open user config** |
 | **Services** | Core + host + app; Start / Stop; **Open service.yml** / mcp-server.yml |
-| **Settings** | Directory; Check/Update stackr; **edit/save stackr.yml** (form + Open in editor); **edit/save mcp-server.yml** + Start/Stop; config path inventory; **Install skills**; preferred editor (desktop-only) |
+| **Settings** | Directory; Check/Update stackr; **edit/save stackr.yml** (form + Open in editor); **edit/save mcp-server.yml** + Start/Stop; config path inventory; **Install skills**; **Appearance** light/dark (dark default); preferred editor (desktop-only) |
 
-Mutate: dry-run plan → confirm → `--yes`. Brand: dark zinc, green, IBM Plex.
+Mutate: dry-run plan → confirm → `--yes`. Brand: dark zinc (default) / light option, ginger
+`#D9621C` + pink `#F3C6B6`, IBM Plex.
 
 Desktop-only: preferred editor launches, keyboard, sudo password field, run log.
 Web reaches the same outcomes with forms — [webui.md](webui.md).

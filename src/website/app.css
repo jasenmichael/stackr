@@ -1,8 +1,7 @@
 /*
   stackr brand — shared with stackr-gui and stackr-webui.
-  Surfaces: #09090b / #0c0c0e / #18181b / #27272a
-  Text: #fafafa / #a1a1aa
-  Accent: #4ade80 on #052e16
+  Accent: ginger #D9621C · soft pink #F3C6B6 (matches app mark).
+  Surfaces: zinc dark default; light mode optional.
   Type: IBM Plex Sans + IBM Plex Mono
 */
 
@@ -10,7 +9,6 @@
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  /* Neutral ramp pinned to the desktop/webui ink */
   --color-zinc-50: #fafafa;
   --color-zinc-100: #f4f4f5;
   --color-zinc-200: #e4e4e7;
@@ -23,24 +21,29 @@
   --color-zinc-900: #18181b;
   --color-zinc-950: #09090b;
 
-  /* Accent = GUI status green */
-  --color-green-50: #f0fdf4;
-  --color-green-100: #dcfce7;
-  --color-green-200: #bbf7d0;
-  --color-green-300: #86efac;
-  --color-green-400: #4ade80;
-  --color-green-500: #22c55e;
-  --color-green-600: #16a34a;
-  --color-green-700: #15803d;
-  --color-green-800: #166534;
-  --color-green-900: #14532d;
-  --color-green-950: #052e16;
+  /* Ginger accent ramp (replaces old green UI accent) */
+  --color-orange-50: #fef6f1;
+  --color-orange-100: #fde8db;
+  --color-orange-200: #f9cbb0;
+  --color-orange-300: #f3a574;
+  --color-orange-400: #e87a3a;
+  --color-orange-500: #d9621c;
+  --color-orange-600: #b84e16;
+  --color-orange-700: #933f14;
+  --color-orange-800: #743516;
+  --color-orange-900: #5f2e16;
+  --color-orange-950: #341508;
+
+  /* Pink soft brand */
+  --color-pink-100: #f3c6b6;
+  --color-pink-200: #e8a890;
+  --color-pink-300: #d9896e;
 }
 
 :root,
 .dark {
   color-scheme: dark;
-  --ui-primary: var(--color-green-400);
+  --ui-primary: var(--color-orange-500);
   --ui-bg: #09090b;
   --ui-bg-muted: #0c0c0e;
   --ui-bg-elevated: #18181b;
@@ -57,16 +60,40 @@
   --ui-border-accented: #52525b;
   --ui-border-inverted: #fafafa;
   --ui-radius: 0.5rem;
+  --brand-pink: #f3c6b6;
+  --brand-ginger: #d9621c;
+}
+
+.light {
+  color-scheme: light;
+  --ui-primary: var(--color-orange-500);
+  --ui-bg: #faf6f3;
+  --ui-bg-muted: #f3ebe6;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-accented: #f3c6b6;
+  --ui-bg-inverted: #18181b;
+  --ui-text: #27272a;
+  --ui-text-dimmed: #71717a;
+  --ui-text-muted: #52525b;
+  --ui-text-toned: #3f3f46;
+  --ui-text-highlighted: #09090b;
+  --ui-text-inverted: #fafafa;
+  --ui-border: #e8d5cb;
+  --ui-border-muted: #d4b8aa;
+  --ui-border-accented: #d9621c;
+  --ui-border-inverted: #09090b;
+  --brand-pink: #f3c6b6;
+  --brand-ginger: #d9621c;
 }
 
 html {
-  background: #09090b;
+  background: var(--ui-bg);
 }
 
 body {
   font-family: var(--font-sans);
-  background: #09090b;
-  color: #fafafa;
+  background: var(--ui-bg);
+  color: var(--ui-text-highlighted);
   -webkit-font-smoothing: antialiased;
 }
 

@@ -62,19 +62,57 @@ const KEYS: &[(&str, &str)] = &[
     ),
 ];
 
-const BG: u32 = 0x09090b;
-const PANEL: u32 = 0x0c0c0e;
-const CARD: u32 = 0x18181b;
-const CARD_HOVER: u32 = 0x27272a;
-const BORDER: u32 = 0x27272a;
-const TEXT: u32 = 0xfafafa;
-const MUTED: u32 = 0xa1a1aa;
-const GREEN_BG: u32 = 0x052e16;
-const GREEN: u32 = 0x4ade80;
-const AMBER_BG: u32 = 0x422006;
-const AMBER: u32 = 0xfbbf24;
-const RED_BG: u32 = 0x450a0a;
-const RED: u32 = 0xf87171;
+/// Live theme for free button helpers (dark default). Updated with Settings toggle.
+static LIGHT_THEME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn light_theme() -> bool {
+    LIGHT_THEME.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+fn set_light_theme(on: bool) {
+    LIGHT_THEME.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Brand accent: ginger #D9621C (matches app mark + webui/website).
+fn c_accent() -> u32 {
+    0xd9621c
+}
+fn c_accent_c_bg() -> u32 {
+    if light_theme() { 0xfde8db } else { 0x341508 }
+}
+fn c_bg() -> u32 {
+    if light_theme() { 0xfaf6f3 } else { 0x09090b }
+}
+fn c_panel() -> u32 {
+    if light_theme() { 0xf3ebe6 } else { 0x0c0c0e }
+}
+fn c_card() -> u32 {
+    if light_theme() { 0xffffff } else { 0x18181b }
+}
+fn c_card_hover() -> u32 {
+    if light_theme() { 0xf3c6b6 } else { 0x27272a }
+}
+fn c_border() -> u32 {
+    if light_theme() { 0xe8d5cb } else { 0x27272a }
+}
+fn c_text() -> u32 {
+    if light_theme() { 0x18181b } else { 0xfafafa }
+}
+fn c_muted() -> u32 {
+    if light_theme() { 0x52525b } else { 0xa1a1aa }
+}
+fn c_amber() -> u32 {
+    if light_theme() { 0xb45309 } else { 0xfbbf24 }
+}
+fn c_amber_c_bg() -> u32 {
+    if light_theme() { 0xfef3c7 } else { 0x422006 }
+}
+fn c_red() -> u32 {
+    if light_theme() { 0xb91c1c } else { 0xf87171 }
+}
+fn c_red_c_bg() -> u32 {
+    if light_theme() { 0xfee2e2 } else { 0x450a0a }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -279,6 +317,7 @@ impl StackrWindow {
             sidebar_drag: None,
             brand: brand_mark(),
         };
+        set_light_theme(win.settings.light());
         win.refresh(cx);
         win.load_dir();
         win.load_stacks();
@@ -740,6 +779,16 @@ impl StackrWindow {
         match save_settings(&self.settings_path, &self.settings) {
             Ok(()) => self.push_log(format!("saved editor ({})", editor_program(&self.settings))),
             Err(e) => self.push_log(format!("could not save settings: {e:#}")),
+        }
+    }
+
+    fn toggle_theme(&mut self) {
+        let next = !self.settings.light();
+        self.settings.set_light(next);
+        set_light_theme(next);
+        match save_settings(&self.settings_path, &self.settings) {
+            Ok(()) => self.push_log(format!("theme {}", if next { "light" } else { "dark" })),
+            Err(e) => self.push_log(format!("could not save theme: {e:#}")),
         }
     }
 
@@ -1278,8 +1327,8 @@ impl Render for StackrWindow {
             .w(viewport.width)
             .h(viewport.height)
             .overflow_hidden()
-            .bg(rgb(BG))
-            .text_color(rgb(TEXT))
+            .bg(rgb(c_bg()))
+            .text_color(rgb(c_text()))
             .child(self.sidebar(cx))
             .child(self.sidebar_resizer(cx))
             .child(
@@ -1310,7 +1359,7 @@ impl StackrWindow {
             .w(px(4.))
             .flex_shrink_0()
             .cursor_col_resize()
-            .hover(|s| s.bg(rgb(GREEN)))
+            .hover(|s| s.bg(rgb(c_accent())))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, ev: &gpui::MouseDownEvent, _, cx| {
@@ -1327,9 +1376,9 @@ impl StackrWindow {
             .flex_col()
             .w(px(self.sidebar_width))
             .flex_shrink_0()
-            .bg(rgb(PANEL))
+            .bg(rgb(c_panel()))
             .border_r_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(c_border()))
             .when(icons, |el| el.px(px(4.)).py(px(10.)).items_center())
             .when(!icons, |el| el.p(px(16.)))
             .gap(px(6.))
@@ -1494,7 +1543,7 @@ impl StackrWindow {
                     .pt(px(8.))
                     .pb(px(4.))
                     .text_xs()
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child(if self.stack_dir.is_empty() {
                         "Resolving directory…".to_string()
                     } else {
@@ -1505,7 +1554,7 @@ impl StackrWindow {
         col = col.child(
             div()
                 .text_xs()
-                .text_color(rgb(MUTED))
+                .text_color(rgb(c_muted()))
                 .when(icons, |el| el.hidden())
                 .child(self.status.clone()),
         );
@@ -1521,8 +1570,8 @@ impl StackrWindow {
             .size(px(32.))
             .rounded(px(8.))
             .flex_shrink_0()
-            .text_color(rgb(MUTED))
-            .hover(|s| s.bg(rgb(CARD_HOVER)).text_color(rgb(TEXT)))
+            .text_color(rgb(c_muted()))
+            .hover(|s| s.bg(rgb(c_card_hover())).text_color(rgb(c_text())))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {
@@ -1538,7 +1587,7 @@ impl StackrWindow {
                 svg()
                     .path("icons/collapse.svg")
                     .size(px(18.))
-                    .text_color(rgb(MUTED)),
+                    .text_color(rgb(c_muted())),
             )
     }
 
@@ -1698,7 +1747,7 @@ impl StackrWindow {
                             .font_weight(gpui::FontWeight::BOLD)
                             .child(title),
                     )
-                    .child(div().text_xs().text_color(rgb(MUTED)).child(blurb)),
+                    .child(div().text_xs().text_color(rgb(c_muted())).child(blurb)),
             )
             .child(actions.flex_shrink_0())
     }
@@ -1711,14 +1760,14 @@ impl StackrWindow {
             .px(px(12.))
             .py(px(8.))
             .border_1()
-            .border_color(rgb(if focused { TEXT } else { BORDER }))
+            .border_color(rgb(if focused { c_text() } else { c_border() }))
             .rounded(px(8.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .text_sm()
             .text_color(rgb(if focused || !self.query.is_empty() {
-                TEXT
+                c_text()
             } else {
-                MUTED
+                c_muted()
             }))
             .on_mouse_down(
                 MouseButton::Left,
@@ -1801,11 +1850,11 @@ impl StackrWindow {
         div()
             .w(px(if self.narrow { 104. } else { 160. }))
             .p(px(16.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(if alert { AMBER } else { BORDER }))
+            .border_color(rgb(if alert { c_amber() } else { c_border() }))
             .rounded(px(10.))
-            .hover(|s| s.bg(rgb(CARD_HOVER)))
+            .hover(|s| s.bg(rgb(c_card_hover())))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| on(this, cx)),
@@ -1814,10 +1863,10 @@ impl StackrWindow {
                 div()
                     .text_3xl()
                     .font_weight(gpui::FontWeight::BOLD)
-                    .text_color(rgb(if alert { AMBER } else { TEXT }))
+                    .text_color(rgb(if alert { c_amber() } else { c_text() }))
                     .child(n.to_string()),
             )
-            .child(div().text_xs().text_color(rgb(MUTED)).child(label))
+            .child(div().text_xs().text_color(rgb(c_muted())).child(label))
     }
 
     fn body(&self, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -1889,15 +1938,15 @@ impl StackrWindow {
                     .flex_col()
                     .gap(px(6.))
                     .p(px(16.))
-                    .bg(rgb(RED_BG))
+                    .bg(rgb(c_red_c_bg()))
                     .border_1()
-                    .border_color(rgb(RED))
+                    .border_color(rgb(c_red()))
                     .rounded(px(10.))
                     .child(
                         div()
                             .text_sm()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(rgb(RED))
+                            .text_color(rgb(c_red()))
                             .child("The dry run failed. Nothing was started."),
                     )
                     .child(div().text_sm().child(err.clone())),
@@ -1922,10 +1971,10 @@ impl StackrWindow {
         };
         let outcome = run.outcome();
         let tone = match outcome {
-            Outcome::Running => TEXT,
-            Outcome::Ok => GREEN,
-            Outcome::Failed(_) => RED,
-            Outcome::Stopped => AMBER,
+            Outcome::Running => c_text(),
+            Outcome::Ok => c_accent(),
+            Outcome::Failed(_) => c_red(),
+            Outcome::Stopped => c_amber(),
         };
         let elapsed = match (self.run_started, self.run_elapsed) {
             (Some(t), _) => elapsed_label(t.elapsed()),
@@ -1939,13 +1988,13 @@ impl StackrWindow {
             .gap(px(8.))
             .mx(px(32.))
             .p(px(12.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .border_1()
             .border_color(rgb(match outcome {
-                Outcome::Running => BORDER,
-                Outcome::Ok => GREEN,
-                Outcome::Failed(_) => RED,
-                Outcome::Stopped => AMBER,
+                Outcome::Running => c_border(),
+                Outcome::Ok => c_accent(),
+                Outcome::Failed(_) => c_red(),
+                Outcome::Stopped => c_amber(),
             }))
             .rounded(px(10.))
             .child(
@@ -1960,7 +2009,7 @@ impl StackrWindow {
                             .text_color(rgb(tone))
                             .child(run.status()),
                     )
-                    .child(div().text_xs().text_color(rgb(MUTED)).child(elapsed)),
+                    .child(div().text_xs().text_color(rgb(c_muted())).child(elapsed)),
             );
         if let Some(frac) = run.fraction() {
             strip = strip.child(
@@ -1968,7 +2017,7 @@ impl StackrWindow {
                     .h(px(4.))
                     .w_full()
                     .rounded(px(2.))
-                    .bg(rgb(BORDER))
+                    .bg(rgb(c_border()))
                     .child(
                         div()
                             .h_full()
@@ -1990,28 +2039,33 @@ impl StackrWindow {
                 .gap(px(4.))
                 .mx(px(32.))
                 .p(px(12.))
-                .bg(rgb(RED_BG))
+                .bg(rgb(c_red_c_bg()))
                 .rounded(px(10.))
                 .child(
                     div()
                         .text_sm()
                         .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .text_color(rgb(RED))
+                        .text_color(rgb(c_red()))
                         .child("Failed steps"),
                 );
             for line in &run.failed {
-                failed = failed.child(div().text_xs().text_color(rgb(TEXT)).child(line.clone()));
+                failed = failed.child(
+                    div()
+                        .text_xs()
+                        .text_color(rgb(c_text()))
+                        .child(line.clone()),
+                );
             }
             col = col.child(failed);
         }
         let mut lines = div().flex().flex_col().gap(px(2.)).p(px(12.));
         for line in &run.lines {
             let color = match line.kind {
-                LineKind::Command => MUTED,
-                LineKind::Step => TEXT,
+                LineKind::Command => c_muted(),
+                LineKind::Step => c_text(),
                 LineKind::Output => 0xd4d4d8,
-                LineKind::Warning => AMBER,
-                LineKind::Error => RED,
+                LineKind::Warning => c_amber(),
+                LineKind::Error => c_red(),
                 LineKind::Summary => tone,
             };
             let mut el = div()
@@ -2030,9 +2084,9 @@ impl StackrWindow {
                 .flex_1()
                 .min_h_0()
                 .mx(px(32.))
-                .bg(rgb(PANEL))
+                .bg(rgb(c_panel()))
                 .border_1()
-                .border_color(rgb(BORDER))
+                .border_color(rgb(c_border()))
                 .rounded(px(10.))
                 .child(
                     div()
@@ -2057,17 +2111,17 @@ impl StackrWindow {
             .gap(px(8.))
             .mx(px(32.))
             .p(px(12.))
-            .bg(rgb(AMBER_BG))
+            .bg(rgb(c_amber_c_bg()))
             .border_1()
-            .border_color(rgb(AMBER))
+            .border_color(rgb(c_amber()))
             .rounded(px(10.))
-            .child(div().text_sm().text_color(rgb(AMBER)).child(format!(
+            .child(div().text_sm().text_color(rgb(c_amber())).child(format!(
                 "{id} needs sudo. Enter your password to continue this run."
             )))
             .child(
                 div()
                     .text_xs()
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child("It goes to this stackr process once. It is not stored or logged."),
             )
             .child(
@@ -2081,14 +2135,14 @@ impl StackrWindow {
                             .px(px(12.))
                             .py(px(8.))
                             .border_1()
-                            .border_color(rgb(if focused { TEXT } else { BORDER }))
+                            .border_color(rgb(if focused { c_text() } else { c_border() }))
                             .rounded(px(8.))
-                            .bg(rgb(CARD))
+                            .bg(rgb(c_card()))
                             .text_sm()
                             .text_color(rgb(if focused || !self.password.is_empty() {
-                                TEXT
+                                c_text()
                             } else {
-                                MUTED
+                                c_muted()
                             }))
                             .on_mouse_down(
                                 MouseButton::Left,
@@ -2116,19 +2170,19 @@ impl StackrWindow {
                     .flex_col()
                     .gap(px(8.))
                     .p(px(16.))
-                    .bg(rgb(RED_BG))
+                    .bg(rgb(c_red_c_bg()))
                     .border_1()
-                    .border_color(rgb(RED))
+                    .border_color(rgb(c_red()))
                     .rounded(px(10.))
                     .child(
                         div()
                             .text_sm()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(rgb(RED))
+                            .text_color(rgb(c_red()))
                             .child("Could not list apps"),
                     )
-                    .child(div().text_xs().text_color(rgb(TEXT)).child(err.clone()))
-                    .child(div().text_xs().text_color(rgb(MUTED)).child(format!(
+                    .child(div().text_xs().text_color(rgb(c_text())).child(err.clone()))
+                    .child(div().text_xs().text_color(rgb(c_muted())).child(format!(
                         "The window runs `{}`. Set STACKR_BIN, or put stackr on PATH, then retry.",
                         stackr_bin()
                     )))
@@ -2143,7 +2197,7 @@ impl StackrWindow {
             return Some(
                 div()
                     .text_sm()
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child("Loading apps…")
                     .into_any_element(),
             );
@@ -2182,7 +2236,7 @@ impl StackrWindow {
                     .items_center()
                     .justify_between()
                     .pt(px(8.))
-                    .child(div().text_sm().text_color(rgb(MUTED)).child(heading));
+                    .child(div().text_sm().text_color(rgb(c_muted())).child(heading));
                 if missing > 0 {
                     head = head.child(primary_btn("Install missing", cx, |this, cx| {
                         this.ask(vec!["install".into(), "--yes".into()]);
@@ -2200,11 +2254,11 @@ impl StackrWindow {
                     .to_string()
             });
             let why_color = if !row.valid {
-                RED
+                c_red()
             } else if !row.platform_ok {
-                AMBER
+                c_amber()
             } else {
-                MUTED
+                c_muted()
             };
             let install = can_install(row);
             col = col.child(
@@ -2213,7 +2267,7 @@ impl StackrWindow {
                     .items_center()
                     .justify_between()
                     .py(px(6.))
-                    .hover(|s| s.bg(rgb(CARD_HOVER)))
+                    .hover(|s| s.bg(rgb(c_card_hover())))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
@@ -2235,8 +2289,8 @@ impl StackrWindow {
                                         .py(px(4.))
                                         .rounded(px(8.))
                                         .text_xs()
-                                        .bg(rgb(TEXT))
-                                        .text_color(rgb(BG))
+                                        .bg(rgb(c_text()))
+                                        .text_color(rgb(c_bg()))
                                         .hover(|s| s.bg(rgb(0xe4e4e7)))
                                         .on_mouse_down(
                                             MouseButton::Left,
@@ -2273,10 +2327,15 @@ impl StackrWindow {
         if let Some(state) = self.list_state(cx) {
             list = list.child(div().px(px(32.)).py(px(8.)).child(state));
         } else if self.rows.is_empty() {
-            list =
-                list.child(div().px(px(32.)).py(px(16.)).text_color(rgb(MUTED)).child(
-                    "No app files yet. Add a stack on the Stacks page, or run stackr app new.",
-                ));
+            list = list.child(
+                div()
+                    .px(px(32.))
+                    .py(px(16.))
+                    .text_color(rgb(c_muted()))
+                    .child(
+                        "No app files yet. Add a stack on the Stacks page, or run stackr app new.",
+                    ),
+            );
         } else if shown.is_empty() {
             let msg = match self.filter {
                 StatusFilter::Updates => {
@@ -2292,7 +2351,7 @@ impl StackrWindow {
                 div()
                     .px(px(32.))
                     .py(px(16.))
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child(msg),
             );
         }
@@ -2350,7 +2409,7 @@ impl StackrWindow {
             .child(
                 div()
                     .text_xs()
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child(format!("{n} shown")),
             );
         let mut cats = div()
@@ -2358,7 +2417,7 @@ impl StackrWindow {
             .flex_wrap()
             .items_center()
             .gap(px(8.))
-            .child(div().text_xs().text_color(rgb(MUTED)).child("Category"));
+            .child(div().text_xs().text_color(rgb(c_muted())).child("Category"));
         cats = cats.child(chip("All", self.category.is_none(), cx, |this, cx| {
             this.category = None;
             cx.notify();
@@ -2376,7 +2435,7 @@ impl StackrWindow {
             .flex_wrap()
             .items_center()
             .gap(px(8.))
-            .child(div().text_xs().text_color(rgb(MUTED)).child("Sort"));
+            .child(div().text_xs().text_color(rgb(c_muted())).child("Sort"));
         for key in SortKey::all() {
             let active = self.sort == key;
             sorts = sorts.child(chip(key.label(), active, cx, move |this, cx| {
@@ -2387,7 +2446,7 @@ impl StackrWindow {
         if !self.stacks.is_empty() {
             sorts = sorts
                 .child(div().w(px(16.)))
-                .child(div().text_xs().text_color(rgb(MUTED)).child("Stack"))
+                .child(div().text_xs().text_color(rgb(c_muted())).child("Stack"))
                 .child(chip(
                     "All",
                     self.stack_filter == StackFilter::All,
@@ -2431,9 +2490,9 @@ impl StackrWindow {
     fn versions_panel(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         div()
             .p(px(16.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(c_border()))
             .rounded(px(10.))
             .flex()
             .flex_col()
@@ -2443,7 +2502,7 @@ impl StackrWindow {
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("Versions"),
             )
-            .child(div().text_xs().text_color(rgb(MUTED)).child(
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
                 "Refresh versions looks up every enabled app and does not install. Update all installs the ones that are behind, after the plan.",
             ))
             .child({
@@ -2482,9 +2541,9 @@ impl StackrWindow {
     fn stackr_panel(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         div()
             .p(px(16.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(c_border()))
             .rounded(px(10.))
             .flex()
             .flex_col()
@@ -2495,7 +2554,7 @@ impl StackrWindow {
                     .child("stackr"),
             )
             .child(
-                div().text_xs().text_color(rgb(MUTED)).child(
+                div().text_xs().text_color(rgb(c_muted())).child(
                     "Check or update the stackr CLI. This window is stackr-gui; the CLI release does not replace it.",
                 ),
             )
@@ -2532,9 +2591,9 @@ impl StackrWindow {
             .mx(px(32.))
             .mb(px(8.))
             .p(px(16.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(if fresh { AMBER } else { BORDER }))
+            .border_color(rgb(if fresh { c_amber() } else { c_border() }))
             .rounded(px(10.))
             .flex()
             .flex_col()
@@ -2554,7 +2613,7 @@ impl StackrWindow {
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
                                     .child(row.label.clone()),
                             )
-                            .child(div().text_xs().text_color(rgb(MUTED)).child(
+                            .child(div().text_xs().text_color(rgb(c_muted())).child(
                                 match &row.category {
                                     Some(c) => format!("{} · {c}", row.id),
                                     None => row.id.clone(),
@@ -2564,7 +2623,7 @@ impl StackrWindow {
                                 col.child(
                                     div()
                                         .text_xs()
-                                        .text_color(rgb(MUTED))
+                                        .text_color(rgb(c_muted()))
                                         .child(one_line(&row.description, 140)),
                                 )
                             })
@@ -2572,7 +2631,7 @@ impl StackrWindow {
                                 col.child(
                                     div()
                                         .text_xs()
-                                        .text_color(rgb(RED))
+                                        .text_color(rgb(c_red()))
                                         .child(card_error(row).unwrap_or_default()),
                                 )
                             })
@@ -2580,7 +2639,7 @@ impl StackrWindow {
                                 col.child(
                                     div()
                                         .text_xs()
-                                        .text_color(rgb(AMBER))
+                                        .text_color(rgb(c_amber()))
                                         .child(platform_note(row).unwrap_or_default()),
                                 )
                             }),
@@ -2594,14 +2653,14 @@ impl StackrWindow {
                             .child(
                                 div()
                                     .text_sm()
-                                    .text_color(rgb(if fresh { AMBER } else { MUTED }))
+                                    .text_color(rgb(if fresh { c_amber() } else { c_muted() }))
                                     .child(version_label(row)),
                             )
                             .when(pin_label(row).is_some(), |col| {
                                 col.child(
                                     div()
                                         .text_xs()
-                                        .text_color(rgb(AMBER))
+                                        .text_color(rgb(c_amber()))
                                         .child(pin_label(row).unwrap_or_default()),
                                 )
                             }),
@@ -2733,7 +2792,7 @@ impl StackrWindow {
             .gap(px(4.))
             .px(px(60.))
             .py(px(12.))
-            .bg(rgb(PANEL));
+            .bg(rgb(c_panel()));
         for (k, v) in detail_lines(row) {
             lines = lines.child(kv_line(k, v));
         }
@@ -2742,7 +2801,7 @@ impl StackrWindow {
                 .pt(px(8.))
                 .text_xs()
                 .font_weight(gpui::FontWeight::SEMIBOLD)
-                .text_color(rgb(MUTED))
+                .text_color(rgb(c_muted()))
                 .child("Config"),
         );
         match self.infos.get(&row.id) {
@@ -2752,13 +2811,13 @@ impl StackrWindow {
                 }
             }
             Some(Err(e)) => {
-                lines = lines.child(div().text_xs().text_color(rgb(RED)).child(e.clone()));
+                lines = lines.child(div().text_xs().text_color(rgb(c_red())).child(e.clone()));
             }
             None => {
                 lines = lines.child(
                     div()
                         .text_xs()
-                        .text_color(rgb(MUTED))
+                        .text_color(rgb(c_muted()))
                         .child("Loading config…"),
                 );
             }
@@ -2778,14 +2837,14 @@ impl StackrWindow {
                             .px(px(12.))
                             .py(px(8.))
                             .border_1()
-                            .border_color(rgb(if focused { TEXT } else { BORDER }))
+                            .border_color(rgb(if focused { c_text() } else { c_border() }))
                             .rounded(px(8.))
-                            .bg(rgb(CARD))
+                            .bg(rgb(c_card()))
                             .text_sm()
                             .text_color(rgb(if focused || !self.pin_draft.is_empty() {
-                                TEXT
+                                c_text()
                             } else {
-                                MUTED
+                                c_muted()
                             }))
                             .on_mouse_down(
                                 MouseButton::Left,
@@ -2877,20 +2936,20 @@ impl StackrWindow {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(div().text_sm().text_color(rgb(MUTED)).child(heading))
+                    .child(div().text_sm().text_color(rgb(c_muted())).child(heading))
                     .child(outline_btn("Check", cx, |this, cx| {
                         this.load_doctor();
                         cx.notify();
                     })),
             );
         if let Some(err) = &self.doctor_error {
-            col = col.child(div().text_sm().text_color(rgb(RED)).child(err.clone()));
+            col = col.child(div().text_sm().text_color(rgb(c_red())).child(err.clone()));
         }
         if self.issues.is_empty() && !self.doctor_loading && self.doctor_error.is_none() {
             col = col.child(
                 div()
                     .text_sm()
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child("No issues found."),
             );
         }
@@ -2903,12 +2962,12 @@ impl StackrWindow {
     fn issue_card(&self, issue: &DoctorIssue, cx: &mut Cx<Self>) -> impl IntoElement {
         let mut card = div()
             .p(px(16.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .border_1()
             .border_color(rgb(if issue.fixes.is_empty() {
-                BORDER
+                c_border()
             } else {
-                AMBER
+                c_amber()
             }))
             .rounded(px(10.))
             .flex()
@@ -2917,7 +2976,7 @@ impl StackrWindow {
             .child(
                 div()
                     .text_xs()
-                    .text_color(rgb(AMBER))
+                    .text_color(rgb(c_amber()))
                     .child(issue.kind.clone()),
             )
             .child(div().text_sm().child(issue.message.clone()));
@@ -2927,7 +2986,12 @@ impl StackrWindow {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(div().text_xs().text_color(rgb(MUTED)).child(app.clone()))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(c_muted()))
+                            .child(app.clone()),
+                    )
                     .child(outline_btn("Show app", cx, move |this, cx| {
                         this.show_app(app.clone());
                         cx.notify();
@@ -2938,7 +3002,7 @@ impl StackrWindow {
             card = card.child(
                 div()
                     .text_xs()
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child(issue.detail.clone()),
             );
         }
@@ -2967,7 +3031,7 @@ impl StackrWindow {
                     .items_start()
                     .gap(px(4.))
                     .child(button)
-                    .child(div().text_xs().text_color(rgb(MUTED)).child(shown)),
+                    .child(div().text_xs().text_color(rgb(c_muted())).child(shown)),
             );
         }
         if !issue.fixes.is_empty() {
@@ -2991,14 +3055,14 @@ impl StackrWindow {
             .px(px(12.))
             .py(px(8.))
             .border_1()
-            .border_color(rgb(if focused { TEXT } else { BORDER }))
+            .border_color(rgb(if focused { c_text() } else { c_border() }))
             .rounded(px(8.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .text_sm()
             .text_color(rgb(if focused || !value.is_empty() {
-                TEXT
+                c_text()
             } else {
-                MUTED
+                c_muted()
             }))
             .on_mouse_down(
                 MouseButton::Left,
@@ -3039,9 +3103,9 @@ impl StackrWindow {
                 .flex_col()
                 .gap(px(2.))
                 .p(px(12.))
-                .bg(rgb(CARD))
+                .bg(rgb(c_card()))
                 .border_1()
-                .border_color(rgb(BORDER))
+                .border_color(rgb(c_border()))
                 .rounded(px(10.))
                 .child(
                     div()
@@ -3087,12 +3151,12 @@ impl StackrWindow {
             .flex_col()
             .gap(px(8.))
             .p(px(16.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(if d.is_empty() { BORDER } else { AMBER }))
+            .border_color(rgb(if d.is_empty() { c_border() } else { c_amber() }))
             .rounded(px(10.));
         if d.is_empty() {
-            return card.child(div().text_sm().text_color(rgb(MUTED)).child(format!(
+            return card.child(div().text_sm().text_color(rgb(c_muted())).child(format!(
                 "{} selected, same as now. Check or uncheck apps below. Review plan also installs enabled apps that are missing.",
                 self.setup_sel.len()
             )));
@@ -3108,7 +3172,7 @@ impl StackrWindow {
             let mut purges = div().flex().flex_wrap().items_center().gap(px(8.)).child(
                 div()
                     .text_xs()
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child("Also purge data for"),
             );
             for id in &d.uninstall {
@@ -3117,7 +3181,7 @@ impl StackrWindow {
                         purges = purges.child(
                             div()
                                 .text_xs()
-                                .text_color(rgb(MUTED))
+                                .text_color(rgb(c_muted()))
                                 .child(format!("{id} (no purge command)")),
                         );
                         continue;
@@ -3139,7 +3203,7 @@ impl StackrWindow {
         card.child(
             div()
                 .text_xs()
-                .text_color(rgb(MUTED))
+                .text_color(rgb(c_muted()))
                 .child("Dependencies are added by the plan. Nothing is pre-selected for purge."),
         )
     }
@@ -3154,7 +3218,7 @@ impl StackrWindow {
             .px(px(8.))
             .py(px(6.))
             .rounded(px(6.))
-            .hover(|s| s.bg(rgb(CARD_HOVER)))
+            .hover(|s| s.bg(rgb(c_card_hover())))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {
@@ -3171,10 +3235,10 @@ impl StackrWindow {
                     .justify_center()
                     .rounded(px(4.))
                     .border_1()
-                    .border_color(rgb(if on { TEXT } else { MUTED }))
-                    .bg(rgb(if on { TEXT } else { CARD }))
+                    .border_color(rgb(if on { c_text() } else { c_muted() }))
+                    .bg(rgb(if on { c_text() } else { c_card() }))
                     .text_xs()
-                    .text_color(rgb(BG))
+                    .text_color(rgb(c_bg()))
                     .child(if on { "✓" } else { "" }),
             )
             .child(
@@ -3189,7 +3253,7 @@ impl StackrWindow {
                     .flex_1()
                     .min_w_0()
                     .text_xs()
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child(one_line(&row.description, 90)),
             )
             .child(badge(row))
@@ -3215,7 +3279,7 @@ impl StackrWindow {
                     .child(
                         div()
                             .text_sm()
-                            .text_color(rgb(MUTED))
+                            .text_color(rgb(c_muted()))
                             .child("Core (mcp-server), host ($STACKR_DIR/services), and app recipe services:. Stop manager ≠ stop processes."),
                     )
                     .child(
@@ -3240,9 +3304,9 @@ impl StackrWindow {
                 .justify_between()
                 .gap(px(12.))
                 .p(px(16.))
-                .bg(rgb(CARD))
+                .bg(rgb(c_card()))
                 .border_1()
-                .border_color(rgb(BORDER))
+                .border_color(rgb(c_border()))
                 .rounded(px(10.))
                 .child(
                     div()
@@ -3253,13 +3317,13 @@ impl StackrWindow {
                             div()
                                 .text_sm()
                                 .font_weight(gpui::FontWeight::SEMIBOLD)
-                                .text_color(rgb(TEXT))
+                                .text_color(rgb(c_text()))
                                 .child("MCP server"),
                         )
                         .child(
                             div()
                                 .text_xs()
-                                .text_color(rgb(if mcp_up { GREEN } else { MUTED }))
+                                .text_color(rgb(if mcp_up { c_accent() } else { c_muted() }))
                                 .child(mcp_line),
                         ),
                 )
@@ -3275,14 +3339,14 @@ impl StackrWindow {
                     .flex_col()
                     .gap(px(8.))
                     .p(px(16.))
-                    .bg(rgb(RED_BG))
+                    .bg(rgb(c_red_c_bg()))
                     .border_1()
-                    .border_color(rgb(RED))
+                    .border_color(rgb(c_red()))
                     .rounded(px(10.))
                     .child(
                         div()
                             .text_sm()
-                            .text_color(rgb(RED))
+                            .text_color(rgb(c_red()))
                             .child("Could not list services"),
                     )
                     .child(div().text_xs().child(err.clone()))
@@ -3295,7 +3359,7 @@ impl StackrWindow {
             col = col.child(
                 div()
                     .text_sm()
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child(if self.services_loading {
                         "Loading services…"
                     } else {
@@ -3371,9 +3435,9 @@ impl StackrWindow {
             .justify_between()
             .gap(px(12.))
             .p(px(16.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(c_border()))
             .rounded(px(10.))
             .child(
                 div()
@@ -3384,16 +3448,16 @@ impl StackrWindow {
                         div()
                             .text_sm()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(rgb(TEXT))
+                            .text_color(rgb(c_text()))
                             .child(row.id.clone()),
                     )
                     .child(
                         div()
                             .text_xs()
-                            .text_color(rgb(if running { GREEN } else { MUTED }))
+                            .text_color(rgb(if running { c_accent() } else { c_muted() }))
                             .child(format!("{} · {}", row.kind, row.status)),
                     )
-                    .child(div().text_xs().text_color(rgb(MUTED)).child(path_hint)),
+                    .child(div().text_xs().text_color(rgb(c_muted())).child(path_hint)),
             )
             .child(actions)
     }
@@ -3417,14 +3481,14 @@ impl StackrWindow {
                     .flex_col()
                     .gap(px(8.))
                     .p(px(16.))
-                    .bg(rgb(RED_BG))
+                    .bg(rgb(c_red_c_bg()))
                     .border_1()
-                    .border_color(rgb(RED))
+                    .border_color(rgb(c_red()))
                     .rounded(px(10.))
                     .child(
                         div()
                             .text_sm()
-                            .text_color(rgb(RED))
+                            .text_color(rgb(c_red()))
                             .child("Could not list stacks"),
                     )
                     .child(div().text_xs().child(err.clone()))
@@ -3434,19 +3498,16 @@ impl StackrWindow {
                     }))),
             );
         } else if self.stacks.is_empty() {
-            col = col.child(
-                div()
-                    .text_sm()
-                    .text_color(rgb(MUTED))
-                    .child(if self.stacks_loading {
-                        "Loading stacks…"
-                    } else {
-                        "No stacks."
-                    }),
-            );
+            col = col.child(div().text_sm().text_color(rgb(c_muted())).child(
+                if self.stacks_loading {
+                    "Loading stacks…"
+                } else {
+                    "No stacks."
+                },
+            ));
         }
         if !self.stacks.is_empty() && !self.stacks.iter().any(|s| !s.is_core()) {
-            col = col.child(div().text_sm().text_color(rgb(MUTED)).child(
+            col = col.child(div().text_sm().text_color(rgb(c_muted())).child(
                 "Only the built-in core stack. Add a directory or git repo above to bring in more apps.",
             ));
         }
@@ -3462,7 +3523,7 @@ impl StackrWindow {
             div()
                 .w(px(90.))
                 .text_xs()
-                .text_color(rgb(MUTED))
+                .text_color(rgb(c_muted()))
                 .child("Enable"),
         );
         for choice in EnableChoice::all() {
@@ -3498,7 +3559,7 @@ impl StackrWindow {
             div()
                 .w(px(90.))
                 .text_xs()
-                .text_color(rgb(MUTED))
+                .text_color(rgb(c_muted()))
                 .child("On conflict"),
         );
         for c in Conflict::all() {
@@ -3512,16 +3573,16 @@ impl StackrWindow {
             .flex_col()
             .gap(px(10.))
             .p(px(16.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(c_border()))
             .rounded(px(10.))
             .child(
                 div()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("Add a stack"),
             )
-            .child(div().text_xs().text_color(rgb(MUTED)).child(
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
                 "A local directory or a git URL (https, ssh, file://, or ending in .git). Its apps are copied into apps/ disabled unless you enable them here.",
             ))
             .child(self.text_field(
@@ -3549,7 +3610,7 @@ impl StackrWindow {
             .child(enable)
             .child(conflict);
         if let Some(why) = self.add_error {
-            card = card.child(div().text_xs().text_color(rgb(RED)).child(why));
+            card = card.child(div().text_xs().text_color(rgb(c_red())).child(why));
         }
         card.child(
             div()
@@ -3573,9 +3634,9 @@ impl StackrWindow {
             .flex_col()
             .gap(px(8.))
             .p(px(16.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(c_border()))
             .rounded(px(10.))
             .child(
                 div()
@@ -3588,8 +3649,8 @@ impl StackrWindow {
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .child(row.name.clone()),
                     )
-                    .child(div().text_xs().text_color(rgb(MUTED)).child(kind))
-                    .child(div().text_sm().text_color(rgb(MUTED)).child(format!(
+                    .child(div().text_xs().text_color(rgb(c_muted())).child(kind))
+                    .child(div().text_sm().text_color(rgb(c_muted())).child(format!(
                         "{} app{}",
                         row.apps.len(),
                         if row.apps.len() == 1 { "" } else { "s" }
@@ -3611,7 +3672,7 @@ impl StackrWindow {
                 apps = apps.child(
                     div()
                         .text_xs()
-                        .text_color(rgb(MUTED))
+                        .text_color(rgb(c_muted()))
                         .child(format!("… {} more", row.apps.len() - 40)),
                 );
             }
@@ -3673,7 +3734,7 @@ impl StackrWindow {
         card.child(actions).child(
             div()
                 .text_xs()
-                .text_color(rgb(MUTED))
+                .text_color(rgb(c_muted()))
                 .child(if row.is_core() {
                     "Sync keeps app files you changed. Replace changed takes the embedded version, keeps enabled and pin, and writes a backup."
                 } else {
@@ -3752,7 +3813,7 @@ impl StackrWindow {
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(MUTED))
+                                    .text_color(rgb(c_muted()))
                                     .child((*blurb).to_string()),
                             ),
                     )
@@ -3764,7 +3825,7 @@ impl StackrWindow {
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(if exists { GREEN } else { MUTED }))
+                                    .text_color(rgb(if exists { c_accent() } else { c_muted() }))
                                     .child(if exists { "present" } else { "missing" }),
                             )
                             .child(outline_btn(btn, cx, move |this, cx| {
@@ -3790,7 +3851,7 @@ impl StackrWindow {
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("Stack directory"),
             )
-            .child(div().text_xs().text_color(rgb(MUTED)).child(
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
                 if self.stack_dir.is_empty() {
                     "Resolving directory…".to_string()
                 } else {
@@ -3804,7 +3865,7 @@ impl StackrWindow {
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("Global settings (stackr.yml)"),
             )
-            .child(div().text_xs().text_color(rgb(MUTED)).child(
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
                 "CLI never auto-writes this file. Save here (or Open in editor) is your intentional edit. Same file as webui Settings.",
             ))
             .child(
@@ -3813,9 +3874,9 @@ impl StackrWindow {
                     .flex_col()
                     .gap(px(8.))
                     .p(px(12.))
-                    .bg(rgb(CARD))
+                    .bg(rgb(c_card()))
                     .border_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(rgb(c_border()))
                     .rounded(px(10.))
                     .child(
                         div()
@@ -3887,7 +3948,7 @@ impl StackrWindow {
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("MCP HTTP server"),
             )
-            .child(div().text_xs().text_color(rgb(MUTED)).child(
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
                 "mcp-server.yml — loopback host/port only. Start/Stop here or on Services. Skills: stackr skills install.",
             ))
             .child(
@@ -3896,9 +3957,9 @@ impl StackrWindow {
                     .flex_col()
                     .gap(px(8.))
                     .p(px(12.))
-                    .bg(rgb(CARD))
+                    .bg(rgb(c_card()))
                     .border_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(rgb(c_border()))
                     .rounded(px(10.))
                     .child(
                         div()
@@ -3925,7 +3986,7 @@ impl StackrWindow {
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(if mcp_running { GREEN } else { MUTED }))
+                                    .text_color(rgb(if mcp_running { c_accent() } else { c_muted() }))
                                     .child(if mcp_running {
                                         "running"
                                     } else {
@@ -3965,15 +4026,15 @@ impl StackrWindow {
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("Config paths"),
             )
-            .child(div().text_xs().text_color(rgb(MUTED)).child(
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
                 "Map of $STACKR_DIR. stackr.yml and mcp-server.yml edit above. Apps/Services pages own per-app and host service files.",
             ))
             .child(
                 div()
                     .p(px(12.))
-                    .bg(rgb(CARD))
+                    .bg(rgb(c_card()))
                     .border_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(rgb(c_border()))
                     .rounded(px(10.))
                     .child(paths),
             )
@@ -3981,9 +4042,30 @@ impl StackrWindow {
                 div()
                     .text_sm()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Appearance"),
+            )
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
+                "Dark is default. Accent is ginger #D9621C with pink #F3C6B6 (same as the app mark and website).",
+            ))
+            .child(div().flex().child(outline_btn(
+                if self.settings.light() {
+                    "Use dark mode"
+                } else {
+                    "Use light mode"
+                },
+                cx,
+                |this, cx| {
+                    this.toggle_theme();
+                    cx.notify();
+                },
+            )))
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("Preferred editor"),
             )
-            .child(div().text_xs().text_color(rgb(MUTED)).child(
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
                 "Desktop-only. Opens recipe, user config, service.yml, and YAML when you choose Open in editor. Blank uses $VISUAL, then $EDITOR, then cursor, code, cosmic-edit, or xdg-open.",
             ))
             .child(
@@ -3992,14 +4074,14 @@ impl StackrWindow {
                     .px(px(12.))
                     .py(px(8.))
                     .border_1()
-                    .border_color(rgb(if focused { TEXT } else { BORDER }))
+                    .border_color(rgb(if focused { c_text() } else { c_border() }))
                     .rounded(px(8.))
-                    .bg(rgb(CARD))
+                    .bg(rgb(c_card()))
                     .text_sm()
                     .text_color(rgb(if focused || !self.settings.editor.is_empty() {
-                        TEXT
+                        c_text()
                     } else {
-                        MUTED
+                        c_muted()
                     }))
                     .on_mouse_down(
                         MouseButton::Left,
@@ -4040,9 +4122,9 @@ impl StackrWindow {
             .px(px(32.))
             .py(px(16.))
             .border_t_1()
-            .border_color(rgb(BORDER));
+            .border_color(rgb(c_border()));
         if let Some(id) = &self.sudo_for {
-            bar = bar.child(div().text_sm().text_color(rgb(AMBER)).child(format!(
+            bar = bar.child(div().text_sm().text_color(rgb(c_amber())).child(format!(
                 "Waiting for the sudo password for {id}. Enter sends it."
             )));
         } else if let Some(args) = &self.confirm {
@@ -4081,7 +4163,7 @@ impl StackrWindow {
             bar = bar.child(
                 div()
                     .text_sm()
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child("Escape or Done goes back. The app list has been reloaded."),
             );
         } else {
@@ -4100,7 +4182,7 @@ impl StackrWindow {
                     "Start and Stop ask first, then run stackr services. Refresh reloads the list."
                 }
             };
-            bar = bar.child(div().text_sm().text_color(rgb(MUTED)).child(hint));
+            bar = bar.child(div().text_sm().text_color(rgb(c_muted())).child(hint));
         }
         let mut col = div().flex().flex_col().flex_shrink_0();
         if !self.run_visible() && self.confirm.is_none() {
@@ -4125,16 +4207,16 @@ impl StackrWindow {
             .mb(px(4.))
             .px(px(12.))
             .py(px(8.))
-            .bg(rgb(CARD))
+            .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(c_border()))
             .rounded(px(8.))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .text_xs()
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(c_muted()))
                     .child(text),
             );
         if let Some(run) = &self.run {
@@ -4156,7 +4238,7 @@ fn kv_line(k: String, v: String) -> impl IntoElement {
         .flex()
         .gap(px(12.))
         .text_xs()
-        .child(div().w(px(110.)).text_color(rgb(MUTED)).child(k))
+        .child(div().w(px(110.)).text_color(rgb(c_muted())).child(k))
         .child(div().flex_1().child(v))
 }
 
@@ -4172,9 +4254,9 @@ fn chip(
         .rounded(px(999.))
         .text_xs()
         .border_1()
-        .border_color(rgb(if active { TEXT } else { BORDER }))
-        .bg(rgb(if active { CARD } else { BG }))
-        .hover(|s| s.bg(rgb(CARD_HOVER)))
+        .border_color(rgb(if active { c_text() } else { c_border() }))
+        .bg(rgb(if active { c_card() } else { c_bg() }))
+        .hover(|s| s.bg(rgb(c_card_hover())))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| on(this, cx)),
@@ -4205,9 +4287,9 @@ fn nav_btn(
         .py(px(8.))
         .rounded(px(8.))
         .text_sm()
-        .bg(rgb(if active { CARD } else { PANEL }))
-        .text_color(rgb(if active { TEXT } else { MUTED }))
-        .hover(|s| s.bg(rgb(CARD_HOVER)).text_color(rgb(TEXT)))
+        .bg(rgb(if active { c_card() } else { c_panel() }))
+        .text_color(rgb(if active { c_text() } else { c_muted() }))
+        .hover(|s| s.bg(rgb(c_card_hover())).text_color(rgb(c_text())))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| on(this, cx)),
@@ -4217,7 +4299,7 @@ fn nav_btn(
                 .path(icon)
                 .size(px(18.))
                 .flex_shrink_0()
-                .text_color(rgb(if active { TEXT } else { MUTED })),
+                .text_color(rgb(if active { c_text() } else { c_muted() })),
         );
     if !icon_only {
         row = row.child(
@@ -4232,7 +4314,7 @@ fn nav_btn(
     if let Some(n) = badge {
         let mut badge_el = div()
             .text_xs()
-            .text_color(rgb(AMBER))
+            .text_color(rgb(c_amber()))
             .px(px(if icon_only { 4. } else { 6. }))
             .on_mouse_down(
                 MouseButton::Left,
@@ -4260,9 +4342,9 @@ fn primary_btn(
         .py(px(8.))
         .rounded(px(8.))
         .text_sm()
-        .bg(rgb(TEXT))
-        .text_color(rgb(BG))
-        .hover(|s| s.bg(rgb(0xe4e4e7)))
+        .bg(rgb(c_accent()))
+        .text_color(rgb(0xfafafa))
+        .hover(|s| s.bg(rgb(0xb84e16)))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| on(this, cx)),
@@ -4281,9 +4363,9 @@ fn danger_btn(
         .rounded(px(8.))
         .text_sm()
         .border_1()
-        .border_color(rgb(RED))
-        .text_color(rgb(RED))
-        .hover(|s| s.bg(rgb(RED_BG)))
+        .border_color(rgb(c_red()))
+        .text_color(rgb(c_red()))
+        .hover(|s| s.bg(rgb(c_red_c_bg())))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| on(this, cx)),
@@ -4302,8 +4384,8 @@ fn outline_btn(
         .rounded(px(8.))
         .text_sm()
         .border_1()
-        .border_color(rgb(BORDER))
-        .hover(|s| s.bg(rgb(CARD_HOVER)))
+        .border_color(rgb(c_border()))
+        .hover(|s| s.bg(rgb(c_card_hover())))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| on(this, cx)),
@@ -4313,13 +4395,13 @@ fn outline_btn(
 
 fn badge(row: &AppRow) -> impl IntoElement {
     let (bg, fg, label) = if !row.valid {
-        (RED_BG, RED, "Invalid")
+        (c_red_c_bg(), c_red(), "Invalid")
     } else if row.installed {
-        (GREEN_BG, GREEN, "Installed")
+        (c_accent_c_bg(), c_accent(), "Installed")
     } else if row.enabled {
-        (AMBER_BG, AMBER, "Enabled")
+        (c_amber_c_bg(), c_amber(), "Enabled")
     } else {
-        (0x27272a, MUTED, "Off")
+        (0x27272a, c_muted(), "Off")
     };
     div()
         .px(px(8.))

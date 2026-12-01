@@ -2,9 +2,9 @@
 useHead({
   title: 'stackr',
   link: [
-    { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=6' },
-    { rel: 'icon', type: 'image/png', href: '/favicon.png?v=6' },
-    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=6' },
+    { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=7' },
+    { rel: 'icon', type: 'image/png', href: '/favicon.png?v=7' },
+    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=7' },
     {
       rel: 'stylesheet',
       href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap',
@@ -14,6 +14,7 @@ useHead({
 
 const REPO_URL = 'https://github.com/jasenmichael/stackr'
 const SIDEBAR_KEY = 'stackr.sidebarWidth'
+const THEME_KEY = 'stackr.theme'
 const SIDEBAR_MIN = 56
 const SIDEBAR_MAX = 360
 /** Icon rail below this — keep high enough that labels never wrap vertically. */
@@ -75,6 +76,19 @@ const mainNav = computed(() => [
 const sidebarWidth = ref(SIDEBAR_DEFAULT)
 const dragging = ref(false)
 const iconOnly = computed(() => sidebarWidth.value <= SIDEBAR_ICON)
+const theme = ref<'dark' | 'light'>('dark')
+
+function applyTheme(next: 'dark' | 'light') {
+  theme.value = next
+  if (import.meta.client) {
+    document.documentElement.setAttribute('data-theme', next)
+    localStorage.setItem(THEME_KEY, next)
+  }
+}
+
+function toggleTheme() {
+  applyTheme(theme.value === 'dark' ? 'light' : 'dark')
+}
 
 onMounted(() => {
   const raw = localStorage.getItem(SIDEBAR_KEY)
@@ -82,6 +96,8 @@ onMounted(() => {
   if (Number.isFinite(n)) {
     sidebarWidth.value = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, n))
   }
+  const t = localStorage.getItem(THEME_KEY)
+  applyTheme(t === 'light' ? 'light' : 'dark')
 })
 
 function persistWidth() {
@@ -139,7 +155,7 @@ provide('health', health)
   >
     <aside class="sidebar" :aria-label="iconOnly ? 'Navigation (icons)' : 'Navigation'">
       <div class="brand">
-        <img src="/icon.png?v=6" width="28" height="28" alt="" class="brand-icon">
+        <img src="/icon.png?v=7" width="28" height="28" alt="" class="brand-icon">
         <span v-if="!iconOnly" class="brand-text">stackr</span>
         <button
           type="button"
@@ -168,6 +184,16 @@ provide('health', health)
         </NuxtLink>
       </nav>
       <div class="sidebar-foot">
+        <button
+          type="button"
+          class="nav-link"
+          :title="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+          :aria-label="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+          @click="toggleTheme"
+        >
+          <span class="nav-theme-glyph" aria-hidden="true">{{ theme === 'dark' ? '☀' : '☾' }}</span>
+          <span v-if="!iconOnly" class="nav-label">{{ theme === 'dark' ? 'Light' : 'Dark' }}</span>
+        </button>
         <NuxtLink
           to="/settings"
           class="nav-link"

@@ -10,7 +10,7 @@ export default defineAppConfig({
   navigation: {
     sub: 'header',
   },
-  // Force the product dark theme (same ink as stackr-gui / stackr-webui).
+  // Dark default; header color-mode toggle can switch to light (ginger/pink brand).
   docus: {
     colorMode: 'dark',
   },
@@ -21,9 +21,9 @@ export default defineAppConfig({
   },
   ui: {
     colors: {
-      primary: 'green',
+      primary: 'orange',
       neutral: 'zinc',
-      success: 'green',
+      success: 'orange',
       warning: 'amber',
       error: 'red',
     },

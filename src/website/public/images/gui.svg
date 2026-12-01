@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560" role="img" aria-label="stackr desktop window">
-  <!-- Brand tokens: zinc surfaces + green accent (matches gui/webui) -->
+  <!-- Brand tokens: zinc surfaces + ginger accent (matches gui/webui) -->
   <rect width="960" height="560" rx="14" fill="#09090b"/>
   <rect x="1" y="1" width="958" height="558" rx="13" fill="none" stroke="#27272a" stroke-width="2"/>
   <!-- sidebar -->
@@ -43,7 +43,7 @@
   <text x="268" y="174" fill="#fafafa" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="16" font-weight="600">Cargo</text>
   <text x="268" y="198" fill="#a1a1aa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="12">1.100.1</text>
   <rect x="760" y="164" width="72" height="28" rx="8" fill="#052e16"/>
-  <text x="776" y="183" fill="#4ade80" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">installed</text>
+  <text x="776" y="183" fill="#d9621c" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">installed</text>
   <rect x="844" y="164" width="56" height="28" rx="8" fill="#18181b" stroke="#27272a"/>
   <text x="856" y="183" fill="#fafafa" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">Update</text>
 
@@ -51,7 +51,7 @@
   <text x="268" y="258" fill="#fafafa" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="16" font-weight="600">Claude Code</text>
   <text x="268" y="282" fill="#fbbf24" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="12">latest 2.1.x</text>
   <rect x="760" y="248" width="72" height="28" rx="8" fill="#052e16"/>
-  <text x="776" y="267" fill="#4ade80" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">installed</text>
+  <text x="776" y="267" fill="#d9621c" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">installed</text>
   <rect x="844" y="248" width="56" height="28" rx="8" fill="#fafafa"/>
   <text x="856" y="267" fill="#09090b" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12" font-weight="600">Update</text>
 

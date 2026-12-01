@@ -955,6 +955,19 @@ pub fn finish_line(cmd: &str, code: Option<i32>) -> String {
 pub struct GuiSettings {
     #[serde(default)]
     pub editor: String,
+    /// `"dark"` (default) or `"light"`. Brand accent stays ginger either way.
+    #[serde(default)]
+    pub theme: String,
+}
+
+impl GuiSettings {
+    pub fn light(&self) -> bool {
+        self.theme.trim().eq_ignore_ascii_case("light")
+    }
+
+    pub fn set_light(&mut self, on: bool) {
+        self.theme = if on { "light".into() } else { "dark".into() };
+    }
 }
 
 /// Editable `$STACKR_DIR/stackr.yml` fields (SPEC §3). UI may write; CLI never auto-writes.
@@ -1487,13 +1500,17 @@ mod tests {
             &path,
             &GuiSettings {
                 editor: "cursor".into(),
+                theme: "light".into(),
             },
         )
         .unwrap();
-        assert_eq!(load_settings(&path).editor, "cursor");
+        let loaded = load_settings(&path);
+        assert_eq!(loaded.editor, "cursor");
+        assert!(loaded.light());
         assert_eq!(
             editor_program(&GuiSettings {
-                editor: " code ".into()
+                editor: " code ".into(),
+                ..Default::default()
             }),
             "code"
         );
