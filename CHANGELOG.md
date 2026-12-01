@@ -16,7 +16,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
-- [`PENDING`](https://github.com/jasenmichael/stackr/commit/dd037d62) ci: auto-rerun macOS PR job cancelled for runner capacity
+- [`513e1ce1`](https://github.com/jasenmichael/stackr/commit/513e1ce1) ci: auto-rerun macOS PR job cancelled for runner capacity
 - [`aa689f2`](https://github.com/jasenmichael/stackr/commit/aa689f2) docs: fix Unreleased links for local E2E staging commits
 - [`69760a5`](https://github.com/jasenmichael/stackr/commit/69760a5) docs: list local-only E2E CI change in Unreleased
 - [`6598bc5`](https://github.com/jasenmichael/stackr/commit/6598bc5) ci: drop Docker E2E from Actions; stage local quick then full
