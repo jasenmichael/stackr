@@ -32,6 +32,8 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Fixed
 
+- **Dev packages.** From a checkout, `stackr services|mcp|mcp-server` use `build/stackr/*` (cargo build if needed) instead of a missing GitHub Release.
+- **Webui JSON.** Apps/doctor/stacks parse the first JSON value when CLI notices share stdout.
 - **Webui pnpm.** `allowBuilds.esbuild: true` so pnpm 11 install/dev works (`ERR_PNPM_IGNORED_BUILDS`).
 - **Cargo metadata.** Workspace `homepage` is the docs site, so it is not the same URL as `repository` (silences `redundant_homepage` in CI).
 - **Release signing.** Host job installs Rust and signs with the `sign_release` example (no apt `minisign`). Fixes the v0.1.0/v0.1.1 host failure (`Unable to locate package minisign`).

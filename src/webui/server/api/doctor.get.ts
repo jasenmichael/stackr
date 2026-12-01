@@ -1,12 +1,12 @@
-import { stackr } from '../utils/stackr'
+import { extractJson, stackr } from '../utils/stackr'
 
 export default defineEventHandler(async () => {
-  const r = await stackr(['doctor', '--json'])
+  const r = await stackr(['doctor', '--json'], { timeoutMs: 180_000 })
   if (!r.ok) {
     return { ok: false, issues: [], error: r.stderr || 'doctor failed', bin: r.bin }
   }
   try {
-    const issues = JSON.parse(r.stdout)
+    const issues = JSON.parse(extractJson(r.stdout))
     return {
       ok: true,
       issues: Array.isArray(issues) ? issues : [],

@@ -53,6 +53,10 @@ Dark shell mirroring the desktop window nav: **Dashboard**, **Apps**, **Stacks**
 (`STACKR_BIN`, then `~/.local/bin/stackr`, then `build/stackr/{debug,release}/stackr`,
 then `PATH`). `stackr webui` via bun/pnpm sets `STACKR_BIN` to the running CLI.
 
+From a git checkout, `stackr services|mcp|mcp-server` prefer workspace binaries under
+`build/stackr/{debug,release}/` (and `cargo build -p …` if missing). They do **not**
+download a GitHub Release unless you are not in a checkout.
+
 Services: start/stop host services. MCP status on the Services page. Enable/install
 plans still belong in the desktop GUI for now; websockets come later (SPEC §12b).
 

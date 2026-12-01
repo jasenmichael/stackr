@@ -241,6 +241,9 @@ fn find_installed_package(bin: &str) -> Option<PathBuf> {
     {
         return Some(p.clone());
     }
+    if let Some(p) = find_workspace_package_bin(bin) {
+        return Some(p);
+    }
     let installed = package_install_dir().join(bin);
     if installed.is_file() {
         return Some(installed);
@@ -254,7 +257,64 @@ fn find_installed_package(bin: &str) -> Option<PathBuf> {
     None
 }
 
+/// Repo root when this `stackr` was built from a checkout (`Cargo.toml` + `src/…`).
+fn workspace_root_from_exe() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let mut dir = exe.parent()?.to_path_buf();
+    for _ in 0..8 {
+        if dir.join("Cargo.toml").is_file()
+            && (dir.join("src/stackr-services").is_dir() || dir.join("src/stackr").is_dir())
+        {
+            return Some(dir);
+        }
+        if !dir.pop() {
+            break;
+        }
+    }
+    None
+}
+
+/// `build/stackr/{debug,release}/<bin>` next to a workspace checkout.
+fn find_workspace_package_bin(bin: &str) -> Option<PathBuf> {
+    let root = workspace_root_from_exe()?;
+    for profile in ["debug", "release"] {
+        let p = root.join("build/stackr").join(profile).join(bin);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+/// Build a workspace package into `build/stackr` when missing (dev checkout, no release yet).
+fn ensure_workspace_package(bin: &str) -> Result<PathBuf> {
+    if let Some(p) = find_workspace_package_bin(bin) {
+        return Ok(p);
+    }
+    let root = workspace_root_from_exe()
+        .with_context(|| format!("no workspace checkout found for {bin}"))?;
+    let crate_dir = root.join("src").join(bin);
+    if !crate_dir.join("Cargo.toml").is_file() {
+        bail!("{bin} is not a cargo package under {}", root.display());
+    }
+    eprintln!("building {bin} from workspace ({})", root.display());
+    let status = std::process::Command::new("cargo")
+        .args(["build", "-p", bin, "--locked"])
+        .current_dir(&root)
+        .status()
+        .with_context(|| format!("cargo build -p {bin}"))?;
+    if !status.success() {
+        bail!("cargo build -p {bin} failed");
+    }
+    find_workspace_package_bin(bin)
+        .with_context(|| format!("built {bin} but binary missing under build/stackr"))
+}
+
 fn install_package_now(bin: &str) -> Result<PathBuf> {
+    // Dev: never need a GitHub Release when the package sits next to this checkout.
+    if workspace_root_from_exe().is_some() && bin != "stackr-webui" {
+        return ensure_workspace_package(bin);
+    }
     let install_dir = package_install_dir();
     std::fs::create_dir_all(&install_dir)
         .with_context(|| format!("creating {}", install_dir.display()))?;
@@ -274,6 +334,8 @@ fn launch_package_bin(bin: &str, dir: Option<&str>, args: &[String], dry_run: bo
     if dry_run {
         if let Some(p) = find_installed_package(bin) {
             println!("{}", p.display());
+        } else if workspace_root_from_exe().is_some() && bin != "stackr-webui" {
+            println!("would cargo build -p {bin} from workspace, then run it");
         } else {
             let target = stackr_core::selfupdate::package_target_for_host()
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
@@ -288,6 +350,8 @@ fn launch_package_bin(bin: &str, dir: Option<&str>, args: &[String], dry_run: bo
     }
     let path = if let Some(p) = find_installed_package(bin) {
         p
+    } else if workspace_root_from_exe().is_some() && bin != "stackr-webui" {
+        ensure_workspace_package(bin)?
     } else {
         eprintln!("{bin} is not installed; downloading the matching release");
         install_package_now(bin)?
@@ -320,11 +384,15 @@ fn launch_webui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
     if let Some(bin) = find_installed_package("stackr-webui") {
         return exec_webui_bin(&bin, dir);
     }
-    // Prefer downloading the release binary (no Node).
-    match install_package_now("stackr-webui") {
-        Ok(bin) => return exec_webui_bin(&bin, dir),
-        Err(e) => {
-            eprintln!("release stackr-webui unavailable ({e}); trying bun/pnpm");
+    // Checkout: run Nuxt from src/webui — do not wait on a missing GitHub Release.
+    if workspace_root_from_exe().is_some() && webui_source_dir().is_ok() {
+        eprintln!("checkout: running webui from source (no release binary)");
+    } else {
+        match install_package_now("stackr-webui") {
+            Ok(bin) => return exec_webui_bin(&bin, dir),
+            Err(e) => {
+                eprintln!("release stackr-webui unavailable ({e}); trying bun/pnpm");
+            }
         }
     }
     if let Some(bun) = which_bin("bun") {

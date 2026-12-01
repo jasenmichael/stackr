@@ -1,4 +1,4 @@
-import { stackr } from '../utils/stackr'
+import { extractJson, stackr } from '../utils/stackr'
 
 export default defineEventHandler(async () => {
   const r = await stackr(['stack', 'list', '--json'])
@@ -6,7 +6,7 @@ export default defineEventHandler(async () => {
     return { ok: false, data: null, error: r.stderr || 'stack list failed', bin: r.bin }
   }
   try {
-    return { ok: true, data: JSON.parse(r.stdout), error: null, bin: r.bin }
+    return { ok: true, data: JSON.parse(extractJson(r.stdout)), error: null, bin: r.bin }
   }
   catch (e) {
     return {

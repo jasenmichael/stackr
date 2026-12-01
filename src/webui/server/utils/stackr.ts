@@ -49,6 +49,41 @@ export type StackrResult = {
   bin: string
 }
 
+/** Pull the first top-level JSON value out of mixed CLI stdout (notices + JSON). */
+export function extractJson(text: string): string {
+  const s = text.trim()
+  const ai = s.indexOf('[')
+  const oi = s.indexOf('{')
+  let start = -1
+  if (ai >= 0 && (oi < 0 || ai < oi)) start = ai
+  else if (oi >= 0) start = oi
+  if (start < 0) return s
+  const open = s[start]
+  const close = open === '[' ? ']' : '}'
+  let depth = 0
+  let inStr = false
+  let esc = false
+  for (let i = start; i < s.length; i++) {
+    const c = s[i]
+    if (inStr) {
+      if (esc) esc = false
+      else if (c === '\\') esc = true
+      else if (c === '"') inStr = false
+      continue
+    }
+    if (c === '"') {
+      inStr = true
+      continue
+    }
+    if (c === open) depth++
+    else if (c === close) {
+      depth--
+      if (depth === 0) return s.slice(start, i + 1)
+    }
+  }
+  return s.slice(start)
+}
+
 export async function stackr(
   args: string[],
   opts: { timeoutMs?: number } = {},
