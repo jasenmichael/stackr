@@ -3,6 +3,11 @@
 All Dockerfiles and compose files live here. E2E scripts and fixture data stay under
 `tests/e2e/`. Human guide: [docs/docker.md](../docs/docker.md).
 
+**Why `.dockerignore` is still at the repo root:** Docker reads ignore rules from the
+**build context** root, not from next to the Dockerfile. Builds use
+`docker build -f docker/…/Dockerfile .` (context = repo root), so the ignore file must
+be `/ .dockerignore`. Putting one only under `docker/` would not apply.
+
 | Path | What |
 | --- | --- |
 | [example/Dockerfile](./example/Dockerfile) | Minimal image: Debian user + `install.sh` |

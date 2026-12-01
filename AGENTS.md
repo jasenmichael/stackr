@@ -7,9 +7,10 @@ is the source of truth. `.agents/docs/decisions.md` records choices the spec lef
 ## Layout
 
 ```
-Cargo.toml / Cargo.lock       workspace (must stay at repo root)
-.cargo/config.toml            cargo target-dir = build/stackr
-dist-workspace.toml           cargo-dist release plan (must stay at repo root)
+Cargo.toml / Cargo.lock       workspace — must stay at repo root (Cargo rule)
+.cargo/config.toml            cargo target-dir = build/stackr (must stay at root)
+dist-workspace.toml           cargo-dist — must stay at repo root
+.dockerignore                 repo-root context for `docker build -f docker/… .`
 SPEC.md                       product as it should be today (source of truth)
 VERSION                       one semver line (CI writes it; do not edit by hand)
 src/stackr-core/              library: ALL behavior (+ embedded core-apps/, skills/)
