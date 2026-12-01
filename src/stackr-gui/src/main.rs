@@ -948,7 +948,20 @@ impl StackrWindow {
         if !self.stack_dir.is_empty() {
             return Some(std::path::PathBuf::from(&self.stack_dir));
         }
-        self.dir.as_ref().map(std::path::PathBuf::from)
+        if let Some(d) = &self.dir {
+            return Some(std::path::PathBuf::from(d));
+        }
+        if let Ok(d) = std::env::var("STACKR_DIR") {
+            let t = d.trim();
+            if !t.is_empty() {
+                return Some(std::path::PathBuf::from(t));
+            }
+        }
+        // Match CLI default when gui launched without --dir (no stackr-core link).
+        std::env::var_os("HOME")
+            .filter(|h| !h.is_empty())
+            .map(std::path::PathBuf::from)
+            .map(|h| h.join(".stackr"))
     }
 
     /// Open a path under `$STACKR_DIR`. Files can be created with a stub when missing.

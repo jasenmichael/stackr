@@ -365,10 +365,10 @@ fn launch_package_bin(bin: &str, dir: Option<&str>, args: &[String], dry_run: bo
         eprintln!("{bin} is not installed; downloading the matching release");
         install_package_now(bin)?
     };
+    // Package bins (esp. stackr-services) require --dir; never omit the resolved root.
+    let resolved = resolve_stackr_dir(&DirInputs::from_env(dir.map(str::to_string)));
     let mut cmd = std::process::Command::new(&path);
-    if let Some(d) = dir {
-        cmd.arg("--dir").arg(d);
-    }
+    cmd.arg("--dir").arg(&resolved);
     cmd.args(args);
     let status = cmd
         .status()
