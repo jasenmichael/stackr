@@ -105,6 +105,10 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Fixed
 
+- **Local install / E2E.** `install.sh` warns and continues when a local/file mirror has no
+  `stackr-gui` archive (CLI-only). npm installs use `--include=optional --foreground-scripts`
+  so packages like Claude Code get their native binary. Core-apps E2E runs `stackr core sync
+  --yes` and reinstalls Claude Code if a stub lands.
 - **User config editor (gui ≡ webui).** Apps Config uses structured fields: working directory, env key/value rows, per-recipe service port/url/cwd overrides (no `KEY=value` / `id=… port=…` line protocol). Gui also keeps Open in editor.
 - **Standalone service editor (gui ≡ webui).** Services Config uses structured fields (name, start, cwd, port, hooks). Vocabulary is **service** / **standalone service** / **Add service** (not “host stub”). MCP → Settings only; app services → User config.
 - **Add service is draft-then-save.** Empty form first; disk write only on Save; Cancel discards; Delete removes `services/<id>/`.

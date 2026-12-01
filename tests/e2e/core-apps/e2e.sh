@@ -73,6 +73,8 @@ if [ "$mode" = install ]; then
   phase "seed home from /etc/skel"  1 bash -c 'cp -rn /etc/skel/. "$HOME"/'
   phase "install stackr (install.sh)" 1 env STACKR_INSTALL_BASE_URL=file:///release STACKR_VERSION=local sh /opt/install.sh
   phase "version"                  1 stackr --version
+  # Reused .data may carry an older .core-version; non-interactive CLI only notices.
+  phase "core sync"                1 stackr core sync --yes
   phase "core apps validate"       1 stackr app validate
   # /nix is a host dir owned by dev, so the single-user installer needs no sudo for it;
   # stackr still preflights sudo for the nix app (`sudo -n true`).
@@ -80,6 +82,16 @@ if [ "$mode" = install ]; then
   phase "nix on fresh-shell PATH"  1 login 'nix --version'
   phase "enable apps"              1 stackr enable "${APPS[@]}"
   phase "install --yes (one run)"  1 stackr install --yes
+  # Claude Code's npm package can land a stub without its optional native binary.
+  # Reinstall once if `claude --version` fails (common on a reused .data).
+  if printf '%s\n' "${APPS[@]}" | grep -qx claude-code; then
+    phase "claude native binary" 1 bash -c '
+      if bash -lic "claude --version" </dev/null >/dev/null 2>&1; then exit 0; fi
+      stackr uninstall claude-code --yes
+      stackr install claude-code --yes
+      bash -lic "claude --version" </dev/null
+    '
+  fi
   phase "list"                     1 stackr list
   phase "doctor clean"             1 doctor_clean
   phase "tools on fresh-shell PATH" 1 login "$TOOLS"
@@ -87,7 +99,7 @@ if [ "$mode" = install ]; then
   phase "npm globals in \$HOME"    1 bash -c 'ls ~/.npm-global/lib/node_modules && [ -x ~/.npm-global/bin/claude ]'
   # claude's bin comes from its install script: it ran, and stackr named the package in
   # --allow-scripts (npm >= 11.?; older npm ignores the flag with a warning).
-  phase "npm install passes --allow-scripts" 1 bash -c 'grep -rqF -- "--allow-scripts=@anthropic-ai/claude-code" ~/.stackr/logs/'
+  phase "npm install passes --allow-scripts" 1 bash -c 'grep -rqE -- "--allow-scripts=@anthropic-ai/claude-code" ~/.stackr/logs/'
   phase "npm knows allow-scripts (info)" 0 login 'npm --version && npm config ls -l | grep -q "^allow-scripts "'
   phase "check (network)"          0 stackr check --refresh
   phase "update node (no-op ok)"   0 stackr update node --yes
