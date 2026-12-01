@@ -72,6 +72,10 @@ Details: `spec-gui.md`.
   small JSON GETs run on a thread pool, so an async runtime adds weight without benefit.
   Front ends (gui/webui/mcp) call the CLI; they do not link `stackr-core` for mutate. Tests use
   `wiremock` against the `RegistryClient` HTTP implementation.
+- **Brand / theme:** Dark zinc ink shared by `stackr-gui`, `stackr-webui`, and the docs
+  site (`src/website/app.css`): bg `#09090b`, panel `#0c0c0e`, card `#18181b`, border
+  `#27272a`, text `#fafafa` / muted `#a1a1aa`, accent green `#4ade80`, fonts IBM Plex
+  Sans + Mono. Docs force dark (`docus.colorMode: dark`). Owner, 2026-11-30.
 - **License:** `GPL-3.0-only`. One root [`LICENSE`](../../LICENSE) (GNU GPL v3). Crates
   (`Cargo.toml` workspace `license`) and `@jasenmichael/stackr` match. Dual MIT/Apache and
   `LICENSE-MIT` / `LICENSE-APACHE` were removed (owner, 2026-11-30).

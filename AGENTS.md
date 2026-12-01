@@ -22,7 +22,7 @@ src/stackr-mcp/               stdio MCP package
 src/stackr-mcp-server/        HTTP MCP package
 src/stackr-services/          service manager package
 src/webui/                    Nuxt stackr-webui
-src/website/                  docs site (Docus)
+src/website/                  docs site (Docus); brand theme in app.css (dark zinc + green)
 src/npm/                      @jasenmichael/stackr
 core-apps -> src/stackr-core/core-apps
 skills    -> src/stackr-core/skills

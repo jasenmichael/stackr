@@ -10,6 +10,10 @@ export default defineAppConfig({
   navigation: {
     sub: 'header',
   },
+  // Force the product dark theme (same ink as stackr-gui / stackr-webui).
+  docus: {
+    colorMode: 'dark',
+  },
   // No `github` key: it adds "Edit this page" links, and content/docs is generated.
   // Each generated page links to its source file in the page header instead.
   socials: {
@@ -17,9 +21,11 @@ export default defineAppConfig({
   },
   ui: {
     colors: {
-      // Forest / terminal ink — not purple, not cream+terracotta.
-      primary: 'emerald',
-      neutral: 'stone',
+      primary: 'green',
+      neutral: 'zinc',
+      success: 'green',
+      warning: 'amber',
+      error: 'red',
     },
   },
 })

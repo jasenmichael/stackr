@@ -15,6 +15,17 @@ export default defineNuxtConfig({
   mcp: false,
   // Pages serves the site under /stackr/; a robots.txt only works at a domain root.
   robots: { robotsTxt: false },
+  // Brand fonts (loaded by @nuxt/fonts via Docus / Nuxt UI).
+  fonts: {
+    families: [
+      { name: 'IBM Plex Sans', provider: 'google' },
+      { name: 'IBM Plex Mono', provider: 'google' },
+    ],
+  },
+  colorMode: {
+    preference: 'dark',
+    fallback: 'dark',
+  },
   llms: {
     domain: 'https://jasenmichael.github.io/stackr',
     title: 'stackr',

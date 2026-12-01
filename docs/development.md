@@ -131,7 +131,8 @@ npm run dev                  # http://localhost:3000 — regenerates content fir
 npm run generate             # → build/website/public
 ```
 
-Landing page: `src/website/content/index.md`. Theme: `src/website/app.config.ts`.
+Landing page: `src/website/content/index.md`. Brand theme (dark zinc + green, IBM Plex):
+`src/website/app.css` + `src/website/app.config.ts` — same ink as gui/webui.
 
 ## npm package (`src/npm`)
 

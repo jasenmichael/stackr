@@ -16,6 +16,7 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 - **Services UI.** `stackr-gui` Services page (Ctrl+5): list / start / stop via `stackr services`.
 - **Web UI shell.** Dark Dashboard / Apps / Stacks / Services / Doctor / Settings mirroring the desktop nav; finds CLI via `STACKR_BIN` / build output / `~/.local/bin`.
+- **Brand theme.** Docs site forced dark with the same zinc/green/IBM Plex tokens as gui and webui (`src/website/app.css`).
 - **Packages on the release.** Same tag as the CLI ships `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `stackr-webui` archives (`*-unknown-linux-gnu.tar.gz`). `stackr webui|mcp|mcp-server|services` download and install like `stackr gui`. Webui picks release binary, then bun, then pnpm.
 - **Packages (WIP runtime).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` Nuxt scaffold.
 - **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
