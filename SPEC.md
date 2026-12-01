@@ -458,6 +458,11 @@ See change `0008-companions-webui-mcp-services` and ADR 0004. Summary:
 - Companions: `stackr-webui`, `stackr-mcp` (stdio), `stackr-mcp-server` (HTTP), `stackr-services`. No `stackr-api` binary. Mutate via CLI wrappers.
 - Flat configs: `webui.yml`, `mcp-server.yml` beside `stackr.yml`. Runtime under `run/`.
 - Reserved ids also include `mcp`, `mcp-server`, `services`.
+- Release: same GitHub Release / `VERSION` as the CLI. Archives are
+  `<bin>-<arch>-unknown-linux-gnu.tar.gz` for gui, mcp, mcp-server, services, and webui.
+  `stackr webui|mcp|mcp-server|services` install like `stackr gui` (signed download into
+  `~/.local/bin`). Webui host path: installed release binary → bun → pnpm (prompt
+  `stackr install pnpm`). Users never need Cargo for companions.
 
 ## 13. Later phases (shape only, don't build in v1)
 
@@ -479,12 +484,11 @@ If you still want Bun/Elysia, keep the Rust JSON API as the only backend and tre
 What the window does: [spec-gui.md](.agents/docs/spec-gui.md).
 
 ### 13.3 Companion installers: `webui` and `gui`
-`stackr-webui` (§13.1) and `stackr-gui` (§13.2) ship separately, each with its own installer
-(`scripts/install-webui.sh`, `scripts/install-gui.sh`) that can also be curl'd directly.
-- `stackr gui` is implemented as in §13.2: it downloads the published window for this
-  CLI's version and opens it. `stackr install gui`, `stackr webui`, and `stackr install webui`
-  are still later.
-- The ids `webui` and `gui` are reserved like `stackr`, so user apps can't take them.
+`stackr-gui` is as in §13.2. `stackr webui` installs the matching `stackr-webui` release
+archive when missing, then falls back to bun or pnpm against `src/webui` / `STACKR_WEBUI_DIR`.
+`stackr mcp`, `stackr mcp-server`, and `stackr services` install the same way as `stackr gui`
+(signed release into `~/.local/bin`). `scripts/install-gui.sh` remains the from-source GUI
+helper. The ids `webui`, `gui`, `mcp`, `mcp-server`, and `services` are reserved.
 
 ---
 

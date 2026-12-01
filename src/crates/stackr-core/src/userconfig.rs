@@ -3,7 +3,7 @@
 //! The app md remains the source of truth for the recipe and `services:`.
 //! This file holds overrides and local-only fields. Core sync never writes it.
 
-use crate::app::{AppDef, ServiceDef};
+use crate::app::AppDef;
 use crate::dirs::Layout;
 use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -111,7 +111,7 @@ pub fn resolve(def: &AppDef, layout: &Layout, id: &str) -> Result<ResolvedAppCon
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::{ServiceType, Source};
+    use crate::app::{ServiceDef, ServiceType, Source};
 
     fn recipe() -> AppDef {
         AppDef {

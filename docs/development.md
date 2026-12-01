@@ -99,20 +99,22 @@ stackr-cli-<arch>-unknown-linux-musl.tar.gz.sha256
 
 `<arch>` is `x86_64` or `aarch64`. On macOS the name is `stackr-cli-<arch>-apple-darwin.tar.gz`. dist names the archive after the crate, `stackr-cli`. The tarball contains `stackr-cli-<target>/stackr`, and the command is `stackr`. `dist` may also write a manifest JSON file in the same directory.
 
-The window is a second archive. On Linux, with the desktop libraries from above already installed:
+Companions are further archives (glibc on Linux). With the desktop libraries from above:
 
 ```sh
-cargo build --release -p stackr-gui --locked
+cargo build --release --locked -p stackr-gui -p stackr-mcp -p stackr-mcp-server -p stackr-services
 arch="$(uname -m)"
+triple="${arch}-unknown-linux-gnu"
 mkdir -p build/distrib
-tar -C build/target/release -czf "build/distrib/stackr-gui-${arch}-unknown-linux-gnu.tar.gz" stackr-gui
-(
-  cd build/distrib
-  sha256sum "stackr-gui-${arch}-unknown-linux-gnu.tar.gz" > "stackr-gui-${arch}-unknown-linux-gnu.tar.gz.sha256"
-)
+for bin in stackr-gui stackr-mcp stackr-mcp-server stackr-services; do
+  tar -C build/target/release -czf "build/distrib/${bin}-${triple}.tar.gz" "$bin"
+  (cd build/distrib && sha256sum "${bin}-${triple}.tar.gz" > "${bin}-${triple}.tar.gz.sha256")
+done
+scripts/pack-webui-release.sh "$triple" build/distrib
 ```
 
-That tarball contains one file, `stackr-gui`.
+Each Rust companion tarball contains one file named like the binary. The webui
+archive is either a Bun-compiled binary or a launcher plus `stackr-webui.d`.
 
 Stamp `install.sh` into the same directory. This fills the public key into a copy of `scripts/install.sh`. It does not publish.
 

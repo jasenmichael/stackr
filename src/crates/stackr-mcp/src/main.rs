@@ -18,8 +18,8 @@ fn main() -> Result<()> {
     let args = Args::parse();
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
-    let mut lines = BufReader::new(stdin.lock()).lines();
-    while let Some(line) = lines.next() {
+    let lines = BufReader::new(stdin.lock()).lines();
+    for line in lines {
         let line = line.context("reading stdin")?;
         if line.trim().is_empty() {
             continue;

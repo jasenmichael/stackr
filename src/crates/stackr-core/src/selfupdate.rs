@@ -174,9 +174,48 @@ pub fn update_release_binary_with_key(
 /// The CLI archives are musl. The window links the desktop libraries, so it ships
 /// as a glibc build beside them.
 pub fn gui_archive_name(arch: &str) -> Result<String> {
-    match arch {
-        "x86_64" | "aarch64" => Ok(format!("stackr-gui-{arch}-unknown-linux-gnu.tar.gz")),
-        other => Err(Error::Other(format!("stackr-gui has no build for {other}"))),
+    companion_archive_name("stackr-gui", arch, CompanionTarget::LinuxGnu)
+}
+
+/// Companion bins shipped beside the GUI in the same release (no Cargo for users).
+pub const COMPANION_BINS: &[&str] = &[
+    "stackr-gui",
+    "stackr-mcp",
+    "stackr-mcp-server",
+    "stackr-services",
+    "stackr-webui",
+];
+
+/// Target triple family for a companion archive name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompanionTarget {
+    /// `-<arch>-unknown-linux-gnu` (GUI, companions on Linux).
+    LinuxGnu,
+    /// `-<arch>-apple-darwin`.
+    AppleDarwin,
+}
+
+/// Archive name: `<bin>-<arch>-unknown-linux-gnu.tar.gz` or apple-darwin.
+pub fn companion_archive_name(bin: &str, arch: &str, target: CompanionTarget) -> Result<String> {
+    let arch = match arch {
+        "x86_64" | "aarch64" => arch,
+        other => return Err(Error::Other(format!("{bin} has no build for arch {other}"))),
+    };
+    let triple = match target {
+        CompanionTarget::LinuxGnu => format!("{arch}-unknown-linux-gnu"),
+        CompanionTarget::AppleDarwin => format!("{arch}-apple-darwin"),
+    };
+    Ok(format!("{bin}-{triple}.tar.gz"))
+}
+
+/// Host OS → companion archive target.
+pub fn companion_target_for_host() -> Result<CompanionTarget> {
+    match std::env::consts::OS {
+        "linux" => Ok(CompanionTarget::LinuxGnu),
+        "macos" => Ok(CompanionTarget::AppleDarwin),
+        other => Err(Error::Other(format!(
+            "companions have no release build for {other}"
+        ))),
     }
 }
 
@@ -193,26 +232,48 @@ pub fn install_gui_release(
             "stackr-gui is a Linux window. This machine is not Linux.".into(),
         ));
     }
-    install_gui_release_for_arch(
+    install_companion_release(client, "stackr-gui", dest_dir, version, out)
+}
+
+/// Download `<bin>-<triple>.tar.gz` for `version`, verify the release signature, install
+/// `dest_dir/<bin>`. Used for gui, mcp, mcp-server, services, and webui.
+pub fn install_companion_release(
+    client: &dyn RegistryClient,
+    bin: &str,
+    dest_dir: &Path,
+    version: &str,
+    out: &mut dyn FnMut(&str),
+) -> Result<PathBuf> {
+    install_companion_release_for_arch(
         RELEASE_PUBLIC_KEY,
+        bin,
         version,
         client,
         std::env::consts::ARCH,
+        companion_target_for_host()?,
         dest_dir,
         out,
     )
 }
 
-/// [`install_gui_release`] with an explicit key and CPU arch (tests).
-pub fn install_gui_release_for_arch(
+/// [`install_companion_release`] with an explicit key, arch, and target (tests).
+#[allow(clippy::too_many_arguments)]
+pub fn install_companion_release_for_arch(
     public_key: &str,
+    bin: &str,
     version: &str,
     client: &dyn RegistryClient,
     arch: &str,
+    target: CompanionTarget,
     dest_dir: &Path,
     out: &mut dyn FnMut(&str),
 ) -> Result<PathBuf> {
-    let archive_name = gui_archive_name(arch)?;
+    if bin == "stackr-gui" && !matches!(target, CompanionTarget::LinuxGnu) {
+        return Err(Error::Other(
+            "stackr-gui is a Linux window. This machine is not Linux.".into(),
+        ));
+    }
+    let archive_name = companion_archive_name(bin, arch, target)?;
     let tag = if version.starts_with('v') {
         version.to_string()
     } else {
@@ -234,13 +295,13 @@ pub fn install_gui_release_for_arch(
         "signature ok: {CHECKSUMS_ASSET} of {tag} signed by the stackr release key"
     ));
     out(&format!("downloading {} ({tag})", asset.name));
-    let work = crate::fsutil::unique_temp_dir(dest_dir, "gui-install")?;
+    let work = crate::fsutil::unique_temp_dir(dest_dir, &format!("{bin}-install"))?;
     let unpacked = work.join("x");
     let got = (|| {
         let archive = github::download_expected(client, asset, &work, Some(expected), out)?;
         github::extract_file(&asset.name, &archive, &unpacked)?;
-        find_named(&unpacked, "stackr-gui")
-            .ok_or_else(|| Error::Other(format!("no 'stackr-gui' binary inside {}", asset.name)))
+        find_named(&unpacked, bin)
+            .ok_or_else(|| Error::Other(format!("no '{bin}' binary inside {}", asset.name)))
     })();
     let new_bin = match got {
         Ok(p) => p,
@@ -250,8 +311,8 @@ pub fn install_gui_release_for_arch(
         }
     };
     std::fs::create_dir_all(dest_dir).at(dest_dir)?;
-    let target = dest_dir.join("stackr-gui");
-    let (mut f, tmp) = crate::fsutil::unique_temp_file(dest_dir, "stackr-gui-new")?;
+    let target_path = dest_dir.join(bin);
+    let (mut f, tmp) = crate::fsutil::unique_temp_file(dest_dir, &format!("{bin}-new"))?;
     let copied = std::fs::File::open(&new_bin)
         .and_then(|mut s| std::io::copy(&mut s, &mut f))
         .and_then(|_| f.sync_all());
@@ -266,11 +327,66 @@ pub fn install_gui_release_for_arch(
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755)).at(&tmp)?;
     }
-    let saved = crate::fsutil::persist(&tmp, &target);
+    let saved = crate::fsutil::persist(&tmp, &target_path);
+    if let Err(e) = saved {
+        let _ = std::fs::remove_dir_all(&work);
+        return Err(e);
+    }
+    // Webui release may ship `stackr-webui.d` (Nitro output) beside the launcher.
+    if bin == "stackr-webui"
+        && let Some(parent) = new_bin.parent()
+    {
+        let data = parent.join("stackr-webui.d");
+        if data.is_dir() {
+            let dest_data = dest_dir.join("stackr-webui.d");
+            let _ = std::fs::remove_dir_all(&dest_data);
+            if let Err(e) = copy_dir_recursive(&data, &dest_data) {
+                let _ = std::fs::remove_dir_all(&work);
+                return Err(e);
+            }
+            out(&format!("installed {}", dest_data.display()));
+        }
+    }
     let _ = std::fs::remove_dir_all(&work);
-    saved?;
-    out(&format!("installed {}", target.display()));
-    Ok(target)
+    out(&format!("installed {}", target_path.display()));
+    Ok(target_path)
+}
+
+fn copy_dir_recursive(src: &Path, dest: &Path) -> Result<()> {
+    std::fs::create_dir_all(dest).at(dest)?;
+    for entry in std::fs::read_dir(src).at(src)? {
+        let entry = entry.at(src)?;
+        let from = entry.path();
+        let to = dest.join(entry.file_name());
+        let ft = entry.file_type().at(&from)?;
+        if ft.is_dir() {
+            copy_dir_recursive(&from, &to)?;
+        } else if ft.is_file() {
+            std::fs::copy(&from, &to).at(&from)?;
+        }
+    }
+    Ok(())
+}
+
+/// [`install_gui_release`] with an explicit key and CPU arch (tests).
+pub fn install_gui_release_for_arch(
+    public_key: &str,
+    version: &str,
+    client: &dyn RegistryClient,
+    arch: &str,
+    dest_dir: &Path,
+    out: &mut dyn FnMut(&str),
+) -> Result<PathBuf> {
+    install_companion_release_for_arch(
+        public_key,
+        "stackr-gui",
+        version,
+        client,
+        arch,
+        CompanionTarget::LinuxGnu,
+        dest_dir,
+        out,
+    )
 }
 
 /// Parse the embedded public key; refuse while the placeholder is in place.
@@ -552,6 +668,24 @@ mod tests {
             find_named(t.path(), "stackr"),
             Some(t.path().join("b/stackr"))
         );
+    }
+
+    #[test]
+    fn companion_archive_names_match_release_layout() {
+        assert_eq!(
+            gui_archive_name("x86_64").unwrap(),
+            "stackr-gui-x86_64-unknown-linux-gnu.tar.gz"
+        );
+        assert!(gui_archive_name("ppc64").is_err());
+        assert_eq!(
+            companion_archive_name("stackr-mcp", "aarch64", CompanionTarget::LinuxGnu).unwrap(),
+            "stackr-mcp-aarch64-unknown-linux-gnu.tar.gz"
+        );
+        assert_eq!(
+            companion_archive_name("stackr-webui", "x86_64", CompanionTarget::AppleDarwin).unwrap(),
+            "stackr-webui-x86_64-apple-darwin.tar.gz"
+        );
+        assert!(COMPANION_BINS.contains(&"stackr-services"));
     }
 
     #[test]

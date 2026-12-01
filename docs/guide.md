@@ -74,6 +74,10 @@ stackr update --yes
 stackr doctor                   # read-only diagnosis; --fix [--yes] to repair
 stackr setup                    # interactive picker (or: setup --apps a,b --yes)
 stackr gui                      # Linux: open the window. Downloads it if this install did not.
+stackr webui                    # Web UI: release binary, else bun, else pnpm
+stackr mcp                      # stdio MCP (agents). Downloads matching release if needed.
+stackr mcp-server               # HTTP MCP on loopback
+stackr services                 # service manager (manager exit does not kill services)
 ```
 
 ## App files

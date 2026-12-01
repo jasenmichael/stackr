@@ -90,17 +90,15 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             cmd: SkillsCmd::Install,
         } => return skills_install(&ui, g.dir.as_deref()),
         Command::Gui => return launch_gui(g.dir.as_deref(), g.dry_run),
-        Command::Webui => {
-            return launch_companion("stackr-webui", g.dir.as_deref(), &[], g.dry_run);
-        }
+        Command::Webui => return launch_webui(g.dir.as_deref(), g.dry_run),
         Command::Mcp { args } => {
-            return launch_companion("stackr-mcp", g.dir.as_deref(), args, g.dry_run);
+            return launch_companion_bin("stackr-mcp", g.dir.as_deref(), args, g.dry_run);
         }
         Command::McpServer { args } => {
-            return launch_companion("stackr-mcp-server", g.dir.as_deref(), args, g.dry_run);
+            return launch_companion_bin("stackr-mcp-server", g.dir.as_deref(), args, g.dry_run);
         }
         Command::Services { args } => {
-            return launch_companion("stackr-services", g.dir.as_deref(), args, g.dry_run);
+            return launch_companion_bin("stackr-services", g.dir.as_deref(), args, g.dry_run);
         }
         Command::Release { write } => return release_version(*write, g.dry_run),
         _ => {}
@@ -215,23 +213,226 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     }
 }
 
-/// Exec a companion binary, forwarding `--dir` when set.
-fn launch_companion(bin: &str, dir: Option<&str>, args: &[String], dry_run: bool) -> Result<i32> {
-    let mut cmd_args: Vec<String> = Vec::new();
-    if let Some(d) = dir {
-        cmd_args.push("--dir".into());
-        cmd_args.push(d.to_string());
+const COMPANION_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+fn companion_install_dir() -> PathBuf {
+    gui_install_dir()
+}
+
+fn find_installed_companion(bin: &str) -> Option<PathBuf> {
+    let env_key = match bin {
+        "stackr-mcp" => "STACKR_MCP",
+        "stackr-mcp-server" => "STACKR_MCP_SERVER",
+        "stackr-services" => "STACKR_SERVICES",
+        "stackr-webui" => "STACKR_WEBUI",
+        _ => "",
+    };
+    if !env_key.is_empty()
+        && let Some(p) = std::env::var_os(env_key).map(PathBuf::from)
+        && p.is_file()
+    {
+        return Some(p);
     }
-    cmd_args.extend(args.iter().cloned());
+    let sibling = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|parent| parent.join(bin)));
+    if let Some(p) = &sibling
+        && p.is_file()
+    {
+        return Some(p.clone());
+    }
+    let installed = companion_install_dir().join(bin);
+    if installed.is_file() {
+        return Some(installed);
+    }
+    for dir in path_dirs() {
+        let c = dir.join(bin);
+        if c.is_file() {
+            return Some(c);
+        }
+    }
+    None
+}
+
+fn install_companion_now(bin: &str) -> Result<PathBuf> {
+    let install_dir = companion_install_dir();
+    std::fs::create_dir_all(&install_dir)
+        .with_context(|| format!("creating {}", install_dir.display()))?;
+    let client = stackr_core::check::HttpRegistry::from_env("GITHUB_TOKEN");
+    stackr_core::selfupdate::install_companion_release(
+        &client,
+        bin,
+        &install_dir,
+        COMPANION_VERSION,
+        &mut |l| eprintln!("{l}"),
+    )
+    .map_err(|e| anyhow::anyhow!("{e}"))
+}
+
+/// Install from the matching release if needed, then exec. Same idea as `stackr gui`.
+fn launch_companion_bin(
+    bin: &str,
+    dir: Option<&str>,
+    args: &[String],
+    dry_run: bool,
+) -> Result<i32> {
     if dry_run {
-        println!("would run: {bin} {}", cmd_args.join(" "));
+        if let Some(p) = find_installed_companion(bin) {
+            println!("{}", p.display());
+        } else {
+            let target = stackr_core::selfupdate::companion_target_for_host()
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            let name = stackr_core::selfupdate::companion_archive_name(
+                bin,
+                std::env::consts::ARCH,
+                target,
+            )
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+            println!(
+                "would download https://github.com/jasenmichael/stackr/releases/download/v{COMPANION_VERSION}/{name}"
+            );
+        }
         return Ok(0);
     }
-    let status = std::process::Command::new(bin)
-        .args(&cmd_args)
+    let path = if let Some(p) = find_installed_companion(bin) {
+        p
+    } else {
+        eprintln!("{bin} is not installed; downloading the matching release");
+        install_companion_now(bin)?
+    };
+    let mut cmd = std::process::Command::new(&path);
+    if let Some(d) = dir {
+        cmd.arg("--dir").arg(d);
+    }
+    cmd.args(args);
+    let status = cmd
         .status()
-        .with_context(|| format!("running {bin} (is it on PATH?)"))?;
+        .with_context(|| format!("running {}", path.display()))?;
     Ok(status.code().unwrap_or(1))
+}
+
+/// Fastest host path: release binary → bun → pnpm (prompt to install pnpm core-app).
+fn launch_webui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
+    if dry_run {
+        if find_installed_companion("stackr-webui").is_some() {
+            println!("would run installed stackr-webui");
+        } else if which_bin("bun").is_some() {
+            println!("would run via bun (stackr-webui not installed yet)");
+        } else if which_bin("pnpm").is_some() {
+            println!("would run via pnpm (stackr-webui not installed yet)");
+        } else {
+            println!("would install stackr-webui from the release, or prompt for pnpm");
+        }
+        return Ok(0);
+    }
+    if let Some(bin) = find_installed_companion("stackr-webui") {
+        return exec_webui_bin(&bin, dir);
+    }
+    // Prefer downloading the release binary (no Node).
+    match install_companion_now("stackr-webui") {
+        Ok(bin) => return exec_webui_bin(&bin, dir),
+        Err(e) => {
+            eprintln!("release stackr-webui unavailable ({e}); trying bun/pnpm");
+        }
+    }
+    if let Some(bun) = which_bin("bun") {
+        return run_webui_with_runtime(&bun, "bun", dir);
+    }
+    if which_bin("pnpm").is_some() {
+        return run_webui_with_pnpm(dir);
+    }
+    eprintln!(
+        "stackr-webui needs a release binary, bun, or pnpm.\n\
+         Install pnpm with: stackr install pnpm --yes\n\
+         Then re-run: stackr webui"
+    );
+    Ok(1)
+}
+
+fn which_bin(name: &str) -> Option<PathBuf> {
+    for dir in path_dirs() {
+        let candidate = dir.join(name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+fn exec_webui_bin(bin: &Path, dir: Option<&str>) -> Result<i32> {
+    let mut cmd = std::process::Command::new(bin);
+    if let Some(d) = dir {
+        cmd.arg("--dir").arg(d);
+    }
+    Ok(cmd
+        .status()
+        .with_context(|| format!("running {}", bin.display()))?
+        .code()
+        .unwrap_or(1))
+}
+
+fn run_webui_with_runtime(runtime: &Path, kind: &str, dir: Option<&str>) -> Result<i32> {
+    let root = webui_source_dir()?;
+    eprintln!("running webui with {kind} from {}", root.display());
+    let mut cmd = std::process::Command::new(runtime);
+    if kind == "bun" {
+        cmd.args(["run", "dev"]);
+    }
+    cmd.current_dir(&root);
+    if let Some(d) = dir {
+        cmd.env("STACKR_DIR", d);
+    }
+    Ok(cmd.status()?.code().unwrap_or(1))
+}
+
+fn run_webui_with_pnpm(dir: Option<&str>) -> Result<i32> {
+    let root = webui_source_dir()?;
+    eprintln!("running webui with pnpm from {}", root.display());
+    let frozen = std::process::Command::new("pnpm")
+        .args(["install", "--frozen-lockfile"])
+        .current_dir(&root)
+        .status();
+    // frozen may fail without lock; fall back
+    if frozen.map(|s| !s.success()).unwrap_or(true) {
+        let _ = std::process::Command::new("pnpm")
+            .arg("install")
+            .current_dir(&root)
+            .status()?;
+    }
+    let mut cmd = std::process::Command::new("pnpm");
+    cmd.args(["run", "dev"]).current_dir(&root);
+    if let Some(d) = dir {
+        cmd.env("STACKR_DIR", d);
+    }
+    Ok(cmd.status()?.code().unwrap_or(1))
+}
+
+/// Dev checkout `src/webui`, or `STACKR_WEBUI_DIR`.
+fn webui_source_dir() -> Result<PathBuf> {
+    if let Some(p) = std::env::var_os("STACKR_WEBUI_DIR") {
+        let p = PathBuf::from(p);
+        if p.is_dir() {
+            return Ok(p);
+        }
+        bail!("STACKR_WEBUI_DIR is not a directory: {}", p.display());
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        // cargo run: .../build/target/debug/stackr → repo/src/webui
+        for up in [3usize, 4, 5, 6] {
+            let mut c = exe.clone();
+            for _ in 0..up {
+                c.pop();
+            }
+            let webui = c.join("src/webui");
+            if webui.join("package.json").is_file() {
+                return Ok(webui);
+            }
+        }
+    }
+    bail!(
+        "no stackr-webui binary and no src/webui checkout found; \
+         set STACKR_WEBUI_DIR or install the release binary"
+    )
 }
 
 /// Print the next version, or write it into the workspace manifest and lockfile.

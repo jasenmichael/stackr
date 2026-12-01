@@ -169,8 +169,32 @@ On first run (and on demand):
 5. Should `stackr-mcp` stdio and `stackr-mcp-server` share one Rust crate with two bins, or two crates?
 6. When webui updates companions, use cargo / release / npm detection like `stackr update stackr`?
 
+## Release packaging (locked intent, 2026-11-30)
+
+All companions ship **in the same GitHub Release** as the CLI/GUI (same tag / `VERSION`). End users never need Cargo.
+
+| Artifact | How users get it |
+| --- | --- |
+| `stackr-mcp` | Release archive → `~/.local/bin` (same pattern as `stackr-gui`) |
+| `stackr-mcp-server` | Same |
+| `stackr-services` | Same |
+| `stackr-webui` | Release always ships a **standalone binary** when CI can build one (Bun `--compile` spike). At run time, `stackr webui` picks the **fastest path the host already has** (see below). |
+
+`stackr webui|mcp|mcp-server|services` download the matching version when missing (and on `stackr update stackr`), like `stackr gui`. Curl/npm/cargo install of stackr alone is enough to *reach* companions; companions then self-fetch from the release.
+
+### `stackr webui` host path selection
+
+Order is “what’s already good on this machine,” not a fixed toolchain:
+
+1. **Installed release `stackr-webui` binary** (from the same tag) — preferred when present; zero Node.
+2. Else **Bun on PATH** (or stackr `bun` app) + released/prebuilt server entry — fast run without pnpm install.
+3. Else **pnpm on PATH** (or prompt `stackr install pnpm`) + released webui package — works everywhere stackr already installs JS tools.
+4. Else prompt to install the missing piece (binary download and/or `pnpm` core-app); never require Cargo.
+
+Dev checkouts may still use `pnpm`/`bun` against `src/webui` when `STACKR_WEBUI` points at a tree.
+
 ## Next
 
-1. Approve this idea (or edit).
-2. `gh issue create` + `node scripts/workspace/change.mjs new …` → `spec.md` / `plan.md`.
-3. ADR for SPEC §13.1 override + config layout.
+1. Land PR #10 (signing + companion release packaging) → tag ships all companions together.
+2. Darwin companion archives (optional follow-on; Linux gnu ships first).
+3. Harden Nuxt bun `--compile` so webui rarely needs the launcher+`.d` fallback.

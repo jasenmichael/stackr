@@ -14,8 +14,10 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Added
 
-- **Companions (WIP).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` Nuxt scaffold. CLI: `stackr webui|mcp|mcp-server|services`.
+- **Companions on the release.** Same tag as the CLI ships `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `stackr-webui` archives (`*-unknown-linux-gnu.tar.gz`). `stackr webui|mcp|mcp-server|services` download and install like `stackr gui`. Webui picks release binary, then bun, then pnpm.
+- **Companions (WIP runtime).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` Nuxt scaffold.
 - **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
+
 ### Fixed
 
 - **Cargo metadata.** Workspace `homepage` is the docs site, so it is not the same URL as `repository` (silences `redundant_homepage` in CI).

@@ -166,10 +166,10 @@ fn alive(pid: u32) -> bool {
 }
 
 fn shellexpand(p: &str) -> PathBuf {
-    if let Some(rest) = p.strip_prefix("~/") {
-        if let Some(h) = dirs_home() {
-            return h.join(rest);
-        }
+    if let Some(rest) = p.strip_prefix("~/")
+        && let Some(h) = dirs_home()
+    {
+        return h.join(rest);
     }
     PathBuf::from(p)
 }
