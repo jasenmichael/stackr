@@ -16,6 +16,8 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`dca4fb4`](https://github.com/jasenmichael/stackr/commit/dca4fb4) ci: restore macOS cargo test on one host arch
+- [`cf98a69`](https://github.com/jasenmichael/stackr/commit/cf98a69) fix(web): default webui/website off port 3000; clarify mise is contributor-only
 - [`ba4bf8a`](https://github.com/jasenmichael/stackr/commit/ba4bf8a) docs: repair Unreleased commit links after rename
 - [`fa31c0d`](https://github.com/jasenmichael/stackr/commit/fa31c0d) docs: list stackr-webui/website rename in Unreleased
 - [`7739451`](https://github.com/jasenmichael/stackr/commit/7739451) chore: rename webui/website dirs to stackr-webui/stackr-website
