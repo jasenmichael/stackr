@@ -1030,7 +1030,7 @@ impl StackrWindow {
         if !self.host_svc_delete_confirm {
             self.host_svc_delete_confirm = true;
             self.push_log(format!(
-                "click Delete again to remove services/{id}/ (cannot undo)"
+                "click Confirm Delete to remove services/{id}/ (cannot undo)"
             ));
             return;
         }
@@ -2896,7 +2896,7 @@ impl StackrWindow {
             )
             .child({
                 let mut actions = div().flex().flex_wrap().gap(px(8.)).child(outline_btn(
-                    if open { "Hide config" } else { "Config" },
+                    if open { "Hide Config" } else { "Config" },
                     cx,
                     move |this, cx| {
                         if this.expanded.as_deref() == Some(id.as_str()) {
@@ -3140,7 +3140,7 @@ impl StackrWindow {
                         this.open_config(&recipe_id);
                         cx.notify();
                     }))
-                    .child(outline_btn("Open in editor", cx, move |this, cx| {
+                    .child(outline_btn("Open in Editor", cx, move |this, cx| {
                         this.open_user_config(&user_id);
                         cx.notify();
                     }))
@@ -3198,7 +3198,7 @@ impl StackrWindow {
                 div()
                     .text_sm()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child("User config"),
+                    .child("User Config"),
             )
             .child(
                 div()
@@ -3210,7 +3210,7 @@ impl StackrWindow {
                 div()
                     .text_xs()
                     .text_color(rgb(c_muted()))
-                    .child("Working directory"),
+                    .child("Working Directory"),
             )
             .child(self.user_cfg_cell(UserFocus::Cwd, "~/… optional", 320., cx));
 
@@ -3225,7 +3225,7 @@ impl StackrWindow {
                         .text_color(rgb(c_muted()))
                         .child("Environment variables"),
                 )
-                .child(chip("Add variable", false, cx, |this, cx| {
+                .child(chip("Add Variable", false, cx, |this, cx| {
                     this.user_cfg.env_rows.push((String::new(), String::new()));
                     this.user_focus = UserFocus::EnvKey(this.user_cfg.env_rows.len() - 1);
                     this.field = Field::UserConfig;
@@ -3239,8 +3239,8 @@ impl StackrWindow {
                     .flex()
                     .gap(px(8.))
                     .items_center()
-                    .child(self.user_cfg_cell(UserFocus::EnvKey(i), "KEY", 120., cx))
-                    .child(self.user_cfg_cell(UserFocus::EnvVal(i), "value", 180., cx))
+                    .child(self.user_cfg_cell(UserFocus::EnvKey(i), "KEY…", 120., cx))
+                    .child(self.user_cfg_cell(UserFocus::EnvVal(i), "value…", 180., cx))
                     .child(outline_btn("Remove", cx, move |this, cx| {
                         if this.user_cfg.env_rows.len() <= 1 {
                             this.user_cfg.env_rows[0] = (String::new(), String::new());
@@ -3263,9 +3263,13 @@ impl StackrWindow {
         for (i, svc) in self.user_cfg.services.iter().enumerate() {
             let port_ph = svc
                 .recipe_port
-                .map(|p| p.to_string())
-                .unwrap_or_else(|| "port".into());
-            let url_ph = svc.recipe_url.clone().unwrap_or_else(|| "url".into());
+                .map(|p| format!("{p}…"))
+                .unwrap_or_else(|| "port…".into());
+            let url_ph = svc
+                .recipe_url
+                .as_ref()
+                .map(|u| format!("{u}…"))
+                .unwrap_or_else(|| "https://…".into());
             panel = panel.child(
                 div()
                     .flex()
@@ -3299,13 +3303,13 @@ impl StackrWindow {
                             .gap(px(8.))
                             .child(self.user_cfg_cell(UserFocus::SvcPort(i), &port_ph, 90., cx))
                             .child(self.user_cfg_cell(UserFocus::SvcUrl(i), &url_ph, 220., cx))
-                            .child(self.user_cfg_cell(UserFocus::SvcCwd(i), "cwd", 160., cx)),
+                            .child(self.user_cfg_cell(UserFocus::SvcCwd(i), "~/… optional", 160., cx)),
                     ),
             );
         }
 
         panel.child(div().flex().gap(px(8.)).child(primary_btn(
-            "Save user config",
+            "Save User Config",
             cx,
             |this, cx| {
                 this.save_user_cfg();
@@ -3689,7 +3693,7 @@ impl StackrWindow {
                             .flex()
                             .flex_wrap()
                             .gap(px(8.))
-                            .child(primary_btn("Add service", cx, |this, cx| {
+                            .child(primary_btn("Add Service", cx, |this, cx| {
                                 this.begin_add_service();
                                 cx.notify();
                             }))
@@ -3737,7 +3741,7 @@ impl StackrWindow {
                         } else if self.host_svc_is_new {
                             "Fill the form above and Save to create a standalone service."
                         } else {
-                            "No app or standalone services yet. Add service for a process stackr does not install as an app."
+                            "No app or standalone services yet. Add Service for a process stackr does not install as an app."
                         }),
                 );
             }
@@ -3818,9 +3822,9 @@ impl StackrWindow {
                     .text_sm()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child(if is_new {
-                        "Add service"
+                        "Add Service"
                     } else {
-                        "Standalone service"
+                        "Standalone Service"
                     }),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(path_hint))
@@ -3828,22 +3832,22 @@ impl StackrWindow {
             .child(self.host_svc_cell(
                 HostSvcFocus::Id,
                 if is_new {
-                    "required — folder name"
+                    "my-service…"
                 } else {
-                    "id"
+                    "id…"
                 },
                 220.,
                 cx,
             ))
             .child(div().text_xs().text_color(rgb(c_muted())).child("Name"))
-            .child(self.host_svc_cell(HostSvcFocus::Name, "optional label", 220., cx))
+            .child(self.host_svc_cell(HostSvcFocus::Name, "optional label…", 220., cx))
             .child(
                 div()
                     .text_xs()
                     .text_color(rgb(c_muted()))
-                    .child("Start command"),
+                    .child("Start Command"),
             )
-            .child(self.host_svc_cell(HostSvcFocus::Start, "required", 360., cx))
+            .child(self.host_svc_cell(HostSvcFocus::Start, "e.g. npm start…", 360., cx))
             .child(
                 div()
                     .flex()
@@ -3858,7 +3862,7 @@ impl StackrWindow {
                                 div()
                                     .text_xs()
                                     .text_color(rgb(c_muted()))
-                                    .child("Working directory"),
+                                    .child("Working Directory"),
                             )
                             .child(self.host_svc_cell(HostSvcFocus::Cwd, "~/… optional", 220., cx)),
                     )
@@ -3868,7 +3872,7 @@ impl StackrWindow {
                             .flex_col()
                             .gap(px(4.))
                             .child(div().text_xs().text_color(rgb(c_muted())).child("Port"))
-                            .child(self.host_svc_cell(HostSvcFocus::Port, "optional", 100., cx)),
+                            .child(self.host_svc_cell(HostSvcFocus::Port, "8080…", 100., cx)),
                     ),
             )
             .child(
@@ -3882,10 +3886,10 @@ impl StackrWindow {
                     .flex()
                     .flex_wrap()
                     .gap(px(8.))
-                    .child(self.host_svc_cell(HostSvcFocus::PreStart, "pre_start", 160., cx))
-                    .child(self.host_svc_cell(HostSvcFocus::PostStart, "post_start", 160., cx))
-                    .child(self.host_svc_cell(HostSvcFocus::PreStop, "pre_stop", 160., cx))
-                    .child(self.host_svc_cell(HostSvcFocus::PostStop, "post_stop", 160., cx)),
+                    .child(self.host_svc_cell(HostSvcFocus::PreStart, "pre_start…", 160., cx))
+                    .child(self.host_svc_cell(HostSvcFocus::PostStart, "post_start…", 160., cx))
+                    .child(self.host_svc_cell(HostSvcFocus::PreStop, "pre_stop…", 160., cx))
+                    .child(self.host_svc_cell(HostSvcFocus::PostStop, "post_stop…", 160., cx)),
             );
         let mut actions =
             div()
@@ -3902,12 +3906,12 @@ impl StackrWindow {
         }));
         if !is_new {
             let open_id = id.clone();
-            actions = actions.child(outline_btn("Open in editor", cx, move |this, cx| {
+            actions = actions.child(outline_btn("Open in Editor", cx, move |this, cx| {
                 this.open_service_yml(&open_id);
                 cx.notify();
             }));
             let del_label = if self.host_svc_delete_confirm {
-                "Confirm delete"
+                "Confirm Delete"
             } else {
                 "Delete"
             };
@@ -3943,7 +3947,7 @@ impl StackrWindow {
             // MCP is Settings-only; should not appear in the list.
         } else if is_app {
             if let Some(app) = row.app_id().map(str::to_string) {
-                actions = actions.child(outline_btn("User config", cx, move |this, cx| {
+                actions = actions.child(outline_btn("User Config", cx, move |this, cx| {
                     this.user_cfg = UserConfigDraft::default();
                     this.user_focus = UserFocus::Cwd;
                     this.show_app(app.clone());
@@ -3953,7 +3957,7 @@ impl StackrWindow {
         } else {
             let yml_id = id.clone();
             actions = actions.child(outline_btn(
-                if open { "Hide config" } else { "Config" },
+                if open { "Hide Config" } else { "Config" },
                 cx,
                 move |this, cx| {
                     if this.svc_expanded.as_deref() == Some(yml_id.as_str()) {
@@ -4309,7 +4313,7 @@ impl StackrWindow {
         let (mcp_running, mcp_line) = self.mcp_run_status();
         // Inventory under $STACKR_DIR — Open/Create for folders + reserved files.
         let path_rows: &[(&str, &str, bool)] = &[
-            ("stackr.yml", "edit in form above (or Open in editor)", true),
+            ("stackr.yml", "edit in form above (or Open in Editor)", true),
             (
                 "webui.yml",
                 "reserved — not consumed yet (Open/Create stub only)",
@@ -4317,7 +4321,7 @@ impl StackrWindow {
             ),
             (
                 "mcp-server.yml",
-                "edit in form above (or Open in editor)",
+                "edit in form above (or Open in Editor)",
                 true,
             ),
             (
@@ -4333,7 +4337,7 @@ impl StackrWindow {
             ),
             (
                 "services/",
-                "standalone service.yml — Add service on Services",
+                "standalone service.yml — Add Service on Services",
                 false,
             ),
             ("run/", "runtime pids / status (do not hand-edit)", false),
@@ -4422,7 +4426,7 @@ impl StackrWindow {
                     .child("Global settings (stackr.yml)"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "CLI never auto-writes this file. Save here (or Open in editor) is your intentional edit. Same file as webui Settings.",
+                "CLI never auto-writes this file. Save here (or Open in Editor) is your intentional edit. Same file as webui Settings.",
             ))
             .child(
                 div()
@@ -4492,7 +4496,7 @@ impl StackrWindow {
                                 this.save_stackr_yml();
                                 cx.notify();
                             }))
-                            .child(outline_btn("Open in editor", cx, |this, cx| {
+                            .child(outline_btn("Open in Editor", cx, |this, cx| {
                                 this.open_stack_path("stackr.yml", true, false);
                                 cx.notify();
                             })),
@@ -4528,7 +4532,7 @@ impl StackrWindow {
                                 this.save_mcp_yml();
                                 cx.notify();
                             }))
-                            .child(outline_btn("Open in editor", cx, |this, cx| {
+                            .child(outline_btn("Open in Editor", cx, |this, cx| {
                                 this.open_stack_path("mcp-server.yml", true, false);
                                 cx.notify();
                             })),
@@ -4618,7 +4622,7 @@ impl StackrWindow {
                     .child("Preferred editor"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "Desktop-only. Opens recipe, user config, service.yml, and YAML when you choose Open in editor. Blank uses $VISUAL, then $EDITOR, then cursor, code, cosmic-edit, or xdg-open.",
+                "Desktop-only. Opens recipe, user config, service.yml, and YAML when you choose Open in Editor. Blank uses $VISUAL, then $EDITOR, then cursor, code, cosmic-edit, or xdg-open.",
             ))
             .child(
                 div()

@@ -124,7 +124,7 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
         <button type="button" class="btn" :disabled="pending" @click="() => { refresh(); refreshMcpCfg(); refreshMcpRun() }">
           Refresh
         </button>
-        <span v-if="note" class="muted" style="font-size: 0.85rem; white-space: pre-wrap">{{ note }}</span>
+        <span v-if="note" class="muted" role="status" aria-live="polite" style="font-size: 0.85rem; white-space: pre-wrap">{{ note }}</span>
       </div>
 
       <div v-if="data && data.ok === false" class="err">
@@ -176,26 +176,60 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
             <code>{{ val === null || val === undefined ? '—' : val }}</code>
           </div>
         </div>
-        <label class="muted" style="display: block; margin-top: 0.75rem; font-size: 0.75rem; text-transform: uppercase">Edit stackr.yml</label>
-        <textarea v-model="ymlDraft" class="input" rows="8" style="font-family: var(--mono); max-width: 100%" />
+        <label class="muted" for="stackr-yml" style="display: block; margin-top: 0.75rem; font-size: 0.75rem; text-transform: uppercase">Edit stackr.yml</label>
+        <textarea
+          id="stackr-yml"
+          v-model="ymlDraft"
+          class="input"
+          name="stackr-yml"
+          rows="8"
+          autocomplete="off"
+          spellcheck="false"
+          translate="no"
+          style="font-family: var(--mono); max-width: 100%"
+        />
         <div class="toolbar" style="margin-top: 0.5rem">
           <button type="button" class="btn primary" :disabled="busy === 'yml'" @click="saveYml">
-            {{ busy === 'yml' ? '…' : 'Save stackr.yml' }}
+            {{ busy === 'yml' ? 'Saving…' : 'Save stackr.yml' }}
           </button>
         </div>
       </div>
 
       <div class="card">
-        <strong>MCP HTTP server</strong>
+        <strong>MCP HTTP Server</strong>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          <code>mcp-server.yml</code> · tools today: <code>list_apps</code>, <code>info_app</code>.
-          Stdio MCP: run <code>stackr mcp</code> from the agent config (not a long-lived UI process).
+          <code translate="no">mcp-server.yml</code> · tools today: <code translate="no">list_apps</code>, <code translate="no">info_app</code>.
+          Stdio MCP: run <code translate="no">stackr mcp</code> from the agent config (not a long-lived UI process).
         </div>
         <div class="toolbar" style="margin-top: 0.75rem">
-          <input v-model="mcpHost" class="input" style="max-width: 10rem" placeholder="host">
-          <input v-model.number="mcpPort" class="input" style="max-width: 6rem" type="number" min="1" max="65535" placeholder="port">
+          <label class="sr-only" for="mcp-host">MCP host</label>
+          <input
+            id="mcp-host"
+            v-model="mcpHost"
+            class="input"
+            name="mcp-host"
+            style="max-width: 10rem"
+            placeholder="127.0.0.1…"
+            autocomplete="off"
+            spellcheck="false"
+            translate="no"
+          >
+          <label class="sr-only" for="mcp-port">MCP port</label>
+          <input
+            id="mcp-port"
+            v-model.number="mcpPort"
+            class="input"
+            name="mcp-port"
+            style="max-width: 6rem"
+            type="number"
+            min="1"
+            max="65535"
+            placeholder="3921…"
+            inputmode="numeric"
+            autocomplete="off"
+          >
           <button type="button" class="btn" :disabled="!!busy" @click="saveMcp">
-            Save mcp-server.yml
+            {{ busy === 'mcp-cfg' ? 'Saving…' : 'Save mcp-server.yml' }}
           </button>
         </div>
         <div class="toolbar" style="margin-top: 0.5rem">
@@ -236,9 +270,19 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
           Install bundled agent skills (<code>stackr skills install</code>).
         </div>
         <div class="toolbar" style="margin-top: 0.75rem">
-          <input v-model="skillsDir" class="input" placeholder="optional --dir (e.g. ~/.cursor/skills)">
+          <label class="sr-only" for="skills-dir">Skills directory</label>
+          <input
+            id="skills-dir"
+            v-model="skillsDir"
+            class="input"
+            name="skills-dir"
+            placeholder="~/.cursor/skills…"
+            autocomplete="off"
+            spellcheck="false"
+            translate="no"
+          >
           <button type="button" class="btn primary" :disabled="!!busy" @click="installSkills">
-            Install skills
+            Install Skills
           </button>
         </div>
       </div>

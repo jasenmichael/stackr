@@ -49,7 +49,7 @@ function setSvc(i: number, patch: Partial<SvcRow>) {
 
 <template>
   <div class="user-config">
-    <strong>User config</strong>
+    <strong>User Config</strong>
     <p class="muted path-note">
       <code>{{ path }}</code>
       — overrides only. Recipe stays source of truth.
@@ -60,9 +60,12 @@ function setSvc(i: number, patch: Partial<SvcRow>) {
       <input
         id="user-cwd"
         class="input"
+        name="user-cwd"
         :value="cwd"
         placeholder="~/… optional default for services"
         autocomplete="off"
+        spellcheck="false"
+        translate="no"
         @input="emit('update:cwd', ($event.target as HTMLInputElement).value)"
       >
     </div>
@@ -71,7 +74,7 @@ function setSvc(i: number, patch: Partial<SvcRow>) {
       <div class="field-head">
         <span class="field-label" id="env-label">Environment variables</span>
         <button type="button" class="btn" @click="addEnv">
-          Add variable
+          Add Variable
         </button>
       </div>
       <p class="muted hint" id="env-hint">
@@ -81,18 +84,23 @@ function setSvc(i: number, patch: Partial<SvcRow>) {
         <div v-for="(row, i) in envRows" :key="i" class="kv-row">
           <input
             class="input"
+            name="env-key"
             :value="row.key"
-            placeholder="KEY"
+            placeholder="KEY…"
             aria-label="Variable name"
             autocomplete="off"
+            spellcheck="false"
+            translate="no"
             @input="setEnv(i, { key: ($event.target as HTMLInputElement).value })"
           >
           <input
             class="input"
+            name="env-value"
             :value="row.value"
-            placeholder="value"
+            placeholder="value…"
             aria-label="Variable value"
             autocomplete="off"
+            spellcheck="false"
             @input="setEnv(i, { value: ($event.target as HTMLInputElement).value })"
           >
           <button type="button" class="btn" :aria-label="`Remove ${row.key || 'variable'}`" @click="removeEnv(i)">
@@ -126,10 +134,13 @@ function setSvc(i: number, patch: Partial<SvcRow>) {
             <span class="field-label">Port</span>
             <input
               class="input"
+              name="svc-port"
               inputmode="numeric"
               :value="svc.port"
-              :placeholder="svc.recipePort != null ? String(svc.recipePort) : 'optional'"
+              :placeholder="svc.recipePort != null ? `${svc.recipePort}…` : 'optional…'"
               :aria-label="`Port for ${svc.id}`"
+              autocomplete="off"
+              spellcheck="false"
               @input="setSvc(i, { port: ($event.target as HTMLInputElement).value })"
             >
           </label>
@@ -137,19 +148,27 @@ function setSvc(i: number, patch: Partial<SvcRow>) {
             <span class="field-label">URL</span>
             <input
               class="input"
+              name="svc-url"
               :value="svc.url"
-              :placeholder="svc.recipeUrl || 'optional'"
+              :placeholder="svc.recipeUrl ? `${svc.recipeUrl}…` : 'https://…'"
               :aria-label="`URL for ${svc.id}`"
+              autocomplete="off"
+              spellcheck="false"
+              translate="no"
               @input="setSvc(i, { url: ($event.target as HTMLInputElement).value })"
             >
           </label>
           <label class="mini wide">
-            <span class="field-label">Working directory</span>
+            <span class="field-label">Working Directory</span>
             <input
               class="input"
+              name="svc-cwd"
               :value="svc.cwd"
-              placeholder="optional"
+              placeholder="~/… optional"
               :aria-label="`Working directory for ${svc.id}`"
+              autocomplete="off"
+              spellcheck="false"
+              translate="no"
               @input="setSvc(i, { cwd: ($event.target as HTMLInputElement).value })"
             >
           </label>
@@ -159,7 +178,7 @@ function setSvc(i: number, patch: Partial<SvcRow>) {
 
     <div class="toolbar">
       <button type="button" class="btn primary" :disabled="busy" @click="emit('save')">
-        {{ busy ? '…' : 'Save user config' }}
+        {{ busy ? 'Saving…' : 'Save User Config' }}
       </button>
     </div>
   </div>

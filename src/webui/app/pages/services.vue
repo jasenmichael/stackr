@@ -230,7 +230,7 @@ async function deleteHost() {
   if (!id) return
   if (!deleteConfirm.value) {
     deleteConfirm.value = true
-    note.value = `Click Confirm delete to remove services/${id}/`
+    note.value = `Click Confirm Delete to remove services/${id}/ (cannot undo)`
     return
   }
   busy.value = `del-${id}`
@@ -260,11 +260,11 @@ async function deleteHost() {
     <div class="content">
       <div class="toolbar-row">
         <p class="muted intro">
-          App services come from recipes (overrides in User config). Standalone services are only the process — not a stackr app. Stop manager ≠ stop processes.
+          App services come from recipes (overrides in User Config). Standalone services are only the process — not a stackr app. Stop manager ≠ stop processes.
         </p>
         <div class="toolbar">
           <button type="button" class="btn primary" :disabled="!!busy || composing" @click="beginAdd">
-            Add service
+            Add Service
           </button>
           <button type="button" class="btn" @click="refresh">
             Refresh
@@ -272,7 +272,7 @@ async function deleteHost() {
         </div>
       </div>
 
-      <p v-if="note" class="muted note">{{ note }}</p>
+      <p v-if="note" class="muted note" role="status" aria-live="polite">{{ note }}</p>
 
       <div v-if="composing" class="card service-card">
         <HostServiceEditor
@@ -312,13 +312,19 @@ async function deleteHost() {
         </div>
       </div>
       <div v-else-if="!services.length && !composing" class="muted">
-        No app or standalone services yet. Add service for a process stackr does not install as an app.
+        No app or standalone services yet. Add Service for a process stackr does not install as an app.
       </div>
 
       <div v-for="s in services" :key="s.id" class="card service-card">
         <div class="service-main">
-          <button type="button" class="service-id" @click="toggle(s.id)">
-            <strong>{{ s.id }}</strong>
+          <button
+            type="button"
+            class="service-id"
+            :aria-expanded="expanded === s.id"
+            :aria-label="`${s.id}, ${kindOf(s)}, ${s.status}`"
+            @click="toggle(s.id)"
+          >
+            <strong translate="no">{{ s.id }}</strong>
             <span class="muted meta">{{ kindOf(s) }} · {{ s.status }}</span>
             <span class="muted path">{{ pathHint(s) }}</span>
           </button>
@@ -342,10 +348,16 @@ async function deleteHost() {
               Stop
             </button>
             <NuxtLink v-if="isApp(s) && appId(s)" class="btn" :to="{ path: '/apps', query: { q: appId(s)! } }">
-              User config
+              User Config
             </NuxtLink>
-            <button v-else type="button" class="btn" @click="toggle(s.id)">
-              {{ expanded === s.id ? 'Hide config' : 'Config' }}
+            <button
+              v-else
+              type="button"
+              class="btn"
+              :aria-expanded="expanded === s.id"
+              @click="toggle(s.id)"
+            >
+              {{ expanded === s.id ? 'Hide Config' : 'Config' }}
             </button>
           </div>
         </div>
@@ -439,8 +451,16 @@ async function deleteHost() {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  padding: 0;
+  padding: 0.15rem;
+  margin: -0.15rem;
   min-width: 0;
+  border-radius: 6px;
+  touch-action: manipulation;
+}
+
+.service-id:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
 }
 
 .meta,

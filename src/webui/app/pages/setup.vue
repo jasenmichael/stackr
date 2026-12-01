@@ -169,7 +169,7 @@ async function runPlan() {
             Dependencies are added by the plan. Nothing is pre-selected for purge.
           </div>
         </template>
-        <p v-if="note" class="muted" style="margin: 0.75rem 0 0; font-size: 0.85rem">
+        <p v-if="note" class="muted" role="status" aria-live="polite" style="margin: 0.75rem 0 0; font-size: 0.85rem">
           {{ note }}
         </p>
         <pre v-if="plan" class="plan-box">{{ plan }}</pre>

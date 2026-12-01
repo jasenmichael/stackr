@@ -37,13 +37,13 @@ const emit = defineEmits<{
 
 <template>
   <div class="host-svc">
-    <strong>{{ title || (isNew ? 'Add service' : 'Standalone service') }}</strong>
+    <strong>{{ title || (isNew ? 'Add Service' : 'Standalone Service') }}</strong>
     <p class="muted path-note">
       <template v-if="isNew">
         Not saved yet — fill the form, then Save. Cancel discards.
       </template>
       <template v-else>
-        <code>{{ path }}</code>
+        <code translate="no">{{ path }}</code>
       </template>
       <span v-if="hint">
         {{ hint }}
@@ -55,10 +55,13 @@ const emit = defineEmits<{
       <input
         id="host-id"
         class="input"
+        name="service-id"
         :value="idValue"
         :readonly="!isNew"
-        :placeholder="isNew ? 'required — folder name' : 'id'"
+        :placeholder="isNew ? 'my-service…' : 'id…'"
         autocomplete="off"
+        spellcheck="false"
+        translate="no"
         @input="emit('update:idValue', ($event.target as HTMLInputElement).value)"
       >
     </div>
@@ -68,34 +71,41 @@ const emit = defineEmits<{
       <input
         id="host-name"
         class="input"
+        name="service-name"
         :value="name"
-        placeholder="optional label"
+        placeholder="optional label…"
         autocomplete="off"
         @input="emit('update:name', ($event.target as HTMLInputElement).value)"
       >
     </div>
 
     <div class="field">
-      <label class="field-label" for="host-start">Start command</label>
+      <label class="field-label" for="host-start">Start Command</label>
       <input
         id="host-start"
         class="input"
+        name="service-start"
         :value="start"
-        placeholder="required"
+        placeholder="e.g. npm start…"
         autocomplete="off"
+        spellcheck="false"
+        translate="no"
         @input="emit('update:start', ($event.target as HTMLInputElement).value)"
       >
     </div>
 
     <div class="row">
       <div class="field grow">
-        <label class="field-label" for="host-cwd">Working directory</label>
+        <label class="field-label" for="host-cwd">Working Directory</label>
         <input
           id="host-cwd"
           class="input"
+          name="service-cwd"
           :value="cwd"
           placeholder="~/… optional"
           autocomplete="off"
+          spellcheck="false"
+          translate="no"
           @input="emit('update:cwd', ($event.target as HTMLInputElement).value)"
         >
       </div>
@@ -104,10 +114,12 @@ const emit = defineEmits<{
         <input
           id="host-port"
           class="input"
+          name="service-port"
           :value="port"
-          placeholder="optional"
+          placeholder="8080…"
           inputmode="numeric"
           autocomplete="off"
+          spellcheck="false"
           @input="emit('update:port', ($event.target as HTMLInputElement).value)"
         >
       </div>
@@ -121,34 +133,46 @@ const emit = defineEmits<{
       <div class="hooks" role="group" aria-labelledby="hooks-label" aria-describedby="hooks-hint">
         <input
           class="input"
+          name="pre_start"
           :value="preStart"
-          placeholder="pre_start"
+          placeholder="pre_start…"
           aria-label="pre_start"
           autocomplete="off"
+          spellcheck="false"
+          translate="no"
           @input="emit('update:preStart', ($event.target as HTMLInputElement).value)"
         >
         <input
           class="input"
+          name="post_start"
           :value="postStart"
-          placeholder="post_start"
+          placeholder="post_start…"
           aria-label="post_start"
           autocomplete="off"
+          spellcheck="false"
+          translate="no"
           @input="emit('update:postStart', ($event.target as HTMLInputElement).value)"
         >
         <input
           class="input"
+          name="pre_stop"
           :value="preStop"
-          placeholder="pre_stop"
+          placeholder="pre_stop…"
           aria-label="pre_stop"
           autocomplete="off"
+          spellcheck="false"
+          translate="no"
           @input="emit('update:preStop', ($event.target as HTMLInputElement).value)"
         >
         <input
           class="input"
+          name="post_stop"
           :value="postStop"
-          placeholder="post_stop"
+          placeholder="post_stop…"
           aria-label="post_stop"
           autocomplete="off"
+          spellcheck="false"
+          translate="no"
           @input="emit('update:postStop', ($event.target as HTMLInputElement).value)"
         >
       </div>
@@ -156,7 +180,7 @@ const emit = defineEmits<{
 
     <div class="toolbar">
       <button type="button" class="btn primary" :disabled="!!busy" @click="emit('save')">
-        Save
+        {{ busy ? 'Saving…' : 'Save' }}
       </button>
       <button type="button" class="btn" :disabled="!!busy" @click="emit('cancel')">
         Cancel
@@ -168,7 +192,7 @@ const emit = defineEmits<{
         :disabled="!!busy"
         @click="emit('remove')"
       >
-        {{ deleteConfirm ? 'Confirm delete' : 'Delete' }}
+        {{ deleteConfirm ? 'Confirm Delete' : 'Delete' }}
       </button>
     </div>
   </div>

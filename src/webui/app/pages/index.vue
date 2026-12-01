@@ -99,7 +99,7 @@ async function act(label: string, args: string[], withPlan = true) {
           <button type="button" class="btn" :disabled="!!busy" @click="refresh()">
             Reload
           </button>
-          <span v-if="note" class="muted" style="font-size: 0.85rem">{{ note }}</span>
+          <span v-if="note" class="muted" role="status" aria-live="polite" style="font-size: 0.85rem">{{ note }}</span>
         </div>
       </div>
       <div class="metrics">

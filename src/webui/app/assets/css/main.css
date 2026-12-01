@@ -68,6 +68,38 @@ body {
   color: var(--text);
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  top: 0.75rem;
+  z-index: 100;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fafafa;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 a {
@@ -380,6 +412,7 @@ code {
   margin: 0;
   font-size: 1.35rem;
   letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
 .header p {
@@ -416,6 +449,7 @@ code {
   font-size: 1.75rem;
   font-weight: 700;
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .metric .n.alert {
@@ -468,10 +502,16 @@ code {
   border-radius: 8px;
   padding: 0.4rem 0.75rem;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .btn:hover:not(:disabled) {
   background: var(--card-hover);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
 }
 
 .btn:disabled {
@@ -520,6 +560,7 @@ code {
   font-size: 0.8rem;
   cursor: pointer;
   font: inherit;
+  touch-action: manipulation;
 }
 
 .chip:disabled {
@@ -530,6 +571,11 @@ code {
 .chip.active {
   border-color: var(--text);
   background: var(--card);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
 }
 
 @media (hover: hover) {
@@ -589,6 +635,11 @@ code {
   padding: 0.45rem 0.65rem;
 }
 
+.input:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
 .app-list {
   display: flex;
   flex-direction: column;
@@ -606,12 +657,18 @@ code {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 0.85rem 1rem;
+  touch-action: manipulation;
 }
 
 .app-row:hover,
 .app-row.open {
   background: var(--card-hover);
   border-color: #3f3f46;
+}
+
+.app-row:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
 }
 
 .app-row-main {

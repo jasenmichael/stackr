@@ -181,7 +181,7 @@ function openApp(id: string) {
     </header>
     <div class="content">
       <div class="card stack-add">
-        <strong>Add a stack</strong>
+        <strong>Add a Stack</strong>
         <p class="muted add-blurb">
           A local directory or a git URL (https, ssh, file://, or ending in .git). Its apps are copied into apps/ disabled unless you enable them here.
         </p>
@@ -189,13 +189,16 @@ function openApp(id: string) {
           <input
             v-model="form.source"
             class="input input-wide"
-            placeholder="~/stacks/dev or https://github.com/org/repo.git"
+            name="stack-source"
+            placeholder="~/stacks/dev or https://github.com/org/repo.git…"
             aria-label="Stack source"
+            autocomplete="off"
+            spellcheck="false"
           >
           <div class="toolbar">
-            <input v-model="form.gitRef" class="input input-sm" placeholder="ref (optional)" aria-label="Git ref">
-            <input v-model="form.subdir" class="input input-md" placeholder="subdir (optional)" aria-label="Subdir">
-            <input v-model="form.name" class="input input-sm" placeholder="name (optional)" aria-label="Stack name">
+            <input v-model="form.gitRef" class="input input-sm" name="stack-ref" placeholder="ref (optional)…" aria-label="Git ref" autocomplete="off" spellcheck="false">
+            <input v-model="form.subdir" class="input input-md" name="stack-subdir" placeholder="subdir (optional)…" aria-label="Subdir" autocomplete="off" spellcheck="false">
+            <input v-model="form.name" class="input input-sm" name="stack-name" placeholder="name (optional)…" aria-label="Stack name" autocomplete="off" spellcheck="false">
           </div>
           <div class="toolbar">
             <span class="field-label">Enable</span>
@@ -234,7 +237,7 @@ function openApp(id: string) {
             <button type="button" class="btn primary" :disabled="!!busy" @click="previewAdd">
               {{ busy === 'add' ? '…' : 'Preview add' }}
             </button>
-            <span v-if="note" class="muted note">{{ note }}</span>
+            <span v-if="note" class="muted note" role="status" aria-live="polite">{{ note }}</span>
           </div>
           <pre v-if="plan" class="plan-box">{{ plan }}</pre>
         </div>

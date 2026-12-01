@@ -153,9 +153,10 @@ provide('health', health)
     :class="{ 'sidebar-collapsed': iconOnly, dragging }"
     :style="{ '--sidebar-width': `${sidebarWidth}px` }"
   >
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <aside class="sidebar" :aria-label="iconOnly ? 'Navigation (icons)' : 'Navigation'">
       <div class="brand">
-        <img src="/icon.png?v=11" width="28" height="28" alt="" class="brand-icon">
+        <img src="/icon.png?v=11" width="28" height="28" alt="" class="brand-icon" fetchpriority="high">
         <span v-if="!iconOnly" class="brand-text">stackr</span>
         <button
           type="button"
@@ -235,7 +236,7 @@ provide('health', health)
       @keydown.left.prevent="sidebarWidth = Math.max(SIDEBAR_MIN, sidebarWidth - 16); persistWidth()"
       @keydown.right.prevent="sidebarWidth = Math.min(SIDEBAR_MAX, sidebarWidth + 16); persistWidth()"
     />
-    <div class="main">
+    <div id="main-content" class="main" tabindex="-1">
       <NuxtPage />
     </div>
   </div>

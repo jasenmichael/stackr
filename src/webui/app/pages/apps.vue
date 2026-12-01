@@ -165,7 +165,7 @@ function runnable(a: Record<string, unknown>) {
 function cardActions(a: Record<string, unknown>) {
   const id = String(a.id)
   const out: Action[] = [
-    { key: `${id}-config`, label: expanded.value === id ? 'Hide config' : 'Config', kind: 'config' },
+    { key: `${id}-config`, label: expanded.value === id ? 'Hide Config' : 'Config', kind: 'config' },
   ]
   const ok = runnable(a)
   if (a.enabled === true) {
@@ -491,8 +491,11 @@ const emptyMsg = computed(() => {
             v-model="q"
             class="input search"
             type="search"
-            placeholder="Search id, label, description"
+            name="apps-search"
+            placeholder="Search id, label, description…"
             aria-label="Search apps"
+            autocomplete="off"
+            spellcheck="false"
           >
           <button type="button" class="btn primary" @click="refresh()">
             Refresh
@@ -578,7 +581,7 @@ const emptyMsg = computed(() => {
             Yours
           </button>
         </template>
-        <span v-if="note" class="muted note">{{ note }}</span>
+        <span v-if="note" class="muted note" role="status" aria-live="polite">{{ note }}</span>
       </div>
 
       <div v-if="appsPayload && appsPayload.ok === false" class="err">
@@ -688,7 +691,10 @@ const emptyMsg = computed(() => {
               <input
                 v-model="pinDraft"
                 class="input pin-input"
-                :placeholder="String(a.version || a.latest || 'version')"
+                :placeholder="`${a.version || a.latest || 'version'}…`"
+                name="pin-version"
+                autocomplete="off"
+                spellcheck="false"
               >
               <button type="button" class="btn" :disabled="!!busy" @click="pinVersion(a)">
                 Pin version

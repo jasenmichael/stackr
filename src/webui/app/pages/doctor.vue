@@ -83,7 +83,7 @@ function detailOf(issue: Record<string, unknown>): string {
           {{ checking ? '…' : 'Check' }}
         </button>
       </div>
-      <p v-if="note" class="muted note">{{ note }}</p>
+      <p v-if="note" class="muted note" role="status" aria-live="polite">{{ note }}</p>
       <div v-if="doctorPayload && doctorPayload.ok === false" class="err">
         {{ doctorPayload.error }}
       </div>
