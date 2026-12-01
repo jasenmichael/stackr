@@ -2,6 +2,8 @@
 
 stackr ships two agent skills inside the binary. A skill is a `SKILL.md` file of instructions that an AI coding agent (Claude Code, Cursor, and others that read skills) follows when a request matches it. With these, an agent can add tools to stackr and improve existing app files.
 
+For MCP (stdio / HTTP) and driving installs from an agent, see [agents.md](agents.md).
+
 ## Install
 
 ```sh

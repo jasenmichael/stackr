@@ -1,0 +1,133 @@
+# CLI reference
+
+The `stackr` binary (crate name `stackr-cli` on crates.io) is the only program that
+mutates installs. Companions shell out to it. Library behavior lives in `stackr-core`;
+you do not link that from UI or MCP for install/update/uninstall.
+
+## Global flags
+
+| Flag | Meaning |
+| --- | --- |
+| `--dir <path>` | Stackr directory (default: `STACKR_DIR`, then `~/.stackr`). For `skills install`, the skills destination. |
+| `-y` / `--yes` | Answer yes to prompts; required for non-interactive plans that need confirm |
+| `--dry-run` | Print the plan / download URL; change nothing |
+| `--json` | Machine-readable JSON (agents and GUIs use this) |
+| `-v` / `--verbose` | More output |
+| `-q` / `--quiet` | Less output |
+| `--no-color` | No ANSI colors (`NO_COLOR` also works) |
+
+Exit codes: `0` ok, `1` error, `2` usage / needs `--yes`, `3` partial failure, `10`
+`check --exit-code` found updates.
+
+## Commands
+
+### Inspect
+
+```sh
+stackr list [--enabled|--disabled|--installed]
+stackr info <id>
+stackr dir                          # print resolved dir; does not create it
+stackr schema                       # JSON Schema for app frontmatter
+```
+
+### Intent and install
+
+```sh
+stackr enable <id>… [--install]
+stackr disable <id>… [--uninstall] [--purge] [--cascade] [--force]
+stackr install [<id>…] [--force]    # no ids → install enabled-but-missing
+stackr uninstall <id>… [--purge] [--cascade] [--force]
+```
+
+`install <id>` also **enables** the app (and dependencies). `--force` on uninstall
+allows removing something stackr did not record as its install.
+
+### Versions
+
+```sh
+stackr check [<id>…] [--refresh] [--exit-code]
+stackr update [<id>…] [--ignore-pin] [--refresh]
+stackr check stackr                 # self
+stackr update stackr                # self-update (signed release or cargo)
+```
+
+### Maintain
+
+```sh
+stackr doctor [--fix]
+stackr setup [--apps a,b] [--purge c] [--yes]
+stackr core sync [--replace-all|--keep-all]
+```
+
+### App files
+
+```sh
+stackr app new <id>
+stackr app validate [<id>…]
+stackr app path <id>
+stackr app edit <id>
+stackr app diff <id>                # vs embedded core (ignores enabled/pin)
+stackr app reset <id>               # replace from core; keeps enabled/pin; writes .bak
+stackr app pin <id> <version>
+stackr app pin <id> --clear
+```
+
+### Stacks
+
+```sh
+stackr stack add <dir|git-url> [--enable …] [--install] [--yes]
+stackr stack list
+stackr stack sync [--replace|--keep|…]
+stackr stack remove <name> [--purge-files]
+```
+
+See [stacks.md](stacks.md).
+
+### Skills
+
+```sh
+stackr skills install               # → ~/.claude/skills by default
+stackr skills install --dir ~/.cursor/skills
+```
+
+See [skills.md](skills.md).
+
+### Companions
+
+```sh
+stackr gui                          # Linux window
+stackr webui                        # local Nuxt UI
+stackr mcp [-- …]                   # stdio MCP
+stackr mcp-server [-- …]            # HTTP MCP on loopback
+stackr services [-- …]              # service manager (needs --dir / STACKR_DIR)
+```
+
+Missing binaries download from the matching release (same as CLI version). Overrides:
+`STACKR_GUI`, `STACKR_WEBUI`, `STACKR_MCP`, `STACKR_MCP_SERVER`, `STACKR_SERVICES`,
+`STACKR_INSTALL_DIR`. See [companions.md](companions.md).
+
+### Release helpers (maintainers)
+
+```sh
+stackr release                      # print next version from commits
+stackr release --write              # write VERSION + Cargo/npm lockstep
+```
+
+## JSON for agents
+
+Prefer `--json` so an agent can parse plans and lists without scraping TTY tables:
+
+```sh
+stackr --json list
+stackr --json info jq
+stackr --json --dry-run install jq
+stackr --json doctor
+```
+
+MCP tools wrap the same CLI; see [agents.md](agents.md).
+
+## Sudo
+
+Some core apps set `sudo: true` (nix bootstrap, docker, ollama, tailscale). Non-interactive
+runs need passwordless sudo or a prior `sudo -v`. GUIs set `STACKR_SUDO_PASSWORD_STDIN=1`
+and feed one password line when the CLI prints `sudo needed: <id>` on stderr.

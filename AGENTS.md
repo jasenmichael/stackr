@@ -27,7 +27,7 @@ skills    -> src/stackr-core/skills
 docker/                       all Dockerfiles + compose (docs/docker.md)
 .agents/skills/               managed skill links (`mise run setup`)
 .agents/workspace.json        packages, skill profiles, root allowlist
-docs/                         human guide + website docs pages
+docs/                         human guide (website generates from these pages)
 ROADMAP.md / .agents/docs/    roadmap; decisions; ADRs; changes/; templates/
 scripts/                      install, sign-release, pack-webui, workspace tools
 mise.toml                     tool pins and tasks

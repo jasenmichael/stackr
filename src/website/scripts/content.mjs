@@ -13,7 +13,14 @@ const appsDir = join(repo, 'src/stackr-core/core-apps')
 
 const guide = [
   ['docs/guide.md', 'index', 'i-lucide-book-open'],
+  ['docs/cli.md', 'cli', 'i-lucide-terminal'],
+  ['docs/apps.md', 'apps', 'i-lucide-file-code'],
+  ['docs/stacks.md', 'stacks', 'i-lucide-layers'],
+  ['docs/companions.md', 'companions', 'i-lucide-boxes'],
   ['docs/desktop.md', 'desktop', 'i-lucide-app-window'],
+  ['docs/webui.md', 'webui', 'i-lucide-globe'],
+  ['docs/agents.md', 'agents', 'i-lucide-bot'],
+  ['docs/services.md', 'services', 'i-lucide-server'],
   ['docs/skills.md', 'skills', 'i-lucide-sparkles'],
   ['docs/docker.md', 'docker', 'i-lucide-container'],
   ['docs/development.md', 'development', 'i-lucide-hammer'],

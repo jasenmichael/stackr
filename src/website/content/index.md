@@ -1,15 +1,15 @@
 ---
 seo:
   title: stackr
-  description: stackr installs, updates, and removes the tools on your machine from a folder of Markdown files.
+  description: Install, update, and remove your tools from Markdown files. CLI, Linux window, web UI, and MCP for agents — one versioned release.
 ---
 
 ::u-page-hero
 #title
-Your tools, as [Markdown files]{.text-primary}.
+stackr
 
 #description
-stackr installs, updates, and removes programs from a folder of small Markdown files in your home directory. One CLI. A Linux window that runs that CLI.
+Install, update, and remove the tools on your machine from a folder of Markdown files. One CLI. Companions for a window, a local web UI, and agents over MCP.
 
 #links
   :::u-button
@@ -18,39 +18,214 @@ stackr installs, updates, and removes programs from a folder of small Markdown f
   to: /docs/guide
   trailing-icon: i-lucide-arrow-right
   ---
-  Get started
+  Read the guide
   :::
 
   :::u-button
   ---
   color: neutral
   size: xl
-  to: /docs/apps
+  to: /docs/guide/agents
   variant: outline
-  icon: i-lucide-boxes
+  icon: i-lucide-bot
   ---
-  Browse core apps
+  Agents & MCP
   :::
 
 #default
-  :::code-group
-  ```bash [shell]
-  curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh
-  ```
+```bash
+curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh
+```
+::
 
-  ```bash [npm]
-  npm i -g @jasenmichael/stackr
-  ```
-
-  ```bash [cargo]
-  cargo install stackr-cli
-  ```
+::div{class="px-4 sm:px-6 lg:px-8 -mt-4 mb-16 max-w-5xl mx-auto"}
+  :::div
+  :shot{src="/images/cli.svg" alt="stackr CLI installing jq"}
   :::
 ::
 
 ::u-page-section
 #title
-How it works
+Get started in three commands
+
+#description
+Core apps copy into `~/.stackr` on first run, disabled. Enable what you want.
+
+:::div{class="max-w-3xl mx-auto"}
+```bash
+stackr list
+stackr install jq --yes
+stackr doctor
+```
+:::
+
+#features
+  :::u-page-feature
+  ---
+  icon: i-lucide-terminal
+  to: /docs/guide/cli
+  ---
+  #title
+  CLI
+
+  #description
+  Every install and update goes through `stackr`. Prefer `--json` when an agent parses output.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-app-window
+  to: /docs/guide/desktop
+  ---
+  #title
+  Desktop
+
+  #description
+  `stackr gui` pulls the Linux window from the same release and runs the CLI for you.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-globe
+  to: /docs/guide/webui
+  ---
+  #title
+  Web UI
+
+  #description
+  `stackr webui` — release binary, or bun/pnpm against source while you develop.
+  :::
+::
+
+::u-page-section
+#title
+See it
+
+#description
+CLI and desktop. Agents attach through MCP the same way.
+
+:::div{class="grid gap-8 md:grid-cols-2 max-w-5xl mx-auto"}
+  :::div
+  :shot{src="/images/gui.svg" alt="stackr desktop window"}
+  :::
+
+  :::div
+  :shot{src="/images/agents.svg" alt="Agents drive stackr via MCP"}
+  :::
+:::
+::
+
+::u-page-section
+#title
+Agents drive stackr
+
+#description
+Skills author apps. MCP lists and inspects. Services keep long-running processes. All mutate through the CLI.
+
+#features
+  :::u-page-feature
+  ---
+  icon: i-lucide-sparkles
+  to: /docs/guide/skills
+  ---
+  #title
+  Skills
+
+  #description
+  `stackr skills install` — teach Cursor or Claude to add and improve app files.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-bot
+  to: /docs/guide/agents
+  ---
+  #title
+  MCP
+
+  #description
+  `stackr mcp` (stdio) or `stackr mcp-server` (HTTP on loopback) for tool calling.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-server
+  to: /docs/guide/services
+  ---
+  #title
+  Services
+
+  #description
+  `stackr services` starts and stops processes. Stopping the manager does not kill them.
+  :::
+::
+
+::u-page-section
+#title
+Docs by topic
+
+#links
+  :::u-button
+  ---
+  to: /docs/guide
+  variant: soft
+  ---
+  Getting started
+  :::
+  :::u-button
+  ---
+  to: /docs/guide/cli
+  variant: soft
+  ---
+  CLI reference
+  :::
+  :::u-button
+  ---
+  to: /docs/guide/apps
+  variant: soft
+  ---
+  App files
+  :::
+  :::u-button
+  ---
+  to: /docs/guide/companions
+  variant: soft
+  ---
+  Companions
+  :::
+  :::u-button
+  ---
+  to: /docs/guide/agents
+  variant: soft
+  ---
+  Agents & MCP
+  :::
+  :::u-button
+  ---
+  to: /docs/apps
+  variant: soft
+  ---
+  Core apps
+  :::
+  :::u-button
+  ---
+  to: /docs/guide/development
+  variant: soft
+  ---
+  Develop & contribute
+  :::
+  :::u-button
+  ---
+  to: /docs/guide/docker
+  variant: soft
+  ---
+  Docker
+  :::
+::
+
+::u-page-section
+#title
+Also
 
 #features
   :::u-page-feature
@@ -61,7 +236,7 @@ How it works
   One file per tool
 
   #description
-  An app is a Markdown file with a little YAML on top. Enable it and stackr installs it into your home directory. No sudo for the tools that can live there.
+  Markdown + YAML frontmatter. Enable a line; stackr installs into your home directory.
   :::
 
   :::u-page-feature
@@ -69,45 +244,10 @@ How it works
   icon: i-lucide-search-check
   ---
   #title
-  Installed means on your PATH
+  Installed means on PATH
 
   #description
-  stackr checks the commands an app exposes in a fresh shell. It does not trust a state file to say what is installed.
-  :::
-
-  :::u-page-feature
-  ---
-  icon: i-lucide-git-branch
-  ---
-  #title
-  Stacks from git
-
-  #description
-  Share a set of apps as a git repo. `stackr stack add` pulls it in, and `stackr stack sync` keeps it current.
-  :::
-
-  :::u-page-feature
-  ---
-  icon: i-lucide-app-window
-  to: /docs/guide/desktop
-  ---
-  #title
-  The window is the CLI
-
-  #description
-  `stackr gui` downloads the Linux desktop from the same release and opens it. The window runs `stackr`. It does not install tools by itself.
-  :::
-
-  :::u-page-feature
-  ---
-  icon: i-lucide-sparkles
-  to: /docs/guide/skills
-  ---
-  #title
-  Agent skills
-
-  #description
-  Bundled skills teach a coding agent to add and improve stackr apps. `stackr skills install` puts them where your agent looks.
+  Fresh login shell. No trusting a state file to pretend a tool is there.
   :::
 
   :::u-page-feature
@@ -119,6 +259,6 @@ How it works
   Signed releases
 
   #description
-  Every release file is signed. `install.sh` and `stackr update stackr` refuse a file whose signature does not match.
+  `install.sh` and `stackr update stackr` verify the release signature before replacing binaries.
   :::
 ::

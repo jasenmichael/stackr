@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-label="Agents drive stackr via CLI and MCP">
+  <rect width="960" height="400" rx="16" fill="#f0f4f2"/>
+  <rect x="40" y="48" width="260" height="300" rx="12" fill="#1a2a24"/>
+  <text x="64" y="96" fill="#3dcf8e" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="18" font-weight="600">Agent</text>
+  <text x="64" y="140" fill="#c5d4cc" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="14">Cursor / Claude</text>
+  <text x="64" y="180" fill="#8fb5a4" font-family="ui-monospace,Menlo,monospace" font-size="13">skills + MCP</text>
+  <path d="M310 198 H380" stroke="#0f6e56" stroke-width="3" marker-end="url(#a)"/>
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#0f6e56"/></marker></defs>
+  <rect x="390" y="48" width="240" height="130" rx="12" fill="#ffffff" stroke="#0f6e56" stroke-width="2"/>
+  <text x="414" y="92" fill="#1a2a24" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="16" font-weight="600">stackr mcp</text>
+  <text x="414" y="124" fill="#3d5a4e" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="13">stdio MCP</text>
+  <text x="414" y="152" fill="#6b857a" font-family="ui-monospace,Menlo,monospace" font-size="12">tools/list · tools/call</text>
+  <rect x="390" y="210" width="240" height="130" rx="12" fill="#ffffff" stroke="#b7c9bf"/>
+  <text x="414" y="254" fill="#1a2a24" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="16" font-weight="600">stackr mcp-server</text>
+  <text x="414" y="286" fill="#3d5a4e" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="13">HTTP · 127.0.0.1:3921</text>
+  <text x="414" y="314" fill="#6b857a" font-family="ui-monospace,Menlo,monospace" font-size="12">/mcp</text>
+  <path d="M640 198 H700" stroke="#0f6e56" stroke-width="3" marker-end="url(#a)"/>
+  <rect x="710" y="110" width="210" height="180" rx="12" fill="#0c1210"/>
+  <text x="734" y="160" fill="#3dcf8e" font-family="ui-monospace,Menlo,monospace" font-size="15">stackr --json</text>
+  <text x="734" y="200" fill="#e8f2ec" font-family="ui-monospace,Menlo,monospace" font-size="13">list · info</text>
+  <text x="734" y="230" fill="#e8f2ec" font-family="ui-monospace,Menlo,monospace" font-size="13">install · doctor</text>
+  <text x="734" y="260" fill="#8fb5a4" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">CLI is the mutate path</text>
+</svg>

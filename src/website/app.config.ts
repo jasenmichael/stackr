@@ -1,7 +1,8 @@
 export default defineAppConfig({
   seo: {
     title: 'stackr',
-    description: 'stackr installs, updates, and removes the tools on your machine from a folder of Markdown files.',
+    description:
+      'Install, update, and remove your tools from Markdown files. CLI, Linux window, web UI, and MCP for agents.',
   },
   header: {
     title: 'stackr',
@@ -16,7 +17,8 @@ export default defineAppConfig({
   },
   ui: {
     colors: {
-      primary: 'amber',
+      // Forest / terminal ink — not purple, not cream+terracotta.
+      primary: 'emerald',
       neutral: 'stone',
     },
   },

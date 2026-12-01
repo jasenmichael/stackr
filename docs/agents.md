@@ -1,0 +1,135 @@
+# Agents: CLI, MCP, and services
+
+Coding agents (Cursor, Claude Code, and similar) should drive stackr the same way a human
+does: through the **`stackr` CLI**, optionally via **MCP**. Front ends never link
+`stackr-core` for install/update/uninstall — they shell out.
+
+```text
+Agent  ──skills──►  writes/edits app md, runs stackr …
+       ──stdio──►  stackr mcp        ──►  stackr --json …
+       ──HTTP───►  stackr mcp-server ──►  stackr --json …
+       ──CLI────►  stackr services …     (lifecycle)
+```
+
+## 1. Skills (app authoring)
+
+```sh
+stackr skills install
+# Cursor:
+stackr skills install --dir ~/.cursor/skills
+```
+
+Ask in plain language (“add ripgrep to stackr”, “improve the jq app”). Skills run
+`stackr app new|validate|…` for you. Details: [skills.md](skills.md).
+
+## 2. Plain CLI (any agent with a shell)
+
+Give the agent `stackr` on `PATH` and prefer `--json` / `--yes` / `--dry-run`:
+
+```sh
+stackr --json list
+stackr --json info jq
+stackr --dry-run --json install jq      # show plan, no changes
+stackr install jq --yes                 # apply
+stackr --json doctor
+stackr services --dir ~/.stackr list
+```
+
+Good standing instructions for an agent:
+
+- Never invent install commands for tools stackr already manages; use `stackr install <id>`.
+- Preview with `--dry-run` before `--yes` when the plan is large.
+- Use `--json` when parsing output.
+- Do not edit `enabled:` / `pin:` by hand if `stackr enable` / `app pin` exist.
+
+## 3. stdio MCP (`stackr mcp`)
+
+Agents that spawn an MCP server process should use the stdio companion:
+
+```sh
+stackr mcp
+# or: stackr-mcp
+```
+
+Example MCP config (Cursor / Claude-style):
+
+```json
+{
+  "mcpServers": {
+    "stackr": {
+      "command": "stackr",
+      "args": ["mcp"],
+      "env": {
+        "STACKR_DIR": "/home/you/.stackr"
+      }
+    }
+  }
+}
+```
+
+Or `"command": "stackr-mcp"` if that binary is on `PATH` / `STACKR_MCP`.
+
+**Today’s tools** (scaffold; grows over time):
+
+| Tool | Behavior |
+| --- | --- |
+| `list_apps` | `stackr --json list` |
+| `info_app` | `stackr --json info <id>` |
+
+The process speaks MCP JSON-RPC on stdin/stdout. No long-lived port.
+
+If the binary is missing, `stackr mcp` downloads the matching release archive (same tag as
+the CLI), same as `stackr gui`.
+
+## 4. HTTP MCP (`stackr mcp-server`)
+
+For agents or UIs that want a URL instead of spawning stdio:
+
+```sh
+stackr mcp-server
+# listens on http://127.0.0.1:3921/mcp by default
+```
+
+Optional `$STACKR_DIR/mcp-server.yml`:
+
+```yaml
+host: 127.0.0.1
+port: 3921
+```
+
+Non-loopback hosts are refused. With `--dir` / `STACKR_DIR`, status lands under
+`$STACKR_DIR/run/`. Webui can show the URL; it does not embed MCP code.
+
+Point an HTTP MCP client at that URL, or open it from `stackr webui`.
+
+## 5. Services from an agent
+
+```sh
+stackr services --dir ~/.stackr list
+stackr services --dir ~/.stackr start <id>
+stackr services --dir ~/.stackr status <id>
+stackr services --dir ~/.stackr stop <id>
+```
+
+Stopping the **manager** does not stop managed processes; they re-attach on the next
+`start` / status. Recipe-declared services use app md + optional
+`config/apps/<id>.yml`. Host-only services live under `$STACKR_DIR/services/<id>/`.
+See [services.md](services.md).
+
+## 6. Web UI + agents
+
+`stackr webui` is a local control plane (scaffold). It lists apps via the CLI and can
+surface mcp-server status. Prefer MCP or CLI for unattended agent loops; use webui when a
+human is watching. [webui.md](webui.md).
+
+## Checklist
+
+1. `curl …/install.sh | sh` (or cargo/npm) so `stackr` exists  
+2. `stackr skills install` for authoring  
+3. Add `stackr mcp` to the agent’s MCP config **or** run `stackr mcp-server` for HTTP  
+4. Teach the agent to use `--json` / `--yes` / `--dry-run`  
+5. For long-running app processes, use `stackr services`  
+
+Packages and binaries overview: [companions.md](companions.md). Library crate for
+embedding logic in Rust tools: `stackr-core` (CLI already depends on it; UIs should not
+link it for mutate).

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560" role="img" aria-label="stackr CLI listing apps">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0c1210"/>
+      <stop offset="100%" stop-color="#15201b"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="560" rx="16" fill="url(#bg)"/>
+  <rect x="24" y="24" width="912" height="512" rx="10" fill="#0a0f0d" stroke="#1e2e28" stroke-width="2"/>
+  <circle cx="52" cy="52" r="7" fill="#e35d6a"/><circle cx="76" cy="52" r="7" fill="#e3b341"/><circle cx="100" cy="52" r="7" fill="#3dcf8e"/>
+  <text x="130" y="57" fill="#6b857a" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14">~/dev — stackr</text>
+  <text x="48" y="110" fill="#3dcf8e" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="18">$</text>
+  <text x="72" y="110" fill="#e8f2ec" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="18">stackr install jq --yes</text>
+  <text x="48" y="150" fill="#8fb5a4" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="16">plan: enable nix, devbox, jq</text>
+  <text x="48" y="178" fill="#8fb5a4" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="16">install nix … ok</text>
+  <text x="48" y="206" fill="#8fb5a4" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="16">install devbox … ok</text>
+  <text x="48" y="234" fill="#8fb5a4" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="16">install jq … ok</text>
+  <text x="48" y="278" fill="#3dcf8e" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="18">$</text>
+  <text x="72" y="278" fill="#e8f2ec" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="18">stackr list --installed</text>
+  <text x="48" y="318" fill="#e8f2ec" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="16">jq          1.7.1    installed</text>
+  <text x="48" y="346" fill="#e8f2ec" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="16">devbox      0.14.x   installed</text>
+  <text x="48" y="374" fill="#e8f2ec" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="16">nix         2.x      installed</text>
+  <text x="48" y="430" fill="#3dcf8e" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="18">$</text>
+  <text x="72" y="430" fill="#e8f2ec" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="18">stackr mcp</text>
+  <text x="48" y="470" fill="#6b857a" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15"># stdio MCP — agents spawn this</text>
+</svg>
