@@ -44,28 +44,37 @@ reserved for future settings.
 | Page | What you can do |
 | --- | --- |
 | **Dashboard** | Metrics; attention list; Refresh versions; Update all; Install missing |
-| **Apps** | Search; expand a row; Enable / Disable / Install / Update / Check / Reinstall / Uninstall / Pin |
+| **Apps** | Search + filters; expand for `info --json`; Enable / Disable / Install / Update / Check / Reinstall / Uninstall / Purge; Pin; **user config** form (`config/apps/<id>.yml`) |
 | **Setup** | Pick enabled set by category; purge choices; Review plan → `stackr setup` |
 | **Stacks** | Add (path/git, ref, subdir, name, enable, conflict); Sync / replace; Remove / purge files |
-| **Services** | List host services; Start / Stop; MCP status |
+| **Services** | List; Start / Stop; expand for **service.yml** path + contents; MCP status |
 | **Doctor** | List issues; run one fix after plan confirm |
-| **Settings** | Stack directory + CLI path; Check stackr / Update stackr |
+| **Settings** | Directory + CLI; Check / Update stackr; **effective stackr.yml**; **config path inventory** |
 
-`POST /api/run` allowlists argv (`enable`, `disable`, `install`, `uninstall`, `update`,
-`check`, `setup`, `stack`, `core`, `app`, `doctor`). Mutate paths dry-run with
-`--dry-run --json`, then run with `--yes` after browser confirm.
+### Settings / config APIs
 
-Nav order matches the desktop window: Dashboard → Apps → Setup → Stacks → Services →
-Doctor → Settings.
+| Endpoint | Role |
+| --- | --- |
+| `GET /api/settings` | dir, bin, effective `stackr.yml`, path exists flags |
+| `GET /api/apps/:id` | `info --json`, recipe path, user config |
+| `PUT /api/apps/:id/user-config` | write allowlisted `config/apps/<id>.yml` |
+| `GET /api/services/:id` | `service.yml` path + raw + status |
+| `POST /api/run` | allowlisted CLI argv (dry-run then `--yes`) |
+
+`POST /api/run` roots: `enable`, `disable`, `install`, `uninstall`, `update`, `check`,
+`setup`, `stack`, `core`, `app`, `doctor`.
+
+Nav order: Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings.
 
 **Look:** same dark zinc + green brand as `stackr-gui` and the docs site (IBM Plex).
 
-Desktop-only extras: preferred editor keybinding UI, in-window sudo password prompt,
-full-screen run log. Web uses browser confirm + plan text instead.
+Desktop-only: preferred editor preference file, in-window sudo password, full-screen run
+log. Web uses browser confirm + plan text; user config is an in-page form.
 
 ## Related
 
 - [desktop.md](desktop.md) — same capabilities in the window  
+- [apps.md](apps.md) — recipe + user config  
 - [services.md](services.md) — host services and CLI  
 - [packages.md](packages.md) — release install vs checkout  
 - [agents.md](agents.md) — MCP next to webui  

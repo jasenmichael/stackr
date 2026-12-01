@@ -57,8 +57,18 @@ services may be added later; until then use CLI. [agents.md](agents.md).
 
 ## Front ends
 
-- **Desktop:** Services page in `stackr gui` (Ctrl+5). List + Start / Stop via the CLI.
-- **Web UI:** Services section on the home page; API routes under `/api/services`.
+Both UIs share the Services page (desktop Ctrl+5):
+
+| Action | Desktop | Web UI |
+| --- | --- | --- |
+| List / Start / Stop | yes | yes (`/api/services`) |
+| Show `service.yml` path | on card | expand row |
+| Open / view `service.yml` | Open service.yml (editor) | expand shows raw file |
+| MCP status | Settings / docs | Services card + `run/mcp-server.yml` |
+
+App-declared services: edit overrides on the **Apps** page → user config
+(`config/apps/<id>.yml`). See [apps.md](apps.md) and [desktop.md](desktop.md) /
+[webui.md](webui.md).
 
 ## Status
 

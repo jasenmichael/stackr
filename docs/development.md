@@ -92,7 +92,8 @@ cargo test -p stackr-gui                # no window
 ```
 
 Checkout finds/builds `build/stackr/{debug,release}/stackr-gui`. Prod `stackr gui`
-installs from the GitHub Release onto `PATH`. Pages and actions match the web UI —
+installs from the GitHub Release onto `PATH`. Pages, actions, and settings surfaces
+(stackr.yml, config paths, user config, service.yml) match the web UI —
 [desktop.md](desktop.md).
 
 ## MCP stdio (`stackr-mcp`)
@@ -128,7 +129,7 @@ pnpm run dev                            # http://127.0.0.1:3000
 pnpm run build                          # → build/webui/
 ```
 
-Same pages/actions as the desktop window — [webui.md](webui.md).
+Same pages/actions/settings as the desktop window — [webui.md](webui.md).
 
 ## Docs website (`src/website`)
 

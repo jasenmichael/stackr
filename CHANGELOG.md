@@ -14,7 +14,7 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Added
 
-- **GUI ↔ web UI parity.** Both UIs share Dashboard / Apps / Setup / Stacks / Services / Doctor / Settings with the same CLI actions (plans via dry-run, then `--yes`). Docs (`desktop.md`, `webui.md`) list the shared capability matrix.
+- **GUI ↔ web UI parity.** Both UIs share Dashboard / Apps / Setup / Stacks / Services / Doctor / Settings with the same CLI actions (plans via dry-run, then `--yes`). Shared settings: effective `stackr.yml`, config path inventory, app user config (`config/apps/<id>.yml`), host `service.yml`, Check/Update stackr. Docs list the matrix.
 - **Services UI.** `stackr-gui` Services page (Ctrl+5): list / start / stop via `stackr services`.
 - **Web UI shell.** Dark shell mirroring the desktop; finds CLI via `STACKR_BIN` / build output; mutate through `POST /api/run`.
 - **Brand theme.** Docs site forced dark with the same zinc/green/IBM Plex tokens as gui and webui (`src/website/app.css`).

@@ -40,21 +40,28 @@ A checkout CLI cargo-builds `stackr-gui` into `build/stackr/` and runs that. It 
 | Page | What you can do |
 | --- | --- |
 | **Dashboard** | Metrics; attention list; Refresh versions; Update all; Install missing |
-| **Apps** | Search; expand a row; Enable / Disable / Install / Update / Check / Reinstall / Uninstall / Pin |
+| **Apps** | Search + filters; expand Config (`info --json`); Enable / Disable / Install / Update / Check / Reinstall / Uninstall / Purge; Pin current / Unpin / Pin version; **Open recipe**; **Open user config** (`config/apps/<id>.yml`) |
 | **Setup** | Pick enabled set by category; purge choices; Review plan → `stackr setup` |
 | **Stacks** | Add (path/git, ref, subdir, name, enable, conflict); Sync / replace; Remove / purge files |
-| **Services** | List host services; Start / Stop; MCP status |
-| **Doctor** | List issues; run one fix (install / enable dep / core sync / …) after plan |
-| **Settings** | Stack directory; Check stackr / Update stackr; editor preference (desktop only) |
+| **Services** | List host services; Start / Stop; **Open service.yml**; path shown on card; MCP note in docs |
+| **Doctor** | List issues; run one fix after plan |
+| **Settings** | Stack directory; Check / Update stackr; **stackr.yml** contents (defaults if missing); **config paths** (open files); preferred editor; keys |
 
-Mutating commands always dry-run a plan first; confirm then `--yes`. Keyboard: Ctrl+1–7
-pages, Ctrl+F search, Ctrl+R reload, Enter run plan, Escape cancel.
+Mutating commands dry-run a plan first; confirm then `--yes`. Keyboard: Ctrl+1–7 pages,
+Ctrl+F search, Ctrl+R reload, Enter run plan, Escape cancel.
 
-Editor preference (desktop only): `$XDG_CONFIG_HOME/stackr-gui/settings.json` or
-`~/.config/stackr-gui/settings.json`.
+### Settings detail
 
-The **web UI** (`stackr webui`) exposes the same pages and the same CLI actions.
-See [webui.md](webui.md). Brand: dark zinc, green accent, IBM Plex.
+| Surface | Where | UI action |
+| --- | --- | --- |
+| Global `stackr.yml` | `$STACKR_DIR/stackr.yml` | View + Open (stackr never writes it) |
+| Per-app overrides | `$STACKR_DIR/config/apps/<id>.yml` | Apps → Open user config |
+| Host service | `$STACKR_DIR/services/<id>/service.yml` | Services → Open service.yml |
+| MCP / webui flat configs | `$STACKR_DIR/mcp-server.yml`, `webui.yml` | Settings → config paths |
+| Preferred editor | `~/.config/stackr-gui/settings.json` | Settings field (desktop only) |
+
+The **web UI** exposes the same pages and settings surfaces (browser forms instead of
+editor opens). See [webui.md](webui.md). Brand: dark zinc, green accent, IBM Plex.
 
 ## Develop
 

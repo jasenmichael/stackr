@@ -107,6 +107,10 @@ Missing binaries download from the matching release (same as CLI version). These
 `STACKR_WEBUI`, `STACKR_MCP`, `STACKR_MCP_SERVER`, `STACKR_SERVICES`,
 `STACKR_INSTALL_DIR`. See [packages.md](packages.md).
 
+`gui` and `webui` share the same pages and settings surfaces (`stackr.yml`, config
+paths, app user overrides, `service.yml`) — [desktop.md](desktop.md),
+[webui.md](webui.md).
+
 ### Release helpers (maintainers)
 
 ```sh

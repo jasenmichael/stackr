@@ -720,6 +720,74 @@ impl StackrWindow {
         });
     }
 
+    /// `$STACKR_DIR/config/apps/<id>.yml` — create empty file if missing, then open.
+    fn open_user_config(&mut self, id: &str) {
+        let Some(root) = self.stack_root() else {
+            self.push_log("stack directory unknown; cannot open user config".into());
+            return;
+        };
+        let path = root.join("config").join("apps").join(format!("{id}.yml"));
+        if let Some(parent) = path.parent()
+            && let Err(e) = std::fs::create_dir_all(parent)
+        {
+            self.push_log(format!("user config dir: {e}"));
+            return;
+        }
+        if !path.is_file()
+            && let Err(e) = std::fs::write(
+                &path,
+                "# cwd, service_env, services overrides — see docs/apps.md\n",
+            )
+        {
+            self.push_log(format!("user config create: {e}"));
+            return;
+        }
+        let editor = editor_program(&self.settings);
+        let tx = self.tx.clone();
+        let shown = path.display().to_string();
+        std::thread::spawn(move || open_in_editor(&editor, &shown, &tx));
+    }
+
+    /// `$STACKR_DIR/services/<id>/service.yml` in the preferred editor.
+    fn open_service_yml(&mut self, id: &str) {
+        let Some(root) = self.stack_root() else {
+            self.push_log("stack directory unknown; cannot open service.yml".into());
+            return;
+        };
+        let path = root.join("services").join(id).join("service.yml");
+        if !path.is_file() {
+            self.push_log(format!("missing {}", path.display()));
+            return;
+        }
+        let editor = editor_program(&self.settings);
+        let tx = self.tx.clone();
+        let shown = path.display().to_string();
+        std::thread::spawn(move || open_in_editor(&editor, &shown, &tx));
+    }
+
+    fn stack_root(&self) -> Option<std::path::PathBuf> {
+        if !self.stack_dir.is_empty() {
+            return Some(std::path::PathBuf::from(&self.stack_dir));
+        }
+        self.dir.as_ref().map(std::path::PathBuf::from)
+    }
+
+    fn open_stack_file(&mut self, rel: &str) {
+        let Some(root) = self.stack_root() else {
+            self.push_log("stack directory unknown".into());
+            return;
+        };
+        let path = root.join(rel);
+        if !path.exists() {
+            self.push_log(format!("missing {}", path.display()));
+            return;
+        }
+        let editor = editor_program(&self.settings);
+        let tx = self.tx.clone();
+        let shown = path.display().to_string();
+        std::thread::spawn(move || open_in_editor(&editor, &shown, &tx));
+    }
+
     fn open_log(&mut self) {
         let Some(path) = self.run.as_ref().and_then(|r| r.log_file.clone()) else {
             return;
@@ -1201,7 +1269,9 @@ impl StackrWindow {
                         .to_string()
                 }
                 Page::Doctor => "Problems only. One fix at a time.".to_string(),
-                Page::Settings => "Editor, directory, and the stackr CLI.".to_string(),
+                Page::Settings => {
+                    "Directory, stackr.yml, config paths, editor, and the CLI.".to_string()
+                }
             }
         };
         let mut actions = div().flex().items_center().gap(px(8.));
@@ -2354,14 +2424,23 @@ impl StackrWindow {
                         cx.notify();
                     })),
             )
-            .child(
+            .child({
+                let recipe_id = open_id.clone();
+                let user_id = open_id;
                 div()
                     .pt(px(8.))
-                    .child(outline_btn("Open file", cx, move |this, cx| {
-                        this.open_config(&open_id);
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(8.))
+                    .child(outline_btn("Open recipe", cx, move |this, cx| {
+                        this.open_config(&recipe_id);
                         cx.notify();
-                    })),
-            )
+                    }))
+                    .child(outline_btn("Open user config", cx, move |this, cx| {
+                        this.open_user_config(&user_id);
+                        cx.notify();
+                    }))
+            })
     }
 
     fn doctor_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -2789,6 +2868,11 @@ impl StackrWindow {
                 cx.notify();
             }));
         }
+        let yml_id = id.clone();
+        actions = actions.child(outline_btn("Open service.yml", cx, move |this, cx| {
+            this.open_service_yml(&yml_id);
+            cx.notify();
+        }));
         div()
             .flex()
             .items_center()
@@ -2816,6 +2900,12 @@ impl StackrWindow {
                             .text_xs()
                             .text_color(rgb(if running { GREEN } else { MUTED }))
                             .child(row.status.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(MUTED))
+                            .child(format!("services/{}/service.yml", row.id)),
                     ),
             )
             .child(actions)
@@ -3108,6 +3198,70 @@ impl StackrWindow {
     fn settings_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let focused = self.field == Field::Editor;
         let text = caret_text(&self.settings.editor, "cursor, code, xdg-open", focused);
+        let root = self.stack_root();
+        let yml_raw = root
+            .as_ref()
+            .map(|r| r.join("stackr.yml"))
+            .and_then(|p| std::fs::read_to_string(p).ok());
+        let path_rows: &[(&str, &str)] = &[
+            ("stackr.yml", "global settings (stackr never writes this)"),
+            ("webui.yml", "web UI flat config"),
+            ("mcp-server.yml", "HTTP MCP bind"),
+            ("env.sh", "shell env lines for installed apps"),
+            ("apps/", "recipe markdown"),
+            (
+                "config/apps/",
+                "per-app overrides (cwd, service_env, ports)",
+            ),
+            ("services/", "host service.yml folders"),
+            ("run/", "runtime pids / status"),
+        ];
+        let mut paths = div().flex().flex_col().gap(px(6.));
+        for (rel, blurb) in path_rows {
+            let exists = root
+                .as_ref()
+                .map(|r| r.join(rel.trim_end_matches('/')).exists())
+                .unwrap_or(false);
+            let open_rel = rel.trim_end_matches('/').to_string();
+            paths = paths.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.))
+                            .child(div().text_sm().child((*rel).to_string()))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(MUTED))
+                                    .child((*blurb).to_string()),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(if exists { GREEN } else { MUTED }))
+                                    .child(if exists { "present" } else { "missing" }),
+                            )
+                            .when(exists && !rel.ends_with('/'), |el| {
+                                el.child(outline_btn("Open", cx, move |this, cx| {
+                                    this.open_stack_file(&open_rel);
+                                    cx.notify();
+                                }))
+                            }),
+                    ),
+            );
+        }
         div()
             .id("settings")
             .absolute()
@@ -3136,10 +3290,55 @@ impl StackrWindow {
                 div()
                     .text_sm()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Global settings (stackr.yml)"),
+            )
+            .child(div().text_xs().text_color(rgb(MUTED)).child(
+                "Effective defaults when the file is missing: shell bash, jobs 8, check_ttl 6h, path_refresh_timeout 10s, step_timeout 1h. Edit the file yourself — stackr never writes it.",
+            ))
+            .child(
+                div()
+                    .p(px(12.))
+                    .bg(rgb(CARD))
+                    .border_1()
+                    .border_color(rgb(BORDER))
+                    .rounded(px(10.))
+                    .text_xs()
+                    .text_color(rgb(MUTED))
+                    .child(match &yml_raw {
+                        Some(t) if !t.trim().is_empty() => t.clone(),
+                        Some(_) => "(empty stackr.yml — defaults apply)".into(),
+                        None => "(no stackr.yml — defaults apply)".into(),
+                    }),
+            )
+            .when(yml_raw.is_some(), |el| {
+                el.child(div().flex().child(outline_btn("Open stackr.yml", cx, |this, cx| {
+                    this.open_stack_file("stackr.yml");
+                    cx.notify();
+                })))
+            })
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Config paths"),
+            )
+            .child(
+                div()
+                    .p(px(12.))
+                    .bg(rgb(CARD))
+                    .border_1()
+                    .border_color(rgb(BORDER))
+                    .rounded(px(10.))
+                    .child(paths),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("Preferred editor"),
             )
             .child(div().text_xs().text_color(rgb(MUTED)).child(
-                "Opens an app file from Open config. Blank uses $VISUAL, then $EDITOR, then cursor, code, cosmic-edit, or xdg-open.",
+                "Opens recipe, user config, service.yml, and stackr.yml. Blank uses $VISUAL, then $EDITOR, then cursor, code, cosmic-edit, or xdg-open.",
             ))
             .child(
                 div()

@@ -397,3 +397,29 @@ code {
 .setup-row input {
   accent-color: var(--green);
 }
+
+.settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.settings-row:last-child {
+  border-bottom: none;
+}
+
+textarea.input {
+  resize: vertical;
+  width: 100%;
+}

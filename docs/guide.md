@@ -70,7 +70,7 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
   stackr.yml              # optional settings (stackr never writes this)
   state.json              # what stackr installed (not “is it on PATH”)
   apps/<id>/<id>.md       # recipes (core sync + your apps)
-  config/apps/<id>.yml    # optional user overrides
+  config/apps/<id>.yml    # optional user overrides (cwd, service_env, ports)
   services/<id>/          # host services (stackr-services)
   mcp-server.yml          # optional HTTP MCP bind
   webui.yml               # optional webui settings
@@ -81,6 +81,11 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
 
 “Installed” always means the app’s `exposes` commands are on a **fresh login-shell
 PATH**. stackr does not trust `state.json` for that.
+
+**Settings in the UIs:** both `stackr gui` and `stackr webui` show the stack directory,
+effective `stackr.yml`, config path inventory, Check/Update stackr, app user overrides,
+and host `service.yml`. Desktop also has a preferred editor for opening those files.
+See [desktop.md](desktop.md) and [webui.md](webui.md).
 
 ## License
 
