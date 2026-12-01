@@ -4,6 +4,6 @@ build
 **/node_modules
 **/.nuxt
 **/target
-src/website/.data
-src/website/content/docs
+src/stackr-website/.data
+src/stackr-website/content/docs
 tests/e2e/.data

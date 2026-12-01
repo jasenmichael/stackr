@@ -10,7 +10,7 @@ CARGO_TARGET_DIR = "build/stackr"
 
 [tools]
 rust = "stable"   # MSRV 1.89 is checked in CI (msrv job)
-node = "24"       # docs site (src/website) and the npm wrapper (src/npm)
+node = "24"       # docs site (src/stackr-website) and the npm wrapper (src/npm)
 
 [tasks.doctor]
 description = "Check the repo against the workspace layout"
@@ -36,13 +36,13 @@ description = "Release build of the workspace (stackr, stackr-core, stackr-gui)"
 run = "cargo build --release --locked --manifest-path src/Cargo.toml"
 
 [tasks."build:website"]
-description = "Generate the docs site into build/website/public"
-dir = "src/website"
+description = "Generate the docs site into build/stackr-website/public"
+dir = "src/stackr-website"
 run = ["npm ci", "npm run generate"]
 
 [tasks."dev:website"]
 description = "Docs site dev server"
-dir = "src/website"
+dir = "src/stackr-website"
 run = "npm run dev"
 
 [tasks.ci]

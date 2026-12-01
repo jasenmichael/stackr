@@ -7,8 +7,8 @@ set -euo pipefail
 triple="${1:?triple (e.g. x86_64-unknown-linux-gnu)}"
 out_dir="${2:?output directory}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
-webui="$root/src/webui"
-nitro_out="$root/build/webui"
+webui="$root/src/stackr-webui"
+nitro_out="$root/build/stackr-webui"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 

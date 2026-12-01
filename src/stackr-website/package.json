@@ -6,7 +6,7 @@
     "content": "node scripts/content.mjs",
     "dev": "node scripts/content.mjs && nuxt dev",
     "generate": "node scripts/content.mjs && nuxt generate",
-    "preview": "npx serve ../../build/website/public"
+    "preview": "npx serve ../../build/stackr-website/public"
   },
   "dependencies": {
     "better-sqlite3": "^12.4.1",

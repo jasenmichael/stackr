@@ -9,7 +9,7 @@ Users who only install releases can ignore this page — use [guide.md](guide.md
 | --- | --- | --- |
 | How you get it | `curl` install script, `cargo install stackr-cli`, or `npm i -g @jasenmichael/stackr` | `git clone` + `cargo` / `pnpm` from the repo |
 | `stackr` on `PATH` | Yes (`~/.local/bin` or cargo/npm bin dir) | No — run from the project (`cargo run --manifest-path src/Cargo.toml -p stackr-cli -- …` or `./build/stackr/debug/stackr`) |
-| Packages (gui, webui, mcp, …) | First `stackr <name>` downloads the matching release into `~/.local/bin` (on `PATH`) | Checkout CLI cargo-builds into `build/stackr/` (or runs Nuxt from `src/webui`). Never installs those bins onto `PATH` |
+| Packages (gui, webui, mcp, …) | First `stackr <name>` downloads the matching release into `~/.local/bin` (on `PATH`) | Checkout CLI cargo-builds into `build/stackr/` (or runs Nuxt from `src/stackr-webui`). Never installs those bins onto `PATH` |
 | Must be in project dir | No | Yes |
 
 ## Clone and tools
@@ -39,12 +39,12 @@ src/stackr-gui/      Linux window
 src/stackr-mcp/      stdio MCP
 src/stackr-mcp-server/
 src/stackr-services/
-src/webui/           Nuxt package UI
-src/website/         this docs site (Docus)
+src/stackr-webui/           Nuxt package UI
+src/stackr-website/         this docs site (Docus)
 src/npm/             @jasenmichael/stackr
 docker/              all Dockerfiles + compose
 docs/                human docs (copied into the site)
-build/               outputs: stackr, website, webui, …
+build/               outputs: stackr, stackr-website, stackr-webui, …
 ```
 
 Cargo workspace root: [`src/Cargo.toml`](../src/Cargo.toml) (git root is not a Cargo
@@ -123,34 +123,34 @@ cargo run -q --manifest-path src/Cargo.toml -p stackr-cli -- services -- --dir ~
 cargo test --manifest-path src/Cargo.toml -p stackr-services
 ```
 
-## Web UI (`src/webui`)
+## Web UI (`src/stackr-webui`)
 
 ```sh
 cargo run --manifest-path src/Cargo.toml -p stackr-cli -- webui   # preferred from checkout
 # or:
-cd src/webui
+cd src/stackr-webui
 pnpm install                            # or bun install
 pnpm run dev                            # http://127.0.0.1:3000
-pnpm run build                          # → build/webui/
+pnpm run build                          # → build/stackr-webui/
 ```
 
 Same pages/actions/settings as the desktop window — [webui.md](webui.md).
 
-## Docs website (`src/website`)
+## Docs website (`src/stackr-website`)
 
 Edit files under `docs/` (and `CHANGELOG.md`). The site **generates** `content/docs` on
 dev/build — do not edit that tree by hand.
 
 ```sh
-cd src/website
+cd src/stackr-website
 npm install
 npm run dev                  # http://localhost:3000 — regenerates content first
-npm run generate             # → build/website/public
+npm run generate             # → build/stackr-website/public
 ```
 
-Landing page: `src/website/content/index.md`. Brand theme (dark default + light option;
+Landing page: `src/stackr-website/content/index.md`. Brand theme (dark default + light option;
 pink `#F3C6B6` / turquoise `#2EC4B6` / ginger `#D9621C`, IBM Plex):
-`src/website/app.css` + `src/website/app.config.ts` — same ink as gui/webui.
+`src/stackr-website/app.css` + `src/stackr-website/app.config.ts` — same ink as gui/webui.
 
 ## npm package (`src/npm`)
 
@@ -207,5 +207,5 @@ Contributions are under the same **GPL-3.0-only** license as the project.
 | stackr-mcp | `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- mcp` | binary under `build/stackr/` |
 | stackr-mcp-server | `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- mcp-server` | binary under `build/stackr/` |
 | stackr-services | `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- services -- …` | binary under `build/stackr/` |
-| webui | `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- webui` | Nuxt from `src/webui` |
-| website | `cd src/website && npm run dev` | `build/website` on generate |
+| webui | `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- webui` | Nuxt from `src/stackr-webui` |
+| website | `cd src/stackr-website && npm run dev` | `build/stackr-website` on generate |

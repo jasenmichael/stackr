@@ -20,10 +20,10 @@ toggle + Settings + GitHub footer; dir + app counts. Dark default; brand pink / 
 
 ```sh
 cargo run -p stackr-cli -- webui
-# or: cd src/webui && pnpm install && pnpm run dev
+# or: cd src/stackr-webui && pnpm install && pnpm run dev
 ```
 
-Checkout always runs `src/webui` (bun/pnpm); never a PATH release binary.
+Checkout always runs `src/stackr-webui` (bun/pnpm); never a PATH release binary.
 `pnpm-workspace.yaml` allowlists `esbuild` builds.
 
 ## Pages

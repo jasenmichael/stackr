@@ -7,8 +7,8 @@ transparent outside the rounded navy card (`?v=11`). Not yellow/amber UI chrome,
 Used for:
 
 - Linux desktop: `stackr-gui.desktop` + `hicolor/*/apps/stackr-gui.png`
-- Web UI: `src/webui/public/favicon.ico`, `favicon.png`, `icon.png`
-- Docs site: `src/website/public/favicon.*` / `icon.png`
+- Web UI: `src/stackr-webui/public/favicon.ico`, `favicon.png`, `icon.png`
+- Docs site: `src/stackr-website/public/favicon.*` / `icon.png`
 - Gui window brand: embedded `src/stackr-gui/assets/stackr-48.png`
 
 Nav stroke icons (dashboard, settings, …) live in `assets/icons/` and use
@@ -25,7 +25,7 @@ When regenerating rasters from `stackr-source.jpeg`:
    `#2EC4B6`, bottom → ginger `#D9621C` (preserve relative value for isometric faces;
    keep navy + white chevron).
 5. Write into `assets/icon/`, `src/stackr/assets/icon/`,
-   `src/stackr-gui/assets/`, `src/webui/public/`, and `src/website/public/`.
+   `src/stackr-gui/assets/`, `src/stackr-webui/public/`, and `src/stackr-website/public/`.
 
 Gui brand embeds `stackr-48.png` (28px, same as webui). Bump `?v=` on favicon /
 `icon.png` links in webui after regenerating (currently `?v=11`).

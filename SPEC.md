@@ -401,10 +401,10 @@ stackr/
 │   ├── stackr-mcp/            # stdio MCP package
 │   ├── stackr-mcp-server/     # HTTP MCP package
 │   ├── stackr-services/       # service manager package
-│   ├── webui/                 # Nuxt stackr-webui
-│   ├── website/               # docs site (Docus)
+│   ├── stackr-webui/          # Nuxt stackr-webui
+│   ├── stackr-website/        # docs site (Docus)
 │   └── npm/                   # @jasenmichael/stackr
-├── build/                     # git-ignored; mirrors src/ (stackr, website, webui, …)
+├── build/                     # git-ignored; mirrors src/ (stackr, stackr-website, stackr-webui, …)
 ├── core-apps -> src/stackr-core/core-apps
 ├── skills    -> src/stackr-core/skills
 ├── docker/                    # Dockerfiles + compose + .dockerignore (docs/docker.md)
@@ -419,7 +419,7 @@ stackr/
 **Brand:** dark zinc (default) + optional light mode; stack pink `#F3C6B6` + turquoise
 `#2EC4B6` + ginger `#D9621C` (alerts use turquoise, not amber/yellow);
 IBM Plex — `stackr-gui`, `stackr-webui`, and the docs site
-(`src/website/app.css`) share the same tokens.
+(`src/stackr-website/app.css`) share the same tokens.
 
 **Packages** (not “companions”): `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `stackr-webui` are workspace packages / release binaries that ship on the same tag as the CLI (§12b / §13).
 
@@ -541,10 +541,10 @@ Canonical rules for services + packages: **§12b** and ADR 0004. This section is
 user-facing install/run story.
 
 ### 13.1 Web UI (`stackr webui`)
-`stackr-webui` is a Nuxt app under `src/webui`. It runs the `stackr` CLI (wrappers); it does
+`stackr-webui` is a Nuxt app under `src/stackr-webui`. It runs the `stackr` CLI (wrappers); it does
 not link `stackr-core` for install/update/uninstall. Same sudo-via-CLI pattern as the GUI when
 `STACKR_SUDO_PASSWORD_STDIN=1` is set. Host path: release binary → bun → pnpm (prompt
-`stackr install pnpm`). Dev: `STACKR_WEBUI_DIR` or a checkout's `src/webui`.
+`stackr install pnpm`). Dev: `STACKR_WEBUI_DIR` or a checkout's `src/stackr-webui`.
 **gui ≡ webui:** same pages and same UI elements (Dashboard Versions + metric tiles including
 Doctor and Services up). Contract: [spec-ui.md](.agents/docs/spec-ui.md).
 

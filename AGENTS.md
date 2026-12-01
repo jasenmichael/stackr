@@ -20,8 +20,8 @@ src/stackr-gui/               Linux window (gpui); runs CLI; no stackr-core
 src/stackr-mcp/               stdio MCP package
 src/stackr-mcp-server/        HTTP MCP package
 src/stackr-services/          service manager package
-src/webui/                    Nuxt stackr-webui
-src/website/                  docs site (Docus); brand in app.css (pink/turquoise/ginger; dark default)
+src/stackr-webui/                    Nuxt stackr-webui
+src/stackr-website/                  docs site (Docus); brand in app.css (pink/turquoise/ginger; dark default)
 src/npm/                      @jasenmichael/stackr
 core-apps -> src/stackr-core/core-apps
 skills    -> src/stackr-core/skills
@@ -33,7 +33,7 @@ ROADMAP.md / .agents/docs/    roadmap; decisions; ADRs; changes/; templates/
 scripts/                      install, sign-release, pack-webui, workspace tools
 mise.toml                     tool pins and tasks (cargo --manifest-path src/Cargo.toml)
 tests/e2e/                    Docker E2E (real core apps, needs network)
-build/                        git-ignored; mirrors src/ (stackr, website, webui, packages)
+build/                        git-ignored; mirrors src/ (stackr, stackr-website, stackr-webui, packages)
 ```
 
 ## Rules
@@ -52,7 +52,7 @@ build/                        git-ignored; mirrors src/ (stackr, website, webui,
 - Never hard-code binary locations. The one exception: `github-release` places bins in `~/.local/bin`.
 - Core apps stay user-level: no `sudo` in any core app recipe.
 - Tests never touch the network or run real installers. They use fixture apps in a temp HOME.
-- **UI changes:** before editing anything a person sees or touches (`src/webui`, `src/stackr-gui`,
+- **UI changes:** before editing anything a person sees or touches (`src/stackr-webui`, `src/stackr-gui`,
   website chrome), load `better-interface` and the matching component skill (`shadcn` /
   `shadcn-vue` for Vue/Nuxt). Run `better-interface` again before marking the UI work done.
   Prefer existing Nuxt / gpui patterns; do not introduce a second component stack mid-change.

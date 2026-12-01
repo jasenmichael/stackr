@@ -161,7 +161,7 @@ pub enum Command {
     },
     /// Open the desktop window. Installs stackr-gui first when it is not installed.
     Gui,
-    /// Start the local web UI (`stackr-webui` on PATH, or `npm run dev` in src/webui when developing).
+    /// Start the local web UI (`stackr-webui` on PATH, or `npm run dev` in src/stackr-webui when developing).
     Webui,
     /// Run the stdio MCP CLI (`stackr-mcp`). For agents that spawn an MCP server.
     Mcp {

@@ -45,13 +45,13 @@
         "stack": "node"
       },
       {
-        "name": "website",
-        "path": "src/website",
+        "name": "stackr-website",
+        "path": "src/stackr-website",
         "stack": "nuxt"
       },
       {
-        "name": "webui",
-        "path": "src/webui",
+        "name": "stackr-webui",
+        "path": "src/stackr-webui",
         "stack": "nuxt"
       }
     ]

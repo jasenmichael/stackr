@@ -10,7 +10,7 @@ plans and locking, version checks and pins, `github-release`, `doctor` and `setu
 stacks, self-update, skills, the release pipeline, and the Docker E2E. Also: the `devbox`
 source, core apps that persist with `/nix` + `$HOME`, a real minisign public key, the
 Linux `stackr-gui` window, docs site on GitHub Pages, and packages
-(`stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `src/webui`) with `services:` on app
+(`stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `src/stackr-webui`) with `services:` on app
 md and user `config/apps/<id>.yml` (change 0008 / ADR 0004 / SPEC §12b). **GPL-3.0-only**;
 flat `src/` + `docker/`; Rust release signing; package archives on the same tag; Services UI;
 webui dark shell; shared brand theme. Tags through `v0.3.0` exist.

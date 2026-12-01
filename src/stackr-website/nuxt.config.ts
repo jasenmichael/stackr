@@ -5,7 +5,7 @@ export default defineNuxtConfig({
   // Build outputs live under the repo's build/, one folder per src/ package.
   // .nuxt stays here: Nuxt Content expects it under the app root.
   nitro: {
-    output: { dir: '../../build/website' },
+    output: { dir: '../../build/stackr-website' },
   },
   site: {
     name: 'stackr',

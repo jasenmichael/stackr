@@ -25,7 +25,7 @@ export function stackrBin(): string {
   const local = join(homedir(), '.local', 'bin', 'stackr')
   if (existsExec(local)) return local
 
-  // src/webui → repo root → build/stackr/{debug,release}/stackr
+  // src/stackr-webui → repo root → build/stackr/{debug,release}/stackr
   const here = dirname(fileURLToPath(import.meta.url))
   const webuiRoot = resolve(here, '../..')
   const repo = resolve(webuiRoot, '../..')

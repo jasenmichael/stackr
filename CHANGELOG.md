@@ -78,6 +78,9 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 - **Repo layout.** Cargo workspace + lock + `.cargo` live under `src/` (git root is not a
   Cargo project). `docker/.dockerignore` + `--ignorefile` replace root `.dockerignore`.
   PR CI `cargo test` is Linux-only; release still ships apple-darwin CLI via cargo-dist.
+- **Package dirs match Cargo names.** `src/webui` → `src/stackr-webui`, `src/website` →
+  `src/stackr-website`; Nitro outputs under `build/stackr-webui` / `build/stackr-website`.
+  Pages, pack, CLI checkout detection, workspace.json, and docs retargeted.
 - **Brand: pink / turquoise / ginger.** App mark stack top→bottom `#F3C6B6` / `#2EC4B6` /
   `#D9621C`. UI alerts (Updates, Doctor, warn pills) use turquoise instead of amber/yellow.
   Website warning token + gui.svg match. Favicons / tray / `RenderImage` (`?v=11` on webui).

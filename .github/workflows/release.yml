@@ -267,7 +267,7 @@ jobs:
       - name: Pack stackr-webui archive
         run: |
           chmod +x scripts/pack-webui-release.sh
-          # Nitro output lands in build/webui (src/webui → build/webui).
+          # Nitro output lands in build/stackr-webui (src/stackr-webui → build/stackr-webui).
           scripts/pack-webui-release.sh "${{ matrix.triple }}" "$RUNNER_TEMP/packages"
       - uses: actions/upload-artifact@v7
         with:

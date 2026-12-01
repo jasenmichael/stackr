@@ -73,7 +73,7 @@ Details: `spec-gui.md`.
   Front ends (gui/webui/mcp) call the CLI; they do not link `stackr-core` for mutate. Tests use
   `wiremock` against the `RegistryClient` HTTP implementation.
 - **Brand / theme:** Dark zinc ink shared by `stackr-gui`, `stackr-webui`, and the docs
-  site (`src/website/app.css`): bg `#09090b`, panel `#0c0c0e`, card `#18181b`, border
+  site (`src/stackr-website/app.css`): bg `#09090b`, panel `#0c0c0e`, card `#18181b`, border
   `#27272a`, text `#fafafa` / muted `#a1a1aa`, accent ginger `#D9621C`, soft pink
   `#F3C6B6`, alert turquoise `#2EC4B6` (replaces amber/yellow), fonts IBM Plex; dark
   default with optional light mode. Prior green `#4ade80` and amber `#fbbf24` retired.
@@ -99,7 +99,7 @@ Details: `spec-gui.md`.
   stays at the git root and points at `cargo:src`. **`.dockerignore` lives under
   `docker/`**; builds keep context `.` and pass `--ignorefile docker/.dockerignore`.
   All Dockerfiles live under `docker/`. Build outputs mirror src: `build/stackr`,
-  `build/website`, `build/webui`, and `build/<package>` for release package builds.
+  `build/stackr-website`, `build/stackr-webui`, and `build/<package>` for release package builds.
   Owner, 2026-12-01 (overrides earlier “Cargo/.dockerignore must stay at repo root”).
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
 - **Embedded assets live in the core crate** (`src/stackr-core/{core-apps,skills}`), so

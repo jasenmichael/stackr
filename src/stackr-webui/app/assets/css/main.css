@@ -1,4 +1,4 @@
-/* Brand tokens — keep in step with src/website/app.css and stackr-gui.
+/* Brand tokens — keep in step with src/stackr-website/app.css and stackr-gui.
    Stack: pink #F3C6B6 · turquoise #2EC4B6 · ginger #D9621C. Dark default. */
 :root,
 [data-theme='dark'] {

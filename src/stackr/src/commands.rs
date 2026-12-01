@@ -383,12 +383,12 @@ fn launch_package_bin(bin: &str, dir: Option<&str>, args: &[String], dry_run: bo
     Ok(status.code().unwrap_or(1))
 }
 
-/// Prod: release binary on PATH. Dev checkout: Nuxt from `src/webui` (bun/pnpm).
+/// Prod: release binary on PATH. Dev checkout: Nuxt from `src/stackr-webui` (bun/pnpm).
 fn launch_webui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
     let in_checkout = workspace_root_from_exe().is_some() && webui_source_dir().is_ok();
     if dry_run {
         if in_checkout {
-            println!("would run webui from src/webui (bun or pnpm)");
+            println!("would run webui from src/stackr-webui (bun or pnpm)");
         } else if find_installed_package("stackr-webui").is_some() {
             println!("would run installed stackr-webui");
         } else if which_bin("bun").is_some() {
@@ -504,7 +504,7 @@ fn run_webui_with_pnpm(dir: Option<&str>) -> Result<i32> {
     Ok(cmd.status()?.code().unwrap_or(1))
 }
 
-/// Dev checkout `src/webui`, or `STACKR_WEBUI_DIR`.
+/// Dev checkout `src/stackr-webui`, or `STACKR_WEBUI_DIR`.
 fn webui_source_dir() -> Result<PathBuf> {
     if let Some(p) = std::env::var_os("STACKR_WEBUI_DIR") {
         let p = PathBuf::from(p);
@@ -514,20 +514,20 @@ fn webui_source_dir() -> Result<PathBuf> {
         bail!("STACKR_WEBUI_DIR is not a directory: {}", p.display());
     }
     if let Ok(exe) = std::env::current_exe() {
-        // cargo run: .../build/stackr/debug/stackr → repo/src/webui
+        // cargo run: .../build/stackr/debug/stackr → repo/src/stackr-webui
         for up in [3usize, 4, 5, 6] {
             let mut c = exe.clone();
             for _ in 0..up {
                 c.pop();
             }
-            let webui = c.join("src/webui");
+            let webui = c.join("src/stackr-webui");
             if webui.join("package.json").is_file() {
                 return Ok(webui);
             }
         }
     }
     bail!(
-        "no stackr-webui binary and no src/webui checkout found; \
+        "no stackr-webui binary and no src/stackr-webui checkout found; \
          set STACKR_WEBUI_DIR or install the release binary"
     )
 }
