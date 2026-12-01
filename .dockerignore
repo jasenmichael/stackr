@@ -1,2 +1,9 @@
-target
+# Keep docker build context small when building from the repo root.
 .git
+build
+**/node_modules
+**/.nuxt
+**/target
+src/website/.data
+src/website/content/docs
+tests/e2e/.data

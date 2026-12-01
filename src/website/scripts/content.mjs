@@ -9,11 +9,18 @@ const site = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const repo = resolve(site, '../..')
 const out = join(site, 'content/docs')
 const blob = 'https://github.com/jasenmichael/stackr/blob/main'
-const appsDir = join(repo, 'src/crates/stackr-core/core-apps')
+const appsDir = join(repo, 'src/stackr-core/core-apps')
 
 const guide = [
   ['docs/guide.md', 'index', 'i-lucide-book-open'],
+  ['docs/cli.md', 'cli', 'i-lucide-terminal'],
+  ['docs/apps.md', 'apps', 'i-lucide-file-code'],
+  ['docs/stacks.md', 'stacks', 'i-lucide-layers'],
+  ['docs/packages.md', 'packages', 'i-lucide-boxes'],
   ['docs/desktop.md', 'desktop', 'i-lucide-app-window'],
+  ['docs/webui.md', 'webui', 'i-lucide-globe'],
+  ['docs/agents.md', 'agents', 'i-lucide-bot'],
+  ['docs/services.md', 'services', 'i-lucide-server'],
   ['docs/skills.md', 'skills', 'i-lucide-sparkles'],
   ['docs/docker.md', 'docker', 'i-lucide-container'],
   ['docs/development.md', 'development', 'i-lucide-hammer'],
@@ -110,7 +117,7 @@ function appPage(app, byId) {
   const links = [
     meta.repo && { label: 'Repository', icon: 'i-simple-icons-github', to: meta.repo, target: '_blank' },
     meta.website && { label: 'Website', icon: 'i-lucide-globe', to: meta.website, target: '_blank' },
-    { label: 'App file', icon: 'i-lucide-file-code', to: `${blob}/src/crates/stackr-core/core-apps/${id}/${id}.md`, target: '_blank' },
+    { label: 'App file', icon: 'i-lucide-file-code', to: `${blob}/src/stackr-core/core-apps/${id}/${id}.md`, target: '_blank' },
   ].filter(Boolean)
 
   const s = []

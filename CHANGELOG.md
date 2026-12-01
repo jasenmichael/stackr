@@ -14,29 +14,55 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Added
 
-- **Companions (WIP).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` Nuxt scaffold. CLI: `stackr webui|mcp|mcp-server|services`.
+- **Core services + hooks.** `stackr services` lists kind `core`|`host`|`app`. Core `mcp-server` Start/Stop from both UIs. App/host optional `pre_start` / `post_start` / `pre_stop` / `post_stop`. Apps may declare multiple `services:` (ports).
+- **`source: repo` + install hooks.** Git clone source; optional `pre_install` / `setup` / `post_install` lifecycle on apps.
+- **GUI ↔ web UI parity.** Single contract [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md): same pages and config for apps, services, MCP, stackr.yml, skills. Web: human `info` labels, filters/stack ownership, validate/diff/reset, MCP start/stop + mcp-server.yml, service create/edit, stackr.yml save. Gui: Open user config / service.yml / mcp-server.yml, Install skills.
+- **Services UI.** `stackr-gui` Services page (Ctrl+5): list / start / stop via `stackr services`.
+- **Web UI shell.** Dark shell mirroring the desktop; finds CLI via `STACKR_BIN` / build output; mutate through `POST /api/run`.
+- **Brand theme.** Docs site forced dark with the same zinc/green/IBM Plex tokens as gui and webui (`src/website/app.css`). Landing “See it” SVGs (`gui.svg`, `agents.svg`, `cli.svg`) use those surfaces — not the old mint mockups.
+- **Packages on the release.** Same tag as the CLI ships `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `stackr-webui` archives (`*-unknown-linux-gnu.tar.gz`). Prod `stackr webui|mcp|mcp-server|services|gui` download onto `PATH` like the CLI installers (curl / cargo / npm).
+- **Packages (runtime).** `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `src/webui` Nuxt UI.
 - **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
+- **App icon.** Brand mark is the orange/purple/blue stack (`assets/icon/`) → Linux `.desktop` + hicolor + webui favicon/ico. Prod `stackr gui` installs the desktop entry and prefers `gio`/`gtk-launch`; dev / `--dir` exec the binary.
+- **Sidebar chrome (gui ≡ webui).** Brand icon + SVG nav icons; drag-resize; collapse to icon rail; Settings cog + GitHub in the footer; stack path in the footer.
+- **`skills install`.** Default target is both `~/.claude/skills` and `~/.agents/skills` (Cursor / agents). `--dir` still writes one place only.
+
+### Changed
+
+- **License.** Single [GNU GPL v3](LICENSE) (`GPL-3.0-only`). Removed dual `MIT OR Apache-2.0` / `LICENSE-MIT` / `LICENSE-APACHE`. Crates + npm match.
+- **Naming.** “Companions” → **packages** (libs + independent binaries). Docs path `docs/packages.md`; release job `build-packages`.
+- **Layout.** Packages live under `src/<name>/` (no `src/crates/`). Build outputs mirror that: `build/stackr`, `build/website`, `build/webui`, and `build/<package>` for release package builds. Cargo / dist / `.dockerignore` stay at repo root (tooling).
+- **Docs site.** Landing page with install one-liner, screenshots, GPL note; guide pages for CLI, apps, packages, agents/MCP, services, webui, stacks, docker, development, release, changelog.
+- **Docs alignment.** SPEC §10.1 / §10.5 / §13, ROADMAP, AGENTS.md, decisions, README, and docker docs match packages + flat `src/` + GPL-3.
+- **Docker layout.** All Dockerfiles and compose files live under `docker/` (E2E scripts/data stay in `tests/e2e/`).
+- **Prod vs dev.** Prod installers put bins on `PATH`. Dev checkout runs packages from the project (`cargo` / `src/webui`) and never installs those package bins onto `PATH`.
+
+### Fixed
+
+- **Dashboard parity.** Gui Dashboard matches webui: Versions (Refresh versions / Update all / Reload) then tiles Apps, Enabled, Installed, Missing, Updates, Doctor, Services up. Sidebar Settings sits in the same nav order. Fresh-shell PATH baseline so doctor / installed counts agree across gui, webui, and CLI.
+- **Dev packages.** From a checkout, `stackr gui|services|mcp|mcp-server|webui` use workspace builds / `src/webui` (never a prod `~/.local/bin` or missing GitHub Release).
+- **Webui JSON.** Apps/doctor/stacks parse the first JSON value when CLI notices share stdout.
+- **Webui pnpm.** `allowBuilds.esbuild: true` so pnpm 11 install/dev works (`ERR_PNPM_IGNORED_BUILDS`).
+- **Cargo metadata.** Workspace `homepage` is the docs site, so it is not the same URL as `repository` (silences `redundant_homepage` in CI).
+- **Release signing.** Host job installs Rust and signs with the `sign_release` example (no apt `minisign`). Fixes the v0.1.0/v0.1.1 host failure (`Unable to locate package minisign`).
 
 ### Commits
 
-- [`c94e723`](https://github.com/jasenmichael/stackr/commit/c94e723) fix(release): build only stackr-cli for the CLI archives
-- [`e4aadc0`](https://github.com/jasenmichael/stackr/commit/e4aadc0) chore: release v0.1.0
-- [`937785c`](https://github.com/jasenmichael/stackr/commit/937785c) docs: list the workflow fix in the changelog
-- [`3f0e8d6`](https://github.com/jasenmichael/stackr/commit/3f0e8d6) fix(ci): quote the if: expressions so the workflows parse
-- [`60cbabf`](https://github.com/jasenmichael/stackr/commit/60cbabf) docs: list the skills lock update in the changelog
-- [`6f2be6b`](https://github.com/jasenmichael/stackr/commit/6f2be6b) chore(skills): update jasenmichael/skills to c16d800
-- [`08c6336`](https://github.com/jasenmichael/stackr/commit/08c6336) docs: list the doctor license fix in the changelog
-- [`13b1637`](https://github.com/jasenmichael/stackr/commit/13b1637) fix(workspace): doctor accepts LICENSE-MIT and LICENSE-APACHE
-- [`4947e95`](https://github.com/jasenmichael/stackr/commit/4947e95) docs: list the .cursor removal in the changelog
-- [`89db2ab`](https://github.com/jasenmichael/stackr/commit/89db2ab) chore: drop .cursor/mcp.json
-- [`b7d2cc4`](https://github.com/jasenmichael/stackr/commit/b7d2cc4) docs: list the workspace adoption commits in the changelog
-- [`bdbf3c7`](https://github.com/jasenmichael/stackr/commit/bdbf3c7) docs: add LICENSE-MIT and LICENSE-APACHE
-- [`0cf643b`](https://github.com/jasenmichael/stackr/commit/0cf643b) chore: link agent skills through .agents/skills and add skill routing
-- [`4d1ff19`](https://github.com/jasenmichael/stackr/commit/4d1ff19) docs: move SPEC.md to the root, CLAUDE.md imports AGENTS.md, plain VERSION
-- [`12985a6`](https://github.com/jasenmichael/stackr/commit/12985a6) chore: add workspace config, agent docs folders and tooling
-- [`1f8c4ff`](https://github.com/jasenmichael/stackr/commit/1f8c4ff) docs: build the docs site with Docus and write build output to build/
-- [`228a0e3`](https://github.com/jasenmichael/stackr/commit/228a0e3) refactor: move crates and npm into src/, e2e into tests/, add VERSION
-- [`b0afa94`](https://github.com/jasenmichael/stackr/commit/b0afa94) feat: publish stackr-gui and keep crate versions matched
+- [`577a14a`](https://github.com/jasenmichael/stackr/commit/577a14a) style(website): match gui/webui dark zinc brand
+- [`acd2901`](https://github.com/jasenmichael/stackr/commit/acd2901) feat(webui): real dark shell mirroring the desktop GUI
+- [`037a7e1`](https://github.com/jasenmichael/stackr/commit/037a7e1) fix(webui): allow esbuild builds for pnpm 11
+- [`7c8e906`](https://github.com/jasenmichael/stackr/commit/7c8e906) feat(ui): Services section in stackr-gui and webui
+- [`207bd91`](https://github.com/jasenmichael/stackr/commit/207bd91) docs: sync SPEC, guide, changelog, and site with GPL + packages
+- [`e166ae4`](https://github.com/jasenmichael/stackr/commit/e166ae4) chore: relicense to GPL-3.0-only
+- [`62ae5e5`](https://github.com/jasenmichael/stackr/commit/62ae5e5) refactor: rename companions to packages
+- [`4f82dc1`](https://github.com/jasenmichael/stackr/commit/4f82dc1) docs: note why Cargo, dist, and .dockerignore stay at root
+- [`3382ac9`](https://github.com/jasenmichael/stackr/commit/3382ac9) docs: full site — landing, agents/MCP, every package
+- [`c6064d5`](https://github.com/jasenmichael/stackr/commit/c6064d5) refactor: keep all Dockerfiles under docker/
+- [`cea9e78`](https://github.com/jasenmichael/stackr/commit/cea9e78) refactor: flatten src packages and mirror under build/
+- [`20b3d6b`](https://github.com/jasenmichael/stackr/commit/20b3d6b) feat(release): ship all companions on the same tag
+- [`d4ea320`](https://github.com/jasenmichael/stackr/commit/d4ea320) fix(cargo): set homepage to the docs site
+- [`b9f99ab`](https://github.com/jasenmichael/stackr/commit/b9f99ab) fix(release): install Rust on host before signing checksums
+- [`6499a6a`](https://github.com/jasenmichael/stackr/commit/6499a6a) fix(release): sign in Rust instead of installing minisign with apt
 - [`056891f`](https://github.com/jasenmichael/stackr/commit/056891f) feat: publish the CLI to crates.io as stackr-cli
 - [`3d19d37`](https://github.com/jasenmichael/stackr/commit/3d19d37) docs: add the agent skills page
 - [`42e8e34`](https://github.com/jasenmichael/stackr/commit/42e8e34) docs: document local develop, test, and release
@@ -102,7 +128,7 @@ tests. Docker E2E stays on the merge into `main`.
   built from the app files. The site is static (no MCP). The spec and decisions live in
   `.agents/docs/`. A merge to `main` publishes the site.
 - **Build outputs.** Builds write to `build/`, which git ignores. Cargo uses
-  `build/target`, and the site builds into `build/website`.
+  `build/stackr`, and the site builds into `build/website`.
 - **The window ships in the release.** `stackr gui` downloads
   `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` for this CLI's version, checks the
   release signature, installs it, and opens it. Other commands do not install it.
@@ -116,11 +142,17 @@ tests. Docker E2E stays on the merge into `main`.
 
 ### Fixed
 
+- **Release signing.** Host job installs a Rust toolchain and signs with the `sign_release` example (no apt `minisign`). Fixes the v0.1.0/v0.1.1 host failure.
 - **Release build.** The v0.1.0 release run failed before publishing anything: dist built the
   Linux musl CLI archives with `cargo build --workspace`, which also compiled `stackr-gui`
   (`gpui`, `freetype-sys`) without a musl C++ compiler. `precise-builds = true` in
   `dist-workspace.toml` builds only `stackr-cli` there. The window still comes from the
-  `build-gui` jobs. `v0.1.0` has no GitHub Release; 0.1.1 is the first published version.
+  `build-gui` jobs. `v0.1.0` has no GitHub Release.
+- **Release signing.** The v0.1.1 release run failed before publishing anything: the signing
+  step installed the `minisign` program with `apt`, and the runner had no such package.
+  `scripts/sign-release.sh` now signs with the `sign_release` example (the `minisign` Rust
+  crate) and checks the result with `verify_release`. `v0.1.1` has no GitHub Release either;
+  0.1.2 is the first published version.
 
 ## [0.0.1] - 2026-11-29
 
@@ -234,7 +266,7 @@ Full tag history: [commits on `v0.0.1`](https://github.com/jasenmichael/stackr/c
   - Runtimes: node, bun, deno, go, python, uv, mise, pnpm, rustup, cargo, plus nix and devbox
 - **`scripts/install.sh`**, our own POSIX installer, also published as the `install.sh`
   release asset. GitHub artifact attestations for every release artifact.
-- Reserved app ids `webui` and `gui` for the planned companions.
+- Reserved app ids `webui` and `gui` for the planned packages.
 - `STACKR_NODE_VERSION` picks the Node.js version (`nodejs@<v>`, default the LTS major 26);
   a pin still wins.
 - A real core-apps Docker Compose E2E on Debian and Ubuntu. The image is only the base

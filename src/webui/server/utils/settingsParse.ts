@@ -1,0 +1,160 @@
+/** Defaults match stackr-core `Settings::default` (SPEC §3). */
+export const SETTINGS_DEFAULTS: Record<string, string | number | boolean | null> = {
+  shell: 'bash',
+  jobs: 8,
+  check_ttl: '6h',
+  github_token_env: 'GITHUB_TOKEN',
+  path_refresh_timeout: '10s',
+  step_timeout: '1h',
+  require_checksum: null,
+}
+
+const KNOWN = new Set(Object.keys(SETTINGS_DEFAULTS))
+
+/** Tiny key: value YAML for stackr.yml (no nested objects). */
+export function parseStackrYml(text: string): {
+  values: Record<string, string | number | boolean | null>
+  unknown: string[]
+} {
+  const values: Record<string, string | number | boolean | null> = { ...SETTINGS_DEFAULTS }
+  const unknown: string[] = []
+  for (const raw of text.split('\n')) {
+    const line = raw.replace(/#.*$/, '').trim()
+    if (!line) continue
+    const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
+    if (!m) continue
+    const key = m[1]
+    let val = m[2].trim()
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1)
+    }
+    if (!KNOWN.has(key)) {
+      unknown.push(key)
+      continue
+    }
+    if (key === 'jobs') {
+      const n = Number.parseInt(val, 10)
+      values.jobs = Number.isFinite(n) ? Math.max(1, n) : SETTINGS_DEFAULTS.jobs
+    }
+    else if (key === 'require_checksum') {
+      values.require_checksum = val === 'true' ? true : val === 'false' ? false : null
+    }
+    else {
+      values[key] = val || SETTINGS_DEFAULTS[key]
+    }
+  }
+  return { values, unknown }
+}
+
+/** Allowlisted shape for config/apps/<id>.yml. */
+export type UserConfigBody = {
+  cwd?: string | null
+  service_env?: Record<string, string>
+  services?: Array<{ id: string; port?: number | null; url?: string | null; cwd?: string | null }>
+}
+
+export function userConfigToYaml(body: UserConfigBody): string {
+  const lines: string[] = []
+  if (body.cwd != null && String(body.cwd).trim()) {
+    lines.push(`cwd: ${yamlScalar(String(body.cwd).trim())}`)
+  }
+  const env = body.service_env || {}
+  const envKeys = Object.keys(env).filter(k => k.trim())
+  if (envKeys.length) {
+    lines.push('service_env:')
+    for (const k of envKeys.sort()) {
+      lines.push(`  ${k}: ${yamlScalar(env[k] ?? '')}`)
+    }
+  }
+  const svcs = (body.services || []).filter(s => s && s.id)
+  if (svcs.length) {
+    lines.push('services:')
+    for (const s of svcs) {
+      lines.push(`  - id: ${yamlScalar(s.id)}`)
+      if (s.port != null && Number.isFinite(Number(s.port))) {
+        lines.push(`    port: ${Number(s.port)}`)
+      }
+      if (s.url != null && String(s.url).trim()) {
+        lines.push(`    url: ${yamlScalar(String(s.url).trim())}`)
+      }
+      if (s.cwd != null && String(s.cwd).trim()) {
+        lines.push(`    cwd: ${yamlScalar(String(s.cwd).trim())}`)
+      }
+    }
+  }
+  return lines.length ? `${lines.join('\n')}\n` : ''
+}
+
+function yamlScalar(s: string): string {
+  if (/^[\w./~@$+:-]+$/.test(s)) return s
+  return JSON.stringify(s)
+}
+
+export function parseUserConfigText(text: string): UserConfigBody {
+  const out: UserConfigBody = { service_env: {}, services: [] }
+  if (!text.trim()) return out
+  const lines = text.split('\n')
+  let i = 0
+  let mode: 'root' | 'env' | 'services' | 'svc' = 'root'
+  let cur: { id: string; port?: number | null; url?: string | null; cwd?: string | null } | null = null
+
+  const flush = () => {
+    if (cur?.id) out.services!.push(cur)
+    cur = null
+  }
+
+  while (i < lines.length) {
+    const raw = lines[i]
+    const trimmed = raw.replace(/#.*$/, '')
+    const indent = trimmed.match(/^ */)?.[0].length ?? 0
+    const line = trimmed.trim()
+    i++
+    if (!line) continue
+
+    if (indent === 0) {
+      flush()
+      mode = 'root'
+      const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
+      if (!m) continue
+      if (m[1] === 'cwd') out.cwd = unquote(m[2].trim()) || null
+      else if (m[1] === 'service_env') mode = 'env'
+      else if (m[1] === 'services') mode = 'services'
+    }
+    else if (mode === 'env' && indent >= 2) {
+      const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
+      if (m) out.service_env![m[1]] = unquote(m[2].trim())
+    }
+    else if (mode === 'services' || mode === 'svc') {
+      if (line.startsWith('- ')) {
+        flush()
+        mode = 'svc'
+        const rest = line.slice(2).trim()
+        const idm = rest.match(/^id:\s*(.*)$/)
+        cur = { id: idm ? unquote(idm[1].trim()) : '' }
+        if (!idm && rest) {
+          // "- id: x" only form supported as first field
+        }
+      }
+      else if (mode === 'svc' && cur) {
+        const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
+        if (!m) continue
+        if (m[1] === 'id') cur.id = unquote(m[2].trim())
+        else if (m[1] === 'port') {
+          const n = Number.parseInt(m[2].trim(), 10)
+          cur.port = Number.isFinite(n) ? n : null
+        }
+        else if (m[1] === 'url') cur.url = unquote(m[2].trim()) || null
+        else if (m[1] === 'cwd') cur.cwd = unquote(m[2].trim()) || null
+      }
+    }
+  }
+  flush()
+  return out
+}
+
+function unquote(s: string): string {
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    return s.slice(1, -1)
+  }
+  return s
+}

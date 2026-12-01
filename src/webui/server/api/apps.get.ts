@@ -1,19 +1,26 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { extractJson, stackr } from '../utils/stackr'
 
-const run = promisify(execFile)
-
-// Lists apps via the stackr CLI. Returns [] when stackr is not on PATH or fails.
 export default defineEventHandler(async () => {
-  try {
-    const { stdout } = await run('stackr', ['--json', 'list'], {
-      timeout: 15_000,
-      maxBuffer: 10 * 1024 * 1024,
-    })
-    const apps: unknown = JSON.parse(stdout)
-    return Array.isArray(apps) ? apps : []
+  const r = await stackr(['--json', 'list'], { timeoutMs: 180_000 })
+  if (!r.ok) {
+    return { ok: false, apps: [], error: r.stderr || 'stackr list failed', bin: r.bin }
   }
-  catch {
-    return []
+  try {
+    const apps = JSON.parse(extractJson(r.stdout))
+    return {
+      ok: true,
+      apps: Array.isArray(apps) ? apps : [],
+      error: null,
+      notice: r.stderr || null,
+      bin: r.bin,
+    }
+  }
+  catch (e) {
+    return {
+      ok: false,
+      apps: [],
+      error: e instanceof Error ? e.message : String(e),
+      bin: r.bin,
+    }
   }
 })

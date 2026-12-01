@@ -1,13 +1,18 @@
 export default defineAppConfig({
   seo: {
     title: 'stackr',
-    description: 'stackr installs, updates, and removes the tools on your machine from a folder of Markdown files.',
+    description:
+      'Install, update, and remove your tools from Markdown files. CLI, Linux window, web UI, and MCP for agents.',
   },
   header: {
     title: 'stackr',
   },
   navigation: {
     sub: 'header',
+  },
+  // Force the product dark theme (same ink as stackr-gui / stackr-webui).
+  docus: {
+    colorMode: 'dark',
   },
   // No `github` key: it adds "Edit this page" links, and content/docs is generated.
   // Each generated page links to its source file in the page header instead.
@@ -16,8 +21,11 @@ export default defineAppConfig({
   },
   ui: {
     colors: {
-      primary: 'amber',
-      neutral: 'stone',
+      primary: 'green',
+      neutral: 'zinc',
+      success: 'green',
+      warning: 'amber',
+      error: 'red',
     },
   },
 })

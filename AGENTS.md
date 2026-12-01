@@ -7,44 +7,41 @@ is the source of truth. `.agents/docs/decisions.md` records choices the spec lef
 ## Layout
 
 ```
-Cargo.toml                    workspace
-SPEC.md                       the product as it should be today (source of truth)
-VERSION                       the version, one semver line (CI writes it; do not edit by hand)
-src/crates/stackr-core/       library: ALL behavior
-  src/                        dirs, settings, app, frontmatter, source, registry, graph,
-                              plan, planner, runner, pathenv, probe, version, check, state,
-                              doctor, setup, coresync, stacks, events, exec, github,
-                              selfupdate, skills, lock, platform, release_version
-  core-apps/<id>/<id>.md      embedded core apps (all `enabled: false`)
-  skills/                     bundled agent skills (embedded)
-src/crates/stackr/            `stackr` binary (package `stackr-cli`, because crates.io `stackr` is taken): clap, prompts, tables
+LICENSE                       GNU GPL v3 (`GPL-3.0-only`); GitHub detects this name
+Cargo.toml / Cargo.lock       workspace — must stay at repo root (Cargo rule)
+.cargo/config.toml            cargo target-dir = build/stackr (must stay at root)
+dist-workspace.toml           cargo-dist — must stay at repo root
+.dockerignore                 repo-root context for `docker build -f docker/… .`
+SPEC.md                       product as it should be today (source of truth)
+VERSION                       one semver line (CI writes it; do not edit by hand)
+src/stackr-core/              library: ALL behavior (+ embedded core-apps/, skills/)
+src/stackr/                   `stackr` binary (package `stackr-cli`); clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
-src/crates/stackr-gui/        `stackr-gui` binary (crates.io and Linux release archives): gpui window, runs the `stackr` CLI, no `stackr-core`
-src/npm/                      the `@jasenmichael/stackr` npm package
-src/website/                  docs website (Docus): landing, docs/ pages, a page per core app
-src/webui/                    stackr-webui (Nuxt); local control plane UI
-src/crates/stackr-mcp/        stdio MCP CLI for agents
-src/crates/stackr-mcp-server/ HTTP MCP server (loopback)
-src/crates/stackr-services/   service manager (command services; re-adopt)
-core-apps -> src/crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
-skills    -> src/crates/stackr-core/skills
-.agents/skills/               managed skill links (`mise run setup`); .claude/skills -> ../.agents/skills
-.agents/workspace.json        workspace config: packages, skill profiles, root allowlist
-docs/                         human guide, also the website's docs pages (guide, desktop, skills, development, release, docker)
-ROADMAP.md                    where stackr is headed
-.agents/docs/                 decisions, verify and testing notes, GUI and stacks specs,
-                              adrs/, changes/<id>-<slug>/ (spec + plan per change), templates/
-scripts/workspace/            vendored workspace tools (doctor, skills-sync, …); `mise run doctor`
-mise.toml                     tool pins and tasks (lint, test, build, ci, doctor, setup)
+src/stackr-gui/               Linux window (gpui); runs CLI; no stackr-core
+src/stackr-mcp/               stdio MCP package
+src/stackr-mcp-server/        HTTP MCP package
+src/stackr-services/          service manager package
+src/webui/                    Nuxt stackr-webui
+src/website/                  docs site (Docus); brand theme in app.css (dark zinc + green)
+src/npm/                      @jasenmichael/stackr
+core-apps -> src/stackr-core/core-apps
+skills    -> src/stackr-core/skills
+docker/                       all Dockerfiles + compose (docs/docker.md)
+.agents/skills/               managed skill links (`mise run setup`)
+.agents/workspace.json        packages, skill profiles, root allowlist
+docs/                         human guide (website generates from these pages)
+ROADMAP.md / .agents/docs/    roadmap; decisions; ADRs; changes/; templates/
+scripts/                      install, sign-release, pack-webui, workspace tools
+mise.toml                     tool pins and tasks
 tests/e2e/                    Docker E2E (real core apps, needs network)
-build/                        all build output, git-ignored: build/target (cargo, via .cargo/config.toml), build/website
+build/                        git-ignored; mirrors src/ (stackr, website, webui, packages)
 ```
 
 ## Rules
 
 - **Core does no terminal I/O and never prompts.** It returns `Plan`s and reports, and
-  streams progress through an `EventSink`. Prompts, colors and tables live in `src/crates/stackr`.
-  `src/crates/stackr-gui` draws its own window and runs the `stackr` binary. It does not link
+  streams progress through an `EventSink`. Prompts, colors and tables live in `src/stackr`.
+  `src/stackr-gui` draws its own window and runs the `stackr` binary. It does not link
   `stackr-core` and it does not run `sudo`.
 - Errors: `thiserror` (`stackr_core::Error`) in core, `anyhow` in the binaries.
 - No `unwrap()`/`expect()` outside tests, except `expect` on compile-time-constant regexes.
@@ -54,10 +51,14 @@ build/                        all build output, git-ignored: build/target (cargo
 - Never hard-code binary locations. The one exception: `github-release` places bins in `~/.local/bin`.
 - Core apps stay user-level: no `sudo` in any core app recipe.
 - Tests never touch the network or run real installers. They use fixture apps in a temp HOME.
+- **UI changes:** before editing anything a person sees or touches (`src/webui`, `src/stackr-gui`,
+  website chrome), load `better-interface` and the matching component skill (`shadcn` /
+  `shadcn-vue` for Vue/Nuxt). Run `better-interface` again before marking the UI work done.
+  Prefer existing Nuxt / gpui patterns; do not introduce a second component stack mid-change.
 
 ## App file schema
 
-Run `stackr schema` (generated from `src/crates/stackr-core/src/app.rs` with schemars).
+Run `stackr schema` (generated from `src/stackr-core/src/app.rs` with schemars).
 Use `stackr app validate [<id>]` as the feedback loop.
 
 ## Commands

@@ -1,0 +1,297 @@
+//! Command-line definition.
+
+use clap::{Args, Parser, Subcommand};
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "stackr",
+    version,
+    about = "Declarative, user-level tool manager",
+    long_about = "stackr installs, updates, checks, diagnoses and removes tools (\"apps\") described by one Markdown file each in $STACKR_DIR/apps/<id>/<id>.md."
+)]
+pub struct Cli {
+    #[command(flatten)]
+    pub global: Global,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Args, Clone, Default)]
+pub struct Global {
+    /// stackr directory (default: $STACKR_DIR, then ~/.stackr). For `skills install`: the skills destination.
+    #[arg(long, global = true, value_name = "PATH")]
+    pub dir: Option<String>,
+    /// Assume yes for every prompt
+    #[arg(short = 'y', long, global = true)]
+    pub yes: bool,
+    /// Print the plan and exit without changing anything
+    #[arg(long, global = true)]
+    pub dry_run: bool,
+    /// Machine-readable JSON output
+    #[arg(long, global = true)]
+    pub json: bool,
+    /// More output
+    #[arg(short, long, global = true)]
+    pub verbose: bool,
+    /// Less output
+    #[arg(short, long, global = true)]
+    pub quiet: bool,
+    /// Disable colors (also respects NO_COLOR)
+    #[arg(long, global = true)]
+    pub no_color: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// List apps with probed status
+    List {
+        #[arg(long, group = "filter")]
+        enabled: bool,
+        #[arg(long, group = "filter")]
+        disabled: bool,
+        #[arg(long, group = "filter")]
+        installed: bool,
+    },
+    /// Show an app: summary, resolved commands, path and docs
+    Info { id: String },
+    /// Enable apps (and their dependencies)
+    Enable {
+        #[arg(required = true)]
+        ids: Vec<String>,
+        /// Install right away
+        #[arg(long)]
+        install: bool,
+    },
+    /// Disable apps
+    Disable {
+        #[arg(required = true)]
+        ids: Vec<String>,
+        /// Also uninstall now
+        #[arg(long)]
+        uninstall: bool,
+        /// Also purge data (implies --uninstall)
+        #[arg(long)]
+        purge: bool,
+        /// Include enabled apps that depend on these
+        #[arg(long)]
+        cascade: bool,
+        /// Uninstall even if stackr didn't install it
+        #[arg(long)]
+        force: bool,
+    },
+    /// Interactive setup wizard
+    Setup {
+        /// Non-interactive selection: the apps that should be enabled (comma-separated)
+        #[arg(long, value_delimiter = ',', value_name = "IDS")]
+        apps: Option<Vec<String>>,
+        /// Non-interactive: also purge these newly disabled apps (comma-separated)
+        #[arg(long, value_delimiter = ',', value_name = "IDS")]
+        purge: Vec<String>,
+    },
+    /// Install enabled apps (or the given apps, enabling them)
+    Install {
+        ids: Vec<String>,
+        /// Reinstall even if already installed
+        #[arg(long)]
+        force: bool,
+    },
+    /// Uninstall apps and disable them
+    Uninstall {
+        #[arg(required = true)]
+        ids: Vec<String>,
+        /// Also run the purge command
+        #[arg(long)]
+        purge: bool,
+        /// Include enabled apps that depend on these
+        #[arg(long)]
+        cascade: bool,
+        /// Uninstall even if stackr didn't install it
+        #[arg(long)]
+        force: bool,
+    },
+    /// Compare installed versions with the latest
+    Check {
+        ids: Vec<String>,
+        /// Ignore the cache
+        #[arg(long)]
+        refresh: bool,
+        /// Exit 10 when updates are available
+        #[arg(long)]
+        exit_code: bool,
+    },
+    /// Update apps that have newer versions
+    Update {
+        ids: Vec<String>,
+        /// Update pinned apps too
+        #[arg(long)]
+        ignore_pin: bool,
+        /// Ignore the check cache
+        #[arg(long)]
+        refresh: bool,
+    },
+    /// Diagnose problems (read-only unless --fix)
+    Doctor {
+        /// Offer/apply fixes
+        #[arg(long)]
+        fix: bool,
+    },
+    /// Core app management
+    Core {
+        #[command(subcommand)]
+        cmd: CoreCmd,
+    },
+    /// External stacks: app collections from a directory or git repo
+    Stack {
+        #[command(subcommand)]
+        cmd: StackCmd,
+    },
+    /// App file helpers
+    App {
+        #[command(subcommand)]
+        cmd: AppCmd,
+    },
+    /// Print the resolved stackr directory and exit. Does not create it.
+    Dir,
+    /// Print the JSON Schema for app frontmatter
+    Schema,
+    /// Bundled agent skills
+    Skills {
+        #[command(subcommand)]
+        cmd: SkillsCmd,
+    },
+    /// Open the desktop window. Installs stackr-gui first when it is not installed.
+    Gui,
+    /// Start the local web UI (`stackr-webui` on PATH, or `npm run dev` in src/webui when developing).
+    Webui,
+    /// Run the stdio MCP CLI (`stackr-mcp`). For agents that spawn an MCP server.
+    Mcp {
+        /// Extra args forwarded to stackr-mcp
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Run the HTTP MCP server (`stackr-mcp-server`) on loopback.
+    McpServer {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Run the services manager (`stackr-services`).
+    Services {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Print the next release version from commits since the last `v*` tag.
+    ///
+    /// `--write` sets that version in VERSION, then copies it into the files VERSION
+    /// lists. A merge to main does this, then tags and publishes. `fix:` is a patch,
+    /// `feat:` is a minor, and a breaking commit is a major (a minor while the
+    /// version is `0.x`).
+    Release {
+        /// Write VERSION, then Cargo.toml, Cargo.lock, and src/npm/package.json.
+        #[arg(long)]
+        write: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CoreCmd {
+    /// Sync embedded core apps into apps/
+    Sync {
+        /// Replace every changed core app
+        #[arg(long, conflicts_with = "keep_all")]
+        replace_all: bool,
+        /// Keep every changed core app
+        #[arg(long)]
+        keep_all: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AppCmd {
+    /// Scaffold a new app file
+    New { id: String },
+    /// Validate app files
+    Validate { ids: Vec<String> },
+    /// Diff against the embedded core version (ignores enabled/pin)
+    Diff { id: String },
+    /// Replace with the embedded core version (keeps enabled/pin, writes .bak)
+    Reset { id: String },
+    /// Open in $EDITOR
+    Edit { id: String },
+    /// Print the app file path
+    Path { id: String },
+    /// Set or clear the pinned version
+    Pin {
+        id: String,
+        /// Version to pin; omit with --clear
+        version: Option<String>,
+        #[arg(long, conflicts_with = "version")]
+        clear: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SkillsCmd {
+    /// Copy bundled skills to ~/.claude/skills and ~/.agents/skills (or only --dir)
+    Install,
+}
+
+#[derive(Debug, Clone, Copy, Default, clap::ValueEnum)]
+pub enum ConflictArg {
+    /// Refuse and change nothing (default)
+    #[default]
+    Refuse,
+    /// Leave existing files (and their owner) alone
+    Keep,
+    /// Take them over (backup written, enabled/pin kept)
+    Replace,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum StackCmd {
+    /// Add a stack from a directory or git URL (`<url>#<ref>:<subdir>`)
+    Add {
+        /// Local path or git URL
+        source: String,
+        /// Git branch, tag or commit
+        #[arg(long = "ref", value_name = "REF")]
+        git_ref: Option<String>,
+        /// Stack root inside the source
+        #[arg(long)]
+        subdir: Option<String>,
+        /// Stack name (default: stack.yml name, else derived from the source)
+        #[arg(long)]
+        name: Option<String>,
+        /// Enable apps: `all`, `default` (stack.yml) or a comma-separated id list
+        #[arg(long, value_name = "all|default|IDS")]
+        enable: Option<String>,
+        /// Also install the enabled apps
+        #[arg(long, requires = "enable")]
+        install: bool,
+        /// What to do when the stack provides ids that already exist
+        #[arg(long, value_enum, default_value_t)]
+        on_conflict: ConflictArg,
+        #[arg(long, conflicts_with = "keep_all")]
+        replace_all: bool,
+        #[arg(long)]
+        keep_all: bool,
+    },
+    /// List stacks
+    List,
+    /// Re-fetch stacks and sync their apps (all external stacks by default)
+    Sync {
+        names: Vec<String>,
+        #[arg(long, value_enum, default_value_t)]
+        on_conflict: ConflictArg,
+        #[arg(long, conflicts_with = "keep_all")]
+        replace_all: bool,
+        #[arg(long)]
+        keep_all: bool,
+    },
+    /// Stop tracking a stack
+    Remove {
+        name: String,
+        /// Also delete the stack's app dirs (enabled/installed apps are kept)
+        #[arg(long)]
+        purge_files: bool,
+    },
+}

@@ -1,0 +1,39 @@
+[package]
+# crates.io already has an unrelated crate named stackr. The command is still `stackr`.
+name = "stackr-cli"
+description = "Declarative user-level tool manager"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords = ["tool-manager", "installer", "dotfiles", "cli", "devtools"]
+categories = ["command-line-utilities", "development-tools"]
+readme = "../../README.md"
+
+[[bin]]
+name = "stackr"
+path = "src/main.rs"
+
+[dependencies]
+stackr-core.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+inquire.workspace = true
+comfy-table.workspace = true
+termimad.workspace = true
+
+[dev-dependencies]
+assert_cmd.workspace = true
+predicates.workspace = true
+tempfile.workspace = true
+serde_json.workspace = true
+wiremock.workspace = true
+tokio.workspace = true
+flate2.workspace = true
+tar.workspace = true
+sha2.workspace = true

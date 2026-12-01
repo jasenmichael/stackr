@@ -15,10 +15,22 @@ export default defineNuxtConfig({
   mcp: false,
   // Pages serves the site under /stackr/; a robots.txt only works at a domain root.
   robots: { robotsTxt: false },
+  // Brand fonts (loaded by @nuxt/fonts via Docus / Nuxt UI).
+  fonts: {
+    families: [
+      { name: 'IBM Plex Sans', provider: 'google' },
+      { name: 'IBM Plex Mono', provider: 'google' },
+    ],
+  },
+  colorMode: {
+    preference: 'dark',
+    fallback: 'dark',
+  },
   llms: {
     domain: 'https://jasenmichael.github.io/stackr',
     title: 'stackr',
-    description: 'stackr installs, updates, and removes the tools on your machine from a folder of Markdown files.',
+    description:
+      'Install, update, and remove your tools from Markdown files. CLI, packages, and MCP for agents.',
   },
   hooks: {
     // Docus fills `github` from the git remote and builds "Edit this page" links from it.

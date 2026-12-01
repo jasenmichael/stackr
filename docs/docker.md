@@ -7,6 +7,19 @@ missing gets installed.
 
 ## Recommended Dockerfile pattern
 
+All Dockerfiles and compose files live under [docker/](../docker/). See [docker/README.md](../docker/README.md).
+
+| Path | Use |
+| --- | --- |
+| [docker/example/Dockerfile](../docker/example/Dockerfile) | Minimal image + `install.sh` |
+| [docker/stack-example/Dockerfile](../docker/stack-example/Dockerfile) | Fixture stack build (`tests/e2e/stack-example/stack`) |
+| [docker/core-apps/](../docker/core-apps/) | Persistence E2E compose; run via `tests/e2e/core-apps/run.sh` |
+
+Root `.dockerignore` keeps `build/`, `.git`, and cargo target junk out of the build context
+when the Dockerfile is built from the repo root (`docker build -f docker/…/Dockerfile .`).
+The ignore file must live at the **context** root, not only under `docker/`. See
+[docker/README.md](../docker/README.md).
+
 ```dockerfile
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -21,7 +34,7 @@ USER dev
 ENV HOME=/home/dev STACKR_DIR=/home/dev/.stackr SHELL=/bin/bash
 
 # Install stackr into ~/.local/bin. Pin a version for reproducible images.
-ARG STACKR_VERSION=v0.0.1
+ARG STACKR_VERSION=v0.2.0
 RUN curl -fsSL https://jasenmichael.github.io/stackr/install.sh \
     | STACKR_VERSION="$STACKR_VERSION" sh
 # The PATH refresh reads a *login* shell's PATH, so put user bin dirs in ~/.profile.
@@ -112,6 +125,6 @@ being reinstalled.
 beyond the Docker build):
 
 ```sh
-docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example .
+docker build -f docker/stack-example/Dockerfile -t stackr-stack-example .
 docker run --rm stackr-stack-example
 ```

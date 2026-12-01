@@ -1,0 +1,124 @@
+# App files
+
+An **app** is one Markdown file: YAML frontmatter (the recipe) plus optional notes.
+Core apps ship inside the binary and copy into `$STACKR_DIR/apps/<id>/<id>.md` on first
+run, all with `enabled: false`.
+
+## Minimal example
+
+```markdown
+---
+schema: 1
+label: jq
+enabled: false
+description: Command-line JSON processor
+exposes: [jq]
+source: { type: devbox, package: jq }
+---
+# jq
+Notes for humans…
+```
+
+Validate:
+
+```sh
+stackr app validate jq
+stackr schema          # full JSON Schema
+```
+
+stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes the YAML.
+
+## Important fields
+
+| Field | Role |
+| --- | --- |
+| `id` | Directory and file name; kebab-case. Reserved: `stackr`, `gui`, `webui`, `mcp`, `mcp-server`, `services`. |
+| `enabled` | Intent: should this app be installed when you `install` / `setup` |
+| `pin` | Optional version pin; `update` skips unless `--ignore-pin` |
+| `exposes` | Commands that must appear on PATH for “installed” |
+| `source` | How to install: `devbox`, `npm`, `cargo`, `github-release`, `repo`, `script` |
+| `depends` | Other app ids enabled/installed first |
+| `pre_install` | Optional shell before `install` (Install only) |
+| `setup` | Optional shell after install/update (e.g. `npm install` in a clone) |
+| `post_install` | Optional shell after PATH refresh on Install |
+| `services` | Optional list of long-running processes/ports (`id`, `type`, `start`, optional hooks/port/url/cwd). Multiple entries OK — see [services.md](services.md) |
+| `sudo` | Needs root for install (rare; core apps that do) |
+| `env` | Lines appended for shell rc via `env.sh` (not process env for services) |
+
+## Sources
+
+| `source.type` | Installs with |
+| --- | --- |
+| `devbox` | `devbox global add <package>` (nixpkgs) |
+| `npm` | `npm i -g <package>` on the `node` app’s prefix |
+| `cargo` | `cargo install <package>` |
+| `github-release` | Release asset into `~/.local/bin` (checksum when published) |
+| `repo` | `git clone` into `path` or `$STACKR_DIR/repos/<id>` (`url` or frontmatter `repo:`; optional `ref` / `pin`) |
+| `script` | Your `install` / `uninstall` / `version` commands |
+
+### Lifecycle hooks
+
+Order on **Install:** `pre_install` → `install` → `setup` → PATH/`env.sh` → `post_install`.
+
+On **Update:** `update` (or install) → `setup` → PATH/`env.sh`.
+
+Example repo app:
+
+```yaml
+repo: https://github.com/acme/demo
+source:
+  type: repo
+  ref: main
+depends: [node]
+setup: |
+  cd "$STACKR_DIR/repos/$STACKR_APP_ID" && npm install && npm link
+exposes: [demo]
+```
+
+## User overrides
+
+Optional `$STACKR_DIR/config/apps/<id>.yml` — machine-local only. Core sync never
+overwrites it. Typical fields: `cwd`, `service_env`, per-service `port` / `url`.
+
+```yaml
+# ~/.stackr/config/apps/opencode.yml
+cwd: ~/.local/share/opencode
+service_env:
+  OPENCODE_THEME: dark
+services:
+  - id: default
+    port: 4100
+```
+
+Recipe markdown stays the source of truth for `source`, service `type` / `start`, etc.
+
+### In the UIs
+
+| Action | Desktop (`stackr gui`) | Web UI (`stackr webui`) |
+| --- | --- | --- |
+| View resolved recipe / commands | Apps → Config (`info --json`) | Apps → expand (human source labels) |
+| Open recipe `.md` | Open recipe (preferred editor) | path + copy |
+| Edit user overrides | Open user config | form → Save user config |
+| Pin / unpin / pin version | yes | yes (pin field prefills installed version) |
+| Purge / Validate / Diff / Reset | yes | yes |
+| Filters / category / stack | yes | yes |
+
+Contract: [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md). Settings: [desktop.md](desktop.md), [webui.md](webui.md).
+
+## Authoring
+
+```sh
+stackr app new mytool
+stackr app edit mytool
+stackr app validate mytool
+stackr enable mytool --install --yes
+```
+
+Bundled agent skills can draft and improve apps: [skills.md](skills.md).
+
+## Core sync
+
+Embedded core apps update when you upgrade stackr. `stackr core sync` copies new apps
+(disabled), leaves unchanged files alone, and prompts on changed recipes (keeps your
+`enabled` / `pin`, writes `.bak` on replace). Non-interactive: `--keep-all` or
+`--replace-all`.

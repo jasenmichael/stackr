@@ -1,0 +1,50 @@
+# Core-apps E2E. Use tests/e2e/core-apps/run.sh (sets DATA, RELEASE, …).
+# Dockerfiles live here; scripts and data stay under tests/e2e/.
+services:
+  # Long-running dev box. Its home and /nix are host directories, so stackr and the apps
+  # it installed survive `down`, image rebuilds and new containers.
+  stackr:
+    build:
+      context: .
+      args:
+        BASE: ${BASE:-debian:bookworm}
+        E2E_UID: ${E2E_UID:-1000}
+        E2E_GID: ${E2E_GID:-1000}
+    image: stackr-e2e:${TAG:-debian-bookworm}
+    pull_policy: build
+    init: true
+    volumes:
+      - ${DATA:?}/home:/home/dev
+      - ${DATA:?}/nix:/nix
+      - ${RELEASE:?}:/release:ro
+      - ../../scripts/install.sh:/opt/install.sh:ro
+      - ../../tests/e2e/core-apps/e2e.sh:/opt/e2e.sh:ro
+    environment:
+      - E2E_FULL
+      - E2E_UNINSTALL
+      - GITHUB_TOKEN
+
+  # One-shot: builds the stackr release archive into $RELEASE.
+  build:
+    profiles: [build]
+    build:
+      context: .
+      dockerfile: build.Dockerfile
+    image: stackr-e2e-build
+    pull_policy: build
+    volumes:
+      - ../..:/src:ro
+      - ../../tests/e2e/core-apps/build.sh:/opt/build.sh:ro
+      - ${RELEASE:?}:/out
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-target:/target
+    environment:
+      CARGO_TARGET_DIR: /target
+      OWNER: ${E2E_UID:-1000}:${E2E_GID:-1000}
+    command: ["bash", "/opt/build.sh"]
+
+volumes:
+  cargo-registry:
+    name: stackr-e2e-cargo-registry
+  cargo-target:
+    name: stackr-e2e-cargo-target

@@ -7,6 +7,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -17,6 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Install stackr-gui link deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config libwayland-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libxcb1-dev libvulkan-dev
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -33,6 +39,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+      - name: Install stackr-gui link deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config libwayland-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libxcb1-dev libvulkan-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
@@ -40,13 +52,18 @@ jobs:
         run: |
           d="$(mktemp -d)"
           cargo run -q -p stackr-cli -- --dir "$d" app validate
-          ! grep -rL '^enabled: false$' src/crates/stackr-core/core-apps/*/*.md | grep .
+          ! grep -rL '^enabled: false$' src/stackr-core/core-apps/*/*.md | grep .
 
   msrv:
     if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Install stackr-gui link deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config libwayland-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libxcb1-dev libvulkan-dev
       - uses: dtolnay/rust-toolchain@1.89
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --locked --all-targets
@@ -57,7 +74,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example .
+      - run: docker build -f docker/stack-example/Dockerfile -t stackr-stack-example .
       - run: docker run --rm stackr-stack-example
 
   # Real core apps from the network. Same trigger as e2e-stack-example.

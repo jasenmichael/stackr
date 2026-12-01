@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560" role="img" aria-label="stackr CLI listing apps">
+  <rect width="960" height="560" rx="14" fill="#09090b" stroke="#27272a" stroke-width="2"/>
+  <rect x="24" y="24" width="912" height="512" rx="10" fill="#0c0c0e" stroke="#27272a" stroke-width="1"/>
+  <circle cx="52" cy="52" r="6" fill="#f87171"/><circle cx="74" cy="52" r="6" fill="#fbbf24"/><circle cx="96" cy="52" r="6" fill="#4ade80"/>
+  <text x="124" y="57" fill="#71717a" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="13">~/dev — stackr</text>
+  <text x="48" y="110" fill="#4ade80" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">$</text>
+  <text x="72" y="110" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">stackr install jq --yes</text>
+  <text x="48" y="150" fill="#a1a1aa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">plan: enable nix, devbox, jq</text>
+  <text x="48" y="178" fill="#a1a1aa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">install nix … ok</text>
+  <text x="48" y="206" fill="#a1a1aa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">install devbox … ok</text>
+  <text x="48" y="234" fill="#a1a1aa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">install jq … ok</text>
+  <text x="48" y="278" fill="#4ade80" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">$</text>
+  <text x="72" y="278" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">stackr list --installed</text>
+  <text x="48" y="318" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">jq          1.7.1    installed</text>
+  <text x="48" y="346" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">devbox      0.14.x   installed</text>
+  <text x="48" y="374" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">nix         2.x      installed</text>
+  <text x="48" y="430" fill="#4ade80" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">$</text>
+  <text x="72" y="430" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">stackr mcp</text>
+  <text x="48" y="470" fill="#71717a" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="14"># stdio MCP — agents spawn this</text>
+</svg>

@@ -75,8 +75,8 @@ fi
 say "building release stackr and stackr-gui"
 cargo build --release -p stackr-cli -p stackr-gui
 
-cli="$root/build/target/release/stackr"
-gui="$root/build/target/release/stackr-gui"
+cli="$root/build/stackr/release/stackr"
+gui="$root/build/stackr/release/stackr-gui"
 [ -f "$cli" ] || die "build finished but $cli is missing"
 [ -f "$gui" ] || die "build finished but $gui is missing"
 
@@ -92,9 +92,40 @@ install_one() {
 install_one "$cli" stackr
 install_one "$gui" stackr-gui
 
+# User .desktop + hicolor icons (same assets stackr gui installs on launch).
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+icon_src="$root/assets/icon"
+if [ -d "$icon_src" ]; then
+  for size in 48 128 256 512; do
+    d="$data/icons/hicolor/${size}x${size}/apps"
+    mkdir -p "$d"
+    if [ -f "$icon_src/stackr-${size}.png" ]; then
+      cp "$icon_src/stackr-${size}.png" "$d/stackr-gui.png"
+    fi
+  done
+  mkdir -p "$data/applications"
+  cat >"$data/applications/stackr-gui.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=stackr
+GenericName=Tool manager
+Comment=Declarative user-level tool manager
+Exec=$INSTALL_DIR/stackr-gui
+Icon=stackr-gui
+Terminal=false
+Categories=Utility;System;Development;
+StartupNotify=true
+StartupWMClass=stackr-gui
+Keywords=stackr;apps;tools;
+EOF
+  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$data/applications" >/dev/null 2>&1 || true
+  say "installed $data/applications/stackr-gui.desktop + icons"
+fi
+
 say "installed $INSTALL_DIR/stackr ($("$INSTALL_DIR/stackr" --version 2>/dev/null || echo built-from-checkout))"
 say "installed $INSTALL_DIR/stackr-gui"
-say "run: stackr-gui"
+say "run: stackr gui   # or open stackr from the app menu"
 say "the window uses the stackr binary next to it. It needs WAYLAND_DISPLAY or DISPLAY."
 
 case ":$PATH:" in

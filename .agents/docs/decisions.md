@@ -47,7 +47,7 @@ Details: `spec-gui.md`.
   archived. See `verify-notes.md`.
 - **Names: `stackr` everywhere users look.** `stackr` is taken on crates.io (an unrelated
   2023 crate) and npm (an unrelated old module). So:
-  - The binary crate is `stackr-cli` (`src/crates/stackr`), because crates.io already has a
+  - The binary crate is `stackr-cli` (`src/stackr`), because crates.io already has a
     different crate named `stackr`. Its binary is `stackr`: `cargo install stackr-cli`.
     The owner chose this on 2026-11-30. Release archives follow the crate name
     (`stackr-cli-<target>.tar.gz`). `stackr-core`, `stackr-cli`, and `stackr-gui` are
@@ -66,23 +66,40 @@ Details: `spec-gui.md`.
     installer script. It picks the Linux musl or macOS archive, verifies its sha256,
     installs into `~/.local/bin` (`STACKR_INSTALL_DIR`), honors `STACKR_VERSION`, uses curl or
     wget, and never uses sudo. `STACKR_INSTALL_BASE_URL` overrides the base URL for tests.
-- **Reserved ids:** `stackr`, `webui` and `gui`. `webui`/`gui` are held for the planned
-  companions (SPEC §13.3); `app validate` rejects them in user apps.
+- **Reserved ids:** `stackr`, `webui`, `gui`, `mcp`, `mcp-server`, `services`. Packages
+  ship as separate packages (SPEC §12b / §13); `app validate` rejects those ids in user apps.
 - **HTTP:** `ureq` (blocking, rustls) instead of `reqwest` + `tokio`. stackr's checks are a few
   small JSON GETs run on a thread pool, so an async runtime adds weight without benefit.
-  The future `stackr serve` (axum) can call core from `spawn_blocking`. Tests use
+  Front ends (gui/webui/mcp) call the CLI; they do not link `stackr-core` for mutate. Tests use
   `wiremock` against the `RegistryClient` HTTP implementation.
+- **Brand / theme:** Dark zinc ink shared by `stackr-gui`, `stackr-webui`, and the docs
+  site (`src/website/app.css`): bg `#09090b`, panel `#0c0c0e`, card `#18181b`, border
+  `#27272a`, text `#fafafa` / muted `#a1a1aa`, accent green `#4ade80`, fonts IBM Plex
+  Sans + Mono. Docs force dark (`docus.colorMode: dark`). Owner, 2026-11-30.
+- **License:** `GPL-3.0-only`. One root [`LICENSE`](../../LICENSE) (GNU GPL v3). Crates
+  (`Cargo.toml` workspace `license`) and `@jasenmichael/stackr` match. Dual MIT/Apache and
+  `LICENSE-MIT` / `LICENSE-APACHE` were removed (owner, 2026-11-30).
+- **Naming: packages, not companions.** Gui, mcp, mcp-server, services, and webui are
+  workspace packages / independent release binaries (SPEC §12b / §13). Historical change
+  folder `0008-companions-…` and ADR `0004-companions-…` keep those path ids.
+- **Layout:** packages under `src/<name>/` (no `src/crates/`). Cargo workspace + lockfile stay
+  at the repo root (Cargo rule). `.cargo/config.toml` sets `target-dir = build/stackr`.
+  `dist-workspace.toml` configures cargo-dist at repo root. `.dockerignore` stays at repo
+  root because Docker context is `.` for `docker build -f docker/… .`. All Dockerfiles live
+  under `docker/`. Build outputs mirror src: `build/stackr`, `build/website`, `build/webui`,
+  and `build/<package>` for release package builds.
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
-- **Embedded assets live in the core crate** (`src/crates/stackr-core/{core-apps,skills}`), so
+- **Embedded assets live in the core crate** (`src/stackr-core/{core-apps,skills}`), so
   `cargo publish` can include them. The root-level `core-apps/` and `skills/` from §10.1
   are symlinks to them.
-- **Integration tests** live in `src/crates/stackr/tests/` (cargo needs them inside a package), not
+- **Integration tests** live in `src/stackr/tests/` (cargo needs them inside a package), not
   in the root `tests/` shown in §10.1.
 - **`.core-version`** holds the version on line 1, followed by the ids of the core apps synced.
   The id list is how "core apps removed upstream" are detected.
 - **`stackr skills install --dir <path>`:** `--dir` is a global flag (the stackr dir). For
   `skills install` alone it means the skills destination, as §7 specifies.
-  `skills install` never touches the stackr dir.
+  `skills install` never touches the stackr dir. With no `--dir`, install writes both
+  `~/.claude/skills` and `~/.agents/skills` (Cursor / agents home, same as `npx skills`).
 - **Non-interactive confirmations:** a plan that needs confirmation and runs without a TTY or
   `--yes` exits 2 with "re-run with --yes". Multi-selects take their documented defaults.
 - **Extra command:** `stackr app pin <id> <version>|--clear` exposes `set_pin` (§10.2) on the CLI.
@@ -130,7 +147,7 @@ Details: `spec-gui.md`.
   (`github-attestations = true`); stackr doesn't verify those in-binary (a Sigstore verifier is
   a large dependency). **Authenticity comes from minisign instead (owner's choice):** the
   release workflow signs a `SHA256SUMS` over every release file, and `stackr update stackr`
-  verifies it with a public key embedded in the binary (`src/crates/stackr-core/minisign.pub`)
+  verifies it with a public key embedded in the binary (`src/stackr-core/minisign.pub`)
   before checking the archive's sha256 against it. The trusted comment `stackr-release <tag>`
   binds the signature to the release, and a signed release older than the running binary is
   refused. A missing or bad signature, a different key or a mismatch stops the update.
@@ -208,6 +225,16 @@ because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
   non-interactive shells. `env.sh` puts `~/.local/bin` and Nix on PATH itself, so the order
   in which `~/.profile` sources `.bashrc` doesn't matter. The `nix` line also sets `$USER`
   when it's missing (Docker), since Nix's `nix.sh` needs it. Not covered yet: fish.
+- **`source: repo`:** git clone into `$STACKR_DIR/repos/<id>` (or `source.path`). URL from
+  `source.url` or frontmatter `repo:`. Optional `ref` (defaults to `pin`). Use `setup:` for
+  build/link steps after clone — not a second `install`.
+- **`pre_install` / `setup` / `post_install`:** Install order is pre → install → setup →
+  PATH/`env.sh` → post. Update runs update → setup → PATH (no pre/post). `setup` is for
+  checkout builds (`npm install`); `post_install` sees refreshed PATH.
+- **Service hooks:** `pre_start` / `post_start` / `pre_stop` / `post_stop` on app
+  `services:` and host `service.yml`. `post_stop` is the after-stop hook (not `post_start`).
+- **Core services:** `stackr services` always lists built-ins (`mcp-server` first). Same
+  Start/Stop CLI as host/app so UIs drive MCP via Services.
 - **`post_install`:** a shell command run after a successful install, once `env.sh` and PATH
   are refreshed, so it sees what the install put on PATH. `node` uses it for the npm prefix
   instead of overriding its whole `install`.

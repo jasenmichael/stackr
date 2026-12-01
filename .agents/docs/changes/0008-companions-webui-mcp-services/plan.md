@@ -1,4 +1,4 @@
-# Plan: Companions: webui, mcp, services, user config
+# Plan: Packages: webui, mcp, services, user config
 
 Spec: [spec.md](spec.md) · Issue: #8 · Branch: `feat/0008-companions-webui-mcp-services` · PR: draft
 
