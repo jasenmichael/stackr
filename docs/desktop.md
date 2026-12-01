@@ -26,6 +26,7 @@ and offers Start / Stop (confirm, then `stackr services start|stop <id>`).
 
 The local **web UI** (`stackr webui`) mirrors this nav (Dashboard / Apps / Stacks /
 Services / Doctor / Settings) in the browser; mutate plans stay in this window for now.
+Shared brand: dark zinc ink, green accent, IBM Plex (also the docs site).
 
 Editor preference: `$XDG_CONFIG_HOME/stackr-gui/settings.json` or
 `~/.config/stackr-gui/settings.json`.

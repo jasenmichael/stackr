@@ -62,5 +62,5 @@ services may be added later; until then use CLI. [agents.md](agents.md).
 
 ## Status
 
-Command-type host services work in the current scaffold. Docker/compose/systemd backends
-and a richer dashboard are later (SPEC §12b / ROADMAP).
+Command-type host services work today. Docker/compose/systemd backends and richer
+dashboards are later (SPEC §12b / ROADMAP).

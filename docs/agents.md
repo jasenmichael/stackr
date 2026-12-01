@@ -118,9 +118,9 @@ See [services.md](services.md).
 
 ## 6. Web UI + agents
 
-`stackr webui` is a local control plane (scaffold). It lists apps via the CLI and can
-surface mcp-server status. Prefer MCP or CLI for unattended agent loops; use webui when a
-human is watching. [webui.md](webui.md).
+`stackr webui` is a local dark control plane (Dashboard / Apps / Stacks / Services /
+Doctor / Settings) that shells out to the CLI. Prefer MCP or CLI for unattended agent
+loops; use webui when a human is watching. [webui.md](webui.md).
 
 ## Checklist
 

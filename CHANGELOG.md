@@ -18,7 +18,7 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 - **Web UI shell.** Dark Dashboard / Apps / Stacks / Services / Doctor / Settings mirroring the desktop nav; finds CLI via `STACKR_BIN` / build output / `~/.local/bin`.
 - **Brand theme.** Docs site forced dark with the same zinc/green/IBM Plex tokens as gui and webui (`src/website/app.css`).
 - **Packages on the release.** Same tag as the CLI ships `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `stackr-webui` archives (`*-unknown-linux-gnu.tar.gz`). `stackr webui|mcp|mcp-server|services` download and install like `stackr gui`. Webui picks release binary, then bun, then pnpm.
-- **Packages (WIP runtime).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` Nuxt scaffold.
+- **Packages (WIP runtime).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` dark Nuxt shell (list/status; mutate plans still desktop).
 - **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
 
 ### Changed
@@ -32,29 +32,27 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Fixed
 
+- **Webui pnpm.** `allowBuilds.esbuild: true` so pnpm 11 install/dev works (`ERR_PNPM_IGNORED_BUILDS`).
 - **Cargo metadata.** Workspace `homepage` is the docs site, so it is not the same URL as `repository` (silences `redundant_homepage` in CI).
 - **Release signing.** Host job installs Rust and signs with the `sign_release` example (no apt `minisign`). Fixes the v0.1.0/v0.1.1 host failure (`Unable to locate package minisign`).
 
 ### Commits
 
+- [`577a14a`](https://github.com/jasenmichael/stackr/commit/577a14a) style(website): match gui/webui dark zinc brand
+- [`acd2901`](https://github.com/jasenmichael/stackr/commit/acd2901) feat(webui): real dark shell mirroring the desktop GUI
+- [`037a7e1`](https://github.com/jasenmichael/stackr/commit/037a7e1) fix(webui): allow esbuild builds for pnpm 11
+- [`7c8e906`](https://github.com/jasenmichael/stackr/commit/7c8e906) feat(ui): Services section in stackr-gui and webui
+- [`207bd91`](https://github.com/jasenmichael/stackr/commit/207bd91) docs: sync SPEC, guide, changelog, and site with GPL + packages
 - [`e166ae4`](https://github.com/jasenmichael/stackr/commit/e166ae4) chore: relicense to GPL-3.0-only
 - [`62ae5e5`](https://github.com/jasenmichael/stackr/commit/62ae5e5) refactor: rename companions to packages
 - [`4f82dc1`](https://github.com/jasenmichael/stackr/commit/4f82dc1) docs: note why Cargo, dist, and .dockerignore stay at root
 - [`3382ac9`](https://github.com/jasenmichael/stackr/commit/3382ac9) docs: full site — landing, agents/MCP, every package
 - [`c6064d5`](https://github.com/jasenmichael/stackr/commit/c6064d5) refactor: keep all Dockerfiles under docker/
-- [`da6a2bb`](https://github.com/jasenmichael/stackr/commit/da6a2bb) docs: align SPEC/ROADMAP/agents with flat src and companions
 - [`cea9e78`](https://github.com/jasenmichael/stackr/commit/cea9e78) refactor: flatten src packages and mirror under build/
 - [`20b3d6b`](https://github.com/jasenmichael/stackr/commit/20b3d6b) feat(release): ship all companions on the same tag
 - [`d4ea320`](https://github.com/jasenmichael/stackr/commit/d4ea320) fix(cargo): set homepage to the docs site
 - [`b9f99ab`](https://github.com/jasenmichael/stackr/commit/b9f99ab) fix(release): install Rust on host before signing checksums
-- [`f62a76f`](https://github.com/jasenmichael/stackr/commit/f62a76f) docs: list the signing fix in the changelog
 - [`6499a6a`](https://github.com/jasenmichael/stackr/commit/6499a6a) fix(release): sign in Rust instead of installing minisign with apt
-- [`0cf643b`](https://github.com/jasenmichael/stackr/commit/0cf643b) chore: link agent skills through .agents/skills and add skill routing
-- [`4d1ff19`](https://github.com/jasenmichael/stackr/commit/4d1ff19) docs: move SPEC.md to the root, CLAUDE.md imports AGENTS.md, plain VERSION
-- [`12985a6`](https://github.com/jasenmichael/stackr/commit/12985a6) chore: add workspace config, agent docs folders and tooling
-- [`1f8c4ff`](https://github.com/jasenmichael/stackr/commit/1f8c4ff) docs: build the docs site with Docus and write build output to build/
-- [`228a0e3`](https://github.com/jasenmichael/stackr/commit/228a0e3) refactor: move crates and npm into src/, e2e into tests/, add VERSION
-- [`b0afa94`](https://github.com/jasenmichael/stackr/commit/b0afa94) feat: publish stackr-gui and keep crate versions matched
 - [`056891f`](https://github.com/jasenmichael/stackr/commit/056891f) feat: publish the CLI to crates.io as stackr-cli
 - [`3d19d37`](https://github.com/jasenmichael/stackr/commit/3d19d37) docs: add the agent skills page
 - [`42e8e34`](https://github.com/jasenmichael/stackr/commit/42e8e34) docs: document local develop, test, and release

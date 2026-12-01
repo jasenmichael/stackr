@@ -383,6 +383,9 @@ stackr/
 
 **License:** `GPL-3.0-only` (single root `LICENSE`). Crates and `@jasenmichael/stackr` declare the same SPDX.
 
+**Brand:** dark zinc + green + IBM Plex — `stackr-gui`, `stackr-webui`, and the docs site
+(`src/website/app.css`) share the same tokens.
+
 **Packages** (not “companions”): `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `stackr-webui` are workspace packages / release binaries that ship on the same tag as the CLI (§12b / §13).
 
 ### 10.2 Core API shape (so API/GUI can come later without refactoring)

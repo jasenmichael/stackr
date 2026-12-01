@@ -56,6 +56,8 @@ then `PATH`). `stackr webui` via bun/pnpm sets `STACKR_BIN` to the running CLI.
 Services: start/stop host services. MCP status on the Services page. Enable/install
 plans still belong in the desktop GUI for now; websockets come later (SPEC §12b).
 
+**Look:** same dark zinc + green brand as `stackr-gui` and the docs site (IBM Plex).
+
 ## Related
 
 - [services.md](services.md) — host services and CLI  

@@ -16,13 +16,11 @@ md and user `config/apps/<id>.yml` (change 0008 / ADR 0004 / SPEC §12b). Tags t
 
 ## Next
 
-- **Land `v0.2.1`.** On `development` / PR #10: Rust release signing (no apt `minisign`);
-  package archives on the same GitHub Release; `stackr webui|mcp|mcp-server|services`
-  install like `stackr gui`; flat `src/<pkg>/` + matching `build/`; Docker under `docker/`;
-  docs site + guide pages; rename “companions” → **packages**. Steps:
-  [docs/release.md](docs/release.md).
-- **Harden packages.** Real MCP tools, services lifecycle beyond stub, Nuxt webui beyond
-  scaffold; Bun `--compile` for webui when it sticks.
+- **Land `v0.2.1`.** On `development` / PR #10: Rust release signing; package archives on
+  the same tag; flat `src/` + `docker/`; GPL-3; Services UI; webui dark shell; shared
+  brand theme on the docs site. Steps: [docs/release.md](docs/release.md).
+- **Harden packages.** Real MCP tools, richer services lifecycle, webui mutate plans +
+  websockets; Bun `--compile` for webui when it sticks.
 - **macOS in CI.** Linux is the tested path today. Package/darwin archives later.
 - **fish support for `env.sh`.** Only POSIX shells (bash, zsh, sh) source it today.
 - **Shadowing in `doctor`.** Warn when an app's command is shadowed earlier on PATH.
