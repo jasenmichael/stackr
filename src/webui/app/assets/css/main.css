@@ -299,6 +299,13 @@ code {
   text-align: start;
   cursor: pointer;
   font: inherit;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.nav-link .badge {
+  flex-shrink: 0;
+  margin-inline-start: auto;
 }
 
 @media (hover: hover) {

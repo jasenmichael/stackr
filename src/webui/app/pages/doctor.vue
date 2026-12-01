@@ -11,6 +11,23 @@ const refresh = inject('stackrRefresh') as () => Promise<void>
 const issues = computed(() => doctorPayload.value?.issues ?? [])
 const busy = ref('')
 const note = ref('')
+const checking = ref(false)
+
+const heading = computed(() => {
+  if (checking.value) return 'Checking the stack…'
+  return `Diagnosis · ${issues.value.length} issues`
+})
+
+async function check() {
+  checking.value = true
+  note.value = ''
+  try {
+    await refresh()
+  }
+  finally {
+    checking.value = false
+  }
+}
 
 async function runFix(key: string, args: string[]) {
   busy.value = key
@@ -54,50 +71,51 @@ function detailOf(issue: Record<string, unknown>): string {
 </script>
 
 <template>
-  <div>
+  <div class="page-doctor">
     <header class="header">
       <h1>Doctor</h1>
       <p>Problems only. One fix at a time.</p>
     </header>
-    <div class="content">
-      <div class="toolbar">
-        <button type="button" class="btn" @click="refresh()">
-          Check
+    <div class="content doctor-content">
+      <div class="diag-row">
+        <span class="muted diag-heading">{{ heading }}</span>
+        <button type="button" class="btn" :disabled="checking" @click="check">
+          {{ checking ? '…' : 'Check' }}
         </button>
-        <span v-if="note" class="muted" style="font-size: 0.85rem">{{ note }}</span>
       </div>
+      <p v-if="note" class="muted note">{{ note }}</p>
       <div v-if="doctorPayload && doctorPayload.ok === false" class="err">
         {{ doctorPayload.error }}
       </div>
-      <div v-else-if="!issues.length" class="card muted">
+      <div v-else-if="!issues.length" class="muted">
         No issues found.
       </div>
       <div
         v-for="(issue, i) in issues"
         :key="i"
-        class="card"
+        class="card issue-card"
         :class="{ warn: fixesForIssue(issue).length > 0 }"
       >
-        <div class="pill warn">
+        <div class="kind">
           {{ kindLabel(issue) }}
         </div>
-        <div style="margin-top: 0.5rem">
+        <div class="msg">
           {{ issue.message || issue.summary || JSON.stringify(issue) }}
         </div>
-        <div v-if="issue.app" class="toolbar" style="margin-top: 0.5rem">
-          <span class="muted" style="font-size: 0.85rem">{{ issue.app }}</span>
-          <NuxtLink class="btn" :to="`/apps`">
+        <div v-if="issue.app" class="toolbar app-row">
+          <span class="muted app-id">{{ issue.app }}</span>
+          <NuxtLink class="btn" :to="{ path: '/apps', query: { q: String(issue.app) } }">
             Show app
           </NuxtLink>
         </div>
-        <div v-if="detailOf(issue)" class="muted" style="margin-top: 0.5rem; font-size: 0.85rem; white-space: pre-wrap">
+        <div v-if="detailOf(issue)" class="muted detail">
           {{ detailOf(issue) }}
         </div>
-        <div v-if="fixesForIssue(issue).length" class="toolbar" style="margin-top: 0.75rem; align-items: flex-start">
+        <div v-if="fixesForIssue(issue).length" class="fix-row">
           <div
             v-for="(fix, j) in fixesForIssue(issue)"
             :key="j"
-            style="display: flex; flex-direction: column; gap: 0.25rem"
+            class="fix-col"
           >
             <button
               type="button"
@@ -108,10 +126,91 @@ function detailOf(issue: Record<string, unknown>): string {
             >
               {{ busy === `${i}-${j}` ? '…' : fix.label }}
             </button>
-            <code class="muted" style="font-size: 0.75rem">stackr {{ fix.args.join(' ') }}</code>
+            <code class="muted cmd">stackr {{ fix.args.join(' ') }}</code>
           </div>
         </div>
       </div>
     </div>
+    <p class="page-hint muted">
+      Check reloads issues. A fix asks before it runs.
+    </p>
   </div>
 </template>
+
+<style scoped>
+.doctor-content {
+  gap: 0.5rem;
+}
+
+.diag-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.diag-heading {
+  font-size: 0.9rem;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.issue-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+}
+
+.kind {
+  font-size: 0.75rem;
+  color: var(--turquoise);
+}
+
+.msg {
+  font-size: 0.9rem;
+}
+
+.app-row {
+  margin: 0;
+}
+
+.app-id {
+  font-size: 0.85rem;
+}
+
+.detail {
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+}
+
+.fix-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.fix-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.cmd {
+  font-size: 0.75rem;
+  font-family: var(--mono);
+}
+
+.page-hint {
+  margin: 0;
+  padding: 0.75rem 1.75rem 1.25rem;
+  font-size: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+</style>

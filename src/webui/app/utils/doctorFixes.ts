@@ -1,28 +1,28 @@
-/** Mirror stackr-gui `choice_command` — argv for one doctor choice. */
+/** Mirror stackr-gui `choice_command` — argv for one doctor choice (includes `--yes`). */
 export function choiceCommand(
   choice: string,
   app?: string | null,
   dependency?: string | null,
 ): { label: string; args: string[] } | null {
   if (choice === 'core-sync') {
-    return { label: 'Core sync', args: ['core', 'sync'] }
+    return { label: 'Core sync', args: ['core', 'sync', '--yes'] }
   }
   if (choice === 'enable-dependency') {
     if (!dependency) return null
-    return { label: 'Enable dependency', args: ['enable', dependency] }
+    return { label: 'Enable dependency', args: ['enable', dependency, '--yes'] }
   }
   if (!app) return null
   switch (choice) {
     case 'install':
-      return { label: 'Install', args: ['install', app] }
+      return { label: 'Install', args: ['install', app, '--yes'] }
     case 'reinstall':
-      return { label: 'Reinstall', args: ['install', app, '--force'] }
+      return { label: 'Reinstall', args: ['install', app, '--force', '--yes'] }
     case 'uninstall':
-      return { label: 'Uninstall', args: ['uninstall', app] }
+      return { label: 'Uninstall', args: ['uninstall', app, '--yes'] }
     case 'uninstall-anyway':
-      return { label: 'Uninstall anyway', args: ['uninstall', app, '--force'] }
+      return { label: 'Uninstall anyway', args: ['uninstall', app, '--force', '--yes'] }
     case 'enable':
-      return { label: 'Enable', args: ['enable', app] }
+      return { label: 'Enable', args: ['enable', app, '--yes'] }
     default:
       return null
   }
