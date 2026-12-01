@@ -82,10 +82,10 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
 “Installed” always means the app’s `exposes` commands are on a **fresh login-shell
 PATH**. stackr does not trust `state.json` for that.
 
-**Settings in the UIs:** both `stackr gui` and `stackr webui` show the stack directory,
-effective `stackr.yml`, config path inventory, Check/Update stackr, app user overrides,
-and host `service.yml`. Desktop also has a preferred editor for opening those files.
-See [desktop.md](desktop.md) and [webui.md](webui.md).
+**Settings in the UIs:** `stackr gui` and `stackr webui` are required to match — same
+pages and config surfaces (stackr.yml, MCP, services, app overrides, skills). Single
+design source: [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md). Guides:
+[desktop.md](desktop.md), [webui.md](webui.md).
 
 ## License
 

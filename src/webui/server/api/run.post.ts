@@ -12,6 +12,7 @@ const ROOTS = new Set([
   'core',
   'app',
   'doctor',
+  'skills',
 ])
 
 const SAFE = /^[A-Za-z0-9._@/:+=~,-]+$/
@@ -30,7 +31,6 @@ function normalizeArgs(raw: string[], dryRun: boolean): string[] {
   for (const a of raw) assertArg(a)
   const args = [...raw]
   const root = args[0]
-  const needsYes = !['check', 'doctor'].includes(root) && root !== 'app'
   // stack list / doctor report are read-only elsewhere; mutate paths need --yes
   const mutate
     = root === 'enable'
@@ -41,9 +41,13 @@ function normalizeArgs(raw: string[], dryRun: boolean): string[] {
       || root === 'setup'
       || (root === 'stack' && ['add', 'sync', 'remove'].includes(args[1] || ''))
       || (root === 'core' && args[1] === 'sync')
-      || (root === 'app' && args[1] === 'pin')
+      || (root === 'app' && ['pin', 'reset'].includes(args[1] || ''))
+      || (root === 'skills' && args[1] === 'install')
+  const needsYes = mutate && root !== 'check' && root !== 'doctor'
   if (dryRun && mutate && !args.includes('--dry-run')) {
-    args.push('--dry-run', '--json')
+    // app pin/reset: dry-run is text, not always JSON — still pass --dry-run
+    args.push('--dry-run')
+    if (root !== 'app' && root !== 'skills') args.push('--json')
   }
   if (!dryRun && needsYes && mutate && !args.includes('--yes')) {
     args.push('--yes')

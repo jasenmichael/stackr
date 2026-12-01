@@ -73,14 +73,14 @@ Recipe markdown stays the source of truth for `source`, service `type` / `start`
 
 | Action | Desktop (`stackr gui`) | Web UI (`stackr webui`) |
 | --- | --- | --- |
-| View resolved recipe / commands | Apps → Config (`info --json`) | Apps → expand row |
-| Open recipe `.md` | Open recipe (preferred editor) | path shown; edit on disk |
-| Edit user overrides | Open user config (creates file if missing) | form → Save user config (`PUT /api/apps/:id/user-config`) |
-| Pin / unpin / pin version | yes | yes |
-| Purge | yes | yes |
+| View resolved recipe / commands | Apps → Config (`info --json`) | Apps → expand (human source labels) |
+| Open recipe `.md` | Open recipe (preferred editor) | path + copy |
+| Edit user overrides | Open user config | form → Save user config |
+| Pin / unpin / pin version | yes | yes (pin field prefills installed version) |
+| Purge / Validate / Diff / Reset | yes | yes |
+| Filters / category / stack | yes | yes |
 
-Global `stackr.yml` and path inventory: **Settings** on both UIs
-([desktop.md](desktop.md), [webui.md](webui.md)).
+Contract: [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md). Settings: [desktop.md](desktop.md), [webui.md](webui.md).
 
 ## Authoring
 

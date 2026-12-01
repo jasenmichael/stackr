@@ -3335,6 +3335,36 @@ impl StackrWindow {
                 div()
                     .text_sm()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("MCP HTTP + skills"),
+            )
+            .child(div().text_xs().text_color(rgb(MUTED)).child(
+                "mcp-server.yml (loopback host/port). Start/stop via CLI or the web UI Settings page. Skills: stackr skills install.",
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(8.))
+                    .child(outline_btn("Open mcp-server.yml", cx, |this, cx| {
+                        let root = this.stack_root();
+                        if let Some(root) = root {
+                            let path = root.join("mcp-server.yml");
+                            if !path.is_file() {
+                                let _ = std::fs::write(&path, "host: 127.0.0.1\nport: 3921\n");
+                            }
+                        }
+                        this.open_stack_file("mcp-server.yml");
+                        cx.notify();
+                    }))
+                    .child(outline_btn("Install skills", cx, |this, cx| {
+                        this.ask(vec!["skills".into(), "install".into()]);
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("Preferred editor"),
             )
             .child(div().text_xs().text_color(rgb(MUTED)).child(

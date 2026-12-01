@@ -1,9 +1,32 @@
 <script setup lang="ts">
 const refreshAll = inject('stackrRefresh') as () => Promise<void>
 const { data, refresh, pending } = await useFetch('/api/settings')
+const { data: mcpCfg, refresh: refreshMcpCfg } = await useFetch('/api/config/mcp-server')
+const { data: mcpRun, refresh: refreshMcpRun } = await useFetch('/api/mcp-server')
 
 const busy = ref('')
 const note = ref('')
+const ymlDraft = ref('')
+const mcpHost = ref('127.0.0.1')
+const mcpPort = ref(3921)
+const skillsDir = ref('')
+
+watch(
+  () => data.value?.settings?.raw,
+  (raw) => {
+    ymlDraft.value = raw || `shell: bash\njobs: 8\ncheck_ttl: 6h\npath_refresh_timeout: 10s\nstep_timeout: 1h\n`
+  },
+  { immediate: true },
+)
+watch(
+  () => mcpCfg.value?.config,
+  (c) => {
+    if (!c) return
+    mcpHost.value = c.host || '127.0.0.1'
+    mcpPort.value = c.port || 3921
+  },
+  { immediate: true },
+)
 
 async function act(label: string, args: string[], withPlan = false) {
   busy.value = label
@@ -12,9 +35,7 @@ async function act(label: string, args: string[], withPlan = false) {
     if (withPlan) {
       const preview = await stackrAction(args, { dryRun: true })
       if (!preview) return
-      if (!window.confirm(`Plan for stackr ${args.join(' ')}:\n\n${(preview.output || '').slice(0, 1500)}\n\nRun it?`)) {
-        return
-      }
+      if (!window.confirm(`Plan for stackr ${args.join(' ')}:\n\n${(preview.output || '').slice(0, 1500)}\n\nRun it?`)) return
     }
     else if (!window.confirm(`Run stackr ${args.join(' ')}?`)) {
       return
@@ -22,7 +43,7 @@ async function act(label: string, args: string[], withPlan = false) {
     const res = await stackrAction(args)
     if (!res) return
     note.value = res.output || `${label} ok`
-    await Promise.all([refresh(), refreshAll()])
+    await Promise.all([refresh(), refreshAll(), refreshMcpCfg(), refreshMcpRun()])
   }
   catch (e: unknown) {
     note.value = e instanceof Error ? e.message : String(e)
@@ -32,6 +53,63 @@ async function act(label: string, args: string[], withPlan = false) {
   }
 }
 
+async function saveYml() {
+  busy.value = 'yml'
+  note.value = ''
+  try {
+    await $fetch('/api/config/stackr-yml', { method: 'PUT', body: { raw: ymlDraft.value } })
+    note.value = 'saved stackr.yml'
+    await refresh()
+  }
+  catch (e: unknown) {
+    note.value = e instanceof Error ? e.message : String(e)
+  }
+  finally {
+    busy.value = ''
+  }
+}
+
+async function saveMcp() {
+  busy.value = 'mcp-cfg'
+  note.value = ''
+  try {
+    await $fetch('/api/config/mcp-server', {
+      method: 'PUT',
+      body: { host: mcpHost.value, port: mcpPort.value },
+    })
+    note.value = 'saved mcp-server.yml'
+    await refreshMcpCfg()
+  }
+  catch (e: unknown) {
+    note.value = e instanceof Error ? e.message : String(e)
+  }
+  finally {
+    busy.value = ''
+  }
+}
+
+async function mcpAction(action: 'start' | 'stop') {
+  busy.value = `mcp-${action}`
+  note.value = ''
+  try {
+    await $fetch('/api/mcp-server', { method: 'POST', body: { action } })
+    note.value = `${action} mcp-server`
+    await refreshMcpRun()
+  }
+  catch (e: unknown) {
+    note.value = e instanceof Error ? e.message : String(e)
+  }
+  finally {
+    busy.value = ''
+  }
+}
+
+async function installSkills() {
+  const args = ['skills', 'install']
+  if (skillsDir.value.trim()) args.push('--dir', skillsDir.value.trim())
+  await act('skills', args, false)
+}
+
 const effective = computed(() => data.value?.settings?.effective ?? {})
 </script>
 
@@ -39,14 +117,14 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
   <div>
     <header class="header">
       <h1>Settings</h1>
-      <p>Directory, global stackr.yml, config paths, and the CLI. Same surfaces as the desktop window.</p>
+      <p>Every config surface: stackr.yml, MCP, skills, paths, CLI. Same contract as desktop — see .agents/docs/spec-ui.md.</p>
     </header>
     <div class="content">
       <div class="toolbar">
-        <button type="button" class="btn" :disabled="pending" @click="refresh()">
+        <button type="button" class="btn" :disabled="pending" @click="() => { refresh(); refreshMcpCfg(); refreshMcpRun() }">
           Refresh
         </button>
-        <span v-if="note" class="muted" style="font-size: 0.85rem">{{ note }}</span>
+        <span v-if="note" class="muted" style="font-size: 0.85rem; white-space: pre-wrap">{{ note }}</span>
       </div>
 
       <div v-if="data && data.ok === false" class="err">
@@ -60,9 +138,6 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
         <div style="margin-top: 0.35rem">
           <code>{{ data?.dir || '—' }}</code>
         </div>
-        <div class="muted" style="margin-top: 0.5rem; font-size: 0.85rem">
-          Set <code>STACKR_DIR</code> on the process that runs the web UI.
-        </div>
       </div>
 
       <div class="card">
@@ -70,15 +145,12 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
         <div style="margin-top: 0.5rem">
           <code>{{ data?.bin || '—' }}</code>
         </div>
-        <div class="muted" style="margin-top: 0.35rem; font-size: 0.9rem">
-          Check or update the CLI. This page is the web UI; a CLI release does not replace it.
-        </div>
         <div class="toolbar" style="margin-top: 0.75rem">
           <button type="button" class="btn" :disabled="!!busy" @click="act('check', ['check', 'stackr'])">
-            {{ busy === 'check' ? '…' : 'Check stackr' }}
+            Check stackr
           </button>
           <button type="button" class="btn primary" :disabled="!!busy" @click="act('update', ['update', 'stackr'], true)">
-            {{ busy === 'update' ? '…' : 'Update stackr' }}
+            Update stackr
           </button>
         </div>
       </div>
@@ -87,7 +159,7 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
         <strong>Global settings</strong>
         <span class="pill" style="margin-left: 0.5rem">{{ data?.settings?.exists ? 'stackr.yml' : 'defaults' }}</span>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          {{ data?.settings?.note || 'stackr never writes stackr.yml — edit the file yourself.' }}
+          Core never auto-writes this file. Save here is an intentional user edit.
         </div>
         <div class="settings-grid" style="margin-top: 0.75rem">
           <div v-for="(val, key) in effective" :key="String(key)" class="settings-row">
@@ -95,32 +167,78 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
             <code>{{ val === null || val === undefined ? '—' : val }}</code>
           </div>
         </div>
-        <div v-if="data?.settings?.path" class="muted" style="margin-top: 0.75rem; font-size: 0.85rem">
-          File: <code>{{ data.settings.path }}</code>
+        <label class="muted" style="display: block; margin-top: 0.75rem; font-size: 0.75rem; text-transform: uppercase">Edit stackr.yml</label>
+        <textarea v-model="ymlDraft" class="input" rows="8" style="font-family: var(--mono); max-width: 100%" />
+        <div class="toolbar" style="margin-top: 0.5rem">
+          <button type="button" class="btn primary" :disabled="busy === 'yml'" @click="saveYml">
+            {{ busy === 'yml' ? '…' : 'Save stackr.yml' }}
+          </button>
         </div>
-        <pre v-if="data?.settings?.raw" class="plan-box">{{ data.settings.raw }}</pre>
+      </div>
+
+      <div class="card">
+        <strong>MCP HTTP server</strong>
+        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
+          <code>mcp-server.yml</code> · tools today: <code>list_apps</code>, <code>info_app</code>.
+          Stdio MCP: run <code>stackr mcp</code> from the agent config (not a long-lived UI process).
+        </div>
+        <div class="toolbar" style="margin-top: 0.75rem">
+          <input v-model="mcpHost" class="input" style="max-width: 10rem" placeholder="host">
+          <input v-model.number="mcpPort" class="input" style="max-width: 6rem" type="number" min="1" max="65535" placeholder="port">
+          <button type="button" class="btn" :disabled="!!busy" @click="saveMcp">
+            Save mcp-server.yml
+          </button>
+        </div>
+        <div class="toolbar" style="margin-top: 0.5rem">
+          <span v-if="mcpRun?.running" class="ok-dot">running {{ mcpRun.url }}</span>
+          <span v-else class="muted">stopped</span>
+          <button
+            v-if="!mcpRun?.running"
+            type="button"
+            class="btn primary"
+            :disabled="!!busy"
+            @click="mcpAction('start')"
+          >
+            Start mcp-server
+          </button>
+          <button
+            v-else
+            type="button"
+            class="btn danger"
+            :disabled="!!busy"
+            @click="mcpAction('stop')"
+          >
+            Stop mcp-server
+          </button>
+          <button
+            v-if="mcpRun?.url"
+            type="button"
+            class="btn"
+            @click="navigator.clipboard.writeText(mcpRun.url)"
+          >
+            Copy URL
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Skills</strong>
+        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
+          Install bundled agent skills (<code>stackr skills install</code>).
+        </div>
+        <div class="toolbar" style="margin-top: 0.75rem">
+          <input v-model="skillsDir" class="input" placeholder="optional --dir (e.g. ~/.cursor/skills)">
+          <button type="button" class="btn primary" :disabled="!!busy" @click="installSkills">
+            Install skills
+          </button>
+        </div>
       </div>
 
       <div class="card">
         <strong>Config paths</strong>
-        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem; margin-bottom: 0.75rem">
-          Apps recipes under <code>apps/</code>. Per-app overrides under <code>config/apps/</code>.
-          Host services under <code>services/</code>. Package flat configs beside <code>stackr.yml</code>.
-        </div>
         <div v-for="p in (data?.paths ?? [])" :key="p.rel" class="settings-row">
           <code>{{ p.rel }}</code>
           <span class="pill" :class="p.exists ? 'on' : ''">{{ p.exists ? 'present' : 'missing' }}</span>
-        </div>
-      </div>
-
-      <div class="card muted" style="font-size: 0.9rem">
-        <div>
-          <strong>Preferred editor</strong> lives in the desktop window
-          (<code>~/.config/stackr-gui/settings.json</code>) and opens recipe / user-config / service.yml files there.
-        </div>
-        <div style="margin-top: 0.5rem">
-          <strong>Prod</strong> — curl / cargo / npm put bins on <code>PATH</code>.
-          <strong> Dev</strong> — <code>cargo run -p stackr-cli -- webui</code> from the project dir only.
         </div>
       </div>
     </div>

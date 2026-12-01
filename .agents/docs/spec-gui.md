@@ -4,6 +4,11 @@ The window is in `src/stackr-gui` (`cargo run -p stackr-gui`). This file started
 
 Checked against crates.io and the Zed repo on 2026-11-28. The crate links crates.io `gpui` 0.2.2, not Zed `main`.
 
+## Shared capability contract
+
+**gui ≡ webui** abilities live in [spec-ui.md](spec-ui.md). This file is window mechanics
+only (gpui, sudo FIFO, keys). Do not list fewer product capabilities here than spec-ui.
+
 ## Current window
 
 `stackr-gui` finds `stackr` via `STACKR_BIN`, else a sibling of its own executable, else `stackr` on `PATH`. `--dir` is the only argument. With neither `WAYLAND_DISPLAY` nor `DISPLAY`, it exits 1. When `WAYLAND_DISPLAY` is set, gpui uses Wayland.

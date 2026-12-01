@@ -183,6 +183,9 @@ async function remove(name: string, purgeFiles = false) {
             <button type="button" class="btn primary" :disabled="!!busy" @click="previewAdd">
               {{ busy === 'add' ? '…' : 'Preview add' }}
             </button>
+            <button type="button" class="btn" :disabled="!!busy" @click="runArgs('sync-all', ['stack', 'sync'], true)">
+              Sync all
+            </button>
             <button type="button" class="btn" :disabled="pending" @click="refresh()">
               Refresh
             </button>

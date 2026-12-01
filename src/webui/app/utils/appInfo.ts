@@ -1,0 +1,53 @@
+/** Human source label — matches stackr-gui `source_label`. */
+export function sourceLabel(source: unknown): string {
+  if (!source || typeof source !== 'object') return source == null ? '' : String(source)
+  const o = source as Record<string, unknown>
+  const kind = String(o.type || 'unknown')
+  const extra = o.package ?? o.repo
+  return extra != null ? `${kind} ${extra}` : kind
+}
+
+export function cmdText(v: unknown): string | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  if (typeof o.script === 'string') return o.script
+  if (o.kind === 'github-install' && o.repo) return `github-install ${o.repo}`
+  if (typeof o.kind === 'string') return String(o.kind)
+  return null
+}
+
+export function infoLines(info: Record<string, unknown> | null | undefined): Array<[string, string]> {
+  if (!info) return []
+  const fm = (info.frontmatter || {}) as Record<string, unknown>
+  const resolved = (info.resolved || {}) as Record<string, unknown>
+  const lines: Array<[string, string]> = []
+  if (info.file) lines.push(['file', String(info.file)])
+  if (fm.source) lines.push(['source', sourceLabel(fm.source)])
+  if (Array.isArray(fm.depends) && fm.depends.length) {
+    lines.push(['depends', fm.depends.map(String).join(', ')])
+  }
+  if (Array.isArray(fm.exposes) && fm.exposes.length) {
+    lines.push(['exposes', fm.exposes.map(String).join(', ')])
+  }
+  lines.push(['sudo', fm.sudo ? 'yes' : 'no'])
+  for (const key of ['install', 'update', 'uninstall', 'purge'] as const) {
+    const t = cmdText(resolved[key])
+    if (t) lines.push([key, t])
+  }
+  if (typeof fm.post_install === 'string' && fm.post_install) {
+    lines.push(['post install', fm.post_install])
+  }
+  if (Array.isArray(fm.env) && fm.env.length) {
+    lines.push(['env', fm.env.map(String).join(' · ')])
+  }
+  if (Array.isArray(fm.services) && fm.services.length) {
+    lines.push([
+      'services',
+      fm.services.map((s: unknown) => {
+        const o = s as Record<string, unknown>
+        return `${o.id || '?'} (${o.type || 'service'})`
+      }).join(', '),
+    ])
+  }
+  return lines
+}

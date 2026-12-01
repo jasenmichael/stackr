@@ -16,17 +16,15 @@ const detail = ref<{
   exists?: boolean
   raw?: string | null
   status?: string
-  note?: string
 } | null>(null)
+const editRaw = ref('')
+const create = reactive({ id: '', name: '', start: '', cwd: '', port: '' as string | number })
 
 async function act(id: string, action: 'start' | 'stop') {
   busy.value = id
   note.value = ''
   try {
-    await $fetch(`/api/services/${encodeURIComponent(id)}`, {
-      method: 'POST',
-      body: { action },
-    })
+    await $fetch(`/api/services/${encodeURIComponent(id)}`, { method: 'POST', body: { action } })
     note.value = `${action} ${id}`
     await refreshAll()
     if (expanded.value === id) await loadDetail(id)
@@ -41,7 +39,9 @@ async function act(id: string, action: 'start' | 'stop') {
 
 async function loadDetail(id: string) {
   try {
-    detail.value = await $fetch(`/api/services/${encodeURIComponent(id)}`)
+    const d = await $fetch<NonNullable<typeof detail.value>>(`/api/services/${encodeURIComponent(id)}`)
+    detail.value = d
+    editRaw.value = d.raw || 'start: \n'
   }
   catch (e: unknown) {
     note.value = e instanceof Error ? e.message : String(e)
@@ -59,6 +59,60 @@ async function toggle(id: string) {
   await loadDetail(id)
 }
 
+async function saveService(id: string) {
+  busy.value = `save-${id}`
+  note.value = ''
+  try {
+    await $fetch(`/api/services/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: { raw: editRaw.value },
+    })
+    note.value = `saved ${id}`
+    await refreshAll()
+    await loadDetail(id)
+  }
+  catch (e: unknown) {
+    note.value = e instanceof Error ? e.message : String(e)
+  }
+  finally {
+    busy.value = null
+  }
+}
+
+async function createService() {
+  const id = create.id.trim()
+  if (!id || !create.start.trim()) {
+    note.value = 'id and start required'
+    return
+  }
+  busy.value = 'create'
+  note.value = ''
+  try {
+    await $fetch(`/api/services/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: {
+        name: create.name || undefined,
+        start: create.start,
+        cwd: create.cwd || undefined,
+        port: create.port === '' ? null : Number(create.port),
+      },
+    })
+    note.value = `created ${id}`
+    create.id = ''
+    create.name = ''
+    create.start = ''
+    create.cwd = ''
+    create.port = ''
+    await refreshAll()
+  }
+  catch (e: unknown) {
+    note.value = e instanceof Error ? e.message : String(e)
+  }
+  finally {
+    busy.value = null
+  }
+}
+
 const services = computed(() => servicesPayload.value?.services ?? [])
 </script>
 
@@ -66,7 +120,7 @@ const services = computed(() => servicesPayload.value?.services ?? [])
   <div>
     <header class="header">
       <h1>Services</h1>
-      <p>Host services under $STACKR_DIR/services. Expand a row for service.yml. Stopping the manager does not stop them.</p>
+      <p>Host services under $STACKR_DIR/services. Create, edit service.yml, start/stop — same as desktop.</p>
     </header>
     <div class="content">
       <div class="card">
@@ -75,30 +129,35 @@ const services = computed(() => servicesPayload.value?.services ?? [])
             <strong>MCP server</strong>
             <div class="muted" style="margin-top: 0.35rem">
               <template v-if="mcp?.running">
-                <span class="ok-dot">running</span>
-                <template v-if="mcp.url">
-                  — <code>{{ mcp.url }}</code>
-                </template>
+                <span class="ok-dot">running</span> — <code>{{ mcp.url }}</code>
               </template>
               <template v-else>
-                stopped — start with <code>stackr mcp-server</code>
+                stopped — configure / start on Settings
               </template>
-            </div>
-            <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-              Flat config: <code>$STACKR_DIR/mcp-server.yml</code> · runtime: <code>run/mcp-server.yml</code>
             </div>
           </div>
           <div class="toolbar">
-            <button
-              v-if="mcp?.url"
-              type="button"
-              class="btn"
-              @click="navigator.clipboard.writeText(mcp.url)"
-            >
-              Copy URL
-            </button>
+            <NuxtLink class="btn" to="/settings">
+              MCP settings
+            </NuxtLink>
             <button type="button" class="btn" @click="refreshMcp()">
               Refresh MCP
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Add host service</strong>
+        <div class="toolbar" style="margin-top: 0.75rem; flex-direction: column; align-items: stretch">
+          <input v-model="create.id" class="input" placeholder="id (kebab-case)">
+          <input v-model="create.name" class="input" placeholder="name (optional)">
+          <input v-model="create.start" class="input" placeholder="start command (required)">
+          <div class="toolbar">
+            <input v-model="create.cwd" class="input" placeholder="cwd (optional)">
+            <input v-model="create.port" class="input" style="max-width: 8rem" placeholder="port">
+            <button type="button" class="btn primary" :disabled="!!busy" @click="createService">
+              Create
             </button>
           </div>
         </div>
@@ -113,14 +172,10 @@ const services = computed(() => servicesPayload.value?.services ?? [])
 
       <div v-if="servicesPayload && servicesPayload.ok === false" class="err">
         {{ servicesPayload.error }}
-        <div class="muted" style="margin-top: 0.35rem">
-          bin: {{ servicesPayload.bin }}
-        </div>
       </div>
       <div v-else-if="!services.length" class="card muted">
-        No host services yet. Add <code>$STACKR_DIR/services/&lt;id&gt;/service.yml</code>.
-        App-declared services use recipe <code>services:</code> plus optional
-        <code>config/apps/&lt;id&gt;.yml</code> overrides (edit on the Apps page).
+        No host services yet. Create one above, or add <code>services/&lt;id&gt;/service.yml</code>.
+        App services: Apps → user config.
       </div>
       <div v-for="s in services" :key="s.id" class="card">
         <div class="card-row">
@@ -128,7 +183,7 @@ const services = computed(() => servicesPayload.value?.services ?? [])
             <strong>{{ s.id }}</strong>
             <div class="muted" style="margin-top: 0.25rem">
               <span :class="s.running ? 'ok-dot' : ''">{{ s.status }}</span>
-              <span class="muted" style="margin-left: 0.5rem; font-size: 0.8rem">{{ expanded === s.id ? 'hide' : 'config' }}</span>
+              <span class="muted" style="margin-left: 0.5rem; font-size: 0.8rem">{{ expanded === s.id ? 'hide' : 'edit service.yml' }}</span>
             </div>
           </button>
           <div class="toolbar">
@@ -154,15 +209,13 @@ const services = computed(() => servicesPayload.value?.services ?? [])
         </div>
         <div v-if="expanded === s.id" style="margin-top: 0.75rem">
           <div class="muted" style="font-size: 0.85rem">
-            <code>{{ detail?.path || `$STACKR_DIR/services/${s.id}/service.yml` }}</code>
-            · {{ detail?.exists ? 'present' : 'missing' }}
+            <code>{{ detail?.path }}</code>
           </div>
-          <div v-if="detail?.status" class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-            status: {{ detail.status }}
-          </div>
-          <pre v-if="detail?.raw" class="plan-box">{{ detail.raw }}</pre>
-          <div v-else class="muted" style="margin-top: 0.5rem; font-size: 0.85rem">
-            {{ detail?.note || 'Edit service.yml on disk.' }}
+          <textarea v-model="editRaw" class="input" rows="8" style="margin-top: 0.5rem; font-family: var(--mono); max-width: 100%" />
+          <div class="toolbar" style="margin-top: 0.5rem">
+            <button type="button" class="btn primary" :disabled="!!busy" @click="saveService(s.id)">
+              Save service.yml
+            </button>
           </div>
         </div>
       </div>

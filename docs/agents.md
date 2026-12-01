@@ -100,7 +100,9 @@ port: 3921
 Non-loopback hosts are refused. With `--dir` / `STACKR_DIR`, status lands under
 `$STACKR_DIR/run/`. Webui can show the URL; it does not embed MCP code.
 
-Point an HTTP MCP client at that URL, or open it from `stackr webui`.
+Point an HTTP MCP client at that URL. Both UIs configure `mcp-server.yml` and can
+start/stop the server from Settings (web) or open the yaml / use CLI (desktop).
+Contract: [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md).
 
 ## 5. Services from an agent
 

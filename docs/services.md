@@ -57,18 +57,16 @@ services may be added later; until then use CLI. [agents.md](agents.md).
 
 ## Front ends
 
-Both UIs share the Services page (desktop Ctrl+5):
+Both UIs share the Services page (contract: [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md)):
 
 | Action | Desktop | Web UI |
 | --- | --- | --- |
-| List / Start / Stop | yes | yes (`/api/services`) |
-| Show `service.yml` path | on card | expand row |
-| Open / view `service.yml` | Open service.yml (editor) | expand shows raw file |
-| MCP status | Settings / docs | Services card + `run/mcp-server.yml` |
+| List / Start / Stop | yes | yes |
+| View / edit `service.yml` | Open in editor | expand + save |
+| Create host service | same files via editor | create form |
+| MCP status / config | Settings (open mcp-server.yml) | Settings start/stop + yaml |
 
-App-declared services: edit overrides on the **Apps** page → user config
-(`config/apps/<id>.yml`). See [apps.md](apps.md) and [desktop.md](desktop.md) /
-[webui.md](webui.md).
+App-declared services: **Apps** → user config (`config/apps/<id>.yml`).
 
 ## Status
 
