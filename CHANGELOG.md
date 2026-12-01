@@ -16,6 +16,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`ba4bf8a`](https://github.com/jasenmichael/stackr/commit/ba4bf8a) docs: repair Unreleased commit links after rename
 - [`fa31c0d`](https://github.com/jasenmichael/stackr/commit/fa31c0d) docs: list stackr-webui/website rename in Unreleased
 - [`7739451`](https://github.com/jasenmichael/stackr/commit/7739451) chore: rename webui/website dirs to stackr-webui/stackr-website
 - [`ddb5947`](https://github.com/jasenmichael/stackr/commit/ddb5947) fix: release --write for src/ workspace path; pin CARGO_TARGET_DIR
