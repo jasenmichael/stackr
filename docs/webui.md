@@ -26,6 +26,11 @@ pnpm install          # or: bun install
 pnpm run dev          # or: bun run dev
 ```
 
+pnpm 10+ ignores package build scripts until allowlisted. This tree ships
+`pnpm-workspace.yaml` with `allowBuilds.esbuild: true` (Nuxt/Vite need it).
+If you still see `ERR_PNPM_IGNORED_BUILDS`, run `pnpm approve-builds --all`
+once, or set that key yourself.
+
 ```sh
 pnpm run build        # output → build/webui/
 pnpm run preview
