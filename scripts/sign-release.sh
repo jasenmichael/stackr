@@ -8,7 +8,7 @@
 #   STACKR_SIGNING_KEY="$(cat stackr-signing.key)" [STACKR_SIGNING_PASSWORD=...] \
 #     scripts/sign-release.sh <artifacts-dir> <tag>
 #
-# Never echoes the key or password. Needs cargo (preinstalled on GitHub's Ubuntu runners).
+# Never echoes the key or password. Needs cargo (host job installs via dtolnay/rust-toolchain).
 set -euo pipefail
 dir="$1"
 tag="$2"

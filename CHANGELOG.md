@@ -16,6 +16,9 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 - **Companions (WIP).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` Nuxt scaffold. CLI: `stackr webui|mcp|mcp-server|services`.
 - **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
+### Fixed
+
+- **Release signing.** Host job installs Rust and signs with the `sign_release` example (no apt `minisign`). Fixes the v0.1.0/v0.1.1 host failure (`Unable to locate package minisign`).
 
 ### Commits
 
@@ -120,6 +123,7 @@ tests. Docker E2E stays on the merge into `main`.
 
 ### Fixed
 
+- **Release signing.** Host job installs a Rust toolchain and signs with the `sign_release` example (no apt `minisign`). Fixes the v0.1.0/v0.1.1 host failure.
 - **Release build.** The v0.1.0 release run failed before publishing anything: dist built the
   Linux musl CLI archives with `cargo build --workspace`, which also compiled `stackr-gui`
   (`gpui`, `freetype-sys`) without a musl C++ compiler. `precise-builds = true` in

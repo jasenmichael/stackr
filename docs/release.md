@@ -200,9 +200,10 @@ There is no `NPM_TOKEN` secret on this repo. Nothing to delete.
 ## Regenerating release.yml
 
 `dist-workspace.toml` sets `allow-dirty = ["ci"]` because of the hand-added steps
-("Sign release checksums (minisign)" in the `host` job, before
-"Create GitHub Release", plus `environment: release` on that job). After any
-`dist generate`, put those back. Also delete the `pull_request:` trigger `dist`
+(`dtolnay/rust-toolchain@stable` then "Sign release checksums (minisign)" in the
+`host` job, before "Create GitHub Release", plus `environment: release` on that job).
+After any `dist generate`, put those back. The toolchain step is required: signing
+uses `cargo run --example sign_release`, and ubuntu runners have no apt `minisign`. Also delete the `pull_request:` trigger `dist`
 adds under `on:`, and keep `workflow_dispatch:`. A pull request must not start the
 release builders. Keep the `build-gui` job, the `registries` job, and the `npm` job. The `npm` job
 keeps `id-token: write` and no `environment:`. The window job packs the Linux
