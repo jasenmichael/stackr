@@ -97,6 +97,8 @@ path_refresh_timeout: 10s      # §6.3
 | `version_regex` | regex | no | Overrides version extraction (§8.1). Must contain one capture group. |
 | `check` | shell \| shorthand | cond. | Gets the latest version. Shorthands: `github:owner/repo`, `npm:pkg`, `crates:pkg`, `nixhub:pkg`. |
 | `install` | shell | cond. | e.g. `curl -fsSL https://get.jetify.com/devbox \| bash` |
+| `pre_install` | shell | no | Runs before `install` on an Install step only (prepare host, fetch keys, etc.). |
+| `setup` | shell | no | Runs after a successful install/update command, before PATH refresh — e.g. `npm install` in a cloned repo. |
 | `update` | shell | no | If omitted, re-runs `install`. |
 | `uninstall` | shell | cond. | Removes the app. |
 | `post_install` | shell | no | Runs after a successful install, once PATH is refreshed (e.g. `npm config set prefix …`). |
@@ -115,7 +117,10 @@ path_refresh_timeout: 10s      # §6.3
 | `cargo` | `package`, `locked` (default true) | `cargo install [--locked] {package}[ --version pin]` / same `--force` / `cargo uninstall {package}` | native: parse `cargo install --list` | native: crates.io API (send a User-Agent) |
 | `github-release` *(M2b)* | `repo`, `asset` (glob per platform), `bin` | download, extract, place `bin` in `~/.local/bin` / same / remove placed files | `{bin} --version` | `github:{repo}` |
 | `devbox` | `package` (nixpkgs name) | `devbox global add {package}[@pin]` / `devbox global update {package}` (re-`add` when pinned) / `devbox global rm {package}`, each followed by `devbox global shellenv --recompute` (builds the profile). Implicit `env` line: `eval "$(devbox global shellenv)"`. Implicitly depends on the `devbox` and `nix` apps. | `{first exposes} --version` | `nixhub:{package}` |
+| `repo` | `url` (optional if frontmatter `repo:` set), `ref`, `path` | `git clone` into `path` or `$STACKR_DIR/repos/$STACKR_APP_ID` / fetch+checkout+pull / `rm -rf` dest. `ref` defaults to `pin` when set. | `git -C <dest> describe --tags --always` | `github:owner/repo` when URL is GitHub |
 | `deb`, `appimage` | — | *planned, not v1* | | |
+
+**Install lifecycle (Install action):** optional `pre_install` → `install` (or source default) → optional `setup` → `env.sh` + PATH refresh → optional `post_install` → PATH refresh again. **Update:** `update`/`install` → optional `setup` → `env.sh` + PATH refresh (no `pre_install` / `post_install`).
 
 Any explicit field overrides the source default. The default for `github-release` is the only place stackr itself chooses a location, and `~/.local/bin` is the conventional user bin dir. If it isn't on the user's PATH, the installed check fails and `doctor` reports it like any other app (§7.2).
 
@@ -136,7 +141,28 @@ source: { type: npm, package: "@anthropic-ai/claude-code" }
 Usage notes, links, tips…
 ```
 
-### 4.5 Example: a devbox app, and the Nix bootstrap
+### 4.5 Example: a repo app with setup
+
+```markdown
+---
+schema: 1
+label: Demo CLI
+enabled: false
+description: Example tool built from a git checkout
+repo: https://github.com/acme/demo
+depends: [node]
+exposes: [demo]
+source:
+  type: repo
+  ref: main
+setup: |
+  cd "$STACKR_DIR/repos/$STACKR_APP_ID" && npm install && npm link
+---
+# Demo CLI
+Clones into `$STACKR_DIR/repos/demo`, then `setup` links the CLI onto PATH.
+```
+
+### 4.6 Example: a devbox app, and the Nix bootstrap
 Most core apps are nixpkgs packages in the user's Devbox global profile. The app file only
 names the package:
 
@@ -201,7 +227,7 @@ Minimal. It exists for one reason: so stackr doesn't act on tools it didn't inst
 
 **The rule:** stackr sees what a fresh terminal would see. Nothing about binary locations is configured or hard-coded.
 
-**Mechanism:** after every install, update and uninstall step, and once at the start of `doctor`, stackr starts a login + interactive child shell of the user's `$SHELL` and reads its PATH:
+**Mechanism:** after every install, update and uninstall step, and once at the start of `doctor`, stackr starts a login + interactive child shell of the user's `$SHELL` and reads its PATH. The child starts from a **baseline** system PATH (`/usr/local/bin:/usr/bin:/bin` on Unix), not the caller's PATH, so gui / webui / terminal agree on probes:
 ```sh
 # bash / zsh / sh
 "$SHELL" -lic 'printf "__STACKR_PATH__%s__STACKR_PATH__" "$PATH"'
@@ -219,8 +245,9 @@ needs in new shells in `env:` (the `devbox` source adds its `shellenv` line impl
 After each successful install, update or uninstall, and before the refresh, stackr rewrites
 `$STACKR_DIR/env.sh` from the `env` lines of the apps it installed, dependencies first, and
 makes sure `~/.bashrc` and `~/.profile` (plus `~/.bash_profile`/`~/.zshrc` if present) contain
-one guarded line that sources it. That line is the only rc edit stackr makes. An app's
-`post_install` runs after this refresh, so it can use what the install just put on PATH.
+one guarded line that sources it. That line is the only rc edit stackr makes. An app's `setup` runs before this refresh (build steps in a clone still see the
+recipe cwd). An app's `post_install` runs after this refresh, so it can use what
+the install just put on PATH.
 
 **Limit stackr can't change:** a program can't modify the PATH of the terminal that launched it. If PATH changed during a run, stackr finishes with:
 `PATH changed — open a new terminal or run: exec $SHELL`
@@ -271,7 +298,7 @@ Global flags: `--dir <path>`, `-y/--yes`, `--dry-run`, `--json` (machine output 
 | `stackr app edit <id>` / `app path <id>` | Open in `$EDITOR` / print the path. |
 | `stackr schema` | Prints the JSON Schema for app frontmatter (generated from the Rust types with `schemars`). |
 | `stackr dir` | Prints the resolved stackr directory (§2.2) and does not create it. |
-| `stackr skills install [--dir <path>]` | Copies the bundled agent skills to `~/.claude/skills` (or the given dir) (§11). |
+| `stackr skills install [--dir <path>]` | Copies the bundled agent skills to `~/.claude/skills` **and** `~/.agents/skills` (or only the given `--dir`) (§11). |
 
 ### 7.1 `stackr setup` flow
 1. **Select apps.** Multi-select of all apps for this platform, grouped by category, pre-checked = currently enabled. Space toggles, enter confirms.
@@ -448,7 +475,7 @@ global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
 Covers the crate layout, the "core has no I/O" rule, how to run tests, the app-file schema (pointing to `stackr schema`), conventions (errors via `thiserror` in core and `anyhow` in the bin, no `unwrap` outside tests), and the definition of done (`cargo fmt`, `clippy -D warnings`, tests pass, `app validate` passes for all core apps, all core apps have `enabled: false`).
 
 ### 11.2 Bundled skills (for agents USING stackr on a user's machine)
-Skills ship in the binary and are installed with `stackr skills install`, because end users adding apps don't have the repo. They're mirrored in the repo at `.agents/skills/` (plus a `.claude/skills` symlink).
+Skills ship in the binary and are installed with `stackr skills install`, because end users adding apps don't have the repo. Default install writes both `~/.claude/skills` and `~/.agents/skills` (same agents home `npx skills` / Cursor use). They're mirrored in the repo at `.agents/skills/` (plus a `.claude/skills` symlink).
 
 - **`stackr-new-app`** — Input: an app name, plus optional docs URL or instructions. Steps: run `stackr list --json` to avoid duplicates → research the official install method → pick the simplest `source` type (prefer npm/cargo/github-release over script) → `stackr app new <id>` → fill in the frontmatter (including the exact `exposes` commands) and a concise body → loop `stackr app validate <id>` until it's clean → `stackr info <id>` → tell the user the file path and the command (`stackr install <id>`), or install it if the user asked. Rules: never use `curl | bash` from unofficial sources, use the official installer URL only, and always fill in `uninstall`.
 - **`stackr-app-improve`** — Input: an id. Reads the app file and its `docs`/`repo`/`website`, fills in missing fields (`check`, `purge`, `exposes`, `docs`, `platforms`), tightens the version regex by actually running `version`, and validates. Never changes `enabled` or `pin`.
@@ -481,8 +508,13 @@ what's missing. docs/docker.md has the recommended mounts and an example.
 
 See change `0008-companions-webui-mcp-services` and ADR 0004. Summary:
 
-- App md may declare `services:` (`type`: webui|api|openapi|mcp, `start`, optional `port`/`url`/`cwd`). Md is source of truth.
+- App md may declare `services:` (one or many): `type` webui|api|openapi|mcp, `start`,
+  optional `port`/`url`/`cwd`, optional hooks `pre_start` / `post_start` / `pre_stop` /
+  `post_stop`. Md is source of truth. List id `app/svc`.
 - `$STACKR_DIR/config/apps/<id>.yml` holds user overrides (`cwd`, `service_env`, per-service port/url).
+- **Core services** (always listed by `stackr services`): `mcp-server` first — same Start/Stop
+  path as host/app; config `mcp-server.yml`, status `run/mcp-server.yml`.
+- Host services: `$STACKR_DIR/services/<id>/service.yml` (same optional hooks).
 - Packages: `stackr-webui`, `stackr-mcp` (stdio), `stackr-mcp-server` (HTTP), `stackr-services`. No `stackr-api` binary. Mutate via CLI wrappers.
 - Flat configs: `webui.yml`, `mcp-server.yml` beside `stackr.yml`. Runtime under `run/`.
 - Reserved ids also include `mcp`, `mcp-server`, `services`.
@@ -502,6 +534,8 @@ user-facing install/run story.
 not link `stackr-core` for install/update/uninstall. Same sudo-via-CLI pattern as the GUI when
 `STACKR_SUDO_PASSWORD_STDIN=1` is set. Host path: release binary → bun → pnpm (prompt
 `stackr install pnpm`). Dev: `STACKR_WEBUI_DIR` or a checkout's `src/webui`.
+**gui ≡ webui:** same pages and same UI elements (Dashboard Versions + metric tiles including
+Doctor and Services up). Contract: [spec-ui.md](.agents/docs/spec-ui.md).
 
 **Historical:** an earlier §13.1 draft was one `stackr serve` axum+HTMX binary linking core, or
 Bun+Elysia over a Rust API. That is **superseded** by §12b (split packages, no `stackr-api`).
@@ -509,12 +543,15 @@ Bun+Elysia over a Rust API. That is **superseded** by §12b (split packages, no 
 ### 13.2 Desktop GUI (`stackr gui`)
 `stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io,
 not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run
-`sudo` itself. The release builds `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` next to the musl
-CLI archives (job `build-packages`). When missing, `stackr gui` downloads that archive for the
-running CLI version, verifies the release signature, installs to `~/.local/bin`, and opens it. A
-cargo-installed CLI instead runs `cargo install stackr-gui --locked --force --version <CLI
-version>`. `--dry-run` prints the URL or that command. `scripts/install-gui.sh` builds a git
-checkout only (docs/development.md). Window behavior: [spec-gui.md](.agents/docs/spec-gui.md).
+`sudo` itself. Same UI contract as webui ([spec-ui.md](.agents/docs/spec-ui.md)); window
+mechanics: [spec-gui.md](.agents/docs/spec-gui.md). Brand icon: `assets/icon/stackr.png`
+(shared with webui favicon); prod install writes `stackr-gui.desktop` + hicolor icons under
+`~/.local/share`. The release builds
+`stackr-gui-<arch>-unknown-linux-gnu.tar.gz` next to the musl CLI archives (job `build-packages`).
+When missing, `stackr gui` downloads that archive for the running CLI version, verifies the
+release signature, installs to `~/.local/bin`, and opens it. A cargo-installed CLI instead runs
+`cargo install stackr-gui --locked --force --version <CLI version>`. `--dry-run` prints the URL
+or that command. `scripts/install-gui.sh` builds a git checkout only (docs/development.md).
 
 ### 13.3 Other packages (`mcp`, `mcp-server`, `services`)
 `stackr mcp`, `stackr mcp-server`, and `stackr services` install like `stackr gui` (signed

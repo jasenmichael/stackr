@@ -60,11 +60,30 @@ pub enum Refresh {
     Failed(String),
 }
 
+/// System dirs only. Login rc / `env.sh` add the rest.
+///
+/// Must not inherit the caller's PATH — gui, webui, and a random terminal would
+/// otherwise disagree on `doctor` / `list` (e.g. `~/.bun/bin` only in one process).
+pub fn baseline_path() -> String {
+    if cfg!(windows) {
+        std::env::var("Path").unwrap_or_else(|_| std::env::var("PATH").unwrap_or_default())
+    } else {
+        "/usr/local/bin:/usr/bin:/bin".into()
+    }
+}
+
 /// Start `$SHELL -lic` and read the PATH it ends up with.
+///
+/// The child starts from [`baseline_path`], not `current.path`, so probes are
+/// stable across front ends. `current.vars` (e.g. test `HOME`) still apply.
 pub fn fresh_shell_path(shell: Option<&str>, current: &Env, timeout: Duration) -> Refresh {
     let (prog, args) = refresh_invocation(shell);
     let argv: Vec<&str> = args.iter().map(String::as_str).collect();
-    match runner::capture(&prog, &argv, None, current, Some(timeout)) {
+    let env = Env {
+        path: baseline_path(),
+        vars: current.vars.clone(),
+    };
+    match runner::capture(&prog, &argv, None, &env, Some(timeout)) {
         Err(e) => Refresh::Failed(format!("PATH refresh: could not start {prog}: {e}")),
         Ok(c) if c.timed_out => Refresh::Failed(format!(
             "PATH refresh: {prog} timed out after {}s",
@@ -117,6 +136,28 @@ mod tests {
         };
         match fresh_shell_path(Some("bash"), &env, Duration::from_secs(20)) {
             Refresh::Path(p) => assert!(p.contains("fresh-bin"), "{p}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn refresh_ignores_caller_path_pollution() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::write(home.path().join(".bash_profile"), "true\n").unwrap();
+        let leak = home.path().join("should-not-leak");
+        std::fs::create_dir_all(&leak).unwrap();
+        let env = Env {
+            // Contaminated like a GUI/agent session that already had extra bins.
+            path: format!("{}:/usr/bin:/bin", leak.display()),
+            vars: vec![("HOME".into(), home.path().display().to_string())],
+        };
+        match fresh_shell_path(Some("bash"), &env, Duration::from_secs(20)) {
+            Refresh::Path(p) => {
+                assert!(
+                    !p.split(':').any(|e| e == leak.to_string_lossy()),
+                    "caller PATH leaked into refresh: {p}"
+                );
+            }
             other => panic!("{other:?}"),
         }
     }

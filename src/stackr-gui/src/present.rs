@@ -315,6 +315,8 @@ pub struct AppInfo {
     pub update: Option<String>,
     pub uninstall: Option<String>,
     pub purge: Option<String>,
+    pub pre_install: Option<String>,
+    pub setup: Option<String>,
     pub post_install: Option<String>,
     pub env: Option<String>,
 }
@@ -342,6 +344,8 @@ pub fn parse_info(json: &str) -> Result<AppInfo> {
         update: cmd_text(&resolved["update"]),
         uninstall: cmd_text(&resolved["uninstall"]),
         purge: cmd_text(&resolved["purge"]),
+        pre_install: fm["pre_install"].as_str().map(|s| s.to_string()),
+        setup: fm["setup"].as_str().map(|s| s.to_string()),
         post_install: fm["post_install"].as_str().map(|s| s.to_string()),
         env,
     })
@@ -356,7 +360,9 @@ pub fn info_lines(info: &AppInfo) -> Vec<(String, String)> {
         ("sudo".into(), yes_no(info.sudo)),
     ];
     for (k, v) in [
+        ("pre install", &info.pre_install),
         ("install", &info.install),
+        ("setup", &info.setup),
         ("post install", &info.post_install),
         ("update", &info.update),
         ("uninstall", &info.uninstall),
@@ -372,7 +378,11 @@ pub fn info_lines(info: &AppInfo) -> Vec<(String, String)> {
 
 fn source_label(v: &serde_json::Value) -> String {
     let kind = v["type"].as_str().unwrap_or("unknown");
-    match v["package"].as_str().or_else(|| v["repo"].as_str()) {
+    match v["package"]
+        .as_str()
+        .or_else(|| v["repo"].as_str())
+        .or_else(|| v["url"].as_str())
+    {
         Some(extra) => format!("{kind} {extra}"),
         None => kind.to_string(),
     }

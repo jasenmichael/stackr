@@ -280,6 +280,19 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
                 }
             }
         }
+        Source::Repo { url, path, .. } => {
+            if source::repo_clone_url(d, url).is_none() {
+                e.push(
+                    "source type 'repo' needs source.url or frontmatter repo: (git clone URL)"
+                        .into(),
+                );
+            }
+            if let Some(p) = path
+                && p.trim().is_empty()
+            {
+                e.push("source.path must not be empty when set".into());
+            }
+        }
         _ => {}
     }
     let r = source::resolve(d);
@@ -424,6 +437,34 @@ mod tests {
                 .errors
                 .iter()
                 .any(|e| e.contains("must match"))
+        );
+    }
+
+    #[test]
+    fn repo_needs_url_or_frontmatter_repo() {
+        let t = tempfile::tempdir().unwrap();
+        write_app(
+            t.path(),
+            "r",
+            "schema: 1\nlabel: R\nenabled: false\ndescription: d\nsource: { type: repo }\nexposes: [r]\n",
+        );
+        let reg = Registry::load(t.path()).unwrap();
+        let errs = reg.errors_for("r");
+        assert!(
+            errs.iter()
+                .any(|e| e.contains("source.url") || e.contains("repo:")),
+            "{errs:?}"
+        );
+        write_app(
+            t.path(),
+            "ok",
+            "schema: 1\nlabel: Ok\nenabled: false\ndescription: d\nrepo: https://github.com/a/b\nsource: { type: repo }\nexposes: [ok]\n",
+        );
+        let reg = Registry::load(t.path()).unwrap();
+        assert!(
+            reg.errors_for("ok").is_empty(),
+            "{:?}",
+            reg.errors_for("ok")
         );
     }
 

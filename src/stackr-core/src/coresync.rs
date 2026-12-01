@@ -209,6 +209,8 @@ fn recipe_changed(user: &str, core: &str) -> bool {
             u.source != c.source
                 || ru.install != rc.install
                 || ru.uninstall != rc.uninstall
+                || u.pre_install != c.pre_install
+                || u.setup != c.setup
                 || u.post_install != c.post_install
         }
         _ => true,

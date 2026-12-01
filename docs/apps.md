@@ -36,9 +36,12 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 | `enabled` | Intent: should this app be installed when you `install` / `setup` |
 | `pin` | Optional version pin; `update` skips unless `--ignore-pin` |
 | `exposes` | Commands that must appear on PATH for “installed” |
-| `source` | How to install: `devbox`, `npm`, `cargo`, `github-release`, `script` |
+| `source` | How to install: `devbox`, `npm`, `cargo`, `github-release`, `repo`, `script` |
 | `depends` | Other app ids enabled/installed first |
-| `services` | Optional long-running processes this app exposes (see [services.md](services.md)) |
+| `pre_install` | Optional shell before `install` (Install only) |
+| `setup` | Optional shell after install/update (e.g. `npm install` in a clone) |
+| `post_install` | Optional shell after PATH refresh on Install |
+| `services` | Optional list of long-running processes/ports (`id`, `type`, `start`, optional hooks/port/url/cwd). Multiple entries OK — see [services.md](services.md) |
 | `sudo` | Needs root for install (rare; core apps that do) |
 | `env` | Lines appended for shell rc via `env.sh` (not process env for services) |
 
@@ -50,7 +53,27 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 | `npm` | `npm i -g <package>` on the `node` app’s prefix |
 | `cargo` | `cargo install <package>` |
 | `github-release` | Release asset into `~/.local/bin` (checksum when published) |
+| `repo` | `git clone` into `path` or `$STACKR_DIR/repos/<id>` (`url` or frontmatter `repo:`; optional `ref` / `pin`) |
 | `script` | Your `install` / `uninstall` / `version` commands |
+
+### Lifecycle hooks
+
+Order on **Install:** `pre_install` → `install` → `setup` → PATH/`env.sh` → `post_install`.
+
+On **Update:** `update` (or install) → `setup` → PATH/`env.sh`.
+
+Example repo app:
+
+```yaml
+repo: https://github.com/acme/demo
+source:
+  type: repo
+  ref: main
+depends: [node]
+setup: |
+  cd "$STACKR_DIR/repos/$STACKR_APP_ID" && npm install && npm link
+exposes: [demo]
+```
 
 ## User overrides
 

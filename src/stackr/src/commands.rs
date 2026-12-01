@@ -786,6 +786,19 @@ fn launch_gui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
     } else {
         install_gui_now()?
     };
+    // Icons + .desktop so Wayland/X11 can show the app icon (app_id = stackr-gui).
+    let desktop = crate::desktop::ensure_gui_desktop(&bin).ok();
+    let from_workspace = workspace_root_from_exe().is_some();
+    let use_desktop_launch =
+        !from_workspace && explicit.is_none() && dir.is_none() && desktop.is_some();
+    if use_desktop_launch
+        && let Some(desk) = &desktop
+        && crate::desktop::try_launch_desktop(desk)
+    {
+        // Prod: hand off to the desktop entry (non-blocking). Dev / --dir / STACKR_GUI
+        // keep a direct, blocking exec below.
+        return Ok(0);
+    }
     let mut cmd = std::process::Command::new(&bin);
     if let Some(dir) = dir {
         cmd.arg("--dir").arg(dir);
@@ -1835,7 +1848,9 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
             }
         }
     };
+    show("pre", app.def.pre_install.clone());
     show("install", r.install.as_ref().map(|c| c.display()));
+    show("setup", app.def.setup.clone());
     show("post", app.def.post_install.clone());
     show("update", r.update.as_ref().map(|c| c.display()));
     show("uninstall", r.uninstall.as_ref().map(|c| c.display()));
@@ -2051,22 +2066,36 @@ fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Res
 
 fn skills_install(ui: &Ui, dir: Option<&str>) -> Result<i32> {
     let home = stackr_core::dirs::home_dir();
-    let target =
-        match dir {
-            Some(d) => stackr_core::dirs::expand_home(d, home.as_deref()),
-            None => stackr_core::skills::default_target(home.as_deref().ok_or_else(|| {
+    let (files, targets) = match dir {
+        Some(d) => {
+            let target = stackr_core::dirs::expand_home(d, home.as_deref());
+            let files = stackr_core::skills::install(&target)?;
+            (files, vec![target])
+        }
+        None => {
+            let home = home.as_deref().ok_or_else(|| {
                 anyhow::anyhow!("cannot determine the home directory; pass --dir")
-            })?),
-        };
-    let files = stackr_core::skills::install(&target)?;
+            })?;
+            let files = stackr_core::skills::install_defaults(home)?;
+            (
+                files,
+                vec![
+                    stackr_core::skills::default_target(home),
+                    stackr_core::skills::agents_target(home),
+                ],
+            )
+        }
+    };
     if ui.json {
         println!("{}", serde_json::to_string_pretty(&files)?);
     } else {
-        for n in stackr_core::skills::names() {
-            ui.info(&format!(
-                "installed skill {n} -> {}",
-                target.join(&n).display()
-            ));
+        for target in &targets {
+            for n in stackr_core::skills::names() {
+                ui.info(&format!(
+                    "installed skill {n} -> {}",
+                    target.join(&n).display()
+                ));
+            }
         }
     }
     Ok(0)

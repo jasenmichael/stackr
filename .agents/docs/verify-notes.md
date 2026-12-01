@@ -32,7 +32,7 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
 - **TLS for static musl builds:** `ureq` → `rustls` + `ring` + bundled `webpki-roots`, with no
   OpenSSL dependency.
 
-## Core apps (§4.5, §10.6)
+## Core apps (§4.6, §10.6)
 
 - **Devbox install script** (`get.jetify.com/devbox`, read 2026-11-28): it hard-codes
   `INSTALL_DIR="/usr/local/bin"`, moves the binary there with `$(command -v sudo) bash -c "mv …"`,

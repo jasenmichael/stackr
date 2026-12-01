@@ -78,6 +78,13 @@ pub struct AppDef {
     /// Install command.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub install: Option<String>,
+    /// Shell command run before `install` / source default (Install action only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_install: Option<String>,
+    /// Shell command after a successful install/update clone or package step, before
+    /// PATH refresh — e.g. `npm install` in a cloned repo. Not the same as `post_install`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup: Option<String>,
     /// Shell command run after a successful install (source default or `install`),
     /// once `env.sh` and PATH are refreshed, so it sees what the install put on PATH.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -124,16 +131,29 @@ pub enum ServiceType {
 }
 
 /// One service declared on an app recipe (`services:` in frontmatter).
+/// An app may declare several (different ports / processes).
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ServiceDef {
-    /// Stable id within the app (e.g. `default`).
+    /// Stable id within the app (e.g. `default`, `api`).
     pub id: String,
     /// Interface kind.
     #[serde(rename = "type")]
     pub kind: ServiceType,
     /// Command to start the service (run with user cwd/env when set).
     pub start: String,
+    /// Optional shell before `start`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_start: Option<String>,
+    /// Optional shell after a successful start spawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_start: Option<String>,
+    /// Optional shell before stop (kill).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_stop: Option<String>,
+    /// Optional shell after stop (cleanup). Prefer this over overloading `post_start`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_stop: Option<String>,
     /// Default listen port.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub port: Option<u16>,
@@ -179,6 +199,18 @@ pub enum Source {
         /// Binary name(s) inside the asset to place in ~/.local/bin.
         bin: BinSpec,
     },
+    /// Clone a git repository (then optional `setup:` / `post_install:`).
+    Repo {
+        /// Clone URL. If omitted, frontmatter `repo:` is used.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        url: Option<String>,
+        /// Branch, tag, or commit. Defaults to `pin` when set.
+        #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+        git_ref: Option<String>,
+        /// Clone destination. Default: `$STACKR_DIR/repos/$STACKR_APP_ID`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
+    },
 }
 
 fn default_true() -> bool {
@@ -194,6 +226,7 @@ impl Source {
             Source::Cargo { .. } => "cargo",
             Source::Devbox { .. } => "devbox",
             Source::GithubRelease { .. } => "github-release",
+            Source::Repo { .. } => "repo",
         }
     }
 }
@@ -354,16 +387,39 @@ mod tests {
 
     #[test]
     fn parses_services_on_app() {
-        let t = "---\nschema: 1\nlabel: OpenCode\nenabled: false\ndescription: d\nexposes: [opencode]\nsource: { type: npm, package: \"@opencode/cli\" }\nservices:\n  - id: default\n    type: webui\n    start: opencode serve --port 4096\n    port: 4096\n    url: http://127.0.0.1:4096/\n---\n";
+        let t = "---\nschema: 1\nlabel: OpenCode\nenabled: false\ndescription: d\nexposes: [opencode]\nsource: { type: npm, package: \"@opencode/cli\" }\nservices:\n  - id: default\n    type: webui\n    start: opencode serve --port 4096\n    port: 4096\n    url: http://127.0.0.1:4096/\n  - id: api\n    type: api\n    start: opencode serve --port 4097\n    pre_start: echo ready\n    post_start: curl -sf http://127.0.0.1:4097/health || true\n    pre_stop: echo stopping\n    post_stop: echo stopped\n    port: 4097\n---\n";
         let (d, _) = parse_app_text(t).unwrap();
-        assert_eq!(d.services.len(), 1);
+        assert_eq!(d.services.len(), 2);
         assert_eq!(d.services[0].id, "default");
         assert_eq!(d.services[0].kind, ServiceType::Webui);
         assert_eq!(d.services[0].port, Some(4096));
+        assert_eq!(d.services[1].id, "api");
+        assert_eq!(d.services[1].pre_start.as_deref(), Some("echo ready"));
+        assert_eq!(d.services[1].post_stop.as_deref(), Some("echo stopped"));
         assert!(parse_app_text(
             "---\nschema: 1\nlabel: x\nenabled: true\ndescription: d\nsource: { type: script }\nservices:\n  - id: default\n    type: no-such\n    start: x\n---\n"
         )
         .is_err());
+    }
+
+    #[test]
+    fn parses_repo_source_and_lifecycle_hooks() {
+        let t = "---\nschema: 1\nlabel: Demo\nenabled: false\ndescription: d\nrepo: https://github.com/acme/demo\nsource:\n  type: repo\n  ref: main\n  path: ~/src/demo\npre_install: echo pre\nsetup: npm install\npost_install: npm link\nexposes: [demo]\n---\n";
+        let (d, _) = parse_app_text(t).unwrap();
+        assert_eq!(
+            d.source,
+            Source::Repo {
+                url: None,
+                git_ref: Some("main".into()),
+                path: Some("~/src/demo".into()),
+            }
+        );
+        assert_eq!(d.pre_install.as_deref(), Some("echo pre"));
+        assert_eq!(d.setup.as_deref(), Some("npm install"));
+        assert_eq!(d.post_install.as_deref(), Some("npm link"));
+        let t2 = "---\nschema: 1\nlabel: x\nenabled: false\ndescription: d\nsource: { type: repo, url: \"https://example.com/a.git\" }\n---\n";
+        let (d2, _) = parse_app_text(t2).unwrap();
+        assert!(matches!(d2.source, Source::Repo { url: Some(_), .. }));
     }
 
     #[test]
@@ -436,6 +492,8 @@ mod tests {
     fn schema_generates() {
         let s = json_schema();
         assert!(s.to_string().contains("github-release"));
+        assert!(s.to_string().contains("pre_install"));
+        assert!(s.to_string().contains("\"repo\""));
     }
 }
 

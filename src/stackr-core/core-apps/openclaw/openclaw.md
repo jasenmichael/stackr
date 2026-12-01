@@ -13,6 +13,12 @@ depends: [node]
 exposes: [openclaw]
 source: { type: npm, package: "openclaw" }
 purge: rm -rf "$HOME/.openclaw"
+services:
+  - id: gateway
+    type: webui
+    start: openclaw gateway run --port 18789
+    port: 18789
+    url: http://127.0.0.1:18789/
 ---
 # OpenClaw
 

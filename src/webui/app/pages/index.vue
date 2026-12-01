@@ -65,9 +65,14 @@ async function act(label: string, args: string[], withPlan = true) {
 
 <template>
   <div>
-    <header class="header">
-      <h1>Dashboard</h1>
-      <p>Overview of this machine.</p>
+    <header class="header header-row">
+      <div>
+        <h1>Dashboard</h1>
+        <p>Overview of this machine.</p>
+      </div>
+      <button type="button" class="btn primary" :disabled="!!busy" @click="refresh()">
+        Refresh
+      </button>
     </header>
     <div class="content">
       <div v-if="appsPayload && appsPayload.ok === false" class="err">

@@ -16,6 +16,8 @@ Make an existing app file more complete and accurate **without** changing the us
    - `exposes`: every command the install puts on PATH
    - `docs`: install and usage pages
    - `platforms`: only if the project doesn't support some OS/arch pairs
+   - for `source: repo`, ensure `url` or frontmatter `repo:`, and add `setup:` when the
+     checkout needs a build step (`npm install`, etc.); consider `pre_install` / `post_install`
 4. **Tighten the version regex:** run the app's `version` command (only if the app is
    installed), look at the real output, and add a `version_regex` with one capture group if the
    default extraction would pick up the wrong number.

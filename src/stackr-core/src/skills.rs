@@ -21,9 +21,14 @@ pub fn names() -> Vec<String> {
     v
 }
 
-/// Default destination: `~/.claude/skills`.
+/// Default Claude Code destination: `~/.claude/skills`.
 pub fn default_target(home: &Path) -> PathBuf {
     home.join(".claude").join("skills")
+}
+
+/// Agents / Cursor shared skills dir: `~/.agents/skills` (same place `npx skills` uses).
+pub fn agents_target(home: &Path) -> PathBuf {
+    home.join(".agents").join("skills")
 }
 
 fn write_dir(d: &Dir<'_>, dest_root: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
@@ -46,6 +51,15 @@ pub fn install(target: &Path) -> Result<Vec<PathBuf>> {
     Ok(out)
 }
 
+/// Install into Claude skills **and** `~/.agents/skills` (both default homes).
+///
+/// When `extra` is set (explicit `--dir`), only that directory is written.
+pub fn install_defaults(home: &Path) -> Result<Vec<PathBuf>> {
+    let mut out = install(&default_target(home))?;
+    out.extend(install(&agents_target(home))?);
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -57,5 +71,22 @@ mod tests {
         assert!(files.len() >= 2);
         let s = std::fs::read_to_string(t.path().join("stackr-new-app/SKILL.md")).unwrap();
         assert!(s.starts_with("---\nname: stackr-new-app\n"));
+    }
+
+    #[test]
+    fn install_defaults_writes_claude_and_agents() {
+        let home = tempfile::tempdir().unwrap();
+        let files = super::install_defaults(home.path()).unwrap();
+        assert!(
+            home.path()
+                .join(".claude/skills/stackr-new-app/SKILL.md")
+                .exists()
+        );
+        assert!(
+            home.path()
+                .join(".agents/skills/stackr-new-app/SKILL.md")
+                .exists()
+        );
+        assert!(files.len() >= 4);
     }
 }

@@ -1,21 +1,41 @@
 # Spec: stackr front ends (gui ≡ webui)
 
 **One design source for both UIs.** `stackr-gui` and `stackr-webui` must expose the
-**same capabilities**. Presentation may differ (native window vs browser); behavior and
-reachable settings must not.
+**same capabilities and the same UI elements** on each shared page. Platform chrome
+may differ (window chrome vs browser chrome; native editor vs copyable path / form).
+Dashboard layout, metric tiles, buttons, and nav labels must match.
 
 Canonical product rules: `SPEC.md`. Window-specific mechanics (gpui keys, sudo FIFO):
-`spec-gui.md`. This file owns the **shared capability contract**.
+`spec-gui.md`. This file owns the **shared UI + capability contract**.
 
 ## Rule
 
-If a person can do it in one UI, they can do it in the other — or the exception is
-listed under **Desktop-only** / **Web-only** below. No silent stubs. Docs
-(`docs/desktop.md`, `docs/webui.md`) must mirror this matrix.
+If a person can see it or do it in one UI, they can see it and do it in the other —
+or the exception is listed under **Desktop-only** / **Web-only** below. No silent
+stubs. No “capability exists on another page” as a substitute for a missing control
+on the shared page. Docs (`docs/desktop.md`, `docs/webui.md`) must mirror this matrix.
 
 ## Shared pages (order)
 
 Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings
+
+Sidebar lists Dashboard → Apps → Setup → Stacks → Services → Doctor in the main
+nav. **Settings** (cog) and **GitHub** (repo link) sit in the footer. The sidebar is
+**resizable** (drag the edge; keyboard arrows on the web resizer) and **collapsible**
+to an icon rail (narrow width / Collapse control). Icon-only mode keeps accessible
+names (`aria-label` / tooltips). App mark is the orange/purple/blue stack icon (not
+the green UI accent); favicon and desktop icon must match that mark.
+
+## Dashboard (required elements, same order)
+
+1. **Versions** card — copy + **Refresh versions** + **Update all** + **Reload**
+2. **Metric tiles** (clickable): **Apps**, **Enabled**, **Installed**, **Missing**,
+   **Updates**, **Doctor**, **Services up**
+3. Attention line (+ **Install missing** when Missing > 0)
+4. Attention rows (invalid / enabled-missing) with Open / Install
+
+Counts come from `list --json`, `doctor --json`, and `services list`. PATH probes use
+the fresh-shell baseline so both UIs agree on installed / doctor totals.
 
 ## Capability matrix
 
@@ -25,6 +45,7 @@ Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings
 | | Attention list (invalid / enabled-missing) + per-row Install | `install <id>` | required |
 | | Refresh versions | `check --refresh` | required |
 | | Update all | `update --refresh` | required |
+| | Reload list / doctor / services | re-fetch | required |
 | | Install missing | `install` (no ids) | required |
 | **Apps** | Search; filters All/Installed/Enabled/Off/Updates/Pinned; category; stack ownership | `list --json`, `stack list --json` | required |
 | | Expand card: status, pin, latest, path | — | required |
@@ -41,8 +62,10 @@ Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings
 | | Add (source, ref, subdir, name, enable, install, conflict) | `stack add …` | required |
 | | Sync / Sync replace / Remove / Remove+purge-files | `stack sync` / `remove` | required |
 | | Sync all external | `stack sync` (no name) | required |
-| **Services** | List host services; Start / Stop / Status | `services list\|start\|stop\|status` | required |
-| | View + edit `service.yml` (start, cwd, port, name) | `$STACKR_DIR/services/<id>/service.yml` | required |
+| **Services** | List **core** + host + app services; Start / Stop / Status | `services list\|start\|stop\|status` | required |
+| | Core `mcp-server` start/stop + edit `mcp-server.yml` | `stackr-mcp-server` + `mcp-server.yml` | required |
+| | View + edit host `service.yml` (start, cwd, port, name, hooks) | `$STACKR_DIR/services/<id>/service.yml` | required |
+| | App services (multiple ports OK); overrides | recipe `services:` + `config/apps/<id>.yml` | required |
 | | Create host service | write `services/<id>/service.yml` | required (web: form; gui: same files via editor / path) |
 | | MCP status URL | `run/mcp-server.yml` | required |
 | **Doctor** | List issues; one-click fixes with plan | `doctor --json` + fix argv | required |
@@ -71,7 +94,7 @@ Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings
 | In-window sudo password (`STACKR_SUDO_PASSWORD_STDIN`) | FIFO to child |
 | Full-screen run log / Stop process tree | gpui run view |
 
-Web must still **reach the same outcomes** (browser confirm; show plan text; paths copyable; user-config/service/stackr/mcp forms instead of editor).
+Web must still **reach the same outcomes** (browser confirm; show plan text; paths copyable; user-config/service/stackr/mcp forms instead of editor). These exceptions do **not** excuse missing Dashboard tiles, nav items, or shared buttons.
 
 ### Web-only (allowed differences)
 
@@ -99,5 +122,6 @@ Web must still **reach the same outcomes** (browser confirm; show plan text; pat
 ## Acceptance
 
 1. Matrix rows marked **required** work in **both** UIs on a Linux host with a real `$STACKR_DIR`.
-2. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` pass on the machine claiming the PR is ready.
-3. `docs/desktop.md` and `docs/webui.md` link here and do not claim fewer capabilities than this file.
+2. Dashboard element list above is present and in the same order in both UIs; metric counts match for the same `$STACKR_DIR` + CLI.
+3. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` pass on the machine claiming the PR is ready.
+4. `docs/desktop.md` and `docs/webui.md` link here and do not claim fewer capabilities or fewer Dashboard elements than this file.

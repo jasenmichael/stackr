@@ -1,5 +1,8 @@
 //! stackr desktop window. It runs the `stackr` CLI. It does not link stackr-core.
 
+mod assets;
+mod desktop;
+
 mod kill;
 mod present;
 mod run;
@@ -8,10 +11,11 @@ mod setup;
 mod stacks;
 
 use anyhow::{Context, Result};
+use assets::{Assets, REPO_URL, SIDEBAR_DEFAULT, SIDEBAR_ICON, SIDEBAR_MAX, SIDEBAR_MIN};
 use gpui::{
-    App, Application, Bounds, Context as Cx, FocusHandle, KeyDownEvent, MouseButton, ScrollHandle,
-    SharedString, TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb,
-    size,
+    App, Application, Bounds, Context as Cx, FocusHandle, ImageSource, KeyDownEvent, MouseButton,
+    MouseMoveEvent, Resource, ScrollHandle, SharedString, TitlebarOptions, Window, WindowBounds,
+    WindowOptions, div, prelude::*, px, rgb, size, svg,
 };
 use present::{
     AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention,
@@ -178,6 +182,10 @@ struct StackrWindow {
     setup_purge: BTreeSet<String>,
     /// The selection was edited, so a list reload does not reset it.
     setup_dirty: bool,
+    /// Sidebar width in px; ≤ SIDEBAR_ICON shows icons only.
+    sidebar_width: f32,
+    /// Drag origin: (pointer x, width at press).
+    sidebar_drag: Option<(f32, f32)>,
 }
 
 impl StackrWindow {
@@ -245,6 +253,8 @@ impl StackrWindow {
             setup_sel: BTreeSet::new(),
             setup_purge: BTreeSet::new(),
             setup_dirty: false,
+            sidebar_width: SIDEBAR_DEFAULT,
+            sidebar_drag: None,
         };
         win.refresh(cx);
         win.load_dir();
@@ -765,6 +775,63 @@ impl StackrWindow {
         std::thread::spawn(move || open_in_editor(&editor, &shown, &tx));
     }
 
+    /// Create stub host service.yml and open it (parity with webui create form).
+    fn create_host_service_stub(&mut self) {
+        let Some(root) = self.stack_root() else {
+            self.push_log("stack directory unknown".into());
+            return;
+        };
+        let id = "new-service";
+        let dir = root.join("services").join(id);
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            self.push_log(format!("services dir: {e}"));
+            return;
+        }
+        let path = dir.join("service.yml");
+        if !path.is_file()
+            && let Err(e) = std::fs::write(
+                &path,
+                "name: new-service\nstart: sleep 3600\n# edit start/cwd/port, rename folder for a new id\n",
+            )
+        {
+            self.push_log(format!("service.yml create: {e}"));
+            return;
+        }
+        self.open_service_yml(id);
+        self.load_services();
+    }
+
+    fn mcp_run_status(&self) -> (bool, String) {
+        let Some(root) = self.stack_root() else {
+            return (false, "stack dir unknown".into());
+        };
+        let path = root.join("run").join("mcp-server.yml");
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            return (false, "stopped — configure on Settings".into());
+        };
+        let mut pid: Option<u32> = None;
+        let mut host = "127.0.0.1".to_string();
+        let mut port: Option<u16> = None;
+        for line in text.lines() {
+            if let Some(rest) = line.strip_prefix("pid:") {
+                pid = rest.trim().parse().ok();
+            } else if let Some(rest) = line.strip_prefix("host:") {
+                host = rest.trim().to_string();
+            } else if let Some(rest) = line.strip_prefix("port:") {
+                port = rest.trim().parse().ok();
+            }
+        }
+        let running = pid.is_some_and(|p| std::path::Path::new(&format!("/proc/{p}")).exists());
+        if running {
+            let url = port
+                .map(|p| format!("http://{host}:{p}/mcp"))
+                .unwrap_or_default();
+            (true, format!("running — {url}"))
+        } else {
+            (false, "stopped — configure / start on Settings".into())
+        }
+    }
+
     fn stack_root(&self) -> Option<std::path::PathBuf> {
         if !self.stack_dir.is_empty() {
             return Some(std::path::PathBuf::from(&self.stack_dir));
@@ -1046,7 +1113,7 @@ impl Render for StackrWindow {
         }
         let viewport = window.viewport_size();
         self.narrow = viewport.width < px(960.);
-        let mut main = div()
+        let main = div()
             .flex()
             .flex_col()
             .flex_1()
@@ -1054,13 +1121,6 @@ impl Render for StackrWindow {
             .min_h_0()
             .overflow_hidden()
             .child(self.header(cx));
-        if !self.run_visible()
-            && self.confirm.is_none()
-            && self.list_error.is_none()
-            && matches!(self.page, Page::Dashboard)
-        {
-            main = main.child(self.metrics(cx));
-        }
         div()
             .id("shell")
             .track_focus(&self.focus)
@@ -1068,6 +1128,21 @@ impl Render for StackrWindow {
                 this.on_key(ev, cx);
                 cx.notify();
             }))
+            .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, _, cx| {
+                if let Some((origin_x, origin_w)) = this.sidebar_drag {
+                    let dx = f32::from(ev.position.x) - origin_x;
+                    this.sidebar_width = (origin_w + dx).clamp(SIDEBAR_MIN, SIDEBAR_MAX);
+                    cx.notify();
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    if this.sidebar_drag.take().is_some() {
+                        cx.notify();
+                    }
+                }),
+            )
             .flex()
             .w(viewport.width)
             .h(viewport.height)
@@ -1075,6 +1150,7 @@ impl Render for StackrWindow {
             .bg(rgb(BG))
             .text_color(rgb(TEXT))
             .child(self.sidebar(cx))
+            .child(self.sidebar_resizer(cx))
             .child(
                 main.child(
                     div()
@@ -1091,32 +1167,68 @@ impl Render for StackrWindow {
 }
 
 impl StackrWindow {
-    fn sidebar(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+    fn sidebar_icon_only(&self) -> bool {
+        self.sidebar_width <= SIDEBAR_ICON
+    }
+
+    fn sidebar_resizer(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let origin_w = self.sidebar_width;
         div()
+            .id("sidebar-resizer")
+            .w(px(6.))
+            .flex_shrink_0()
+            .cursor_col_resize()
+            .hover(|s| s.bg(rgb(GREEN)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, ev: &gpui::MouseDownEvent, _, cx| {
+                    this.sidebar_drag = Some((f32::from(ev.position.x), origin_w));
+                    cx.notify();
+                }),
+            )
+    }
+
+    fn sidebar(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let icons = self.sidebar_icon_only();
+        let mut col = div()
             .flex()
             .flex_col()
-            .w(px(if self.narrow { 196. } else { 256. }))
+            .w(px(self.sidebar_width))
             .flex_shrink_0()
             .bg(rgb(PANEL))
             .border_r_1()
             .border_color(rgb(BORDER))
-            .p(px(20.))
-            .gap(px(8.))
-            .child(
-                div()
-                    .text_lg()
-                    .font_weight(gpui::FontWeight::BOLD)
-                    .child("stackr"),
-            )
-            .child(div().text_xs().text_color(rgb(MUTED)).pb(px(12.)).child(
-                if self.stack_dir.is_empty() {
-                    "Resolving directory…".to_string()
-                } else {
-                    self.stack_dir.clone()
-                },
-            ))
+            .p(px(if icons { 10. } else { 16. }))
+            .gap(px(6.))
+            .overflow_hidden();
+        col = col.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .pb(px(8.))
+                .child(
+                    // Force Embedded: `img("icon.png")` is mis-parsed as a URI by gpui 0.2.2.
+                    gpui::img(ImageSource::Resource(Resource::Embedded("icon.png".into())))
+                        .size(px(28.))
+                        .rounded(px(7.))
+                        .flex_shrink_0(),
+                )
+                .when(!icons, |el| {
+                    el.child(
+                        div()
+                            .text_lg()
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .child("stackr"),
+                    )
+                }),
+        );
+        // Path lives in the footer (same as webui), not under the brand.
+        col = col
             .child(nav_btn(
+                "icons/dashboard.svg",
                 "Dashboard",
+                icons,
                 matches!(self.page, Page::Dashboard),
                 None,
                 cx,
@@ -1127,7 +1239,9 @@ impl StackrWindow {
                 |_, _| {},
             ))
             .child(nav_btn(
+                "icons/apps.svg",
                 "Apps",
+                icons,
                 matches!(self.page, Page::Apps),
                 Some(update_count(&self.rows)).filter(|n| *n > 0),
                 cx,
@@ -1141,7 +1255,9 @@ impl StackrWindow {
                 },
             ))
             .child(nav_btn(
+                "icons/setup.svg",
                 "Setup",
+                icons,
                 matches!(self.page, Page::Setup),
                 None,
                 cx,
@@ -1152,7 +1268,9 @@ impl StackrWindow {
                 |_, _| {},
             ))
             .child(nav_btn(
+                "icons/stacks.svg",
                 "Stacks",
+                icons,
                 matches!(self.page, Page::Stacks),
                 None,
                 cx,
@@ -1163,7 +1281,9 @@ impl StackrWindow {
                 |_, _| {},
             ))
             .child(nav_btn(
+                "icons/services.svg",
                 "Services",
+                icons,
                 matches!(self.page, Page::Services),
                 Some(self.services.iter().filter(|s| s.running()).count()).filter(|n| *n > 0),
                 cx,
@@ -1174,7 +1294,9 @@ impl StackrWindow {
                 |_, _| {},
             ))
             .child(nav_btn(
+                "icons/doctor.svg",
                 "Doctor",
+                icons,
                 matches!(self.page, Page::Doctor),
                 Some(self.issues.len()).filter(|n| *n > 0),
                 cx,
@@ -1189,7 +1311,9 @@ impl StackrWindow {
             ))
             .child(div().flex_1())
             .child(nav_btn(
+                "icons/settings.svg",
                 "Settings",
+                icons,
                 matches!(self.page, Page::Settings),
                 None,
                 cx,
@@ -1199,12 +1323,76 @@ impl StackrWindow {
                 },
                 |_, _| {},
             ))
+            .child(nav_btn(
+                "icons/github.svg",
+                "GitHub",
+                icons,
+                false,
+                None,
+                cx,
+                |this, cx| {
+                    this.open_url(REPO_URL);
+                    cx.notify();
+                },
+                |_, _| {},
+            ));
+        if !icons {
+            col = col.child(
+                div()
+                    .px(px(10.))
+                    .pt(px(8.))
+                    .pb(px(4.))
+                    .text_xs()
+                    .text_color(rgb(MUTED))
+                    .child(if self.stack_dir.is_empty() {
+                        "Resolving directory…".to_string()
+                    } else {
+                        self.stack_dir.clone()
+                    }),
+            );
+        }
+        col = col
+            .child(nav_btn(
+                "icons/collapse.svg",
+                if icons { "Expand" } else { "Collapse" },
+                icons,
+                false,
+                None,
+                cx,
+                |this, cx| {
+                    this.sidebar_width = if this.sidebar_icon_only() {
+                        SIDEBAR_DEFAULT
+                    } else {
+                        SIDEBAR_MIN
+                    };
+                    cx.notify();
+                },
+                |_, _| {},
+            ))
             .child(
                 div()
                     .text_xs()
                     .text_color(rgb(MUTED))
+                    .when(icons, |el| el.hidden())
                     .child(self.status.clone()),
-            )
+            );
+        col
+    }
+
+    fn open_url(&mut self, url: &str) {
+        let url = url.to_string();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let status = Command::new("xdg-open").arg(&url).status();
+            match status {
+                Ok(s) if s.success() => {}
+                Ok(_) | Err(_) => {
+                    let _ = tx.send(Msg::Line(format!(
+                        "open {url} (copy from browser if needed)"
+                    )));
+                }
+            }
+        });
     }
 
     /// The run view is up: a process is running, or the last one has not been closed.
@@ -1382,14 +1570,15 @@ impl StackrWindow {
 
     fn metrics(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let (n, enabled, installed) = counts(&self.rows);
+        let missing = missing_count(&self.rows);
         let updates = update_count(&self.rows);
+        let doctor = self.issues.len();
+        let services_up = self.services.iter().filter(|s| s.running()).count();
         div()
             .flex()
             .flex_wrap()
             .flex_shrink_0()
             .gap(px(12.))
-            .px(px(32.))
-            .py(px(16.))
             .child(self.metric_btn(n, "Apps", false, cx, |this, cx| {
                 this.filter = StatusFilter::All;
                 this.stack_filter = StackFilter::All;
@@ -1411,8 +1600,28 @@ impl StackrWindow {
                 }),
             )
             .child(
+                self.metric_btn(missing, "Missing", missing > 0, cx, |this, cx| {
+                    this.filter = StatusFilter::Enabled;
+                    this.stack_filter = StackFilter::All;
+                    this.go(Page::Apps);
+                    cx.notify();
+                }),
+            )
+            .child(
                 self.metric_btn(updates, "Updates", updates > 0, cx, |this, cx| {
                     this.show_updates();
+                    cx.notify();
+                }),
+            )
+            .child(
+                self.metric_btn(doctor, "Doctor", doctor > 0, cx, |this, cx| {
+                    this.go(Page::Doctor);
+                    cx.notify();
+                }),
+            )
+            .child(
+                self.metric_btn(services_up, "Services up", false, cx, |this, cx| {
+                    this.go(Page::Services);
                     cx.notify();
                 }),
             )
@@ -1799,22 +2008,26 @@ impl StackrWindow {
         if let Some(state) = self.list_state(cx) {
             return col.child(state);
         }
-        col = col.child(self.versions_panel(cx)).child({
-            let missing = missing_count(&self.rows);
-            let mut head = div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .pt(px(8.))
-                .child(div().text_sm().text_color(rgb(MUTED)).child(heading));
-            if missing > 0 {
-                head = head.child(primary_btn("Install missing", cx, |this, cx| {
-                    this.ask(vec!["install".into(), "--yes".into()]);
-                    cx.notify();
-                }));
-            }
-            head
-        });
+        // Same order as webui Dashboard: Versions → metrics → attention.
+        col = col
+            .child(self.versions_panel(cx))
+            .child(self.metrics(cx))
+            .child({
+                let missing = missing_count(&self.rows);
+                let mut head = div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .pt(px(8.))
+                    .child(div().text_sm().text_color(rgb(MUTED)).child(heading));
+                if missing > 0 {
+                    head = head.child(primary_btn("Install missing", cx, |this, cx| {
+                        this.ask(vec!["install".into(), "--yes".into()]);
+                        cx.notify();
+                    }));
+                }
+                head
+            });
         for row in items {
             let id = row.id.clone();
             let install_id = id.clone();
@@ -2097,7 +2310,9 @@ impl StackrWindow {
                         .into_any_element(),
                     )
                 };
-                row
+                row.child(outline_btn("Reload", cx, |this, cx| {
+                    this.refresh(cx);
+                }))
             })
     }
 
@@ -2803,13 +3018,58 @@ impl StackrWindow {
                         div()
                             .text_sm()
                             .text_color(rgb(MUTED))
-                            .child("Host services in $STACKR_DIR/services/<id>/service.yml. Stopping the manager does not stop them."),
+                            .child("Core (mcp-server), host ($STACKR_DIR/services), and app recipe services:. Stop manager ≠ stop processes."),
                     )
-                    .child(outline_btn("Refresh", cx, |this, cx| {
-                        this.load_services();
-                        cx.notify();
-                    })),
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(8.))
+                            .child(outline_btn("New host stub", cx, |this, cx| {
+                                this.create_host_service_stub();
+                                cx.notify();
+                            }))
+                            .child(outline_btn("Refresh", cx, |this, cx| {
+                                this.load_services();
+                                cx.notify();
+                            })),
+                    ),
             );
+        let (mcp_up, mcp_line) = self.mcp_run_status();
+        col = col.child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(12.))
+                .p(px(16.))
+                .bg(rgb(CARD))
+                .border_1()
+                .border_color(rgb(BORDER))
+                .rounded(px(10.))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(gpui::FontWeight::SEMIBOLD)
+                                .text_color(rgb(TEXT))
+                                .child("MCP server"),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(rgb(if mcp_up { GREEN } else { MUTED }))
+                                .child(mcp_line),
+                        ),
+                )
+                .child(outline_btn("MCP settings", cx, |this, cx| {
+                    this.go(Page::Settings);
+                    cx.notify();
+                })),
+        );
         if let Some(err) = &self.services_error {
             col = col.child(
                 div()
@@ -2841,7 +3101,7 @@ impl StackrWindow {
                     .child(if self.services_loading {
                         "Loading services…"
                     } else {
-                        "No host services yet. Add $STACKR_DIR/services/<id>/service.yml, then Refresh."
+                        "Loading finished with an empty list (unexpected — core mcp-server should always appear)."
                     }),
             );
         }
@@ -2854,6 +3114,8 @@ impl StackrWindow {
     fn service_card(&self, row: &ServiceRow, cx: &mut Cx<Self>) -> impl IntoElement {
         let id = row.id.clone();
         let running = row.running();
+        let is_app = row.is_app();
+        let is_core = row.is_core();
         let mut actions = div().flex().gap(px(8.));
         if running {
             let stop_id = id.clone();
@@ -2868,11 +3130,43 @@ impl StackrWindow {
                 cx.notify();
             }));
         }
-        let yml_id = id.clone();
-        actions = actions.child(outline_btn("Open service.yml", cx, move |this, cx| {
-            this.open_service_yml(&yml_id);
-            cx.notify();
-        }));
+        if is_core {
+            actions = actions.child(outline_btn("Open mcp-server.yml", cx, |this, cx| {
+                let root = this.stack_root();
+                if let Some(root) = root {
+                    let path = root.join("mcp-server.yml");
+                    if !path.is_file() {
+                        let _ = std::fs::write(&path, "host: 127.0.0.1\nport: 3921\n");
+                    }
+                }
+                this.open_stack_file("mcp-server.yml");
+                cx.notify();
+            }));
+        } else if is_app {
+            if let Some(app) = row.app_id().map(str::to_string) {
+                actions = actions.child(outline_btn("Open user config", cx, move |this, cx| {
+                    this.open_user_config(&app);
+                    cx.notify();
+                }));
+            }
+        } else {
+            let yml_id = id.clone();
+            actions = actions.child(outline_btn("Open service.yml", cx, move |this, cx| {
+                this.open_service_yml(&yml_id);
+                cx.notify();
+            }));
+        }
+        let path_hint = if is_core {
+            "core · mcp-server.yml + run/mcp-server.yml".into()
+        } else if is_app {
+            if let Some(app) = row.app_id() {
+                format!("app · config/apps/{app}.yml")
+            } else {
+                "app".into()
+            }
+        } else {
+            format!("host · services/{}/service.yml", row.id)
+        };
         div()
             .flex()
             .items_center()
@@ -2899,14 +3193,9 @@ impl StackrWindow {
                         div()
                             .text_xs()
                             .text_color(rgb(if running { GREEN } else { MUTED }))
-                            .child(row.status.clone()),
+                            .child(format!("{} · {}", row.kind, row.status)),
                     )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(rgb(MUTED))
-                            .child(format!("services/{}/service.yml", row.id)),
-                    ),
+                    .child(div().text_xs().text_color(rgb(MUTED)).child(path_hint)),
             )
             .child(actions)
     }
@@ -3338,7 +3627,7 @@ impl StackrWindow {
                     .child("MCP HTTP + skills"),
             )
             .child(div().text_xs().text_color(rgb(MUTED)).child(
-                "mcp-server.yml (loopback host/port). Start/stop via CLI or the web UI Settings page. Skills: stackr skills install.",
+                "mcp-server.yml (loopback host/port). Start/stop on Settings (both UIs) or CLI. Skills: stackr skills install.",
             ))
             .child(
                 div()
@@ -3566,8 +3855,11 @@ fn chip(
         .child(label.into())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn nav_btn(
+    icon: &'static str,
     label: &'static str,
+    icon_only: bool,
     active: bool,
     badge: Option<usize>,
     cx: &mut Cx<StackrWindow>,
@@ -3575,20 +3867,31 @@ fn nav_btn(
     on_badge: impl Fn(&mut StackrWindow, &mut Cx<StackrWindow>) + 'static,
 ) -> impl IntoElement {
     let mut row = div()
+        .id(label)
         .flex()
         .items_center()
-        .justify_between()
-        .px(px(10.))
+        .gap(px(10.))
+        .px(px(if icon_only { 8. } else { 10. }))
         .py(px(8.))
         .rounded(px(8.))
         .text_sm()
         .bg(rgb(if active { CARD } else { PANEL }))
-        .hover(|s| s.bg(rgb(CARD_HOVER)))
+        .text_color(rgb(if active { TEXT } else { MUTED }))
+        .hover(|s| s.bg(rgb(CARD_HOVER)).text_color(rgb(TEXT)))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| on(this, cx)),
         )
-        .child(label);
+        .child(
+            svg()
+                .path(icon)
+                .size(px(18.))
+                .flex_shrink_0()
+                .text_color(rgb(if active { TEXT } else { MUTED })),
+        );
+    if !icon_only {
+        row = row.child(div().flex_1().overflow_hidden().child(label));
+    }
     if let Some(n) = badge {
         row = row.child(
             div()
@@ -3853,24 +4156,27 @@ fn main() {
         eprintln!("stackr-gui: no Wayland or X11 display. Set WAYLAND_DISPLAY or DISPLAY.");
         std::process::exit(1);
     }
+    desktop::ensure_identity();
     let dir = parse_dir();
-    Application::new().run(move |cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(1100.), px(720.)), cx);
-        if let Err(e) = cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(640.), px(440.))),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("stackr".into()),
-                    appears_transparent: false,
-                    traffic_light_position: None,
-                }),
-                app_id: Some("stackr-gui".into()),
-                ..Default::default()
-            },
-            |_, cx| cx.new(|cx| StackrWindow::new(dir.clone(), cx)),
-        ) {
-            eprintln!("stackr-gui: {e:#}");
-        }
-    });
+    Application::new()
+        .with_assets(Assets)
+        .run(move |cx: &mut App| {
+            let bounds = Bounds::centered(None, size(px(1100.), px(720.)), cx);
+            if let Err(e) = cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    window_min_size: Some(size(px(640.), px(440.))),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some("stackr".into()),
+                        appears_transparent: false,
+                        traffic_light_position: None,
+                    }),
+                    app_id: Some(desktop::app_id().into()),
+                    ..Default::default()
+                },
+                |_, cx| cx.new(|cx| StackrWindow::new(dir.clone(), cx)),
+            ) {
+                eprintln!("stackr-gui: {e:#}");
+            }
+        });
 }

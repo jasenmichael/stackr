@@ -12,9 +12,21 @@ stackr services --dir ~/.stackr stop <id>
 
 `--dir` / `STACKR_DIR` is required (the manager needs a stackr directory).
 
-## Two kinds
+`list` prints TSV: `id\tstatus\tkind` where `kind` is `core` | `host` | `app`.
 
-### 1. Host services
+## Three kinds
+
+### 1. Core services
+
+Built into `stackr-services` (always listed). Ready to Start/Stop from both UIs.
+
+| id | What |
+| --- | --- |
+| `mcp-server` | HTTP MCP (`stackr-mcp-server`). Config: `$STACKR_DIR/mcp-server.yml`. Status: `run/mcp-server.yml`. |
+
+More core packages can join this list later (same Start/Stop path).
+
+### 2. Host services
 
 Folder per id:
 
@@ -28,23 +40,45 @@ name: my-api
 start: my-api --port 8080
 cwd: ~/projects/my-api
 port: 8080
+pre_start: echo preparing   # optional
+post_start: curl -sf http://127.0.0.1:8080/health || true
+pre_stop: echo draining
+post_stop: echo cleaned     # after kill — preferred name for “after stop”
 ```
 
-### 2. App services (markdown SoT)
+### 3. App services (markdown SoT)
 
-In an app’s frontmatter:
+An app may declare **multiple** services (ports / processes):
 
 ```yaml
 services:
   - id: default
     type: webui          # webui | api | openapi | mcp
-    start: opencode serve --hostname 127.0.0.1 --port 4096
+    start: myapp ui --port 4096
     port: 4096
     url: http://127.0.0.1:4096/
+  - id: api
+    type: api
+    start: myapp api --port 4097
+    port: 4097
+    url: http://127.0.0.1:4097/
+    pre_start: …
+    post_start: …
+    pre_stop: …
+    post_stop: …
 ```
 
-User overrides (port, cwd, `service_env`): `$STACKR_DIR/config/apps/<id>.yml` —
-see [apps.md](apps.md).
+List ids: `app/svc` (example: `opencode/default`). User overrides (port, cwd,
+`service_env`): `$STACKR_DIR/config/apps/<id>.yml` — see [apps.md](apps.md).
+
+### Lifecycle hooks
+
+| Hook | When |
+| --- | --- |
+| `pre_start` | Before spawn |
+| `post_start` | After successful spawn |
+| `pre_stop` | Before kill |
+| `post_stop` | After kill (cleanup) |
 
 ## Runtime files
 
@@ -61,14 +95,14 @@ Both UIs share the Services page (contract: [.agents/docs/spec-ui.md](../.agents
 
 | Action | Desktop | Web UI |
 | --- | --- | --- |
-| List / Start / Stop | yes | yes |
-| View / edit `service.yml` | Open in editor | expand + save |
-| Create host service | same files via editor | create form |
-| MCP status / config | Settings (open mcp-server.yml) | Settings start/stop + yaml |
-
-App-declared services: **Apps** → user config (`config/apps/<id>.yml`).
+| List core / host / app | yes | yes |
+| Start / Stop (incl. `mcp-server`) | yes | yes |
+| View / edit host `service.yml` | Open in editor | expand + save |
+| View / edit `mcp-server.yml` | Open mcp-server.yml | expand + save |
+| Create host service | stub via editor | create form |
+| MCP status URL | Services + Settings | Services card + Settings |
 
 ## Status
 
-Command-type host services work today. Docker/compose/systemd backends and richer
-dashboards are later (SPEC §12b / ROADMAP).
+Command-type **core**, **host**, and **app** services work today. Docker/compose/systemd
+backends and richer dashboards are later (SPEC §12b / ROADMAP).

@@ -12,6 +12,12 @@ platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 depends: [node]
 exposes: [paperclipai]
 source: { type: npm, package: "paperclipai" }
+services:
+  - id: default
+    type: webui
+    start: paperclipai run
+    port: 3100
+    url: http://127.0.0.1:3100/
 ---
 # Paperclip
 

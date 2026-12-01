@@ -98,7 +98,8 @@ Details: `spec-gui.md`.
   The id list is how "core apps removed upstream" are detected.
 - **`stackr skills install --dir <path>`:** `--dir` is a global flag (the stackr dir). For
   `skills install` alone it means the skills destination, as §7 specifies.
-  `skills install` never touches the stackr dir.
+  `skills install` never touches the stackr dir. With no `--dir`, install writes both
+  `~/.claude/skills` and `~/.agents/skills` (Cursor / agents home, same as `npx skills`).
 - **Non-interactive confirmations:** a plan that needs confirmation and runs without a TTY or
   `--yes` exits 2 with "re-run with --yes". Multi-selects take their documented defaults.
 - **Extra command:** `stackr app pin <id> <version>|--clear` exposes `set_pin` (§10.2) on the CLI.
@@ -224,6 +225,16 @@ because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
   non-interactive shells. `env.sh` puts `~/.local/bin` and Nix on PATH itself, so the order
   in which `~/.profile` sources `.bashrc` doesn't matter. The `nix` line also sets `$USER`
   when it's missing (Docker), since Nix's `nix.sh` needs it. Not covered yet: fish.
+- **`source: repo`:** git clone into `$STACKR_DIR/repos/<id>` (or `source.path`). URL from
+  `source.url` or frontmatter `repo:`. Optional `ref` (defaults to `pin`). Use `setup:` for
+  build/link steps after clone — not a second `install`.
+- **`pre_install` / `setup` / `post_install`:** Install order is pre → install → setup →
+  PATH/`env.sh` → post. Update runs update → setup → PATH (no pre/post). `setup` is for
+  checkout builds (`npm install`); `post_install` sees refreshed PATH.
+- **Service hooks:** `pre_start` / `post_start` / `pre_stop` / `post_stop` on app
+  `services:` and host `service.yml`. `post_stop` is the after-stop hook (not `post_start`).
+- **Core services:** `stackr services` always lists built-ins (`mcp-server` first). Same
+  Start/Stop CLI as host/app so UIs drive MCP via Services.
 - **`post_install`:** a shell command run after a successful install, once `env.sh` and PATH
   are refreshed, so it sees what the install put on PATH. `node` uses it for the npm prefix
   instead of overriding its whole `install`.

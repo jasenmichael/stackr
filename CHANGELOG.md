@@ -14,13 +14,18 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Added
 
+- **Core services + hooks.** `stackr services` lists kind `core`|`host`|`app`. Core `mcp-server` Start/Stop from both UIs. App/host optional `pre_start` / `post_start` / `pre_stop` / `post_stop`. Apps may declare multiple `services:` (ports).
+- **`source: repo` + install hooks.** Git clone source; optional `pre_install` / `setup` / `post_install` lifecycle on apps.
 - **GUI ↔ web UI parity.** Single contract [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md): same pages and config for apps, services, MCP, stackr.yml, skills. Web: human `info` labels, filters/stack ownership, validate/diff/reset, MCP start/stop + mcp-server.yml, service create/edit, stackr.yml save. Gui: Open user config / service.yml / mcp-server.yml, Install skills.
 - **Services UI.** `stackr-gui` Services page (Ctrl+5): list / start / stop via `stackr services`.
 - **Web UI shell.** Dark shell mirroring the desktop; finds CLI via `STACKR_BIN` / build output; mutate through `POST /api/run`.
-- **Brand theme.** Docs site forced dark with the same zinc/green/IBM Plex tokens as gui and webui (`src/website/app.css`).
+- **Brand theme.** Docs site forced dark with the same zinc/green/IBM Plex tokens as gui and webui (`src/website/app.css`). Landing “See it” SVGs (`gui.svg`, `agents.svg`, `cli.svg`) use those surfaces — not the old mint mockups.
 - **Packages on the release.** Same tag as the CLI ships `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `stackr-webui` archives (`*-unknown-linux-gnu.tar.gz`). Prod `stackr webui|mcp|mcp-server|services|gui` download onto `PATH` like the CLI installers (curl / cargo / npm).
 - **Packages (runtime).** `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `src/webui` Nuxt UI.
 - **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
+- **App icon.** Brand mark is the orange/purple/blue stack (`assets/icon/`) → Linux `.desktop` + hicolor + webui favicon/ico. Prod `stackr gui` installs the desktop entry and prefers `gio`/`gtk-launch`; dev / `--dir` exec the binary.
+- **Sidebar chrome (gui ≡ webui).** Brand icon + SVG nav icons; drag-resize; collapse to icon rail; Settings cog + GitHub in the footer; stack path in the footer.
+- **`skills install`.** Default target is both `~/.claude/skills` and `~/.agents/skills` (Cursor / agents). `--dir` still writes one place only.
 
 ### Changed
 
@@ -34,6 +39,7 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Fixed
 
+- **Dashboard parity.** Gui Dashboard matches webui: Versions (Refresh versions / Update all / Reload) then tiles Apps, Enabled, Installed, Missing, Updates, Doctor, Services up. Sidebar Settings sits in the same nav order. Fresh-shell PATH baseline so doctor / installed counts agree across gui, webui, and CLI.
 - **Dev packages.** From a checkout, `stackr gui|services|mcp|mcp-server|webui` use workspace builds / `src/webui` (never a prod `~/.local/bin` or missing GitHub Release).
 - **Webui JSON.** Apps/doctor/stacks parse the first JSON value when CLI notices share stdout.
 - **Webui pnpm.** `allowBuilds.esbuild: true` so pnpm 11 install/dev works (`ERR_PNPM_IGNORED_BUILDS`).

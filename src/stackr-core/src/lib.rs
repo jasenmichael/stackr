@@ -493,15 +493,18 @@ description: TODO one-line description
 # depends: []                   # other stackr app ids needed first
 exposes: [{id}]                 # commands that must be on PATH once installed
 # pin: "1.2.3"                  # quoted
-source: {{ type: script }}       # script | npm (package) | cargo (package, locked) | github-release (repo, asset, bin)
+source: {{ type: script }}       # script | npm | cargo | github-release | devbox | repo
 version: {id} --version          # prints the installed version
 # version_regex: 'v(\d+\.\d+\.\d+)'
 # check: github:owner/{id}       # or npm:pkg, crates:pkg, or a shell command
 install: |
   echo "TODO: install {id}" && exit 1
+# pre_install: …                # optional; runs before install (Install only)
+# setup: …                      # optional; after install/update (e.g. npm install in a clone)
 # update: …                     # defaults to install
 uninstall: |
   echo "TODO: uninstall {id}" && exit 1
+# post_install: …               # optional; after PATH refresh on Install
 # purge: …                      # removes leftover data; only with --purge
 # sudo: false
 ---

@@ -9,12 +9,17 @@ export default defineEventHandler(async () => {
   for (const line of r.stdout.split('\n')) {
     const trimmed = line.trim()
     if (!trimmed) continue
-    const tab = trimmed.indexOf('\t')
-    if (tab < 0) continue
-    const id = trimmed.slice(0, tab).trim()
-    const status = trimmed.slice(tab + 1).trim() || 'unknown'
+    const parts = trimmed.split('\t')
+    const id = (parts[0] || '').trim()
+    const status = (parts[1] || '').trim() || 'unknown'
+    let kind = (parts[2] || '').trim()
+    if (!kind) {
+      if (id.includes('/')) kind = 'app'
+      else if (id === 'mcp-server') kind = 'core'
+      else kind = 'host'
+    }
     if (!id) continue
-    services.push({ id, status, running: status === 'running' })
+    services.push({ id, status, kind, running: status === 'running' })
   }
   services.sort((a, b) => a.id.localeCompare(b.id))
   return { ok: true, services, error: null, bin: r.bin }

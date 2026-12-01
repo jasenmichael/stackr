@@ -14,8 +14,8 @@ Agent  ──skills──►  writes/edits app md, runs stackr …
 ## 1. Skills (app authoring)
 
 ```sh
-stackr skills install
-# Cursor:
+stackr skills install                 # ~/.claude/skills + ~/.agents/skills
+# one directory only:
 stackr skills install --dir ~/.cursor/skills
 ```
 

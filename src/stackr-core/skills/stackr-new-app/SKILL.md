@@ -25,6 +25,9 @@ validate it until it's clean.
    - `github-release` (`repo`, `asset` glob per platform, `bin`) for static or musl binaries
      that aren't in nixpkgs. It installs into `~/.local/bin` with no sudo.
    - `cargo` (`package`) for crates.io binaries. Needs `depends: [cargo]`.
+   - `repo` (`url` or frontmatter `repo:`, optional `ref`/`path`) when the project is used from
+     a git checkout. Default clone dir: `$STACKR_DIR/repos/<id>`. Use `setup:` for
+     `npm install` / `cargo build` / link steps after clone; `pre_install` / `post_install` as needed.
    - `script` (explicit `install`/`uninstall`/`version`) only when none of the above fit.
 4. **Scaffold:** `stackr app new <id>`. The id is lowercase kebab-case; `stackr`, `webui` and `gui` are reserved.
 5. **Fill in the frontmatter:**
@@ -32,7 +35,8 @@ validate it until it's clean.
    - `exposes`: the **exact** command names that end up on PATH. This is the installed check.
    - `version` if the source doesn't supply one, and `version_regex` if the output is unusual
    - `check`: `github:owner/repo`, `npm:pkg`, `crates:pkg` or `nixhub:pkg` when the source doesn't supply one
-   - `install`, `uninstall` (**always**), and `purge` if the tool leaves data behind
+   - `install`, `uninstall` (**always** for `script`; source defaults otherwise), and `purge` if the tool leaves data behind
+   - optional `pre_install`, `setup`, `post_install` lifecycle hooks
    - `platforms` if it only supports some OS/arch pairs
    - keep `enabled: false`
    Then write a concise Markdown body: what it is, where it installs, caveats.

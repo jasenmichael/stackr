@@ -3,8 +3,12 @@
 `stackr webui` starts the local control plane (`stackr-webui`). Loopback only. Shells
 out to the `stackr` CLI — same commands as the desktop window.
 
-**Capability contract (gui ≡ webui):** [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md).
-That file is the single design source. This page is the install/run guide.
+**UI contract (gui ≡ webui):** [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md).
+Same pages, same Dashboard elements (Versions + Apps/Enabled/Installed/Missing/Updates/Doctor/Services up), same actions. This page is the install/run guide.
+
+Browser tab icon: `/favicon.ico` + `/favicon.png` (same orange/purple/blue stack as
+desktop). Sidebar matches desktop: SVG nav icons, drag-resize, collapse to icon rail,
+Settings + GitHub footer.
 
 ## Install / run
 
@@ -25,10 +29,11 @@ Checkout always runs `src/webui` (bun/pnpm); never a PATH release binary.
 Same order and abilities as desktop: Dashboard → Apps → Setup → Stacks → Services →
 Doctor → Settings.
 
-| Page | Web-specific |
+| Page | Notes |
 | --- | --- |
+| **Dashboard** | Same tiles and Versions controls as desktop |
 | **Apps** | Filters + category + stack; human source labels; Validate / Diff / Reset; pin field prefills installed version; user-config form |
-| **Services** | Create host service; edit `service.yml` in place; Start/Stop |
+| **Services** | Create host service; edit `service.yml` in place; Start/Stop (core + host + app) |
 | **Settings** | Edit/save `stackr.yml`; MCP host/port save; **Start/Stop mcp-server**; skills install; path inventory |
 
 ### APIs

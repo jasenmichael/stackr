@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const servicesPayload = inject('servicesPayload') as Ref<{
-  services?: Array<{ id: string; status: string; running: boolean }>
+  services?: Array<{ id: string; status: string; running: boolean; kind?: string }>
   ok?: boolean
   error?: string | null
   bin?: string
@@ -16,17 +16,33 @@ const detail = ref<{
   exists?: boolean
   raw?: string | null
   status?: string
+  kind?: string
+  note?: string
 } | null>(null)
 const editRaw = ref('')
 const create = reactive({ id: '', name: '', start: '', cwd: '', port: '' as string | number })
+
+function isApp(s: { id: string; kind?: string }) {
+  return s.kind === 'app' || (!s.kind && s.id.includes('/'))
+}
+function isCore(s: { id: string; kind?: string }) {
+  return s.kind === 'core' || s.id === 'mcp-server'
+}
+function kindLabel(s: { id: string; kind?: string }) {
+  if (s.kind) return s.kind
+  if (isCore(s)) return 'core'
+  if (isApp(s)) return 'app'
+  return 'host'
+}
 
 async function act(id: string, action: 'start' | 'stop') {
   busy.value = id
   note.value = ''
   try {
-    await $fetch(`/api/services/${encodeURIComponent(id)}`, { method: 'POST', body: { action } })
+    await $fetch('/api/services/control', { method: 'POST', body: { id, action } })
     note.value = `${action} ${id}`
     await refreshAll()
+    await refreshMcp()
     if (expanded.value === id) await loadDetail(id)
   }
   catch (e: unknown) {
@@ -120,28 +136,46 @@ const services = computed(() => servicesPayload.value?.services ?? [])
   <div>
     <header class="header">
       <h1>Services</h1>
-      <p>Host services under $STACKR_DIR/services. Create, edit service.yml, start/stop — same as desktop.</p>
+      <p>Core (<code>mcp-server</code>), host under $STACKR_DIR/services, and app recipe <code>services:</code> (multiple ports OK). Start/stop — same as desktop.</p>
     </header>
     <div class="content">
       <div class="card">
         <div class="card-row">
           <div>
-            <strong>MCP server</strong>
+            <strong>Core · mcp-server</strong>
             <div class="muted" style="margin-top: 0.35rem">
               <template v-if="mcp?.running">
                 <span class="ok-dot">running</span> — <code>{{ mcp.url }}</code>
               </template>
               <template v-else>
-                stopped — configure / start on Settings
+                stopped — Start below or in the list
               </template>
             </div>
           </div>
           <div class="toolbar">
+            <button
+              v-if="!mcp?.running"
+              type="button"
+              class="btn primary"
+              :disabled="!!busy"
+              @click="act('mcp-server', 'start')"
+            >
+              Start
+            </button>
+            <button
+              v-else
+              type="button"
+              class="btn danger"
+              :disabled="!!busy"
+              @click="act('mcp-server', 'stop')"
+            >
+              Stop
+            </button>
             <NuxtLink class="btn" to="/settings">
               MCP settings
             </NuxtLink>
             <button type="button" class="btn" @click="refreshMcp()">
-              Refresh MCP
+              Refresh
             </button>
           </div>
         </div>
@@ -174,16 +208,16 @@ const services = computed(() => servicesPayload.value?.services ?? [])
         {{ servicesPayload.error }}
       </div>
       <div v-else-if="!services.length" class="card muted">
-        No host services yet. Create one above, or add <code>services/&lt;id&gt;/service.yml</code>.
-        App services: Apps → user config.
+        No services listed (core mcp-server should always appear after refresh).
       </div>
       <div v-for="s in services" :key="s.id" class="card">
         <div class="card-row">
           <button type="button" class="btn" style="border: none; background: transparent; padding: 0; text-align: left" @click="toggle(s.id)">
             <strong>{{ s.id }}</strong>
             <div class="muted" style="margin-top: 0.25rem">
+              <span class="muted" style="margin-right: 0.5rem; font-size: 0.8rem">{{ kindLabel(s) }}</span>
               <span :class="s.running ? 'ok-dot' : ''">{{ s.status }}</span>
-              <span class="muted" style="margin-left: 0.5rem; font-size: 0.8rem">{{ expanded === s.id ? 'hide' : 'edit service.yml' }}</span>
+              <span class="muted" style="margin-left: 0.5rem; font-size: 0.8rem">{{ expanded === s.id ? 'hide' : (isApp(s) ? 'details' : 'edit config') }}</span>
             </div>
           </button>
           <div class="toolbar">
@@ -205,18 +239,27 @@ const services = computed(() => servicesPayload.value?.services ?? [])
             >
               Stop
             </button>
+            <NuxtLink v-if="isApp(s)" class="btn" to="/apps">
+              Open app
+            </NuxtLink>
           </div>
         </div>
         <div v-if="expanded === s.id" style="margin-top: 0.75rem">
           <div class="muted" style="font-size: 0.85rem">
             <code>{{ detail?.path }}</code>
+            <span v-if="detail?.note" style="margin-left: 0.5rem">{{ detail.note }}</span>
           </div>
-          <textarea v-model="editRaw" class="input" rows="8" style="margin-top: 0.5rem; font-family: var(--mono); max-width: 100%" />
-          <div class="toolbar" style="margin-top: 0.5rem">
-            <button type="button" class="btn primary" :disabled="!!busy" @click="saveService(s.id)">
-              Save service.yml
-            </button>
-          </div>
+          <template v-if="isApp(s)">
+            <pre class="muted" style="margin-top: 0.5rem; white-space: pre-wrap; font-family: var(--mono); font-size: 0.85rem">{{ detail?.raw || '' }}</pre>
+          </template>
+          <template v-else>
+            <textarea v-model="editRaw" class="input" rows="8" style="margin-top: 0.5rem; font-family: var(--mono); max-width: 100%" />
+            <div class="toolbar" style="margin-top: 0.5rem">
+              <button type="button" class="btn primary" :disabled="!!busy" @click="saveService(s.id)">
+                {{ isCore(s) ? 'Save mcp-server.yml' : 'Save service.yml' }}
+              </button>
+            </div>
+          </template>
         </div>
       </div>
     </div>

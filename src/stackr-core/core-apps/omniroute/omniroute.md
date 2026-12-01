@@ -13,6 +13,12 @@ depends: [node]
 exposes: [omniroute]
 source: { type: npm, package: "omniroute" }
 purge: rm -rf "$HOME/.omniroute"
+services:
+  - id: default
+    type: webui
+    start: omniroute serve
+    port: 20128
+    url: http://127.0.0.1:20128/
 ---
 # OmniRoute
 

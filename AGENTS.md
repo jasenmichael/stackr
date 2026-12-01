@@ -51,6 +51,10 @@ build/                        git-ignored; mirrors src/ (stackr, website, webui,
 - Never hard-code binary locations. The one exception: `github-release` places bins in `~/.local/bin`.
 - Core apps stay user-level: no `sudo` in any core app recipe.
 - Tests never touch the network or run real installers. They use fixture apps in a temp HOME.
+- **UI changes:** before editing anything a person sees or touches (`src/webui`, `src/stackr-gui`,
+  website chrome), load `better-interface` and the matching component skill (`shadcn` /
+  `shadcn-vue` for Vue/Nuxt). Run `better-interface` again before marking the UI work done.
+  Prefer existing Nuxt / gpui patterns; do not introduce a second component stack mid-change.
 
 ## App file schema
 

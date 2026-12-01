@@ -3,6 +3,16 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
+  app: {
+    head: {
+      title: 'stackr',
+      link: [
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=3' },
+        { rel: 'icon', type: 'image/png', href: '/favicon.png?v=3' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=3' },
+      ],
+    },
+  },
   // Build outputs live under the repo's build/, one folder per src/ package.
   nitro: {
     output: { dir: '../../build/webui' },

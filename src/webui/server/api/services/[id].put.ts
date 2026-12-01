@@ -7,11 +7,14 @@ function yamlScalar(s: string): string {
   return JSON.stringify(s)
 }
 
-/** Create or replace `$STACKR_DIR/services/<id>/service.yml`. */
+/** Create/replace host `service.yml`, or core `mcp-server.yml`. */
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   if (!id || !/^[a-z0-9][a-z0-9_-]*$/.test(id)) {
     throw createError({ statusCode: 400, statusMessage: 'invalid service id' })
+  }
+  if (id.includes('/')) {
+    throw createError({ statusCode: 400, statusMessage: 'app services are edited via recipe / user config' })
   }
   const body = await readBody<{
     name?: string
@@ -24,6 +27,9 @@ export default defineEventHandler(async (event) => {
   let yaml: string
   if (typeof body.raw === 'string' && body.raw.trim()) {
     yaml = body.raw.endsWith('\n') ? body.raw : `${body.raw}\n`
+  }
+  else if (id === 'mcp-server') {
+    throw createError({ statusCode: 400, statusMessage: 'raw yaml required for mcp-server' })
   }
   else {
     const start = String(body.start || '').trim()
@@ -40,9 +46,15 @@ export default defineEventHandler(async (event) => {
     yaml = `${lines.join('\n')}\n`
   }
 
+  if (id === 'mcp-server') {
+    const path = join(stackrDir(), 'mcp-server.yml')
+    writeFileSync(path, yaml, 'utf8')
+    return { ok: true, id, path, raw: yaml, kind: 'core' }
+  }
+
   const dir = join(stackrDir(), 'services', id)
   mkdirSync(dir, { recursive: true })
   const path = join(dir, 'service.yml')
   writeFileSync(path, yaml, 'utf8')
-  return { ok: true, id, path, raw: yaml }
+  return { ok: true, id, path, raw: yaml, kind: 'host' }
 })

@@ -2,12 +2,22 @@
 useHead({
   title: 'stackr',
   link: [
+    { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=3' },
+    { rel: 'icon', type: 'image/png', href: '/favicon.png?v=3' },
+    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=3' },
     {
       rel: 'stylesheet',
       href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap',
     },
   ],
 })
+
+const REPO_URL = 'https://github.com/jasenmichael/stackr'
+const SIDEBAR_KEY = 'stackr.sidebarWidth'
+const SIDEBAR_MIN = 56
+const SIDEBAR_MAX = 360
+const SIDEBAR_ICON = 72
+const SIDEBAR_DEFAULT = 220
 
 const route = useRoute()
 const { data: health, refresh: refreshHealth } = await useFetch('/api/health')
@@ -32,25 +42,69 @@ const runningServices = computed(
   () => (servicesPayload.value?.services ?? []).filter((s: { running?: boolean }) => s.running).length,
 )
 
-const nav = computed(() => [
-  { to: '/', label: 'Dashboard', match: (p: string) => p === '/' },
-  { to: '/apps', label: 'Apps', badge: updateCount.value || undefined, match: (p: string) => p.startsWith('/apps') },
-  { to: '/setup', label: 'Setup', match: (p: string) => p.startsWith('/setup') },
-  { to: '/stacks', label: 'Stacks', match: (p: string) => p.startsWith('/stacks') },
+const mainNav = computed(() => [
+  { to: '/', label: 'Dashboard', icon: 'dashboard', match: (p: string) => p === '/' },
+  { to: '/apps', label: 'Apps', icon: 'apps', badge: updateCount.value || undefined, match: (p: string) => p.startsWith('/apps') },
+  { to: '/setup', label: 'Setup', icon: 'setup', match: (p: string) => p.startsWith('/setup') },
+  { to: '/stacks', label: 'Stacks', icon: 'stacks', match: (p: string) => p.startsWith('/stacks') },
   {
     to: '/services',
     label: 'Services',
+    icon: 'services',
     badge: runningServices.value || undefined,
     match: (p: string) => p.startsWith('/services'),
   },
   {
     to: '/doctor',
     label: 'Doctor',
+    icon: 'doctor',
     badge: doctorCount.value || undefined,
     match: (p: string) => p.startsWith('/doctor'),
   },
-  { to: '/settings', label: 'Settings', match: (p: string) => p.startsWith('/settings') },
 ])
+
+const sidebarWidth = ref(SIDEBAR_DEFAULT)
+const dragging = ref(false)
+const iconOnly = computed(() => sidebarWidth.value <= SIDEBAR_ICON)
+
+onMounted(() => {
+  const raw = localStorage.getItem(SIDEBAR_KEY)
+  const n = raw ? Number(raw) : NaN
+  if (Number.isFinite(n)) {
+    sidebarWidth.value = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, n))
+  }
+})
+
+function persistWidth() {
+  localStorage.setItem(SIDEBAR_KEY, String(sidebarWidth.value))
+}
+
+function toggleSidebar() {
+  sidebarWidth.value = iconOnly.value ? SIDEBAR_DEFAULT : SIDEBAR_MIN
+  persistWidth()
+}
+
+function onResizeStart(ev: PointerEvent) {
+  dragging.value = true
+  const startX = ev.clientX
+  const startW = sidebarWidth.value
+  const target = ev.currentTarget as HTMLElement
+  target.setPointerCapture(ev.pointerId)
+
+  function onMove(e: PointerEvent) {
+    const next = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, startW + (e.clientX - startX)))
+    sidebarWidth.value = next
+  }
+  function onUp(e: PointerEvent) {
+    dragging.value = false
+    target.releasePointerCapture(e.pointerId)
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    persistWidth()
+  }
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+}
 
 provide('stackrRefresh', async () => {
   await Promise.all([
@@ -67,28 +121,84 @@ provide('health', health)
 </script>
 
 <template>
-  <div class="shell">
-    <aside class="sidebar">
+  <div
+    class="shell"
+    :class="{ 'sidebar-collapsed': iconOnly, dragging }"
+    :style="{ '--sidebar-width': `${sidebarWidth}px` }"
+  >
+    <aside class="sidebar" :aria-label="iconOnly ? 'Navigation (icons)' : 'Navigation'">
       <div class="brand">
-        stackr
+        <img src="/icon.png" width="28" height="28" alt="" class="brand-icon">
+        <span v-if="!iconOnly" class="brand-text">stackr</span>
       </div>
-      <NuxtLink
-        v-for="item in nav"
-        :key="item.to"
-        :to="item.to"
-        class="nav-link"
-        :class="{ active: item.match(route.path) }"
-      >
-        <span>{{ item.label }}</span>
-        <span v-if="item.badge" class="badge">{{ item.badge }}</span>
-      </NuxtLink>
-      <div class="sidebar-meta">
-        <div>{{ health?.dir || '…' }}</div>
-        <div class="muted" style="margin-top: 0.35rem">
-          {{ health?.bin || 'stackr' }}
+      <nav class="nav-main" aria-label="Primary">
+        <NuxtLink
+          v-for="item in mainNav"
+          :key="item.to"
+          :to="item.to"
+          class="nav-link"
+          :class="{ active: item.match(route.path) }"
+          :title="item.label"
+          :aria-label="iconOnly ? item.label : undefined"
+        >
+          <NavIcon :name="item.icon" :label="item.label" />
+          <span v-if="!iconOnly" class="nav-label">{{ item.label }}</span>
+          <span v-if="item.badge" class="badge">{{ item.badge }}</span>
+        </NuxtLink>
+      </nav>
+      <div class="sidebar-foot">
+        <NuxtLink
+          to="/settings"
+          class="nav-link"
+          :class="{ active: route.path.startsWith('/settings') }"
+          title="Settings"
+          :aria-label="iconOnly ? 'Settings' : undefined"
+        >
+          <NavIcon name="settings" label="Settings" />
+          <span v-if="!iconOnly" class="nav-label">Settings</span>
+        </NuxtLink>
+        <a
+          class="nav-link"
+          :href="REPO_URL"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="GitHub repository"
+          :aria-label="iconOnly ? 'GitHub repository' : undefined"
+        >
+          <NavIcon name="github" label="GitHub" />
+          <span v-if="!iconOnly" class="nav-label">GitHub</span>
+        </a>
+        <div v-if="!iconOnly" class="sidebar-meta">
+          <div class="truncate" :title="health?.dir || ''">
+            {{ health?.dir || '…' }}
+          </div>
+          <div class="muted truncate" style="margin-top: 0.35rem" :title="health?.bin || ''">
+            {{ health?.bin || 'stackr' }}
+          </div>
         </div>
+        <button
+          type="button"
+          class="nav-link sidebar-toggle"
+          :aria-expanded="!iconOnly"
+          :aria-label="iconOnly ? 'Expand sidebar' : 'Collapse sidebar'"
+          :title="iconOnly ? 'Expand sidebar' : 'Collapse sidebar'"
+          @click="toggleSidebar"
+        >
+          <NavIcon name="collapse" label="Collapse" />
+          <span v-if="!iconOnly" class="nav-label">Collapse</span>
+        </button>
       </div>
     </aside>
+    <div
+      class="sidebar-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize sidebar"
+      tabindex="0"
+      @pointerdown="onResizeStart"
+      @keydown.left.prevent="sidebarWidth = Math.max(SIDEBAR_MIN, sidebarWidth - 16); persistWidth()"
+      @keydown.right.prevent="sidebarWidth = Math.min(SIDEBAR_MAX, sidebarWidth + 16); persistWidth()"
+    />
     <div class="main">
       <NuxtPage />
     </div>

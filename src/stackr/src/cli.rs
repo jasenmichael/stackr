@@ -231,7 +231,7 @@ pub enum AppCmd {
 
 #[derive(Debug, Subcommand)]
 pub enum SkillsCmd {
-    /// Copy bundled skills to ~/.claude/skills (or --dir)
+    /// Copy bundled skills to ~/.claude/skills and ~/.agents/skills (or only --dir)
     Install,
 }
 

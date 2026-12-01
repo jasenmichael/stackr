@@ -55,7 +55,7 @@ Overview: [packages.md](packages.md).
 
 ## Drive stackr with an agent
 
-1. Install skills: `stackr skills install` (or `--dir ~/.cursor/skills`).
+1. Install skills: `stackr skills install` (writes `~/.claude/skills` and `~/.agents/skills`; or `--dir` for one place).
 2. Put `stackr` on `PATH`.
 3. For tool calling, add MCP — stdio (`stackr mcp`) or HTTP (`stackr mcp-server`).
 

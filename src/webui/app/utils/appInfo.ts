@@ -3,7 +3,7 @@ export function sourceLabel(source: unknown): string {
   if (!source || typeof source !== 'object') return source == null ? '' : String(source)
   const o = source as Record<string, unknown>
   const kind = String(o.type || 'unknown')
-  const extra = o.package ?? o.repo
+  const extra = o.package ?? o.repo ?? o.url
   return extra != null ? `${kind} ${extra}` : kind
 }
 
@@ -33,6 +33,12 @@ export function infoLines(info: Record<string, unknown> | null | undefined): Arr
   for (const key of ['install', 'update', 'uninstall', 'purge'] as const) {
     const t = cmdText(resolved[key])
     if (t) lines.push([key, t])
+  }
+  if (typeof fm.pre_install === 'string' && fm.pre_install) {
+    lines.push(['pre install', fm.pre_install])
+  }
+  if (typeof fm.setup === 'string' && fm.setup) {
+    lines.push(['setup', fm.setup])
   }
   if (typeof fm.post_install === 'string' && fm.post_install) {
     lines.push(['post install', fm.post_install])

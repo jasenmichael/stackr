@@ -130,6 +130,93 @@ pub struct Resolved {
     pub env: Vec<String>,
 }
 
+/// Clone URL for `source: repo` — `source.url`, else frontmatter `repo:`.
+pub fn repo_clone_url(def: &AppDef, url: &Option<String>) -> Option<String> {
+    url.as_ref()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            def.repo
+                .as_ref()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        })
+}
+
+/// Shell expression for the clone destination.
+fn repo_dest_shell(path: &Option<String>) -> String {
+    match path {
+        Some(p) if !p.trim().is_empty() => {
+            let p = p.trim();
+            // Expand a leading ~/ in the shell; other paths are quoted literally.
+            if let Some(rest) = p.strip_prefix("~/") {
+                format!("\"$HOME/{}\"", rest.replace('\"', "\\\""))
+            } else if p.starts_with('$') {
+                p.to_string()
+            } else {
+                sh_quote(p)
+            }
+        }
+        _ => "\"$STACKR_DIR/repos/$STACKR_APP_ID\"".to_string(),
+    }
+}
+
+/// `owner/repo` when URL looks like GitHub; used for default `check:`.
+pub fn github_owner_repo_from_url(url: &str) -> Option<String> {
+    let u = url.trim().trim_end_matches(".git");
+    for prefix in [
+        "https://github.com/",
+        "http://github.com/",
+        "git@github.com:",
+        "ssh://git@github.com/",
+    ] {
+        if let Some(rest) = u.strip_prefix(prefix) {
+            let mut parts = rest.split('/').filter(|p| !p.is_empty());
+            let owner = parts.next()?;
+            let repo = parts.next()?;
+            if owner.is_empty() || repo.is_empty() {
+                return None;
+            }
+            return Some(format!("{owner}/{repo}"));
+        }
+    }
+    None
+}
+
+fn repo_clone_script(url: &str, dest: &str, git_ref: &str, is_update: bool) -> String {
+    let url_q = sh_quote(url);
+    let ref_q = sh_quote(git_ref);
+    let checkout = if git_ref.is_empty() {
+        "true".into()
+    } else {
+        format!("git -C \"$dest\" checkout --force {ref_q}")
+    };
+    if is_update {
+        format!(
+            r#"dest={dest}
+url={url_q}
+mkdir -p "$(dirname "$dest")"
+if [ ! -d "$dest/.git" ]; then
+  git clone -- "$url" "$dest"
+fi
+git -C "$dest" remote set-url origin "$url"
+git -C "$dest" fetch --tags --force --prune
+{checkout}
+git -C "$dest" pull --ff-only 2>/dev/null || true"#
+        )
+    } else {
+        format!(
+            r#"dest={dest}
+url={url_q}
+mkdir -p "$(dirname "$dest")"
+if [ ! -d "$dest/.git" ]; then
+  git clone -- "$url" "$dest"
+fi
+{checkout}"#
+        )
+    }
+}
+
 /// Quote a string for POSIX shells.
 pub fn sh_quote(s: &str) -> String {
     if !s.is_empty()
@@ -238,6 +325,25 @@ pub fn resolve(def: &AppDef) -> Resolved {
                 });
             }
             r.check = Some(CheckSpec::Github(repo.clone()));
+        }
+        Source::Repo { url, git_ref, path } => {
+            if let Some(u) = repo_clone_url(def, url) {
+                let dest = repo_dest_shell(path);
+                let prefer = git_ref
+                    .as_deref()
+                    .or(pin)
+                    .map(str::to_string)
+                    .unwrap_or_default();
+                r.install = Some(Cmd::shell(repo_clone_script(&u, &dest, &prefer, false)));
+                r.update = Some(Cmd::shell(repo_clone_script(&u, &dest, &prefer, true)));
+                r.uninstall = Some(Cmd::shell(format!("rm -rf {dest}")));
+                r.version = Some(VersionProbe::Shell {
+                    script: format!("git -C {dest} describe --tags --always"),
+                });
+                if let Some(gh) = github_owner_repo_from_url(&u) {
+                    r.check = Some(CheckSpec::Github(gh));
+                }
+            }
         }
     }
     // Explicit fields override defaults.
@@ -423,5 +529,49 @@ mod tests {
         assert_eq!(sh_quote("a b"), "'a b'");
         assert_eq!(sh_quote("it's"), "'it'\\''s'");
         assert_eq!(sh_quote("@scope/pkg"), "@scope/pkg");
+    }
+
+    #[test]
+    fn repo_defaults_use_frontmatter_repo_and_pin() {
+        let d = def(
+            "{ type: repo }",
+            "repo: https://github.com/acme/demo.git\npin: \"v1.2.3\"\n",
+        );
+        let r = resolve(&d);
+        let Some(Cmd::Shell { script }) = &r.install else {
+            panic!("{:?}", r.install)
+        };
+        assert!(script.contains("git clone"), "{script}");
+        assert!(script.contains("github.com/acme/demo"), "{script}");
+        assert!(script.contains("v1.2.3"), "{script}");
+        assert!(
+            script.contains("$STACKR_DIR/repos/$STACKR_APP_ID"),
+            "{script}"
+        );
+        assert_eq!(r.check, Some(CheckSpec::Github("acme/demo".into())));
+        assert!(matches!(r.version, Some(VersionProbe::Shell { .. })));
+        assert!(matches!(r.uninstall, Some(Cmd::Shell { .. })));
+    }
+
+    #[test]
+    fn repo_url_override_and_github_parse() {
+        assert_eq!(
+            github_owner_repo_from_url("https://github.com/o/r.git"),
+            Some("o/r".into())
+        );
+        assert_eq!(
+            github_owner_repo_from_url("git@github.com:o/r"),
+            Some("o/r".into())
+        );
+        let r = resolve(&def(
+            "{ type: repo, url: \"https://github.com/x/y\", ref: develop, path: \"~/src/y\" }",
+            "",
+        ));
+        let Some(Cmd::Shell { script }) = &r.install else {
+            panic!()
+        };
+        assert!(script.contains("$HOME/src/y"), "{script}");
+        assert!(script.contains("develop"), "{script}");
+        assert_eq!(r.check, Some(CheckSpec::Github("x/y".into())));
     }
 }

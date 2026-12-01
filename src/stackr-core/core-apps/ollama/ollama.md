@@ -38,6 +38,12 @@ purge: |
   sudo rm -rf /usr/share/ollama
   rm -rf "$HOME/.ollama"
 sudo: true
+services:
+  - id: default
+    type: api
+    start: ollama serve
+    port: 11434
+    url: http://127.0.0.1:11434/
 ---
 # Ollama
 

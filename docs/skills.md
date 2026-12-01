@@ -10,14 +10,17 @@ For MCP (stdio / HTTP) and driving installs from an agent, see [agents.md](agent
 stackr skills install
 ```
 
-That copies both skills to `~/.claude/skills`:
+That copies both skills to **two** default homes (Claude Code and agents/Cursor):
 
 ```text
 ~/.claude/skills/stackr-new-app/SKILL.md
 ~/.claude/skills/stackr-app-improve/SKILL.md
+~/.agents/skills/stackr-new-app/SKILL.md
+~/.agents/skills/stackr-app-improve/SKILL.md
 ```
 
-To put them somewhere else, pass `--dir`. For example, Cursor reads `~/.cursor/skills`:
+`~/.agents/skills` is the same place tools like `npx skills` use. To write only one
+directory, pass `--dir` (for example Cursor’s older `~/.cursor/skills`):
 
 ```sh
 stackr skills install --dir ~/.cursor/skills
@@ -45,7 +48,7 @@ The agent:
 
 1. Runs `stackr list --json` and stops if the tool is already there.
 2. Reads the tool's official docs or repository for the install method.
-3. Picks the simplest source: `npm`, `devbox` (anything in nixpkgs), `github-release`, `cargo`, and only then a custom `script`.
+3. Picks the simplest source: `npm`, `devbox` (anything in nixpkgs), `github-release`, `cargo`, `repo` (git clone + optional `setup:`), and only then a custom `script`.
 4. Runs `stackr app new <id>` and fills in the file: label, description, `exposes`, `uninstall`, `check`, and the rest. The app stays `enabled: false`.
 5. Runs `stackr app validate <id>` until it reports `ok`, then checks `stackr info <id>`.
 6. Tells you the file path and the command `stackr install <id>`. It installs only if you asked it to.

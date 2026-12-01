@@ -31,8 +31,9 @@ signed archive into `~/.local/bin` when the binary is missing (same idea as `sta
 | npm | `@jasenmichael/stackr` | `src/npm` | Installs CLI from release |
 | — | docs site | `src/website` | This documentation |
 
-**GUI and web UI** must expose identical capabilities (pages + every config surface for
-CLI, services, MCP). Contract: [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md).
+**GUI and web UI** must expose identical capabilities **and** the same UI elements on
+each shared page (Dashboard tiles, Versions controls, nav order, every config surface
+for CLI, services, MCP). Contract: [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md).
 Guides: [desktop.md](desktop.md), [webui.md](webui.md).
 
 Release archives (Linux gnu packages): `<bin>-<arch>-unknown-linux-gnu.tar.gz`.

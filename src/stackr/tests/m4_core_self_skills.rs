@@ -140,6 +140,12 @@ fn skills_install_to_dir_and_default() {
             .join(".claude/skills/stackr-new-app/SKILL.md")
             .exists()
     );
+    assert!(
+        e.home()
+            .join(".agents/skills/stackr-new-app/SKILL.md")
+            .exists(),
+        "default install also writes ~/.agents/skills (Cursor / agents)"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

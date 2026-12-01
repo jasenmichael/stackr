@@ -13,6 +13,12 @@ depends: [node]
 exposes: [opencode]
 source: { type: npm, package: opencode-ai }
 purge: rm -rf "$HOME/.local/share/opencode" "$HOME/.cache/opencode"
+services:
+  - id: default
+    type: webui
+    start: opencode serve --hostname 127.0.0.1 --port 4096
+    port: 4096
+    url: http://127.0.0.1:4096/
 ---
 # OpenCode
 

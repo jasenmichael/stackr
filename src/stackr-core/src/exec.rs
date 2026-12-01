@@ -131,14 +131,54 @@ impl Stackr {
                 action: step.action,
                 command: step.command.display(),
             });
-            log.line(&format!(
-                "[{}] ==> {} : {}",
-                step.app,
-                step.action,
-                step.command.display()
-            ));
+            let def = self.app(&step.app).ok().map(|a| a.def.clone());
 
-            let (mut ok, mut msg, files) = self.run_step(step, sink, &mut log, opts, &mut sudo);
+            // pre_install runs only on Install, before the main command.
+            let (mut ok, mut msg, mut files) = (true, None, Vec::new());
+            if step.action == Action::Install
+                && let Some(pre) = def.as_ref().and_then(|d| d.pre_install.clone())
+            {
+                log.line(&format!(
+                    "[{}] ==> pre_install : {}",
+                    step.app,
+                    pre.trim_end()
+                ));
+                let pre_step = crate::plan::Step {
+                    command: Cmd::shell(pre),
+                    ..step.clone()
+                };
+                let (pok, pmsg, _) = self.run_step(&pre_step, sink, &mut log, opts, &mut sudo);
+                ok = pok;
+                msg = pmsg.map(|m| format!("pre_install: {m}"));
+            }
+
+            if ok {
+                log.line(&format!(
+                    "[{}] ==> {} : {}",
+                    step.app,
+                    step.action,
+                    step.command.display()
+                ));
+                let (rok, rmsg, rfiles) = self.run_step(step, sink, &mut log, opts, &mut sudo);
+                ok = rok;
+                msg = rmsg;
+                files = rfiles;
+            }
+
+            // setup: after successful install/update command, before env.sh / PATH.
+            if ok
+                && matches!(step.action, Action::Install | Action::Update)
+                && let Some(setup) = def.as_ref().and_then(|d| d.setup.clone())
+            {
+                log.line(&format!("[{}] ==> setup : {}", step.app, setup.trim_end()));
+                let setup_step = crate::plan::Step {
+                    command: Cmd::shell(setup),
+                    ..step.clone()
+                };
+                let (sok, smsg, _) = self.run_step(&setup_step, sink, &mut log, opts, &mut sudo);
+                ok = sok;
+                msg = smsg.map(|m| format!("setup: {m}"));
+            }
 
             // env.sh before the PATH refresh, so the refresh sees this app's lines.
             if ok {
@@ -158,10 +198,7 @@ impl Stackr {
             }
             if ok
                 && step.action == Action::Install
-                && let Some(post) = self
-                    .app(&step.app)
-                    .ok()
-                    .and_then(|a| a.def.post_install.clone())
+                && let Some(post) = def.as_ref().and_then(|d| d.post_install.clone())
             {
                 if let Err(w) = self.refresh_path() {
                     log.line(&format!("[{}] warning: {w}", step.app));
