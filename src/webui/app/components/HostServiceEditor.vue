@@ -1,8 +1,12 @@
 <script setup lang="ts">
-/** Structured editor for $STACKR_DIR/services/<id>/service.yml */
+/** Structured editor for standalone `$STACKR_DIR/services/<id>/service.yml` */
 
 const props = defineProps<{
   path: string
+  title?: string
+  hint?: string
+  isNew?: boolean
+  idValue: string
   name: string
   start: string
   cwd: string
@@ -12,9 +16,11 @@ const props = defineProps<{
   preStop: string
   postStop: string
   busy?: boolean
+  deleteConfirm?: boolean
 }>()
 
 const emit = defineEmits<{
+  'update:idValue': [string]
   'update:name': [string]
   'update:start': [string]
   'update:cwd': [string]
@@ -24,16 +30,38 @@ const emit = defineEmits<{
   'update:preStop': [string]
   'update:postStop': [string]
   save: []
+  cancel: []
+  remove: []
 }>()
 </script>
 
 <template>
   <div class="host-svc">
-    <strong>Host service</strong>
+    <strong>{{ title || (isNew ? 'Add service' : 'Standalone service') }}</strong>
     <p class="muted path-note">
-      <code>{{ path }}</code>
-      — rename the folder for a new id.
+      <template v-if="isNew">
+        Not saved yet — fill the form, then Save. Cancel discards.
+      </template>
+      <template v-else>
+        <code>{{ path }}</code>
+      </template>
+      <span v-if="hint">
+        {{ hint }}
+      </span>
     </p>
+
+    <div class="field">
+      <label class="field-label" for="host-id">Id</label>
+      <input
+        id="host-id"
+        class="input"
+        :value="idValue"
+        :readonly="!isNew"
+        :placeholder="isNew ? 'required — folder name' : 'id'"
+        autocomplete="off"
+        @input="emit('update:idValue', ($event.target as HTMLInputElement).value)"
+      >
+    </div>
 
     <div class="field">
       <label class="field-label" for="host-name">Name</label>
@@ -128,7 +156,19 @@ const emit = defineEmits<{
 
     <div class="toolbar">
       <button type="button" class="btn primary" :disabled="!!busy" @click="emit('save')">
-        Save service.yml
+        Save
+      </button>
+      <button type="button" class="btn" :disabled="!!busy" @click="emit('cancel')">
+        Cancel
+      </button>
+      <button
+        v-if="!isNew"
+        type="button"
+        class="btn danger"
+        :disabled="!!busy"
+        @click="emit('remove')"
+      >
+        {{ deleteConfirm ? 'Confirm delete' : 'Delete' }}
       </button>
     </div>
   </div>
@@ -185,6 +225,12 @@ const emit = defineEmits<{
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.btn.danger {
+  color: var(--danger, #f87171);
+  border-color: var(--danger, #f87171);
 }
 </style>

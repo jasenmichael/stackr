@@ -5,12 +5,13 @@ const servicesPayload = inject('servicesPayload') as Ref<{
   error?: string | null
   bin?: string
 } | null>
-const { data: mcp, refresh: refreshMcp } = await useFetch('/api/mcp-server')
 const refreshAll = inject('stackrRefresh') as () => Promise<void>
 
 const busy = ref<string | null>(null)
 const note = ref('')
 const expanded = ref<string | null>(null)
+const composing = ref(false)
+const deleteConfirm = ref(false)
 const detail = ref<{
   path?: string
   exists?: boolean
@@ -20,6 +21,7 @@ const detail = ref<{
   note?: string
 } | null>(null)
 
+const editId = ref('')
 const editName = ref('')
 const editStart = ref('')
 const editCwd = ref('')
@@ -41,15 +43,14 @@ function kindOf(s: Svc) {
   if (s.kind) return s.kind
   if (isCore(s)) return 'core'
   if (isApp(s)) return 'app'
-  return 'host'
+  return 'standalone'
 }
 function pathHint(s: Svc) {
-  if (isCore(s)) return 'core · mcp-server.yml + run/mcp-server.yml'
   if (isApp(s)) {
     const app = s.id.split('/')[0]
     return app ? `app · config/apps/${app}.yml` : 'app'
   }
-  return `host · services/${s.id}/service.yml`
+  return `standalone · services/${s.id}/service.yml`
 }
 function appId(s: Svc) {
   return s.id.includes('/') ? s.id.split('/')[0] : null
@@ -83,8 +84,22 @@ function parseHostYaml(raw: string) {
   return out
 }
 
-function applyHostFields(raw: string) {
+function clearForm() {
+  editId.value = ''
+  editName.value = ''
+  editStart.value = ''
+  editCwd.value = ''
+  editPort.value = ''
+  editPreStart.value = ''
+  editPostStart.value = ''
+  editPreStop.value = ''
+  editPostStop.value = ''
+  deleteConfirm.value = false
+}
+
+function applyHostFields(id: string, raw: string) {
   const d = parseHostYaml(raw || '')
+  editId.value = id
   editName.value = d.name
   editStart.value = d.start
   editCwd.value = d.cwd
@@ -95,19 +110,13 @@ function applyHostFields(raw: string) {
   editPostStop.value = d.post_stop
 }
 
-const services = computed(() => servicesPayload.value?.services ?? [])
-
-const mcpLine = computed(() => {
-  if (mcp.value?.running) {
-    return `running — ${mcp.value.url || 'mcp-server'}`
-  }
-  return 'stopped — configure on Settings'
-})
+const services = computed(() =>
+  (servicesPayload.value?.services ?? []).filter(s => !isCore(s)),
+)
 
 async function refresh() {
   note.value = ''
   await refreshAll()
-  await refreshMcp()
 }
 
 async function act(id: string, action: 'start' | 'stop') {
@@ -132,7 +141,7 @@ async function loadDetail(id: string) {
     const d = await $fetch<NonNullable<typeof detail.value>>(`/api/services/${encodeURIComponent(id)}`)
     detail.value = d
     if (d.kind === 'host' || (!d.kind && !id.includes('/') && id !== 'mcp-server')) {
-      applyHostFields(d.raw || '')
+      applyHostFields(id, d.raw || '')
     }
   }
   catch (e: unknown) {
@@ -142,19 +151,43 @@ async function loadDetail(id: string) {
 }
 
 async function toggle(id: string) {
+  composing.value = false
+  deleteConfirm.value = false
   if (expanded.value === id) {
     expanded.value = null
     detail.value = null
+    clearForm()
     return
   }
   expanded.value = id
   await loadDetail(id)
 }
 
-async function saveHost(id: string) {
-  busy.value = `save-${id}`
+function beginAdd() {
+  expanded.value = null
+  detail.value = null
+  clearForm()
+  composing.value = true
+}
+
+function cancelCompose() {
+  composing.value = false
+  expanded.value = null
+  detail.value = null
+  clearForm()
+}
+
+async function saveHost() {
+  const id = editId.value.trim()
+  busy.value = `save-${id || 'new'}`
   note.value = ''
   try {
+    if (!/^[a-z0-9][a-z0-9_-]*$/.test(id)) {
+      throw new Error('id must be a–z / 0–9 / _ / -, starting with a–z or 0–9')
+    }
+    if (!editStart.value.trim()) {
+      throw new Error('start command required')
+    }
     const portTrim = editPort.value.trim()
     const port = portTrim ? Number(portTrim) : null
     if (portTrim && (!Number.isFinite(port) || port! <= 0 || port! > 65535)) {
@@ -174,6 +207,9 @@ async function saveHost(id: string) {
       },
     })
     note.value = `saved ${id}`
+    composing.value = false
+    expanded.value = id
+    deleteConfirm.value = false
     await refresh()
     await loadDetail(id)
   }
@@ -185,24 +221,24 @@ async function saveHost(id: string) {
   }
 }
 
-/** Match gui create_host_service_stub. */
-async function newHostStub() {
-  busy.value = 'stub'
+async function deleteHost() {
+  const id = editId.value.trim()
+  if (!id) return
+  if (!deleteConfirm.value) {
+    deleteConfirm.value = true
+    note.value = `Click Confirm delete to remove services/${id}/`
+    return
+  }
+  busy.value = `del-${id}`
   note.value = ''
   try {
-    await $fetch('/api/services/new-service', {
-      method: 'PUT',
-      body: {
-        name: 'new-service',
-        start: 'sleep 3600',
-      },
-    })
-    note.value = 'created services/new-service/service.yml'
-    expanded.value = 'new-service'
+    await $fetch(`/api/services/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    note.value = `deleted ${id}`
+    cancelCompose()
     await refresh()
-    await loadDetail('new-service')
   }
   catch (e: unknown) {
+    deleteConfirm.value = false
     note.value = e instanceof Error ? e.message : String(e)
   }
   finally {
@@ -215,16 +251,16 @@ async function newHostStub() {
   <div class="page-services">
     <header class="header">
       <h1>Services</h1>
-      <p>Host services under $STACKR_DIR/services. Start and stop via the CLI.</p>
+      <p>App recipe services and standalone processes. MCP is on Settings.</p>
     </header>
     <div class="content">
       <div class="toolbar-row">
         <p class="muted intro">
-          Core (mcp-server), host ($STACKR_DIR/services), and app recipe services:. Stop manager ≠ stop processes.
+          App services come from recipes (overrides in User config). Standalone services are only the process — not a stackr app. Stop manager ≠ stop processes.
         </p>
         <div class="toolbar">
-          <button type="button" class="btn" :disabled="!!busy" @click="newHostStub">
-            {{ busy === 'stub' ? '…' : 'New host stub' }}
+          <button type="button" class="btn primary" :disabled="!!busy || composing" @click="beginAdd">
+            Add service
           </button>
           <button type="button" class="btn" @click="refresh">
             Refresh
@@ -232,19 +268,35 @@ async function newHostStub() {
         </div>
       </div>
 
-      <div class="card mcp-card">
-        <div>
-          <strong>MCP server</strong>
-          <div class="muted status-line" :class="{ ok: mcp?.running }">
-            {{ mcpLine }}
-          </div>
-        </div>
-        <NuxtLink class="btn" to="/settings">
-          MCP settings
-        </NuxtLink>
-      </div>
-
       <p v-if="note" class="muted note">{{ note }}</p>
+
+      <div v-if="composing" class="card service-card">
+        <HostServiceEditor
+          path="services/…/service.yml"
+          is-new
+          :id-value="editId"
+          :name="editName"
+          :start="editStart"
+          :cwd="editCwd"
+          :port="editPort"
+          :pre-start="editPreStart"
+          :post-start="editPostStart"
+          :pre-stop="editPreStop"
+          :post-stop="editPostStop"
+          :busy="!!busy"
+          @update:id-value="editId = $event"
+          @update:name="editName = $event"
+          @update:start="editStart = $event"
+          @update:cwd="editCwd = $event"
+          @update:port="editPort = $event"
+          @update:pre-start="editPreStart = $event"
+          @update:post-start="editPostStart = $event"
+          @update:pre-stop="editPreStop = $event"
+          @update:post-stop="editPostStop = $event"
+          @save="saveHost"
+          @cancel="cancelCompose"
+        />
+      </div>
 
       <div v-if="servicesPayload && servicesPayload.ok === false" class="err">
         <div>Could not list services</div>
@@ -255,13 +307,13 @@ async function newHostStub() {
           </button>
         </div>
       </div>
-      <div v-else-if="!services.length" class="muted">
-        Loading finished with an empty list (unexpected — core mcp-server should always appear).
+      <div v-else-if="!services.length && !composing" class="muted">
+        No app or standalone services yet. Add service for a process stackr does not install as an app.
       </div>
 
       <div v-for="s in services" :key="s.id" class="card service-card">
         <div class="service-main">
-          <button type="button" class="service-id" @click="!isCore(s) && toggle(s.id)">
+          <button type="button" class="service-id" @click="toggle(s.id)">
             <strong>{{ s.id }}</strong>
             <span class="muted meta">{{ kindOf(s) }} · {{ s.status }}</span>
             <span class="muted path">{{ pathHint(s) }}</span>
@@ -285,10 +337,7 @@ async function newHostStub() {
             >
               Stop
             </button>
-            <NuxtLink v-if="isCore(s)" class="btn" to="/settings">
-              MCP settings
-            </NuxtLink>
-            <NuxtLink v-else-if="isApp(s) && appId(s)" class="btn" :to="{ path: '/apps', query: { q: appId(s)! } }">
+            <NuxtLink v-if="isApp(s) && appId(s)" class="btn" :to="{ path: '/apps', query: { q: appId(s)! } }">
               User config
             </NuxtLink>
             <button v-else type="button" class="btn" @click="toggle(s.id)">
@@ -305,8 +354,9 @@ async function newHostStub() {
             <pre class="detail-pre">{{ detail?.raw || '' }}</pre>
           </template>
           <HostServiceEditor
-            v-else-if="!isCore(s)"
+            v-else
             :path="detail?.path || `services/${s.id}/service.yml`"
+            :id-value="editId"
             :name="editName"
             :start="editStart"
             :cwd="editCwd"
@@ -316,6 +366,8 @@ async function newHostStub() {
             :pre-stop="editPreStop"
             :post-stop="editPostStop"
             :busy="!!busy"
+            :delete-confirm="deleteConfirm"
+            @update:id-value="editId = $event"
             @update:name="editName = $event"
             @update:start="editStart = $event"
             @update:cwd="editCwd = $event"
@@ -324,13 +376,15 @@ async function newHostStub() {
             @update:post-start="editPostStart = $event"
             @update:pre-stop="editPreStop = $event"
             @update:post-stop="editPostStop = $event"
-            @save="saveHost(s.id)"
+            @save="saveHost"
+            @cancel="cancelCompose"
+            @remove="deleteHost"
           />
         </div>
       </div>
     </div>
     <p class="page-hint muted">
-      Start and Stop ask first, then run stackr services. Refresh reloads the list.
+      Start and Stop ask first, then run stackr services. Refresh reloads the list. MCP Start/Stop is on Settings.
     </p>
   </div>
 </template>
@@ -349,23 +403,6 @@ async function newHostStub() {
   flex: 1;
   min-width: 12rem;
   font-size: 0.9rem;
-}
-
-.mcp-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.status-line {
-  margin-top: 0.35rem;
-  font-size: 0.8rem;
-}
-
-.status-line.ok {
-  color: var(--accent);
 }
 
 .note {

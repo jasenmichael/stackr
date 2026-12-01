@@ -24,15 +24,15 @@ use present::{
     AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, HostServiceDraft, HostSvcFocus,
     McpServerDraft, SortKey, StackrYmlDraft, StatusFilter, UserConfigDraft, UserFocus, attention,
     can_install, card_actions, card_error, caret_text, categories, command_line, confirm_blurb,
-    counts, delete_word, detail_lines, editor_program, empty_user_config_draft, finish_line,
-    host_svc_focus_value, host_svc_focus_value_mut, info_lines, load_host_service_draft,
-    load_mcp_server_draft, load_settings, load_stackr_yml_draft, load_user_config_draft,
-    missing_count, one_line, parse_doctor, parse_info, parse_list, paste_line, pin_button,
-    pin_label, pin_version_arg, plan_lines, plan_step_count, platform_note, preview_error,
-    progress_lines, save_host_service_draft, save_mcp_server_draft, save_settings,
-    save_stackr_yml_draft, save_user_config_draft, settings_path, sudo_needed, sudo_reply,
-    update_available, update_count, user_focus_value, user_focus_value_mut, version_label,
-    view_rows, wants_plan,
+    counts, delete_host_service, delete_word, detail_lines, editor_program,
+    empty_user_config_draft, finish_line, host_svc_focus_value, host_svc_focus_value_mut,
+    info_lines, load_host_service_draft, load_mcp_server_draft, load_settings,
+    load_stackr_yml_draft, load_user_config_draft, missing_count, one_line, parse_doctor,
+    parse_info, parse_list, paste_line, pin_button, pin_label, pin_version_arg, plan_lines,
+    plan_step_count, platform_note, preview_error, progress_lines, save_host_service_draft,
+    save_mcp_server_draft, save_settings, save_stackr_yml_draft, save_user_config_draft,
+    settings_path, sudo_needed, sudo_reply, update_available, update_count, user_focus_value,
+    user_focus_value_mut, version_label, view_rows, wants_plan,
 };
 use run::{LineKind, Outcome, Run, elapsed_label};
 use services::{ServiceRow, parse_services};
@@ -223,8 +223,13 @@ struct StackrWindow {
     mcp_draft: McpServerDraft,
     /// Expanded host service id on Services (not Apps `expanded`).
     svc_expanded: Option<String>,
+    /// True while Add service form is open and nothing is on disk yet.
+    host_svc_is_new: bool,
+    host_svc_id: String,
     host_svc: HostServiceDraft,
     host_svc_focus: HostSvcFocus,
+    /// Second click confirms delete of this standalone id.
+    host_svc_delete_confirm: bool,
     status: SharedString,
     stack_dir: String,
     rx: Receiver<Msg>,
@@ -306,8 +311,11 @@ impl StackrWindow {
             stackr_yml: StackrYmlDraft::default(),
             mcp_draft: McpServerDraft::default(),
             svc_expanded: None,
+            host_svc_is_new: false,
+            host_svc_id: String::new(),
             host_svc: HostServiceDraft::default(),
             host_svc_focus: HostSvcFocus::Start,
+            host_svc_delete_confirm: false,
             status: "Loading apps…".into(),
             stack_dir: String::new(),
             rx,
@@ -946,7 +954,10 @@ impl StackrWindow {
     }
 
     fn open_host_svc_editor(&mut self, id: &str) {
+        self.host_svc_is_new = false;
+        self.host_svc_delete_confirm = false;
         self.svc_expanded = Some(id.to_string());
+        self.host_svc_id = id.to_string();
         self.host_svc_focus = HostSvcFocus::Start;
         self.field = Field::HostSvc;
         if let Some(root) = self.stack_root() {
@@ -959,57 +970,85 @@ impl StackrWindow {
 
     fn close_host_svc_editor(&mut self) {
         self.svc_expanded = None;
+        self.host_svc_is_new = false;
+        self.host_svc_id.clear();
         self.host_svc = HostServiceDraft::default();
+        self.host_svc_delete_confirm = false;
         if matches!(self.field, Field::HostSvc) {
             self.field = Field::Search;
         }
     }
 
+    /// Open empty Add service form — nothing written until Save.
+    fn begin_add_service(&mut self) {
+        self.host_svc_is_new = true;
+        self.host_svc_delete_confirm = false;
+        self.svc_expanded = None;
+        self.host_svc_id.clear();
+        self.host_svc = HostServiceDraft::default();
+        self.host_svc_focus = HostSvcFocus::Id;
+        self.field = Field::HostSvc;
+    }
+
     fn save_host_svc(&mut self) {
-        let Some(id) = self.svc_expanded.clone() else {
-            self.push_log("no host service selected".into());
-            return;
-        };
+        let id = self.host_svc_id.trim().to_string();
         let Some(root) = self.stack_root() else {
             self.push_log("stack directory unknown; cannot save service.yml".into());
             return;
         };
+        if self.host_svc_is_new {
+            let path = root.join("services").join(&id).join("service.yml");
+            if path.is_file() {
+                self.push_log(format!("service {id:?} already exists — pick another id"));
+                return;
+            }
+        }
         match save_host_service_draft(&root, &id, &self.host_svc) {
             Ok(path) => {
                 self.push_log(format!("saved {}", path.display()));
+                self.host_svc_is_new = false;
+                self.host_svc_id = id.clone();
+                self.svc_expanded = Some(id.clone());
                 self.host_svc = load_host_service_draft(&root, &id);
+                self.host_svc_delete_confirm = false;
                 self.load_services();
             }
             Err(e) => self.push_log(format!("could not save service.yml: {e:#}")),
         }
     }
 
-    /// Create stub host service.yml and open in-window fields (parity with webui).
-    fn create_host_service_stub(&mut self) {
+    fn delete_host_svc(&mut self) {
+        if self.host_svc_is_new {
+            self.close_host_svc_editor();
+            return;
+        }
+        let id = self.host_svc_id.trim().to_string();
+        if id.is_empty() {
+            self.push_log("no service selected".into());
+            return;
+        }
+        if !self.host_svc_delete_confirm {
+            self.host_svc_delete_confirm = true;
+            self.push_log(format!(
+                "click Delete again to remove services/{id}/ (cannot undo)"
+            ));
+            return;
+        }
         let Some(root) = self.stack_root() else {
-            self.push_log("stack directory unknown".into());
+            self.push_log("stack directory unknown; cannot delete service".into());
             return;
         };
-        let id = "new-service";
-        let draft = HostServiceDraft {
-            name: "new-service".into(),
-            start: "sleep 3600".into(),
-            cwd: String::new(),
-            port: String::new(),
-            pre_start: String::new(),
-            post_start: String::new(),
-            pre_stop: String::new(),
-            post_stop: String::new(),
-        };
-        match save_host_service_draft(&root, id, &draft) {
-            Ok(path) => self.push_log(format!("created {}", path.display())),
+        match delete_host_service(&root, &id) {
+            Ok(()) => {
+                self.push_log(format!("deleted services/{id}/"));
+                self.close_host_svc_editor();
+                self.load_services();
+            }
             Err(e) => {
-                self.push_log(format!("service.yml create: {e:#}"));
-                return;
+                self.host_svc_delete_confirm = false;
+                self.push_log(format!("could not delete service: {e:#}"));
             }
         }
-        self.load_services();
-        self.open_host_svc_editor(id);
     }
 
     fn mcp_run_status(&self) -> (bool, String) {
@@ -1251,7 +1290,9 @@ impl StackrWindow {
                 Field::McpPort,
                 Field::Editor,
             ],
-            Page::Services if self.svc_expanded.is_some() => vec![Field::HostSvc],
+            Page::Services if self.svc_expanded.is_some() || self.host_svc_is_new => {
+                vec![Field::HostSvc]
+            }
             Page::Dashboard | Page::Setup | Page::Services | Page::Doctor => Vec::new(),
         }
     }
@@ -1381,7 +1422,10 @@ impl StackrWindow {
         }
         if self.field == Field::HostSvc {
             let focus = self.host_svc_focus;
-            let target = host_svc_focus_value_mut(&mut self.host_svc, focus);
+            if matches!(focus, HostSvcFocus::Id) && !self.host_svc_is_new {
+                return;
+            }
+            let target = host_svc_focus_value_mut(&mut self.host_svc, &mut self.host_svc_id, focus);
             if mods.control && !mods.alt && !mods.platform {
                 match key {
                     "v" => {
@@ -3639,15 +3683,15 @@ impl StackrWindow {
                         div()
                             .text_sm()
                             .text_color(rgb(c_muted()))
-                            .child("Core (mcp-server), host ($STACKR_DIR/services), and app recipe services:. Stop manager ≠ stop processes."),
+                            .child("App services from recipes, plus standalone services you add here. MCP lives on Settings. Stop manager ≠ stop processes."),
                     )
                     .child(
                         div()
                             .flex()
                             .flex_wrap()
                             .gap(px(8.))
-                            .child(outline_btn("New host stub", cx, |this, cx| {
-                                this.create_host_service_stub();
+                            .child(primary_btn("Add service", cx, |this, cx| {
+                                this.begin_add_service();
                                 cx.notify();
                             }))
                             .child(outline_btn("Refresh", cx, |this, cx| {
@@ -3656,42 +3700,9 @@ impl StackrWindow {
                             })),
                     ),
             );
-        let (mcp_up, mcp_line) = self.mcp_run_status();
-        col = col.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(12.))
-                .p(px(16.))
-                .bg(rgb(c_card()))
-                .border_1()
-                .border_color(rgb(c_border()))
-                .rounded(px(10.))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.))
-                        .child(
-                            div()
-                                .text_sm()
-                                .font_weight(gpui::FontWeight::SEMIBOLD)
-                                .text_color(rgb(c_text()))
-                                .child("MCP server"),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(rgb(if mcp_up { c_accent() } else { c_muted() }))
-                                .child(mcp_line),
-                        ),
-                )
-                .child(outline_btn("MCP settings", cx, |this, cx| {
-                    this.go(Page::Settings);
-                    cx.notify();
-                })),
-        );
+        if self.host_svc_is_new {
+            col = col.child(self.host_svc_panel(cx));
+        }
         if let Some(err) = &self.services_error {
             col = col.child(
                 div()
@@ -3715,20 +3726,25 @@ impl StackrWindow {
                         cx.notify();
                     }))),
             );
-        } else if self.services.is_empty() {
-            col = col.child(
-                div()
-                    .text_sm()
-                    .text_color(rgb(c_muted()))
-                    .child(if self.services_loading {
-                        "Loading services…"
-                    } else {
-                        "Loading finished with an empty list (unexpected — core mcp-server should always appear)."
-                    }),
-            );
-        }
-        for row in &self.services {
-            col = col.child(self.service_card(row, cx));
+        } else {
+            let visible: Vec<_> = self.services.iter().filter(|r| !r.is_core()).collect();
+            if visible.is_empty() {
+                col = col.child(
+                    div()
+                        .text_sm()
+                        .text_color(rgb(c_muted()))
+                        .child(if self.services_loading {
+                            "Loading services…"
+                        } else if self.host_svc_is_new {
+                            "Fill the form above and Save to create a standalone service."
+                        } else {
+                            "No app or standalone services yet. Add service for a process stackr does not install as an app."
+                        }),
+                );
+            }
+            for row in visible {
+                col = col.child(self.service_card(row, cx));
+            }
         }
         col
     }
@@ -3740,8 +3756,9 @@ impl StackrWindow {
         width: f32,
         cx: &mut Cx<Self>,
     ) -> impl IntoElement {
-        let active = self.field == Field::HostSvc && self.host_svc_focus == focus;
-        let value = host_svc_focus_value(&self.host_svc, focus);
+        let locked = matches!(focus, HostSvcFocus::Id) && !self.host_svc_is_new;
+        let active = !locked && self.field == Field::HostSvc && self.host_svc_focus == focus;
+        let value = host_svc_focus_value(&self.host_svc, &self.host_svc_id, focus);
         let shown = caret_text(value, placeholder, active);
         div()
             .w(px(width))
@@ -3760,6 +3777,9 @@ impl StackrWindow {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, window, cx| {
+                    if matches!(focus, HostSvcFocus::Id) && !this.host_svc_is_new {
+                        return;
+                    }
                     this.field = Field::HostSvc;
                     this.host_svc_focus = focus;
                     window.focus(&this.focus);
@@ -3770,13 +3790,27 @@ impl StackrWindow {
     }
 
     fn host_svc_panel(&self, cx: &mut Cx<Self>) -> impl IntoElement {
-        let id = self.svc_expanded.clone().unwrap_or_default();
-        let path = format!("services/{id}/service.yml");
-        div()
-            .mt(px(10.))
-            .pt(px(12.))
-            .border_t_1()
-            .border_color(rgb(c_border()))
+        let is_new = self.host_svc_is_new;
+        let id = self.host_svc_id.clone();
+        let path_hint = if is_new {
+            "Not saved yet — fill the form, then Save. Cancel discards.".to_string()
+        } else {
+            format!("services/{id}/service.yml — Enter saves.")
+        };
+        let panel = div()
+            .when(is_new, |d| {
+                d.p(px(16.))
+                    .bg(rgb(c_card()))
+                    .border_1()
+                    .border_color(rgb(c_border()))
+                    .rounded(px(10.))
+            })
+            .when(!is_new, |d| {
+                d.mt(px(10.))
+                    .pt(px(12.))
+                    .border_t_1()
+                    .border_color(rgb(c_border()))
+            })
             .flex()
             .flex_col()
             .gap(px(8.))
@@ -3784,14 +3818,24 @@ impl StackrWindow {
                 div()
                     .text_sm()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child("Host service"),
+                    .child(if is_new {
+                        "Add service"
+                    } else {
+                        "Standalone service"
+                    }),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(c_muted()))
-                    .child(format!("{path} — Enter saves. Rename folder for a new id.")),
-            )
+            .child(div().text_xs().text_color(rgb(c_muted())).child(path_hint))
+            .child(div().text_xs().text_color(rgb(c_muted())).child("Id"))
+            .child(self.host_svc_cell(
+                HostSvcFocus::Id,
+                if is_new {
+                    "required — folder name"
+                } else {
+                    "id"
+                },
+                220.,
+                cx,
+            ))
             .child(div().text_xs().text_color(rgb(c_muted())).child("Name"))
             .child(self.host_svc_cell(HostSvcFocus::Name, "optional label", 220., cx))
             .child(
@@ -3843,21 +3887,37 @@ impl StackrWindow {
                     .child(self.host_svc_cell(HostSvcFocus::PostStart, "post_start", 160., cx))
                     .child(self.host_svc_cell(HostSvcFocus::PreStop, "pre_stop", 160., cx))
                     .child(self.host_svc_cell(HostSvcFocus::PostStop, "post_stop", 160., cx)),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .child(primary_btn("Save service.yml", cx, |this, cx| {
-                        this.save_host_svc();
-                        cx.notify();
-                    }))
-                    .child(outline_btn("Open in editor", cx, move |this, cx| {
-                        this.open_service_yml(&id);
-                        cx.notify();
-                    })),
-            )
+            );
+        let mut actions =
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(8.))
+                .child(primary_btn("Save", cx, |this, cx| {
+                    this.save_host_svc();
+                    cx.notify();
+                }));
+        actions = actions.child(outline_btn("Cancel", cx, |this, cx| {
+            this.close_host_svc_editor();
+            cx.notify();
+        }));
+        if !is_new {
+            let open_id = id.clone();
+            actions = actions.child(outline_btn("Open in editor", cx, move |this, cx| {
+                this.open_service_yml(&open_id);
+                cx.notify();
+            }));
+            let del_label = if self.host_svc_delete_confirm {
+                "Confirm delete"
+            } else {
+                "Delete"
+            };
+            actions = actions.child(danger_btn(del_label, cx, |this, cx| {
+                this.delete_host_svc();
+                cx.notify();
+            }));
+        }
+        panel.child(actions)
     }
 
     fn service_card(&self, row: &ServiceRow, cx: &mut Cx<Self>) -> impl IntoElement {
@@ -3881,10 +3941,7 @@ impl StackrWindow {
             }));
         }
         if is_core {
-            actions = actions.child(outline_btn("MCP settings", cx, |this, cx| {
-                this.go(Page::Settings);
-                cx.notify();
-            }));
+            // MCP is Settings-only; should not appear in the list.
         } else if is_app {
             if let Some(app) = row.app_id().map(str::to_string) {
                 actions = actions.child(outline_btn("User config", cx, move |this, cx| {
@@ -3918,7 +3975,7 @@ impl StackrWindow {
                 "app".into()
             }
         } else {
-            format!("host · services/{}/service.yml", row.id)
+            format!("standalone · services/{}/service.yml", row.id)
         };
         let mut card = div()
             .flex()
@@ -4250,12 +4307,7 @@ impl StackrWindow {
         let root = self.stack_root();
         let yml = &self.stackr_yml;
         let mcp = &self.mcp_draft;
-        let mcp_running = self
-            .services
-            .iter()
-            .find(|s| s.id == "mcp-server")
-            .map(|s| s.running())
-            .unwrap_or(false);
+        let (mcp_running, mcp_line) = self.mcp_run_status();
         // Inventory under $STACKR_DIR — Open/Create for folders + reserved files.
         let path_rows: &[(&str, &str, bool)] = &[
             ("stackr.yml", "edit in form above (or Open in editor)", true),
@@ -4282,7 +4334,7 @@ impl StackrWindow {
             ),
             (
                 "services/",
-                "host service.yml — Config form on Services",
+                "standalone service.yml — Add service on Services",
                 false,
             ),
             ("run/", "runtime pids / status (do not hand-edit)", false),
@@ -4454,7 +4506,7 @@ impl StackrWindow {
                     .child("MCP HTTP server"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "mcp-server.yml — loopback host/port only. Start/Stop here or on Services. Skills: stackr skills install.",
+                "mcp-server.yml — loopback host/port only. Built-in — Start/Stop and Save here (not on Services). Skills: stackr skills install.",
             ))
             .child(
                 div()
@@ -4492,11 +4544,7 @@ impl StackrWindow {
                                 div()
                                     .text_xs()
                                     .text_color(rgb(if mcp_running { c_accent() } else { c_muted() }))
-                                    .child(if mcp_running {
-                                        "running"
-                                    } else {
-                                        "stopped"
-                                    }),
+                                    .child(mcp_line),
                             )
                             .child(if mcp_running {
                                 danger_btn("Stop mcp-server", cx, |this, cx| {
@@ -4532,7 +4580,7 @@ impl StackrWindow {
                     .child("Config paths"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "Map of $STACKR_DIR. stackr.yml and mcp-server.yml edit above. Apps/Services pages own per-app and host service files.",
+                "Map of $STACKR_DIR. stackr.yml and mcp-server.yml edit above. Apps own user config; Services owns standalone service.yml.",
             ))
             .child(
                 div()

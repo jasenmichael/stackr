@@ -105,11 +105,11 @@ Both UIs share the Services page (contract: [.agents/docs/spec-ui.md](../.agents
 | --- | --- | --- |
 | List core / host / app | yes | yes |
 | Start / Stop (incl. `mcp-server`) | yes | yes |
-| View / edit host `service.yml` | Config form (name/start/cwd/port/hooks) + Save; Open in editor optional | Config form + Save |
-| View / edit `mcp-server.yml` | Settings form Save (+ Open in editor) | Settings host/port Save |
+| View / edit standalone `service.yml` | Config form + Save / Delete; Open in editor optional | Config form + Save / Delete |
+| View / edit `mcp-server.yml` | Settings only (Save + Start/Stop) | Settings only |
 | App service overrides | Services → User config → Apps form | Services → User config → Apps form |
-| Create host service | New host stub → form | New host stub → form |
-| MCP status URL | Services + Settings | Services card + Settings |
+| Create standalone service | Add service → form → Save (no disk until Save) | same |
+| MCP status URL | Settings | Settings |
 
 ## Status
 

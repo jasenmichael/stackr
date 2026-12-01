@@ -1424,6 +1424,7 @@ pub struct HostServiceDraft {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HostSvcFocus {
+    Id,
     Name,
     Start,
     Cwd,
@@ -1470,7 +1471,34 @@ impl HostServiceDraft {
         }
         Ok(())
     }
+}
 
+/// Folder id under `$STACKR_DIR/services/<id>/` (standalone services only).
+pub fn validate_host_service_id(id: &str) -> Result<()> {
+    let id = id.trim();
+    if id.is_empty() {
+        anyhow::bail!("id required");
+    }
+    let mut chars = id.chars();
+    let Some(first) = chars.next() else {
+        anyhow::bail!("id required");
+    };
+    if !first.is_ascii_lowercase() && !first.is_ascii_digit() {
+        anyhow::bail!("id must start with a–z or 0–9");
+    }
+    if !chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-') {
+        anyhow::bail!("id may only use a–z, 0–9, _ and -");
+    }
+    if matches!(
+        id,
+        "mcp-server" | "services" | "webui" | "gui" | "mcp" | "stackr"
+    ) {
+        anyhow::bail!("id {id:?} is reserved");
+    }
+    Ok(())
+}
+
+impl HostServiceDraft {
     fn yaml_scalar(s: &str) -> String {
         let t = s.trim();
         if t.is_empty() {
@@ -1514,8 +1542,13 @@ impl HostServiceDraft {
     }
 }
 
-pub fn host_svc_focus_value(draft: &HostServiceDraft, focus: HostSvcFocus) -> &str {
+pub fn host_svc_focus_value<'a>(
+    draft: &'a HostServiceDraft,
+    id: &'a str,
+    focus: HostSvcFocus,
+) -> &'a str {
     match focus {
+        HostSvcFocus::Id => id,
         HostSvcFocus::Name => &draft.name,
         HostSvcFocus::Start => &draft.start,
         HostSvcFocus::Cwd => &draft.cwd,
@@ -1527,8 +1560,13 @@ pub fn host_svc_focus_value(draft: &HostServiceDraft, focus: HostSvcFocus) -> &s
     }
 }
 
-pub fn host_svc_focus_value_mut(draft: &mut HostServiceDraft, focus: HostSvcFocus) -> &mut String {
+pub fn host_svc_focus_value_mut<'a>(
+    draft: &'a mut HostServiceDraft,
+    id: &'a mut String,
+    focus: HostSvcFocus,
+) -> &'a mut String {
     match focus {
+        HostSvcFocus::Id => id,
         HostSvcFocus::Name => &mut draft.name,
         HostSvcFocus::Start => &mut draft.start,
         HostSvcFocus::Cwd => &mut draft.cwd,
@@ -1552,12 +1590,23 @@ pub fn load_host_service_draft(root: &Path, id: &str) -> HostServiceDraft {
 }
 
 pub fn save_host_service_draft(root: &Path, id: &str, draft: &HostServiceDraft) -> Result<PathBuf> {
+    validate_host_service_id(id)?;
     let yaml = draft.to_yaml()?;
-    let dir = root.join("services").join(id);
+    let dir = root.join("services").join(id.trim());
     std::fs::create_dir_all(&dir).with_context(|| format!("mkdir {}", dir.display()))?;
     let path = dir.join("service.yml");
     std::fs::write(&path, yaml).with_context(|| format!("write {}", path.display()))?;
     Ok(path)
+}
+
+pub fn delete_host_service(root: &Path, id: &str) -> Result<()> {
+    validate_host_service_id(id)?;
+    let dir = root.join("services").join(id.trim());
+    if !dir.is_dir() {
+        anyhow::bail!("missing {}", dir.display());
+    }
+    std::fs::remove_dir_all(&dir).with_context(|| format!("remove {}", dir.display()))?;
+    Ok(())
 }
 
 pub fn settings_path() -> PathBuf {
@@ -2000,6 +2049,9 @@ mod tests {
     fn host_service_draft_roundtrip() {
         let empty = HostServiceDraft::default();
         assert!(empty.validate().is_err());
+        assert!(validate_host_service_id("").is_err());
+        assert!(validate_host_service_id("mcp-server").is_err());
+        assert!(validate_host_service_id("ok-svc").is_ok());
         let draft = HostServiceDraft {
             name: "demo".into(),
             start: "sleep 60".into(),
@@ -2029,6 +2081,8 @@ mod tests {
         save_host_service_draft(&dir, "demo", &draft).unwrap();
         let loaded = load_host_service_draft(&dir, "demo");
         assert_eq!(loaded.cwd, "~/work");
+        delete_host_service(&dir, "demo").unwrap();
+        assert!(!host_service_path(&dir, "demo").is_file());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
