@@ -16,7 +16,9 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
-- [](https://github.com/jasenmichael/stackr/commit/22e5c39) feat(ui): turquoise alerts, 3-tone brand, app services
+- [`47b9e20`](https://github.com/jasenmichael/stackr/commit/47b9e20) docs: list turquoise brand commit in changelog
+- [`22e5c39`](https://github.com/jasenmichael/stackr/commit/22e5c39) feat(ui): turquoise alerts, 3-tone brand, app services
+- [`00189c3`](https://github.com/jasenmichael/stackr/commit/00189c3) docs: list brand commit in changelog
 - [`e169841`](https://github.com/jasenmichael/stackr/commit/e169841) feat(ui): ginger/pink brand + light mode
 - [`6b8de31`](https://github.com/jasenmichael/stackr/commit/6b8de31) docs: include 930f05b in Unreleased commits
 - [`930f05b`](https://github.com/jasenmichael/stackr/commit/930f05b) docs: list the docs cut commit in the changelog

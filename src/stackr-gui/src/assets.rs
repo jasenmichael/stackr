@@ -76,12 +76,29 @@ mod tests {
         assert_eq!(mark.frame_count(), 1);
         let bytes = mark.as_bytes(0).expect("frame 0");
         assert_eq!(bytes.len(), 48 * 48 * 4);
-        // Center pixel should be warm (stack red/orange), not flat gray.
-        let i = ((24 * 48) + 24) * 4;
-        let (b, g, r) = (bytes[i], bytes[i + 1], bytes[i + 2]);
+        // Stack is pink (top) / turquoise (mid) / ginger (bottom). Scan for each.
+        let mut pink = false;
+        let mut turquoise = false;
+        let mut ginger = false;
+        for chunk in bytes.chunks_exact(4) {
+            let (b, g, r, a) = (chunk[0], chunk[1], chunk[2], chunk[3]);
+            if a < 200 {
+                continue;
+            }
+            // BGRA after swap
+            if r > 200 && g > 150 && b > 130 && g < 220 {
+                pink = true; // #F3C6B6-ish
+            }
+            if g > 140 && b > 120 && r < 100 {
+                turquoise = true; // #2EC4B6-ish
+            }
+            if r > 180 && g < 140 && b < 80 {
+                ginger = true; // #D9621C-ish
+            }
+        }
         assert!(
-            r > 180 && g < 150,
-            "expected warm center, got BGR ({b},{g},{r})"
+            pink && turquoise && ginger,
+            "expected pink+turquoise+ginger stack, got pink={pink} turquoise={turquoise} ginger={ginger}"
         );
     }
 }
