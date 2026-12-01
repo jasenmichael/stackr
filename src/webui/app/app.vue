@@ -2,9 +2,9 @@
 useHead({
   title: 'stackr',
   link: [
-    { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=8' },
-    { rel: 'icon', type: 'image/png', href: '/favicon.png?v=8' },
-    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=8' },
+    { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=9' },
+    { rel: 'icon', type: 'image/png', href: '/favicon.png?v=9' },
+    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=9' },
     {
       rel: 'stylesheet',
       href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap',
@@ -155,7 +155,7 @@ provide('health', health)
   >
     <aside class="sidebar" :aria-label="iconOnly ? 'Navigation (icons)' : 'Navigation'">
       <div class="brand">
-        <img src="/icon.png?v=8" width="28" height="28" alt="" class="brand-icon">
+        <img src="/icon.png?v=9" width="28" height="28" alt="" class="brand-icon">
         <span v-if="!iconOnly" class="brand-text">stackr</span>
         <button
           type="button"

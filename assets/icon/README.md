@@ -1,8 +1,8 @@
 # stackr app icon
 
 **Canonical mark:** the stacked cubes on navy (`stackr-source.jpeg` → `stackr.png` /
-`stackr-*.png`), recolored top→bottom **pink `#F3C6B6`**, **turquoise `#2EC4B6`**,
-**ginger `#D9621C`**. Not yellow/amber UI chrome, not a green accent.
+`stackr-*.png`), solid pink / turquoise / ginger slabs (one color per stack item, not vertical stripes);
+transparent outside the rounded navy card (`?v=9`). Not yellow/amber UI chrome, not a green accent.
 
 Used for:
 
@@ -28,4 +28,4 @@ When regenerating rasters from `stackr-source.jpeg`:
    `src/stackr-gui/assets/`, `src/webui/public/`, and `src/website/public/`.
 
 Gui brand embeds `stackr-48.png` (28px, same as webui). Bump `?v=` on favicon /
-`icon.png` links in webui after regenerating (currently `?v=8`).
+`icon.png` links in webui after regenerating (currently `?v=9`).
