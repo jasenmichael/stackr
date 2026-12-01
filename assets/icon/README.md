@@ -1,8 +1,8 @@
 # stackr app icon
 
 **Canonical mark:** the stacked cubes on navy (`stackr-source.jpeg` → `stackr.png` /
-`stackr-*.png`), recolored to brand **ginger `#D9621C`** (warm faces) and **pink
-`#F3C6B6`** (cool faces). Not the old red/blue art, not a green UI accent.
+`stackr-*.png`), recolored top→bottom **pink `#F3C6B6`**, **turquoise `#2EC4B6`**,
+**ginger `#D9621C`**. Not yellow/amber UI chrome, not a green accent.
 
 Used for:
 
@@ -21,10 +21,11 @@ When regenerating rasters from `stackr-source.jpeg`:
    card) — that rim is JPEG chrome, not the mark.
 3. Apply a rounded-rect alpha mask (~22% radius) so tray/favicon corners stay
    transparent (no gray wedges).
-4. Recolor: warm hues → ginger `#D9621C`, cool hues → pink `#F3C6B6` (preserve
-   relative value for isometric faces).
+4. Recolor stack slabs by vertical band: top → pink `#F3C6B6`, middle → turquoise
+   `#2EC4B6`, bottom → ginger `#D9621C` (preserve relative value for isometric faces;
+   keep navy + white chevron).
 5. Write into `assets/icon/`, `src/stackr/assets/icon/`,
    `src/stackr-gui/assets/`, `src/webui/public/`, and `src/website/public/`.
 
 Gui brand embeds `stackr-48.png` (28px, same as webui). Bump `?v=` on favicon /
-`icon.png` links in webui after regenerating.
+`icon.png` links in webui after regenerating (currently `?v=8`).

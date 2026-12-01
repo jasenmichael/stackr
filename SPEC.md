@@ -98,7 +98,7 @@ path_refresh_timeout: 10s      # §6.3
 | `docs` | (url \| path)[] | no | Docs for humans and agents. Paths are relative to the app dir. |
 | `platforms` | string[] | no | e.g. `linux-x86_64`, `linux-aarch64`, `macos-aarch64`. Omit for "any". stackr refuses to install on other platforms. |
 | `depends` | id[] | no | Other stackr apps needed first (e.g. `node` for npm apps). |
-| `exposes` | string[] | cond. | Commands that must be on PATH once installed. **This is the installed check** (§6.4). Required unless the app has no commands (fonts, shell plugins), in which case `version` must succeed instead. |
+| `exposes` | string[] | cond. | Bare CLI/desktop command names that must be on PATH once installed. **This is the installed check** (§6.4) — not ports or UI kinds. Required unless the app has no commands (fonts, shell plugins), in which case `version` must succeed instead. Long-running webuis/APIs use `services:` (§12b). |
 | `source` | object | yes | See §4.3. Determines default commands. |
 | `version` | shell | cond. | Prints the installed version. Required unless `source` supplies it. |
 | `version_regex` | regex | no | Overrides version extraction (§8.1). Must contain one capture group. |
@@ -417,7 +417,8 @@ stackr/
 
 **License:** `GPL-3.0-only` (single root `LICENSE`). Crates and `@jasenmichael/stackr` declare the same SPDX.
 
-**Brand:** dark zinc (default) + optional light mode; ginger `#D9621C` + pink `#F3C6B6` +
+**Brand:** dark zinc (default) + optional light mode; stack pink `#F3C6B6` + turquoise
+`#2EC4B6` + ginger `#D9621C` (alerts use turquoise, not amber/yellow);
 IBM Plex — `stackr-gui`, `stackr-webui`, and the docs site
 (`src/website/app.css`) share the same tokens.
 
@@ -516,9 +517,10 @@ what's missing. docs/docker.md has the recommended mounts and an example.
 
 See change `0008-companions-webui-mcp-services` and ADR 0004. Summary:
 
-- App md may declare `services:` (one or many): `type` webui|api|openapi|mcp, `start`,
-  optional `port`/`url`/`cwd`, optional hooks `pre_start` / `post_start` / `pre_stop` /
-  `post_stop`. Md is source of truth. List id `app/svc`.
+- App md may declare `services:` (one or many): optional `label`, `type`
+  webui|api|openapi|mcp (CLI/desktop kinds later), `start`, optional `port`/`url`/`cwd`,
+  optional hooks `pre_start` / `post_start` / `pre_stop` / `post_stop`. Md is source of
+  truth. List id `app/svc`. Distinct from `exposes` (PATH install probe).
 - `$STACKR_DIR/config/apps/<id>.yml` holds user overrides (`cwd`, `service_env`, per-service port/url).
 - **Core services** (always listed by `stackr services`): `mcp-server` first — same Start/Stop
   path as host/app; config `mcp-server.yml`, status `run/mcp-server.yml`.
@@ -553,7 +555,7 @@ Bun+Elysia over a Rust API. That is **superseded** by §12b (split packages, no 
 `stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io,
 not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run
 `sudo` itself. Same UI contract as webui ([spec-ui.md](.agents/docs/spec-ui.md)); window
-mechanics: [spec-gui.md](.agents/docs/spec-gui.md). Brand icon: ginger/pink stack on navy
+mechanics: [spec-gui.md](.agents/docs/spec-gui.md). Brand icon: pink/turquoise/ginger stack on navy
 `assets/icon/stackr.png` (`assets/icon/README.md`), shared with webui favicon/`icon.png`
 and the in-window mark; prod install writes
 `stackr-gui.desktop` + hicolor icons under `~/.local/share`. The release builds

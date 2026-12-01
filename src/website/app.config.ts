@@ -10,7 +10,7 @@ export default defineAppConfig({
   navigation: {
     sub: 'header',
   },
-  // Dark default; header color-mode toggle can switch to light (ginger/pink brand).
+  // Dark default; header color-mode toggle can switch to light (pink/turquoise/ginger).
   docus: {
     colorMode: 'dark',
   },
@@ -24,7 +24,7 @@ export default defineAppConfig({
       primary: 'orange',
       neutral: 'zinc',
       success: 'orange',
-      warning: 'amber',
+      warning: 'turquoise',
       error: 'red',
     },
   },

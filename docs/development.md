@@ -144,7 +144,7 @@ npm run generate             # → build/website/public
 ```
 
 Landing page: `src/website/content/index.md`. Brand theme (dark default + light option;
-ginger `#D9621C` / pink `#F3C6B6`, IBM Plex):
+pink `#F3C6B6` / turquoise `#2EC4B6` / ginger `#D9621C`, IBM Plex):
 `src/website/app.css` + `src/website/app.config.ts` — same ink as gui/webui.
 
 ## npm package (`src/npm`)

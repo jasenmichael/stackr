@@ -7,9 +7,9 @@ export default defineNuxtConfig({
     head: {
       title: 'stackr',
       link: [
-        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=7' },
-        { rel: 'icon', type: 'image/png', href: '/favicon.png?v=7' },
-        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=7' },
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=8' },
+        { rel: 'icon', type: 'image/png', href: '/favicon.png?v=8' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=8' },
       ],
     },
   },

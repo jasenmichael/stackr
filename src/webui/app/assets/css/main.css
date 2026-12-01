@@ -1,5 +1,5 @@
 /* Brand tokens — keep in step with src/website/app.css and stackr-gui.
-   Accent: ginger #D9621C · soft pink #F3C6B6 (app mark). Dark default. */
+   Stack: pink #F3C6B6 · turquoise #2EC4B6 · ginger #D9621C. Dark default. */
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
@@ -13,10 +13,12 @@
   --accent: #d9621c;
   --accent-bg: #341508;
   --pink: #f3c6b6;
+  --turquoise: #2ec4b6;
+  --turquoise-bg: #083532;
   --green: var(--accent);
   --green-bg: var(--accent-bg);
-  --amber: #fbbf24;
-  --amber-bg: #422006;
+  --amber: var(--turquoise);
+  --amber-bg: var(--turquoise-bg);
   --red: #f87171;
   --red-bg: #450a0a;
   --radius: 10px;
@@ -36,10 +38,12 @@
   --accent: #d9621c;
   --accent-bg: #fde8db;
   --pink: #f3c6b6;
+  --turquoise: #0f766e;
+  --turquoise-bg: #ccfbf1;
   --green: var(--accent);
   --green-bg: var(--accent-bg);
-  --amber: #b45309;
-  --amber-bg: #fef3c7;
+  --amber: var(--turquoise);
+  --amber-bg: var(--turquoise-bg);
   --red: #b91c1c;
   --red-bg: #fee2e2;
 }

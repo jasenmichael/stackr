@@ -8,7 +8,7 @@ Same pages, same Dashboard elements (Versions + Apps/Enabled/Installed/Missing/U
 
 ## Icon + sidebar
 
-Brand art: ginger `#D9621C` + pink `#F3C6B6` stack on navy (`assets/icon/stackr.png`,
+Brand art: pink `#F3C6B6` + turquoise `#2EC4B6` + ginger `#D9621C` stack on navy (`assets/icon/stackr.png`,
 from `stackr-source.jpeg` after crop + recolor — see `assets/icon/README.md`). Same
 mark is the webui tab favicon and in-window brand.
 Gui embeds `stackr-48.png` as a sync `RenderImage` (gpui mis-parses `img("icon.png")`
@@ -60,8 +60,8 @@ Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings (Ct
 | **Services** | Core + host + app; Start / Stop; **Open service.yml** / mcp-server.yml |
 | **Settings** | Directory; Check/Update stackr; **edit/save stackr.yml** (form + Open in editor); **edit/save mcp-server.yml** + Start/Stop; config path inventory; **Install skills**; **Appearance** light/dark (dark default); preferred editor (desktop-only) |
 
-Mutate: dry-run plan → confirm → `--yes`. Brand: dark zinc (default) / light option, ginger
-`#D9621C` + pink `#F3C6B6`, IBM Plex.
+Mutate: dry-run plan → confirm → `--yes`. Brand: dark zinc (default) / light option, pink
+`#F3C6B6` + turquoise `#2EC4B6` + ginger `#D9621C`, IBM Plex.
 
 Desktop-only: preferred editor launches, keyboard, sudo password field, run log.
 Web reaches the same outcomes with forms — [webui.md](webui.md).

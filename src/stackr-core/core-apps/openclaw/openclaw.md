@@ -15,6 +15,7 @@ source: { type: npm, package: "openclaw" }
 purge: rm -rf "$HOME/.openclaw"
 services:
   - id: gateway
+    label: OpenClaw Gateway
     type: webui
     start: openclaw gateway run --port 18789
     port: 18789

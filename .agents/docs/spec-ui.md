@@ -27,10 +27,10 @@ top with a **panel-layout toggle** (icon only — no “Collapse” label). The 
 and **collapsible** to an icon rail when width ≤ 148px (centered icons; badges on
 the icon). Drag release snaps ≤148 → 56px rail, or 148–180 → default open width, so
 labels never wrap into a vertical column. Icon-only mode keeps accessible names
-(`aria-label` / tooltips). App mark is the ginger `#D9621C` + pink `#F3C6B6` stack on
-navy (not a green UI accent); favicon, tray, and in-window brand must match that mark
-(`assets/icon/README.md`). Dark theme is default; both UIs and the docs site offer light
-mode.
+(`aria-label` / tooltips). App mark is pink `#F3C6B6` / turquoise `#2EC4B6` / ginger
+`#D9621C` stack on navy (alerts use turquoise, not amber); favicon, tray, and in-window
+brand must match that mark (`assets/icon/README.md`). Dark theme is default; both UIs
+and the docs site offer light mode.
 
 **Apps page chrome (both UIs, same order):** header blurb *Each card acts…*; search +
 **Refresh**; status chips All/Installed/Enabled/Off/Updates/Pinned; **Refresh versions**

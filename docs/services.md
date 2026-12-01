@@ -48,16 +48,23 @@ post_stop: echo cleaned     # after kill — preferred name for “after stop”
 
 ### 3. App services (markdown SoT)
 
+**Do not put webuis in `exposes`.** `exposes` is only PATH command names (CLI /
+desktop binaries) for the installed check. Web UIs and HTTP APIs belong here,
+under `services:`, which `stackr-services` lists as `app/svc`.
+
 An app may declare **multiple** services (ports / processes):
 
 ```yaml
+exposes: [myapp]           # CLI on PATH — installed check
 services:
   - id: default
-    type: webui          # webui | api | openapi | mcp
+    label: My App Web UI   # optional; UIs show this
+    type: webui            # webui | api | openapi | mcp (cli/desktop later)
     start: myapp ui --port 4096
     port: 4096
     url: http://127.0.0.1:4096/
   - id: api
+    label: My App API
     type: api
     start: myapp api --port 4097
     port: 4097
@@ -68,8 +75,9 @@ services:
     post_stop: …
 ```
 
-List ids: `app/svc` (example: `opencode/default`). User overrides (port, cwd,
-`service_env`): `$STACKR_DIR/config/apps/<id>.yml` — see [apps.md](apps.md).
+List ids: `app/svc` (example: `pi-pocket/default`, `opencode/default`). User
+overrides (port, cwd, `service_env`): `$STACKR_DIR/config/apps/<id>.yml` — see
+[apps.md](apps.md).
 
 ### Lifecycle hooks
 

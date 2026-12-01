@@ -310,6 +310,7 @@ pub struct AppInfo {
     pub source: String,
     pub depends: String,
     pub exposes: String,
+    pub services: String,
     pub sudo: bool,
     pub install: Option<String>,
     pub update: Option<String>,
@@ -339,6 +340,7 @@ pub fn parse_info(json: &str) -> Result<AppInfo> {
         source: source_label(&fm["source"]),
         depends: join_strings(&fm["depends"]),
         exposes: join_strings(&fm["exposes"]),
+        services: format_services(&fm["services"]),
         sudo: fm["sudo"].as_bool().unwrap_or(false),
         install: cmd_text(&resolved["install"]),
         update: cmd_text(&resolved["update"]),
@@ -351,14 +353,35 @@ pub fn parse_info(json: &str) -> Result<AppInfo> {
     })
 }
 
+fn format_services(v: &serde_json::Value) -> String {
+    let Some(arr) = v.as_array() else {
+        return String::new();
+    };
+    arr.iter()
+        .map(|s| {
+            let id = s["id"].as_str().unwrap_or("?");
+            let label = s["label"].as_str().unwrap_or(id);
+            let kind = s["type"].as_str().unwrap_or("service");
+            match s["port"].as_u64() {
+                Some(p) => format!("{label} ({kind}, :{p})"),
+                None => format!("{label} ({kind})"),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 pub fn info_lines(info: &AppInfo) -> Vec<(String, String)> {
     let mut lines = vec![
         ("file".into(), info.file.clone()),
         ("source".into(), info.source.clone()),
         ("depends".into(), info.depends.clone()),
         ("exposes".into(), info.exposes.clone()),
-        ("sudo".into(), yes_no(info.sudo)),
     ];
+    if !info.services.is_empty() {
+        lines.push(("services".into(), info.services.clone()));
+    }
+    lines.push(("sudo".into(), yes_no(info.sudo)));
     for (k, v) in [
         ("pre install", &info.pre_install),
         ("install", &info.install),
@@ -955,7 +978,7 @@ pub fn finish_line(cmd: &str, code: Option<i32>) -> String {
 pub struct GuiSettings {
     #[serde(default)]
     pub editor: String,
-    /// `"dark"` (default) or `"light"`. Brand accent stays ginger either way.
+    /// `"dark"` (default) or `"light"`. Brand tokens (pink/turquoise/ginger) either way.
     #[serde(default)]
     pub theme: String,
 }
@@ -1576,13 +1599,16 @@ mod tests {
     fn info_json_becomes_config_lines() {
         let info = parse_info(
             r#"{"file":"/tmp/jq.md","frontmatter":{"source":{"type":"devbox","package":"jq"},
-            "depends":["nix"],"exposes":["jq"],"sudo":true,"post_install":"jq --version",
+            "depends":["nix"],"exposes":["jq"],
+            "services":[{"id":"default","label":"Demo UI","type":"webui","port":8787}],
+            "sudo":true,"post_install":"jq --version",
             "env":["export A=1"]},"resolved":{"install":{"kind":"shell","script":"devbox global add jq"},
             "update":{"kind":"github-install","repo":"jqlang/jq","version":null},"uninstall":null}}"#,
         )
         .unwrap();
         assert_eq!(info.source, "devbox jq");
         assert_eq!(info.depends, "nix");
+        assert_eq!(info.services, "Demo UI (webui, :8787)");
         assert!(info.sudo);
         assert_eq!(info.install.as_deref(), Some("devbox global add jq"));
         assert!(info.uninstall.is_none());

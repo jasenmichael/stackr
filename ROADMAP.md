@@ -17,8 +17,9 @@ webui dark shell; shared brand theme. Tags through `v0.3.0` exist.
 
 ## Next
 
-- **Land `v0.4.0`.** On `development` / PR #11: gui ≡ webui Apps chrome; ginger/pink brand
-  mark + UI accent (`#D9621C` / `#F3C6B6`); light mode option (dark default); sidebar panel
+- **Land `v0.4.0`.** On `development` / PR #11: gui ≡ webui Apps chrome; pink/turquoise/ginger
+  brand mark + UI (`#F3C6B6` / `#2EC4B6` / `#D9621C`; alerts turquoise not amber); light mode
+  (dark default); sidebar panel
   toggle + ≤148px icon rail + snap; Settings edit/save `stackr.yml` + `mcp-server.yml` in
   both UIs (MCP Start/Stop on Settings). Steps: [docs/release.md](docs/release.md).
   `VERSION` on the branch stays at the last tag (`0.3.0`) until merge; `stackr release`

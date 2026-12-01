@@ -29,6 +29,19 @@ export function infoLines(info: Record<string, unknown> | null | undefined): Arr
   if (Array.isArray(fm.exposes) && fm.exposes.length) {
     lines.push(['exposes', fm.exposes.map(String).join(', ')])
   }
+  if (Array.isArray(fm.services) && fm.services.length) {
+    lines.push([
+      'services',
+      fm.services.map((s: unknown) => {
+        const o = s as Record<string, unknown>
+        const id = String(o.id || '?')
+        const label = o.label != null ? String(o.label) : id
+        const kind = String(o.type || 'service')
+        const port = typeof o.port === 'number' ? `, :${o.port}` : ''
+        return `${label} (${kind}${port})`
+      }).join(', '),
+    ])
+  }
   lines.push(['sudo', fm.sudo ? 'yes' : 'no'])
   for (const key of ['install', 'update', 'uninstall', 'purge'] as const) {
     const t = cmdText(resolved[key])
@@ -45,15 +58,6 @@ export function infoLines(info: Record<string, unknown> | null | undefined): Arr
   }
   if (Array.isArray(fm.env) && fm.env.length) {
     lines.push(['env', fm.env.map(String).join(' · ')])
-  }
-  if (Array.isArray(fm.services) && fm.services.length) {
-    lines.push([
-      'services',
-      fm.services.map((s: unknown) => {
-        const o = s as Record<string, unknown>
-        return `${o.id || '?'} (${o.type || 'service'})`
-      }).join(', '),
-    ])
   }
   return lines
 }

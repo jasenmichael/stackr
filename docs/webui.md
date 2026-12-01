@@ -6,10 +6,11 @@ out to the `stackr` CLI — same commands as the desktop window.
 **UI contract (gui ≡ webui):** [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md).
 Same pages, same Dashboard elements (Versions + Apps/Enabled/Installed/Missing/Updates/Doctor/Services up), same actions. This page is the install/run guide.
 
-Browser tab icon: `/favicon.ico` + `/favicon.png` + `/icon.png` (ginger/pink stack mark
+Browser tab icon: `/favicon.ico` + `/favicon.png` + `/icon.png` (pink/turquoise/ginger stack mark
 — bump `?v=` after regenerating). Sidebar matches desktop: brand + panel toggle at top;
 SVG nav icons; drag-resize; icon rail when narrow (≤148px, snap on release); **Light/Dark**
-toggle + Settings + GitHub footer; dir + app counts. Dark default; accent ginger `#D9621C`.
+toggle + Settings + GitHub footer; dir + app counts. Dark default; brand pink / turquoise
+`#2EC4B6` / ginger `#D9621C` (alerts use turquoise).
 
 ## Install / run
 

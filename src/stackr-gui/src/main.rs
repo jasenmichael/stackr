@@ -74,6 +74,7 @@ fn set_light_theme(on: bool) {
 }
 
 /// Brand accent: ginger #D9621C (matches app mark + webui/website).
+/// Alert / attention: turquoise #2EC4B6 (stack middle; replaces amber/yellow).
 fn c_accent() -> u32 {
     0xd9621c
 }
@@ -101,11 +102,11 @@ fn c_text() -> u32 {
 fn c_muted() -> u32 {
     if light_theme() { 0x52525b } else { 0xa1a1aa }
 }
-fn c_amber() -> u32 {
-    if light_theme() { 0xb45309 } else { 0xfbbf24 }
+fn c_turquoise() -> u32 {
+    if light_theme() { 0x0f766e } else { 0x2ec4b6 }
 }
-fn c_amber_c_bg() -> u32 {
-    if light_theme() { 0xfef3c7 } else { 0x422006 }
+fn c_turquoise_c_bg() -> u32 {
+    if light_theme() { 0xccfbf1 } else { 0x083532 }
 }
 fn c_red() -> u32 {
     if light_theme() { 0xb91c1c } else { 0xf87171 }
@@ -1852,7 +1853,7 @@ impl StackrWindow {
             .p(px(16.))
             .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(if alert { c_amber() } else { c_border() }))
+            .border_color(rgb(if alert { c_turquoise() } else { c_border() }))
             .rounded(px(10.))
             .hover(|s| s.bg(rgb(c_card_hover())))
             .on_mouse_down(
@@ -1863,7 +1864,7 @@ impl StackrWindow {
                 div()
                     .text_3xl()
                     .font_weight(gpui::FontWeight::BOLD)
-                    .text_color(rgb(if alert { c_amber() } else { c_text() }))
+                    .text_color(rgb(if alert { c_turquoise() } else { c_text() }))
                     .child(n.to_string()),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(label))
@@ -1974,7 +1975,7 @@ impl StackrWindow {
             Outcome::Running => c_text(),
             Outcome::Ok => c_accent(),
             Outcome::Failed(_) => c_red(),
-            Outcome::Stopped => c_amber(),
+            Outcome::Stopped => c_turquoise(),
         };
         let elapsed = match (self.run_started, self.run_elapsed) {
             (Some(t), _) => elapsed_label(t.elapsed()),
@@ -1994,7 +1995,7 @@ impl StackrWindow {
                 Outcome::Running => c_border(),
                 Outcome::Ok => c_accent(),
                 Outcome::Failed(_) => c_red(),
-                Outcome::Stopped => c_amber(),
+                Outcome::Stopped => c_turquoise(),
             }))
             .rounded(px(10.))
             .child(
@@ -2064,7 +2065,7 @@ impl StackrWindow {
                 LineKind::Command => c_muted(),
                 LineKind::Step => c_text(),
                 LineKind::Output => 0xd4d4d8,
-                LineKind::Warning => c_amber(),
+                LineKind::Warning => c_turquoise(),
                 LineKind::Error => c_red(),
                 LineKind::Summary => tone,
             };
@@ -2111,13 +2112,18 @@ impl StackrWindow {
             .gap(px(8.))
             .mx(px(32.))
             .p(px(12.))
-            .bg(rgb(c_amber_c_bg()))
+            .bg(rgb(c_turquoise_c_bg()))
             .border_1()
-            .border_color(rgb(c_amber()))
+            .border_color(rgb(c_turquoise()))
             .rounded(px(10.))
-            .child(div().text_sm().text_color(rgb(c_amber())).child(format!(
-                "{id} needs sudo. Enter your password to continue this run."
-            )))
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(rgb(c_turquoise()))
+                    .child(format!(
+                        "{id} needs sudo. Enter your password to continue this run."
+                    )),
+            )
             .child(
                 div()
                     .text_xs()
@@ -2256,7 +2262,7 @@ impl StackrWindow {
             let why_color = if !row.valid {
                 c_red()
             } else if !row.platform_ok {
-                c_amber()
+                c_turquoise()
             } else {
                 c_muted()
             };
@@ -2593,7 +2599,7 @@ impl StackrWindow {
             .p(px(16.))
             .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(if fresh { c_amber() } else { c_border() }))
+            .border_color(rgb(if fresh { c_turquoise() } else { c_border() }))
             .rounded(px(10.))
             .flex()
             .flex_col()
@@ -2639,7 +2645,7 @@ impl StackrWindow {
                                 col.child(
                                     div()
                                         .text_xs()
-                                        .text_color(rgb(c_amber()))
+                                        .text_color(rgb(c_turquoise()))
                                         .child(platform_note(row).unwrap_or_default()),
                                 )
                             }),
@@ -2653,14 +2659,14 @@ impl StackrWindow {
                             .child(
                                 div()
                                     .text_sm()
-                                    .text_color(rgb(if fresh { c_amber() } else { c_muted() }))
+                                    .text_color(rgb(if fresh { c_turquoise() } else { c_muted() }))
                                     .child(version_label(row)),
                             )
                             .when(pin_label(row).is_some(), |col| {
                                 col.child(
                                     div()
                                         .text_xs()
-                                        .text_color(rgb(c_amber()))
+                                        .text_color(rgb(c_turquoise()))
                                         .child(pin_label(row).unwrap_or_default()),
                                 )
                             }),
@@ -2967,7 +2973,7 @@ impl StackrWindow {
             .border_color(rgb(if issue.fixes.is_empty() {
                 c_border()
             } else {
-                c_amber()
+                c_turquoise()
             }))
             .rounded(px(10.))
             .flex()
@@ -2976,7 +2982,7 @@ impl StackrWindow {
             .child(
                 div()
                     .text_xs()
-                    .text_color(rgb(c_amber()))
+                    .text_color(rgb(c_turquoise()))
                     .child(issue.kind.clone()),
             )
             .child(div().text_sm().child(issue.message.clone()));
@@ -3153,7 +3159,11 @@ impl StackrWindow {
             .p(px(16.))
             .bg(rgb(c_card()))
             .border_1()
-            .border_color(rgb(if d.is_empty() { c_border() } else { c_amber() }))
+            .border_color(rgb(if d.is_empty() {
+                c_border()
+            } else {
+                c_turquoise()
+            }))
             .rounded(px(10.));
         if d.is_empty() {
             return card.child(div().text_sm().text_color(rgb(c_muted())).child(format!(
@@ -4045,7 +4055,7 @@ impl StackrWindow {
                     .child("Appearance"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "Dark is default. Accent is ginger #D9621C with pink #F3C6B6 (same as the app mark and website).",
+                "Dark is default. Brand: pink #F3C6B6, turquoise #2EC4B6, ginger #D9621C (same as the app mark and website).",
             ))
             .child(div().flex().child(outline_btn(
                 if self.settings.light() {
@@ -4124,9 +4134,14 @@ impl StackrWindow {
             .border_t_1()
             .border_color(rgb(c_border()));
         if let Some(id) = &self.sudo_for {
-            bar = bar.child(div().text_sm().text_color(rgb(c_amber())).child(format!(
-                "Waiting for the sudo password for {id}. Enter sends it."
-            )));
+            bar = bar.child(
+                div()
+                    .text_sm()
+                    .text_color(rgb(c_turquoise()))
+                    .child(format!(
+                        "Waiting for the sudo password for {id}. Enter sends it."
+                    )),
+            );
         } else if let Some(args) = &self.confirm {
             let label = args.join(" ");
             let prompt = if self.plan_error.is_some() {
@@ -4314,7 +4329,7 @@ fn nav_btn(
     if let Some(n) = badge {
         let mut badge_el = div()
             .text_xs()
-            .text_color(rgb(c_amber()))
+            .text_color(rgb(c_turquoise()))
             .px(px(if icon_only { 4. } else { 6. }))
             .on_mouse_down(
                 MouseButton::Left,
@@ -4399,7 +4414,7 @@ fn badge(row: &AppRow) -> impl IntoElement {
     } else if row.installed {
         (c_accent_c_bg(), c_accent(), "Installed")
     } else if row.enabled {
-        (c_amber_c_bg(), c_amber(), "Enabled")
+        (c_turquoise_c_bg(), c_turquoise(), "Enabled")
     } else {
         (0x27272a, c_muted(), "Off")
     };

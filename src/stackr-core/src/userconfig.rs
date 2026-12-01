@@ -146,6 +146,7 @@ mod tests {
             timeout: None,
             services: vec![ServiceDef {
                 id: "default".into(),
+                label: Some("OpenCode Web UI".into()),
                 kind: ServiceType::Webui,
                 start: "opencode serve --port 4096".into(),
                 pre_start: None,

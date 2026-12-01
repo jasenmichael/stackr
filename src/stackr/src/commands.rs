@@ -1830,6 +1830,27 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
     if d.sudo {
         kv.push(("sudo", "yes (commands call sudo)".into()));
     }
+    if !d.services.is_empty() {
+        let services = d
+            .services
+            .iter()
+            .map(|s| {
+                let label = s.label.as_deref().unwrap_or(s.id.as_str());
+                let kind = match s.kind {
+                    stackr_core::app::ServiceType::Webui => "webui",
+                    stackr_core::app::ServiceType::Api => "api",
+                    stackr_core::app::ServiceType::Openapi => "openapi",
+                    stackr_core::app::ServiceType::Mcp => "mcp",
+                };
+                match s.port {
+                    Some(p) => format!("{label} ({kind}, :{p})"),
+                    None => format!("{label} ({kind})"),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        kv.push(("services", services));
+    }
     for (k, v) in kv {
         println!("  {:<10} {v}", format!("{k}:"));
     }

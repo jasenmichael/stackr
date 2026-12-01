@@ -14,6 +14,7 @@ exposes: [paperclipai]
 source: { type: npm, package: "paperclipai" }
 services:
   - id: default
+    label: Paperclip
     type: webui
     start: paperclipai run
     port: 3100

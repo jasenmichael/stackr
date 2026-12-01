@@ -84,7 +84,7 @@ PATH**. stackr does not trust `state.json` for that.
 
 **Settings in the UIs:** `stackr gui` and `stackr webui` match — same pages; both
 edit/save `stackr.yml` and `mcp-server.yml`; MCP Start/Stop on Settings; Apps chrome
-identical; brand ginger/pink with dark default + light option. Contract:
+identical; brand pink/turquoise/ginger with dark default + light option. Contract:
 [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md). Guides:
 [desktop.md](desktop.md), [webui.md](webui.md).
 

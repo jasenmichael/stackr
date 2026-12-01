@@ -27,6 +27,10 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Added
 
+- **App `services:` for webuis.** Optional service `label`; `pi-pocket` declares webui on
+  `:8787` (`pi-pocket/default`). Existing opencode/openclaw/omniroute/paperclip/ollama
+  services get labels. `exposes` stays PATH CLI/desktop names; `stackr info` + both UIs
+  show services with type/port.
 - **Settings edit/save (both UIs).** Desktop and web Settings edit/save `stackr.yml` and
   `mcp-server.yml`. Gui: form fields + Save + Open in editor; web: textarea/form Save.
   MCP Start/Stop on Settings (and Services). Path inventory clarifies reserved `webui.yml`
@@ -36,17 +40,17 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Changed
 
-- **Brand colors.** App mark + UI accent: ginger `#D9621C` and pink `#F3C6B6` (replaces
-  red/blue mark vs green UI mismatch). Favicons / tray / `RenderImage` / website primary
-  orange ramp updated (`?v=7` on webui).
+- **Brand: pink / turquoise / ginger.** App mark stack top→bottom `#F3C6B6` / `#2EC4B6` /
+  `#D9621C`. UI alerts (Updates, Doctor, warn pills) use turquoise instead of amber/yellow.
+  Website warning token + gui.svg match. Favicons / tray / `RenderImage` (`?v=8` on webui).
 
 ### Fixed
 
 - **Apps page parity (gui ≡ webui).** Same header blurb, search/Refresh, status chips,
   Refresh versions / Update all, Category / Sort / Stack, always-visible card actions,
   expand extras (Validate / Enable+install / Diff / Reset / pin / user config).
-- **Brand mark crop + recolor.** Cropped past JPEG neon rim, then recolored to ginger/pink
-  on navy. Gui paints via sync `RenderImage`.
+- **Brand mark crop + recolor.** Cropped past JPEG neon rim, then recolored pink /
+  turquoise / ginger on navy. Gui paints via sync `RenderImage`.
 - **Sidebar hit targets + icon rail.** Panel-layout toggle; mid-width no longer wraps labels
   vertically; icons centered on the ≤148px rail; thin resizer; drag snaps ≤148 → 56 or
   148–180 → default open width.
@@ -56,7 +60,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 ### Docs
 
 - SPEC / spec-ui / desktop / webui / development / ROADMAP / CHANGELOG / icon README match
-  ginger/pink brand, light mode, Settings save, and Apps chrome.
+  pink/turquoise/ginger brand, light mode, Settings save, Apps chrome, and app services.
 
 ## [0.3.0] - 2026-12-01
 
