@@ -26,9 +26,14 @@ fn stdin_is_pipe() -> bool {
     if std::io::stdin().is_terminal() {
         return false;
     }
-    std::fs::metadata("/proc/self/fd/0")
-        .map(|m| m.file_type().is_fifo())
-        .unwrap_or(false)
+    // Linux: /proc/self/fd/0. macOS (and others): /dev/fd/0. /proc is Linux-only,
+    // so a /proc-only check made STACKR_SUDO_PASSWORD_STDIN a no-op on macOS CI.
+    for path in ["/dev/fd/0", "/proc/self/fd/0"] {
+        if let Ok(m) = std::fs::metadata(path) {
+            return m.file_type().is_fifo();
+        }
+    }
+    false
 }
 
 /// Env var a front end (stackr-gui) sets to say "I'll answer the sudo password on
