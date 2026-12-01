@@ -16,6 +16,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [](https://github.com/jasenmichael/stackr/commit/6598bc57) ci: drop Docker E2E from Actions; stage local quick then full
 - [`6b402f1`](https://github.com/jasenmichael/stackr/commit/6b402f1) docs: list port and macOS CI commits in Unreleased
 - [`dca4fb4`](https://github.com/jasenmichael/stackr/commit/dca4fb4) ci: restore macOS cargo test on one host arch
 - [`cf98a69`](https://github.com/jasenmichael/stackr/commit/cf98a69) fix(web): default webui/website off port 3000; clarify mise is contributor-only
