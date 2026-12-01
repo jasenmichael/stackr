@@ -18,6 +18,10 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 - **Companions (WIP runtime).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` Nuxt scaffold.
 - **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
 
+### Changed
+
+- **Layout.** Packages live under `src/<name>/` (no `src/crates/`). Build outputs mirror that: `build/stackr`, `build/website`, `build/webui`, and `build/<companion>` for release companion builds.
+
 ### Fixed
 
 - **Cargo metadata.** Workspace `homepage` is the docs site, so it is not the same URL as `repository` (silences `redundant_homepage` in CI).
@@ -112,7 +116,7 @@ tests. Docker E2E stays on the merge into `main`.
   built from the app files. The site is static (no MCP). The spec and decisions live in
   `.agents/docs/`. A merge to `main` publishes the site.
 - **Build outputs.** Builds write to `build/`, which git ignores. Cargo uses
-  `build/target`, and the site builds into `build/website`.
+  `build/stackr`, and the site builds into `build/website`.
 - **The window ships in the release.** `stackr gui` downloads
   `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` for this CLI's version, checks the
   release signature, installs it, and opens it. Other commands do not install it.

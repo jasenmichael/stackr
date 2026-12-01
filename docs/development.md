@@ -13,12 +13,12 @@ Rust 1.89 or newer. <https://rustup.rs>
 
 ```sh
 cargo build --release -p stackr-cli
-./build/target/release/stackr --version
-./build/target/release/stackr list
-install -m 755 build/target/release/stackr ~/.local/bin/stackr
+./build/stackr/release/stackr --version
+./build/stackr/release/stackr list
+install -m 755 build/stackr/release/stackr ~/.local/bin/stackr
 ```
 
-`cargo build -p stackr-cli` writes `build/target/debug/stackr`. `cargo run -p stackr-cli -- list` builds that and runs it. `~/.local/bin` must be on `PATH`.
+`cargo build -p stackr-cli` writes `build/stackr/debug/stackr`. `cargo run -p stackr-cli -- list` builds that and runs it. `~/.local/bin` must be on `PATH`.
 
 ## Desktop window
 
@@ -34,12 +34,12 @@ A window also needs a Vulkan driver and `WAYLAND_DISPLAY` or `DISPLAY`. On Debia
 
 ```sh
 cargo build --release -p stackr-cli -p stackr-gui
-./build/target/release/stackr-gui
+./build/stackr/release/stackr-gui
 ```
 
 `scripts/install-gui.sh` compiles this checkout and copies both binaries to `~/.local/bin` (or `STACKR_INSTALL_DIR`). That is the from-source install. It is not what `stackr gui` does. `stackr gui` downloads the release archive.
 
-A debug window is `cargo run -p stackr-gui`. That binary uses `build/target/debug/stackr` when that file exists, otherwise `stackr` on `PATH`. Set `STACKR_BIN` to pick a different CLI. `cargo run -p stackr-gui -- --dir /path/to/stackr-dir` passes the directory through.
+A debug window is `cargo run -p stackr-gui`. That binary uses `build/stackr/debug/stackr` when that file exists, otherwise `stackr` on `PATH`. Set `STACKR_BIN` to pick a different CLI. `cargo run -p stackr-gui -- --dir /path/to/stackr-dir` passes the directory through.
 
 The release workflow builds `stackr-gui-x86_64-unknown-linux-gnu.tar.gz` and `stackr-gui-aarch64-unknown-linux-gnu.tar.gz` and uploads them next to the CLI archives. The CLI archives stay musl. The window does not, because it links Wayland, XKB, and Vulkan. The mock release section below builds this machine's copies of those files.
 
@@ -102,12 +102,12 @@ stackr-cli-<arch>-unknown-linux-musl.tar.gz.sha256
 Companions are further archives (glibc on Linux). With the desktop libraries from above:
 
 ```sh
-cargo build --release --locked -p stackr-gui -p stackr-mcp -p stackr-mcp-server -p stackr-services
 arch="$(uname -m)"
 triple="${arch}-unknown-linux-gnu"
 mkdir -p build/distrib
 for bin in stackr-gui stackr-mcp stackr-mcp-server stackr-services; do
-  tar -C build/target/release -czf "build/distrib/${bin}-${triple}.tar.gz" "$bin"
+  cargo build --release --locked --target-dir "build/${bin}" -p "$bin"
+  tar -C "build/${bin}/release" -czf "build/distrib/${bin}-${triple}.tar.gz" "$bin"
   (cd build/distrib && sha256sum "${bin}-${triple}.tar.gz" > "${bin}-${triple}.tar.gz.sha256")
 done
 scripts/pack-webui-release.sh "$triple" build/distrib
@@ -137,18 +137,20 @@ npm install
 npm run dev
 ```
 
-The site runs at `http://localhost:3000`. `npm run dev` first writes `src/website/content/docs` from the pages in `docs/` and from every core app in `src/crates/stackr-core/core-apps`. That folder is generated and ignored by git, so edit `docs/` or the app file and rerun the command. The landing page is `src/website/content/index.md`. Static agent docs still ship as `llms.txt` and `/raw/...` pages. There is no MCP server on the docs site.
+The site runs at `http://localhost:3000`. `npm run dev` first writes `src/website/content/docs` from the pages in `docs/` and from every core app in `src/stackr-core/core-apps`. That folder is generated and ignored by git, so edit `docs/` or the app file and rerun the command. The landing page is `src/website/content/index.md`. Static agent docs still ship as `llms.txt` and `/raw/...` pages. There is no MCP server on the docs site.
 
 `npm run generate` builds the static site into `build/website/public`. A merge to `main` builds it the same way and publishes it to GitHub Pages with the stamped `install.sh` at the site root.
 
 ## Build outputs
 
-Everything a build writes goes under `build/`, which git ignores. Each package in `src/` builds into the folder with its name:
+Everything a build writes goes under `build/`, which git ignores. Folders match `src/`:
 
 | Source | Output |
 | --- | --- |
-| `src/crates/*` | `build/target` (set in `.cargo/config.toml`) |
+| `src/stackr` (+ other Rust via workspace) | `build/stackr` (`.cargo/config.toml` target-dir) |
+| `src/stackr-gui` etc. (release CI) | `build/<pkg>` (`cargo --target-dir`) |
 | `src/website` | `build/website` |
-| mock release | `build/distrib` |
+| `src/webui` | `build/webui` |
+| mock release archives | `build/distrib` |
 
 `src/website/node_modules` and `src/website/.nuxt` stay next to the site. They are caches, and Nuxt Content expects `.nuxt` there.

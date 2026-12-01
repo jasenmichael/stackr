@@ -39,7 +39,7 @@ pub const CHECKSUMS_ASSET: &str = "SHA256SUMS";
 pub const SIGNATURE_ASSET: &str = "SHA256SUMS.minisig";
 
 /// The minisign public key that signs stackr releases, embedded at build time from
-/// `src/crates/stackr-core/minisign.pub` (the one place the key lives; the release
+/// `src/stackr-core/minisign.pub` (the one place the key lives; the release
 /// workflow also stamps it into the published `install.sh`).
 ///
 /// Key rotation: generate a new keypair, replace `minisign.pub` and the
@@ -394,7 +394,7 @@ fn release_key(text: &str) -> Result<minisign_verify::PublicKey> {
     if text.contains(PLACEHOLDER_MARKER) {
         return Err(Error::Other(
             "self-update is disabled: this stackr build has no release signing key \
-             (src/crates/stackr-core/minisign.pub is still the placeholder), so it can't verify \
+             (src/stackr-core/minisign.pub is still the placeholder), so it can't verify \
              a new release. Reinstall with install.sh, npm or cargo instead."
                 .into(),
         ));

@@ -417,7 +417,7 @@ fn webui_source_dir() -> Result<PathBuf> {
         bail!("STACKR_WEBUI_DIR is not a directory: {}", p.display());
     }
     if let Ok(exe) = std::env::current_exe() {
-        // cargo run: .../build/target/debug/stackr → repo/src/webui
+        // cargo run: .../build/stackr/debug/stackr → repo/src/webui
         for up in [3usize, 4, 5, 6] {
             let mut c = exe.clone();
             for _ in 0..up {

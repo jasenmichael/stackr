@@ -1,6 +1,6 @@
 # Tool versions and the task contract for this repo.
 # The tasks wrap the commands CI runs today (.github/workflows/ci.yml); CI itself still calls
-# cargo directly. Rust builds go to build/target (.cargo/config.toml), the docs site to
+# cargo directly. Rust builds go to build/stackr (.cargo/config.toml), the docs site to
 # build/website. Versions are written by `stackr release --write` (.github/workflows/version.yml),
 # not by a mise task: see docs/release.md.
 

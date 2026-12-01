@@ -3,7 +3,7 @@
 # GitHub Release is created). Writes <dir>/SHA256SUMS over the release files and signs
 # it into <dir>/SHA256SUMS.minisig with the `sign_release` example (pure Rust, the
 # `minisign` crate; no minisign package needed), then verifies the signature with
-# src/crates/stackr-core/minisign.pub so a secret/public key mismatch fails the release.
+# src/stackr-core/minisign.pub so a secret/public key mismatch fails the release.
 #
 #   STACKR_SIGNING_KEY="$(cat stackr-signing.key)" [STACKR_SIGNING_PASSWORD=...] \
 #     scripts/sign-release.sh <artifacts-dir> <tag>
@@ -13,11 +13,11 @@ set -euo pipefail
 dir="$1"
 tag="$2"
 repo="$(pwd)"
-pub="$repo/src/crates/stackr-core/minisign.pub"
+pub="$repo/src/stackr-core/minisign.pub"
 die() { printf 'sign-release: error: %s\n' "$*" >&2; exit 1; }
 
 [ -n "${STACKR_SIGNING_KEY:-}" ] || die "the STACKR_SIGNING_KEY secret is not set (see docs/release.md)"
-grep -q PLACEHOLDER "$pub" && die "src/crates/stackr-core/minisign.pub is still the placeholder (see docs/release.md)"
+grep -q PLACEHOLDER "$pub" && die "src/stackr-core/minisign.pub is still the placeholder (see docs/release.md)"
 command -v cargo >/dev/null || die "cargo is not installed"
 
 cd "$dir"
@@ -46,5 +46,5 @@ cat SHA256SUMS
 # STACKR_SIGNING_KEY that doesn't match minisign.pub fails here.
 (cd "$repo" && cargo run -q --locked -p stackr-core --example verify_release -- \
   "$pub" "$out/SHA256SUMS" "$out/SHA256SUMS.minisig" "$tag") ||
-  die "the signature doesn't verify with src/crates/stackr-core/minisign.pub (see above): does STACKR_SIGNING_KEY match it?"
+  die "the signature doesn't verify with src/stackr-core/minisign.pub (see above): does STACKR_SIGNING_KEY match it?"
 printf 'signed SHA256SUMS for %s\n' "$tag"

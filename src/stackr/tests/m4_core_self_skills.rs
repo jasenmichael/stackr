@@ -187,7 +187,7 @@ async fn update_stackr_dry_run_plans_self_update() {
 #[test]
 fn npm_package_name_matches_npm_dir() {
     let pkg = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../npm/package.json"),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../npm/package.json"),
     )
     .unwrap();
     let pkg: serde_json::Value = serde_json::from_str(&pkg).unwrap();

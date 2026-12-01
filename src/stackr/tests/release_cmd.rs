@@ -9,7 +9,7 @@ const MANIFEST: &str = r#"
 version = "0.0.1"
 
 [workspace.dependencies]
-stackr-core = { path = "src/crates/stackr-core", version = "=0.0.1" }
+stackr-core = { path = "src/stackr-core", version = "=0.0.1" }
 "#;
 
 const LOCK: &str = r#"

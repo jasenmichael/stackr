@@ -10,24 +10,24 @@ is the source of truth. `.agents/docs/decisions.md` records choices the spec lef
 Cargo.toml                    workspace
 SPEC.md                       the product as it should be today (source of truth)
 VERSION                       the version, one semver line (CI writes it; do not edit by hand)
-src/crates/stackr-core/       library: ALL behavior
+src/stackr-core/       library: ALL behavior
   src/                        dirs, settings, app, frontmatter, source, registry, graph,
                               plan, planner, runner, pathenv, probe, version, check, state,
                               doctor, setup, coresync, stacks, events, exec, github,
                               selfupdate, skills, lock, platform, release_version
   core-apps/<id>/<id>.md      embedded core apps (all `enabled: false`)
   skills/                     bundled agent skills (embedded)
-src/crates/stackr/            `stackr` binary (package `stackr-cli`, because crates.io `stackr` is taken): clap, prompts, tables
+src/stackr/            `stackr` binary (package `stackr-cli`, because crates.io `stackr` is taken): clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
-src/crates/stackr-gui/        `stackr-gui` binary (crates.io and Linux release archives): gpui window, runs the `stackr` CLI, no `stackr-core`
+src/stackr-gui/        `stackr-gui` binary (crates.io and Linux release archives): gpui window, runs the `stackr` CLI, no `stackr-core`
 src/npm/                      the `@jasenmichael/stackr` npm package
 src/website/                  docs website (Docus): landing, docs/ pages, a page per core app
 src/webui/                    stackr-webui (Nuxt); local control plane UI
-src/crates/stackr-mcp/        stdio MCP CLI for agents
-src/crates/stackr-mcp-server/ HTTP MCP server (loopback)
-src/crates/stackr-services/   service manager (command services; re-adopt)
-core-apps -> src/crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
-skills    -> src/crates/stackr-core/skills
+src/stackr-mcp/        stdio MCP CLI for agents
+src/stackr-mcp-server/ HTTP MCP server (loopback)
+src/stackr-services/   service manager (command services; re-adopt)
+core-apps -> src/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
+skills    -> src/stackr-core/skills
 .agents/skills/               managed skill links (`mise run setup`); .claude/skills -> ../.agents/skills
 .agents/workspace.json        workspace config: packages, skill profiles, root allowlist
 docs/                         human guide, also the website's docs pages (guide, desktop, skills, development, release, docker)
@@ -37,14 +37,16 @@ ROADMAP.md                    where stackr is headed
 scripts/workspace/            vendored workspace tools (doctor, skills-sync, …); `mise run doctor`
 mise.toml                     tool pins and tasks (lint, test, build, ci, doctor, setup)
 tests/e2e/                    Docker E2E (real core apps, needs network)
-build/                        all build output, git-ignored: build/target (cargo, via .cargo/config.toml), build/website
+build/                        all build output, git-ignored; mirrors src/:
+                              build/stackr (cargo workspace target-dir), build/<companion>,
+                              build/website, build/webui
 ```
 
 ## Rules
 
 - **Core does no terminal I/O and never prompts.** It returns `Plan`s and reports, and
-  streams progress through an `EventSink`. Prompts, colors and tables live in `src/crates/stackr`.
-  `src/crates/stackr-gui` draws its own window and runs the `stackr` binary. It does not link
+  streams progress through an `EventSink`. Prompts, colors and tables live in `src/stackr`.
+  `src/stackr-gui` draws its own window and runs the `stackr` binary. It does not link
   `stackr-core` and it does not run `sudo`.
 - Errors: `thiserror` (`stackr_core::Error`) in core, `anyhow` in the binaries.
 - No `unwrap()`/`expect()` outside tests, except `expect` on compile-time-constant regexes.
@@ -57,7 +59,7 @@ build/                        all build output, git-ignored: build/target (cargo
 
 ## App file schema
 
-Run `stackr schema` (generated from `src/crates/stackr-core/src/app.rs` with schemars).
+Run `stackr schema` (generated from `src/stackr-core/src/app.rs` with schemars).
 Use `stackr app validate [<id>]` as the feedback loop.
 
 ## Commands

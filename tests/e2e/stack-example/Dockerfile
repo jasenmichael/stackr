@@ -9,8 +9,8 @@ FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/src/build/target \
-    cargo build --release --locked -p stackr-cli && cp build/target/release/stackr /stackr
+    --mount=type=cache,target=/src/build/stackr \
+    cargo build --release --locked -p stackr-cli && cp build/stackr/release/stackr /stackr
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git \

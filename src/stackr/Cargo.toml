@@ -11,7 +11,7 @@ homepage.workspace = true
 authors.workspace = true
 keywords = ["tool-manager", "installer", "dotfiles", "cli", "devtools"]
 categories = ["command-line-utilities", "development-tools"]
-readme = "../../../README.md"
+readme = "../../README.md"
 
 [[bin]]
 name = "stackr"

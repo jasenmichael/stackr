@@ -47,7 +47,7 @@ Details: `spec-gui.md`.
   archived. See `verify-notes.md`.
 - **Names: `stackr` everywhere users look.** `stackr` is taken on crates.io (an unrelated
   2023 crate) and npm (an unrelated old module). So:
-  - The binary crate is `stackr-cli` (`src/crates/stackr`), because crates.io already has a
+  - The binary crate is `stackr-cli` (`src/stackr`), because crates.io already has a
     different crate named `stackr`. Its binary is `stackr`: `cargo install stackr-cli`.
     The owner chose this on 2026-11-30. Release archives follow the crate name
     (`stackr-cli-<target>.tar.gz`). `stackr-core`, `stackr-cli`, and `stackr-gui` are
@@ -73,10 +73,10 @@ Details: `spec-gui.md`.
   The future `stackr serve` (axum) can call core from `spawn_blocking`. Tests use
   `wiremock` against the `RegistryClient` HTTP implementation.
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
-- **Embedded assets live in the core crate** (`src/crates/stackr-core/{core-apps,skills}`), so
+- **Embedded assets live in the core crate** (`src/stackr-core/{core-apps,skills}`), so
   `cargo publish` can include them. The root-level `core-apps/` and `skills/` from §10.1
   are symlinks to them.
-- **Integration tests** live in `src/crates/stackr/tests/` (cargo needs them inside a package), not
+- **Integration tests** live in `src/stackr/tests/` (cargo needs them inside a package), not
   in the root `tests/` shown in §10.1.
 - **`.core-version`** holds the version on line 1, followed by the ids of the core apps synced.
   The id list is how "core apps removed upstream" are detected.
@@ -130,7 +130,7 @@ Details: `spec-gui.md`.
   (`github-attestations = true`); stackr doesn't verify those in-binary (a Sigstore verifier is
   a large dependency). **Authenticity comes from minisign instead (owner's choice):** the
   release workflow signs a `SHA256SUMS` over every release file, and `stackr update stackr`
-  verifies it with a public key embedded in the binary (`src/crates/stackr-core/minisign.pub`)
+  verifies it with a public key embedded in the binary (`src/stackr-core/minisign.pub`)
   before checking the archive's sha256 against it. The trusted comment `stackr-release <tag>`
   binds the signature to the release, and a signed release older than the running binary is
   refused. A missing or bad signature, a different key or a mismatch stops the update.

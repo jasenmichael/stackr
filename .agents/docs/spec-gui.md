@@ -1,6 +1,6 @@
 # Spec: stackr-gui
 
-The window is in `src/crates/stackr-gui` (`cargo run -p stackr-gui`). This file started as the M5+ draft SPEC §14 asked for. SPEC.md stays the source of truth for the CLI and for `stackr-core`. The CLI behavior this window depends on is shipped: the window sets `STACKR_SUDO_PASSWORD_STDIN=1`. When that is set, stdin is a FIFO, and a plan needs sudo, the CLI prints `sudo needed: <id>` on stderr, reads one password line, passes it to the system `sudo -S -v`, and continues that same run. An empty read falls through to the old non-interactive preflight. Without the variable a pipe is never a password.
+The window is in `src/stackr-gui` (`cargo run -p stackr-gui`). This file started as the M5+ draft SPEC §14 asked for. SPEC.md stays the source of truth for the CLI and for `stackr-core`. The CLI behavior this window depends on is shipped: the window sets `STACKR_SUDO_PASSWORD_STDIN=1`. When that is set, stdin is a FIFO, and a plan needs sudo, the CLI prints `sudo needed: <id>` on stderr, reads one password line, passes it to the system `sudo -S -v`, and continues that same run. An empty read falls through to the old non-interactive preflight. Without the variable a pipe is never a password.
 
 Checked against crates.io and the Zed repo on 2026-11-28. The crate links crates.io `gpui` 0.2.2, not Zed `main`.
 
@@ -50,7 +50,7 @@ Out of this window: `stackr serve` and the web UI (SPEC §13.1), companion insta
 ## Tech Stack
 
 - Rust workspace already at edition 2024, `rust-version` 1.89, license `MIT OR Apache-2.0`. Crate `stackr-gui`, binary `stackr-gui`, published to crates.io at the workspace version (dist does not build it; the release's `build-gui` job does). It depends on `gpui`, `anyhow`, `serde`, and `serde_json`. It does not depend on `stackr-core`. It finds `stackr` via `STACKR_BIN`, else a sibling of its executable, else `stackr` on `PATH`.
-- Errors: `anyhow` in this binary, `thiserror` stays in core. Same split as `src/crates/stackr`.
+- Errors: `anyhow` in this binary, `thiserror` stays in core. Same split as `src/stackr`.
 - UI toolkit: crates.io crate `gpui` **0.2.2** (published 2025-10-22, crate index `updated_at` 2026-10-30, `max_version` 0.2.2). Apache-2.0. Homepage <https://gpui.rs>. Repository <https://github.com/zed-industries/zed>.
 - `gpui` 0.2.2 default features, from the crates.io API: `font-kit`, `wayland`, `x11`, `windows-manifest`. Linux windowing is in the default feature set. `rust_version` on that release is `null`. Edition is 2024.
 - Constraint that matters, quoted from the 0.2.2 README on <https://crates.io/crates/gpui> (fetched 2026-11-28):
@@ -98,8 +98,8 @@ The crate is a workspace member. `cargo test` and clippy stay free of a display 
 ## Project Structure
 
 ```
-Cargo.toml                         # member src/crates/stackr-gui
-src/crates/stackr-gui/
+Cargo.toml                         # member src/stackr-gui
+src/stackr-gui/
   Cargo.toml                       # bin stackr-gui, gpui 0.2.2, no stackr-core
   build.rs                         # Linux: link the versioned libxkbcommon sonames
   src/main.rs                      # gpui window, CLI processes, --dir
@@ -107,7 +107,7 @@ src/crates/stackr-gui/
 .agents/docs/spec-gui.md            # this file
 ```
 
-`src/crates/stackr-core` stays as it is. The CLI adds `stackr dir`, which prints the resolved directory (§2.2) and does not create it, so the window can show the path without a first-run sync. Prompts, colors, and gpui views live only in `src/crates/stackr-gui`. Core still returns `Plan`s and reports and still streams through `EventSink`.
+`src/stackr-core` stays as it is. The CLI adds `stackr dir`, which prints the resolved directory (§2.2) and does not create it, so the window can show the path without a first-run sync. Prompts, colors, and gpui views live only in `src/stackr-gui`. Core still returns `Plan`s and reports and still streams through `EventSink`.
 
 `present.rs` owns no gpui types and no `Stackr`. That is what `cargo test` covers without a window.
 

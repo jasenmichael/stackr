@@ -1,12 +1,12 @@
 [workspace]
 resolver = "3"
 members = [
-    "src/crates/stackr-core",
-    "src/crates/stackr",
-    "src/crates/stackr-gui",
-    "src/crates/stackr-mcp",
-    "src/crates/stackr-mcp-server",
-    "src/crates/stackr-services",
+    "src/stackr-core",
+    "src/stackr",
+    "src/stackr-gui",
+    "src/stackr-mcp",
+    "src/stackr-mcp-server",
+    "src/stackr-services",
 ]
 
 [workspace.package]
@@ -19,7 +19,7 @@ homepage = "https://jasenmichael.github.io/stackr"
 authors = ["jasenmichael"]
 
 [workspace.dependencies]
-stackr-core = { path = "src/crates/stackr-core", version = "=0.2.0" }
+stackr-core = { path = "src/stackr-core", version = "=0.2.0" }
 anyhow = "1.0.105"
 thiserror = "2.0.21"
 serde = { version = "1.0", features = ["derive"] }

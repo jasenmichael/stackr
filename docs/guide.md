@@ -50,7 +50,7 @@ Needs git, Rust 1.89 or newer, and a C linker.
 ```sh
 git clone https://github.com/jasenmichael/stackr.git
 cd stackr
-cargo install --path src/crates/stackr
+cargo install --path src/stackr
 ```
 
 Compiling the Linux window as well needs the desktop headers. Users who only run `stackr gui` do not install these.
@@ -58,7 +58,7 @@ Compiling the Linux window as well needs the desktop headers. Users who only run
 ```sh
 sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev
 cargo build --release -p stackr-cli -p stackr-gui
-install -m 755 build/target/release/stackr build/target/release/stackr-gui ~/.local/bin/
+install -m 755 build/stackr/release/stackr build/stackr/release/stackr-gui ~/.local/bin/
 ```
 
 `stackr gui` on a normal Linux desktop needs no compiler. It downloads the window from the same release as the CLI.

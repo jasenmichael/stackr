@@ -52,12 +52,12 @@ Before the GitHub Release is created, the host job runs `scripts/sign-release.sh
 1. It writes `SHA256SUMS`: the sha256 of every release file (archives, `install.sh`, npm
    tarball), skipping the per-file `.sha256` sidecars and dist manifests.
 2. It signs it into `SHA256SUMS.minisig` with the `sign_release` example
-   (`src/crates/stackr-core/examples/sign_release.rs`). The example uses the `minisign` Rust
+   (`src/stackr-core/examples/sign_release.rs`). The example uses the `minisign` Rust
    crate, so the runner needs no minisign package; it reads `STACKR_SIGNING_KEY` and
    `STACKR_SIGNING_PASSWORD` from the environment. The signature is prehashed, like
    `minisign -S`, with the trusted comment `stackr-release <tag>`. The trusted comment is covered by the signature, so a signature
    can't be replayed onto another release.
-3. It verifies the new signature with `src/crates/stackr-core/minisign.pub`, using the
+3. It verifies the new signature with `src/stackr-core/minisign.pub`, using the
    `verify_release` example (the same check `stackr update stackr` runs). If the secret key in
    the repo secrets doesn't match the committed public key, the release fails here.
 
@@ -84,7 +84,7 @@ Who checks it:
 
 ## The public key lives in one file
 
-`src/crates/stackr-core/minisign.pub` (a standard minisign public key file).
+`src/stackr-core/minisign.pub` (a standard minisign public key file).
 
 - The binary embeds it at build time: `stackr_core::selfupdate::RELEASE_PUBLIC_KEY`.
 - The published `install.sh` gets it stamped in by `scripts/build-install-sh.sh` (dist's
@@ -112,9 +112,9 @@ GitHub secret.
 3. Put the public key in the repo, replacing the placeholder, and commit it:
 
    ```sh
-   cp stackr-minisign.pub src/crates/stackr-core/minisign.pub
+   cp stackr-minisign.pub src/stackr-core/minisign.pub
    cargo test
-   git add src/crates/stackr-core/minisign.pub
+   git add src/stackr-core/minisign.pub
    git commit -m "chore: add the release signing public key"
    ```
 

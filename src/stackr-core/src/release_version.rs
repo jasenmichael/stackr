@@ -143,7 +143,7 @@ pub fn rewrite_workspace_version(toml: &str, new_version: &str) -> Result<String
         let updated = if in_package && version_value(trimmed).is_some() {
             saw_package = true;
             assign_version(raw, new_version)
-        } else if trimmed.contains("path = \"src/crates/stackr-core\"") {
+        } else if trimmed.contains("path = \"src/stackr-core\"") {
             saw_dep = true;
             replace_inline_version(raw, new_version)?
         } else {
@@ -351,9 +351,9 @@ mod tests {
         assert_eq!(split_commits(log), vec!["feat: one\n\nbody", "fix: two"]);
     }
 
-    const ROOT_TOML: &str = include_str!("../../../../Cargo.toml");
-    const ROOT_VERSION: &str = include_str!("../../../../VERSION");
-    const NPM_PACKAGE_JSON: &str = include_str!("../../../npm/package.json");
+    const ROOT_TOML: &str = include_str!("../../../Cargo.toml");
+    const ROOT_VERSION: &str = include_str!("../../../VERSION");
+    const NPM_PACKAGE_JSON: &str = include_str!("../../npm/package.json");
 
     #[test]
     fn version_file_is_the_source_of_truth() {
@@ -390,15 +390,11 @@ mod tests {
         let current = workspace_version(toml).unwrap();
         let out = rewrite_workspace_version(toml, "9.9.9").unwrap();
         assert_eq!(workspace_version(&out).unwrap(), "9.9.9");
-        assert!(
-            out.contains(
-                "stackr-core = { path = \"src/crates/stackr-core\", version = \"=9.9.9\" }"
-            )
-        );
+        assert!(out.contains("stackr-core = { path = \"src/stackr-core\", version = \"=9.9.9\" }"));
         assert!(out.contains("anyhow = \"1.0.105\""));
         assert!(!out.contains(&format!("version = \"{current}\"")));
         let lock = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Cargo.lock"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock"),
         )
         .unwrap();
         let lock = rewrite_lock_versions(&lock, "9.9.9").unwrap();

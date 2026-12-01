@@ -11,17 +11,32 @@
     "packages": [
       {
         "name": "stackr",
-        "path": "src/crates/stackr",
+        "path": "src/stackr",
         "stack": "rust"
       },
       {
         "name": "stackr-core",
-        "path": "src/crates/stackr-core",
+        "path": "src/stackr-core",
         "stack": "rust"
       },
       {
         "name": "stackr-gui",
-        "path": "src/crates/stackr-gui",
+        "path": "src/stackr-gui",
+        "stack": "rust"
+      },
+      {
+        "name": "stackr-mcp",
+        "path": "src/stackr-mcp",
+        "stack": "rust"
+      },
+      {
+        "name": "stackr-mcp-server",
+        "path": "src/stackr-mcp-server",
+        "stack": "rust"
+      },
+      {
+        "name": "stackr-services",
+        "path": "src/stackr-services",
         "stack": "rust"
       },
       {
