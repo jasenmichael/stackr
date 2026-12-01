@@ -18,6 +18,7 @@ Adopt the layout and workflow of the [workspace skills](https://github.com/jasen
 - **`VERSION`** is the single version source; every package is released together (lockstep).
 - **Agent skills** are installed once per machine (`~/.agents/skills`) and linked per project. Links are git-ignored; `.agents/workspace.json` and `.agents/skills.lock.json` are committed so any machine can recreate them with `mise run setup`.
 - **Tools and tasks** are pinned and defined in `mise.toml`. CI runs `mise run ci`. Node files are at the root only when every package is a node package (project.node = "packages").
+- **License** is a single root `LICENSE` (`GPL-3.0-only`). Workspace crates and the npm package declare the same SPDX.
 
 ## Consequences
 

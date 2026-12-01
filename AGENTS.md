@@ -7,6 +7,7 @@ is the source of truth. `.agents/docs/decisions.md` records choices the spec lef
 ## Layout
 
 ```
+LICENSE                       GNU GPL v3 (`GPL-3.0-only`); GitHub detects this name
 Cargo.toml / Cargo.lock       workspace — must stay at repo root (Cargo rule)
 .cargo/config.toml            cargo target-dir = build/stackr (must stay at root)
 dist-workspace.toml           cargo-dist — must stay at repo root

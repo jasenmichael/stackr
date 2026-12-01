@@ -1,8 +1,13 @@
 # Packages
 
-Packages are separate binaries that ship on the **same GitHub Release** as the CLI
-(same `VERSION` / tag). Users never need Cargo. `stackr <package>` installs the matching
+**Packages** are the workspace libs and independent binaries that ship beside the CLI —
+`stackr-core` (lib), `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`,
+`stackr-webui`, plus the npm wrapper and docs site. Release binaries for gui / mcp /
+mcp-server / services / webui ship on the **same GitHub Release** as the CLI
+(same `VERSION` / tag). Users never need Cargo. `stackr <name>` installs the matching
 signed archive into `~/.local/bin` when the binary is missing (same idea as `stackr gui`).
+
+(Older docs said “companions”; that term is retired.)
 
 ## Matrix
 

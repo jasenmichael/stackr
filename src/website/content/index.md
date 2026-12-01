@@ -261,4 +261,16 @@ Also
   #description
   `install.sh` and `stackr update stackr` verify the release signature before replacing binaries.
   :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-scale
+  to: https://github.com/jasenmichael/stackr/blob/main/LICENSE
+  ---
+  #title
+  GPL-3.0-only
+
+  #description
+  One license file at the repo root. Crates and the npm package match.
+  :::
 ::

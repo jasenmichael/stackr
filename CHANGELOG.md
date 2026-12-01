@@ -20,10 +20,11 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Changed
 
-- **License.** Single [GNU GPL v3](LICENSE) (`GPL-3.0-only`). Removed dual `MIT OR Apache-2.0` / `LICENSE-MIT` / `LICENSE-APACHE`.
-- **Layout.** Packages live under `src/<name>/` (no `src/crates/`). Build outputs mirror that: `build/stackr`, `build/website`, `build/webui`, and `build/<package>` for release package builds.
-- **Docs site.** Landing page with install one-liner and screenshots; guide pages for CLI, apps, packages, agents/MCP, services, webui, stacks, and from-source development.
-- **Docs alignment.** SPEC §10.1 / §13, ROADMAP, AGENTS.md, decisions, and docker docs match packages + flat `src/`.
+- **License.** Single [GNU GPL v3](LICENSE) (`GPL-3.0-only`). Removed dual `MIT OR Apache-2.0` / `LICENSE-MIT` / `LICENSE-APACHE`. Crates + npm match.
+- **Naming.** “Companions” → **packages** (libs + independent binaries). Docs path `docs/packages.md`; release job `build-packages`.
+- **Layout.** Packages live under `src/<name>/` (no `src/crates/`). Build outputs mirror that: `build/stackr`, `build/website`, `build/webui`, and `build/<package>` for release package builds. Cargo / dist / `.dockerignore` stay at repo root (tooling).
+- **Docs site.** Landing page with install one-liner, screenshots, GPL note; guide pages for CLI, apps, packages, agents/MCP, services, webui, stacks, docker, development, release, changelog.
+- **Docs alignment.** SPEC §10.1 / §10.5 / §13, ROADMAP, AGENTS.md, decisions, README, and docker docs match packages + flat `src/` + GPL-3.
 - **Docker layout.** All Dockerfiles and compose files live under `docker/` (E2E scripts/data stay in `tests/e2e/`).
 
 ### Fixed
@@ -33,22 +34,18 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Commits
 
-- [`8252fed`](https://github.com/jasenmichael/stackr/commit/8252fed) fix(release): sign in Rust instead of installing minisign with apt
-- [`365aa0f`](https://github.com/jasenmichael/stackr/commit/365aa0f) chore: release v0.1.1
-- [`2529aaf`](https://github.com/jasenmichael/stackr/commit/2529aaf) Merge pull request #7 from jasenmichael/hotfix/release-precise-builds
-- [`02bdaef`](https://github.com/jasenmichael/stackr/commit/02bdaef) docs: list the release build fix in the changelog
-- [`c94e723`](https://github.com/jasenmichael/stackr/commit/c94e723) fix(release): build only stackr-cli for the CLI archives
-- [`e4aadc0`](https://github.com/jasenmichael/stackr/commit/e4aadc0) chore: release v0.1.0
-- [`937785c`](https://github.com/jasenmichael/stackr/commit/937785c) docs: list the workflow fix in the changelog
-- [`3f0e8d6`](https://github.com/jasenmichael/stackr/commit/3f0e8d6) fix(ci): quote the if: expressions so the workflows parse
-- [`60cbabf`](https://github.com/jasenmichael/stackr/commit/60cbabf) docs: list the skills lock update in the changelog
-- [`6f2be6b`](https://github.com/jasenmichael/stackr/commit/6f2be6b) chore(skills): update jasenmichael/skills to c16d800
-- [`08c6336`](https://github.com/jasenmichael/stackr/commit/08c6336) docs: list the doctor license fix in the changelog
-- [`13b1637`](https://github.com/jasenmichael/stackr/commit/13b1637) fix(workspace): doctor accepts LICENSE-MIT and LICENSE-APACHE
-- [`4947e95`](https://github.com/jasenmichael/stackr/commit/4947e95) docs: list the .cursor removal in the changelog
-- [`89db2ab`](https://github.com/jasenmichael/stackr/commit/89db2ab) chore: drop .cursor/mcp.json
-- [`b7d2cc4`](https://github.com/jasenmichael/stackr/commit/b7d2cc4) docs: list the workspace adoption commits in the changelog
-- [`bdbf3c7`](https://github.com/jasenmichael/stackr/commit/bdbf3c7) docs: add LICENSE-MIT and LICENSE-APACHE
+- [`e166ae4`](https://github.com/jasenmichael/stackr/commit/e166ae4) chore: relicense to GPL-3.0-only
+- [`62ae5e5`](https://github.com/jasenmichael/stackr/commit/62ae5e5) refactor: rename companions to packages
+- [`4f82dc1`](https://github.com/jasenmichael/stackr/commit/4f82dc1) docs: note why Cargo, dist, and .dockerignore stay at root
+- [`3382ac9`](https://github.com/jasenmichael/stackr/commit/3382ac9) docs: full site — landing, agents/MCP, every package
+- [`c6064d5`](https://github.com/jasenmichael/stackr/commit/c6064d5) refactor: keep all Dockerfiles under docker/
+- [`da6a2bb`](https://github.com/jasenmichael/stackr/commit/da6a2bb) docs: align SPEC/ROADMAP/agents with flat src and companions
+- [`cea9e78`](https://github.com/jasenmichael/stackr/commit/cea9e78) refactor: flatten src packages and mirror under build/
+- [`20b3d6b`](https://github.com/jasenmichael/stackr/commit/20b3d6b) feat(release): ship all companions on the same tag
+- [`d4ea320`](https://github.com/jasenmichael/stackr/commit/d4ea320) fix(cargo): set homepage to the docs site
+- [`b9f99ab`](https://github.com/jasenmichael/stackr/commit/b9f99ab) fix(release): install Rust on host before signing checksums
+- [`f62a76f`](https://github.com/jasenmichael/stackr/commit/f62a76f) docs: list the signing fix in the changelog
+- [`6499a6a`](https://github.com/jasenmichael/stackr/commit/6499a6a) fix(release): sign in Rust instead of installing minisign with apt
 - [`0cf643b`](https://github.com/jasenmichael/stackr/commit/0cf643b) chore: link agent skills through .agents/skills and add skill routing
 - [`4d1ff19`](https://github.com/jasenmichael/stackr/commit/4d1ff19) docs: move SPEC.md to the root, CLAUDE.md imports AGENTS.md, plain VERSION
 - [`12985a6`](https://github.com/jasenmichael/stackr/commit/12985a6) chore: add workspace config, agent docs folders and tooling

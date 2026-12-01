@@ -41,6 +41,7 @@ stackr mcp                 # stdio MCP for agents
 | [Agents & MCP](docs/agents.md) | Skills, stdio MCP, HTTP MCP, services |
 | [Packages](docs/packages.md) | gui, webui, mcp, services |
 | [Development](docs/development.md) | From source and contributing |
+| [Release](docs/release.md) | Signing, packages on the same tag |
 | [Changelog](CHANGELOG.md) | |
 
 ## License

@@ -354,10 +354,12 @@ Finally, write `.core-version`.
 ### 10.1 Repository
 ```
 stackr/
+├── LICENSE                    # GNU GPL v3 (GPL-3.0-only); name GitHub detects
 ├── Cargo.toml                 # workspace (must stay at repo root)
 ├── Cargo.lock
 ├── .cargo/config.toml         # target-dir = build/stackr
 ├── dist-workspace.toml        # cargo-dist: release archives / CI plan
+├── .dockerignore              # context = repo root for `docker build -f docker/… .`
 ├── VERSION                    # one semver line; CI writes it
 ├── src/
 │   ├── stackr-core/           # lib — ALL logic, no terminal I/O, no prompts
@@ -373,10 +375,15 @@ stackr/
 ├── core-apps -> src/stackr-core/core-apps
 ├── skills    -> src/stackr-core/skills
 ├── docker/                    # all Dockerfiles + compose (see docs/docker.md)
+├── docs/                      # human guide (website generates from these)
 ├── tests/e2e/                 # E2E scripts + fixture data (images in docker/)
 ├── AGENTS.md
 └── .agents/
 ```
+
+**License:** `GPL-3.0-only` (single root `LICENSE`). Crates and `@jasenmichael/stackr` declare the same SPDX.
+
+**Packages** (not “companions”): `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `stackr-webui` are workspace packages / release binaries that ship on the same tag as the CLI (§12b / §13).
 
 ### 10.2 Core API shape (so API/GUI can come later without refactoring)
 - `Stackr::open(dir) -> Stackr` loads settings, apps and state.
@@ -401,13 +408,17 @@ stubs where noted. Frontmatter `enabled`/`pin` edits are hand-written (no YAML r
 ### 10.5 Distribution
 - `dist` builds GitHub Releases with per-archive sha256 files, artifact attestations and an
   npm package that downloads per-platform binaries. The release workflow adds a minisign-signed
-  `SHA256SUMS` (docs/release.md).
-- Targets: `x86_64`/`aarch64` Linux **musl** (static, so binaries work across distros and containers) and `x86_64`/`aarch64` macOS.
+  `SHA256SUMS` (docs/release.md). Host signing uses Rust (`sign_release` / `verify_release`); no
+  apt `minisign` on the runner.
+- CLI targets: `x86_64`/`aarch64` Linux **musl** and `x86_64`/`aarch64` macOS.
+- Package archives (job `build-packages`): `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`,
+  `stackr-services`, `stackr-webui` as `<bin>-<arch>-unknown-linux-gnu.tar.gz` on the **same tag**.
+  `stackr gui|webui|mcp|mcp-server|services` install like self-update when the binary is missing.
 - The user-visible name is `stackr` everywhere. `stackr` is taken on crates.io and npm, so:
   - shell: our own `scripts/install.sh`, published at the docs site root and as the `install.sh` release asset:
     `curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh`
-  - npm: `npm i -g @jasenmichael/stackr`
-  - cargo: `cargo install stackr-cli` (installs the `stackr` binary)
+  - npm: `npm i -g @jasenmichael/stackr` (`GPL-3.0-only`)
+  - cargo: `cargo install stackr-cli` (installs the `stackr` binary; crates `GPL-3.0-only`)
 
 ### 10.6 Core apps
 All ship with `enabled: false`. Nearly all install through `devbox global` (nixpkgs) or as

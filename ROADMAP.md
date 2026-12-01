@@ -12,13 +12,15 @@ source, 44 core apps that persist with `/nix` + `$HOME`, a real minisign public 
 Linux `stackr-gui` window, docs site on GitHub Pages, and packages scaffold
 (`stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `src/webui`) with `services:` on app
 md and user `config/apps/<id>.yml` (change 0008 / ADR 0004 / SPEC §12b). Tags through
-`v0.2.0` exist; signing on the host must use Rust (no apt `minisign`) — see PR #10 / docs/release.md.
+`v0.2.0` exist. License is **GPL-3.0-only** (root `LICENSE`).
 
 ## Next
 
-- **Land `v0.2.1`.** Signing without apt minisign; package archives on the same GitHub
-  Release; `stackr webui|mcp|mcp-server|services` install like `stackr gui`; flattened
-  `src/<pkg>/` and matching `build/` folders. Steps: [docs/release.md](docs/release.md).
+- **Land `v0.2.1`.** On `development` / PR #10: Rust release signing (no apt `minisign`);
+  package archives on the same GitHub Release; `stackr webui|mcp|mcp-server|services`
+  install like `stackr gui`; flat `src/<pkg>/` + matching `build/`; Docker under `docker/`;
+  docs site + guide pages; rename “companions” → **packages**. Steps:
+  [docs/release.md](docs/release.md).
 - **Harden packages.** Real MCP tools, services lifecycle beyond stub, Nuxt webui beyond
   scaffold; Bun `--compile` for webui when it sticks.
 - **macOS in CI.** Linux is the tested path today. Package/darwin archives later.

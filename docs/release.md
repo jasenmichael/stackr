@@ -4,6 +4,8 @@ The key is stackr's. You generate it on your machine. GitHub Actions reads it on
 sign this repo's release files. There is no minisign account and no third-party signing
 service. `minisign` is the local program that writes the signature file.
 
+Published crates and `@jasenmichael/stackr` are **GPL-3.0-only** (root [`LICENSE`](../LICENSE)).
+
 A merge to `main` publishes the next version when the merged commits ask for one.
 `.github/workflows/version.yml` reads the commits since the last `v*` tag, writes
 the version into the root `VERSION` file, copies it into `Cargo.toml`, `Cargo.lock`,

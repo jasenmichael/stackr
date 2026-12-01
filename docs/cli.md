@@ -102,8 +102,9 @@ stackr mcp-server [-- …]            # HTTP MCP on loopback
 stackr services [-- …]              # service manager (needs --dir / STACKR_DIR)
 ```
 
-Missing binaries download from the matching release (same as CLI version). Overrides:
-`STACKR_GUI`, `STACKR_WEBUI`, `STACKR_MCP`, `STACKR_MCP_SERVER`, `STACKR_SERVICES`,
+Missing binaries download from the matching release (same as CLI version). These are the
+**packages** that ship next to the CLI on the same tag. Overrides: `STACKR_GUI`,
+`STACKR_WEBUI`, `STACKR_MCP`, `STACKR_MCP_SERVER`, `STACKR_SERVICES`,
 `STACKR_INSTALL_DIR`. See [packages.md](packages.md).
 
 ### Release helpers (maintainers)

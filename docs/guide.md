@@ -74,6 +74,10 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
 “Installed” always means the app’s `exposes` commands are on a **fresh login-shell
 PATH**. stackr does not trust `state.json` for that.
 
+## License
+
+stackr is **GPL-3.0-only**. See the root [LICENSE](../LICENSE).
+
 ## Next
 
 - [CLI reference](cli.md) — every command and flag  
@@ -81,3 +85,5 @@ PATH**. stackr does not trust `state.json` for that.
 - [Packages](packages.md) — gui, webui, mcp, services  
 - [Docker](docker.md) — images and persistent `/nix` + `$HOME`  
 - [Development](development.md) — run from source and contribute  
+- [Release](release.md) — signing and how a tag ships  
+

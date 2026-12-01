@@ -16,7 +16,9 @@ All Dockerfiles and compose files live under [docker/](../docker/). See [docker/
 | [docker/core-apps/](../docker/core-apps/) | Persistence E2E compose; run via `tests/e2e/core-apps/run.sh` |
 
 Root `.dockerignore` keeps `build/`, `.git`, and cargo target junk out of the build context
-when the Dockerfile is built from the repo root.
+when the Dockerfile is built from the repo root (`docker build -f docker/…/Dockerfile .`).
+The ignore file must live at the **context** root, not only under `docker/`. See
+[docker/README.md](../docker/README.md).
 
 ```dockerfile
 FROM debian:bookworm-slim

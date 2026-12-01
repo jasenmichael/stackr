@@ -72,10 +72,18 @@ Details: `spec-gui.md`.
   small JSON GETs run on a thread pool, so an async runtime adds weight without benefit.
   Front ends (gui/webui/mcp) call the CLI; they do not link `stackr-core` for mutate. Tests use
   `wiremock` against the `RegistryClient` HTTP implementation.
+- **License:** `GPL-3.0-only`. One root [`LICENSE`](../../LICENSE) (GNU GPL v3). Crates
+  (`Cargo.toml` workspace `license`) and `@jasenmichael/stackr` match. Dual MIT/Apache and
+  `LICENSE-MIT` / `LICENSE-APACHE` were removed (owner, 2026-11-30).
+- **Naming: packages, not companions.** Gui, mcp, mcp-server, services, and webui are
+  workspace packages / independent release binaries (SPEC §12b / §13). Historical change
+  folder `0008-companions-…` and ADR `0004-companions-…` keep those path ids.
 - **Layout:** packages under `src/<name>/` (no `src/crates/`). Cargo workspace + lockfile stay
-  at the repo root. `.cargo/config.toml` sets `target-dir = build/stackr`. `dist-workspace.toml`
-  configures cargo-dist. Build outputs mirror src: `build/stackr`, `build/website`,
-  `build/webui`, and `build/<package>` for release package builds.
+  at the repo root (Cargo rule). `.cargo/config.toml` sets `target-dir = build/stackr`.
+  `dist-workspace.toml` configures cargo-dist at repo root. `.dockerignore` stays at repo
+  root because Docker context is `.` for `docker build -f docker/… .`. All Dockerfiles live
+  under `docker/`. Build outputs mirror src: `build/stackr`, `build/website`, `build/webui`,
+  and `build/<package>` for release package builds.
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
 - **Embedded assets live in the core crate** (`src/stackr-core/{core-apps,skills}`), so
   `cargo publish` can include them. The root-level `core-apps/` and `skills/` from §10.1

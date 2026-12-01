@@ -38,7 +38,9 @@ docs/                human docs (copied into the site)
 build/               outputs: stackr, website, webui, …
 ```
 
-Cargo workspace root: `Cargo.toml`. Target dir: `build/stackr` (`.cargo/config.toml`).
+Cargo workspace root: `Cargo.toml` (must stay at repo root). Target dir: `build/stackr`
+(`.cargo/config.toml`). `dist-workspace.toml` and `.dockerignore` also stay at the repo root
+(cargo-dist / Docker context). License: root [`LICENSE`](../LICENSE) — **GPL-3.0-only**.
 
 ## CLI (`stackr-cli`)
 
@@ -171,6 +173,7 @@ Package pack script: `scripts/pack-webui-release.sh`. Signing: [release.md](rele
    via `.github/workflows/version.yml` on merge to `main`.
 
 Do not commit secrets. Do not edit `VERSION` by hand. Definition of done: AGENTS.md.
+Contributions are under the same **GPL-3.0-only** license as the project.
 
 ## Package quick reference
 
