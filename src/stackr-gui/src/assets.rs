@@ -80,7 +80,7 @@ mod tests {
         let mut pink = false;
         let mut turquoise = false;
         let mut ginger = false;
-        for chunk in bytes.chunks_exact(4) {
+        for chunk in bytes.as_chunks::<4>().0 {
             let (b, g, r, a) = (chunk[0], chunk[1], chunk[2], chunk[3]);
             if a < 200 {
                 continue;
