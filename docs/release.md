@@ -12,6 +12,19 @@ the version into the root `VERSION` file, copies it into `src/Cargo.toml`, `src/
 and `src/npm/package.json`, commits
 `chore: release vX.Y.Z`, pushes that tag, and starts `.github/workflows/release.yml`.
 
+### Before the first (or any high-risk) release
+
+PR CI never runs the **full** core-apps install E2E (`E2E_FULL=1`). On merge, CI only
+runs the **quick** Docker set. For a first public tag, run the full set **locally**,
+then check the matching box on the release PR before you merge:
+
+```sh
+# Docker + Compose v2; ~20–40 min from empty; needs network (see .agents/docs/testing.md)
+E2E_FULL=1 tests/e2e/core-apps/run.sh
+```
+
+Merge only when: PR CI is green **and** that local full E2E box is checked.
+
 | Commit subject | From `0.0.1` |
 | --- | --- |
 | `fix:` or `perf:` | `0.0.2` |
