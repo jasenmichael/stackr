@@ -15,7 +15,7 @@ edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/jasenmichael/stackr"
-homepage = "https://github.com/jasenmichael/stackr"
+homepage = "https://jasenmichael.github.io/stackr"
 authors = ["jasenmichael"]
 
 [workspace.dependencies]
