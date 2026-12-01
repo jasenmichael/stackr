@@ -3296,9 +3296,8 @@ impl StackrWindow {
             .child(
                 div()
                     .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(12.))
+                    .flex_col()
+                    .gap(px(8.))
                     .child(
                         div()
                             .text_sm()
@@ -3308,6 +3307,7 @@ impl StackrWindow {
                     .child(
                         div()
                             .flex()
+                            .flex_wrap()
                             .gap(px(8.))
                             .child(outline_btn("New host stub", cx, |this, cx| {
                                 this.create_host_service_stub();
