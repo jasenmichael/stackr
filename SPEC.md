@@ -544,9 +544,10 @@ Bun+Elysia over a Rust API. That is **superseded** by §12b (split packages, no 
 `stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io,
 not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run
 `sudo` itself. Same UI contract as webui ([spec-ui.md](.agents/docs/spec-ui.md)); window
-mechanics: [spec-gui.md](.agents/docs/spec-gui.md). Brand icon: `assets/icon/stackr.png`
-(shared with webui favicon); prod install writes `stackr-gui.desktop` + hicolor icons under
-`~/.local/share`. The release builds
+mechanics: [spec-gui.md](.agents/docs/spec-gui.md). Brand icon: cropped
+`assets/icon/stackr.png` (navy card, no JPEG neon rim — `assets/icon/README.md`), shared
+with webui favicon/`icon.png` and the in-window mark; prod install writes
+`stackr-gui.desktop` + hicolor icons under `~/.local/share`. The release builds
 `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` next to the musl CLI archives (job `build-packages`).
 When missing, `stackr gui` downloads that archive for the running CLI version, verifies the
 release signature, installs to `~/.local/bin`, and opens it. A cargo-installed CLI instead runs

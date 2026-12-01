@@ -11,11 +11,14 @@ mod setup;
 mod stacks;
 
 use anyhow::{Context, Result};
-use assets::{Assets, REPO_URL, SIDEBAR_DEFAULT, SIDEBAR_ICON, SIDEBAR_MAX, SIDEBAR_MIN};
+use assets::{
+    Assets, REPO_URL, SIDEBAR_DEFAULT, SIDEBAR_ICON, SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_SNAP_OPEN,
+    brand_mark,
+};
 use gpui::{
     App, Application, Bounds, Context as Cx, FocusHandle, ImageSource, KeyDownEvent, MouseButton,
-    MouseMoveEvent, Resource, ScrollHandle, SharedString, TitlebarOptions, Window, WindowBounds,
-    WindowOptions, div, prelude::*, px, rgb, size, svg,
+    MouseMoveEvent, ObjectFit, RenderImage, ScrollHandle, SharedString, TitlebarOptions, Window,
+    WindowBounds, WindowOptions, div, prelude::*, px, rgb, size, svg,
 };
 use present::{
     AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, SortKey, StatusFilter, attention,
@@ -34,6 +37,7 @@ use stacks::{
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
@@ -186,6 +190,8 @@ struct StackrWindow {
     sidebar_width: f32,
     /// Drag origin: (pointer x, width at press).
     sidebar_drag: Option<(f32, f32)>,
+    /// Colorful stack mark (top-left), same crop as webui `/icon.png`.
+    brand: Arc<RenderImage>,
 }
 
 impl StackrWindow {
@@ -255,6 +261,7 @@ impl StackrWindow {
             setup_dirty: false,
             sidebar_width: SIDEBAR_DEFAULT,
             sidebar_drag: None,
+            brand: brand_mark(),
         };
         win.refresh(cx);
         win.load_dir();
@@ -1139,6 +1146,12 @@ impl Render for StackrWindow {
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     if this.sidebar_drag.take().is_some() {
+                        // Snap out of the label-wrap dead zone.
+                        if this.sidebar_width <= SIDEBAR_ICON {
+                            this.sidebar_width = SIDEBAR_MIN;
+                        } else if this.sidebar_width < SIDEBAR_SNAP_OPEN {
+                            this.sidebar_width = SIDEBAR_DEFAULT;
+                        }
                         cx.notify();
                     }
                 }),
@@ -1173,9 +1186,10 @@ impl StackrWindow {
 
     fn sidebar_resizer(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let origin_w = self.sidebar_width;
+        // Thin grab strip after the sidebar — do not overlap nav hit targets.
         div()
             .id("sidebar-resizer")
-            .w(px(6.))
+            .w(px(4.))
             .flex_shrink_0()
             .cursor_col_resize()
             .hover(|s| s.bg(rgb(GREEN)))
@@ -1198,30 +1212,49 @@ impl StackrWindow {
             .bg(rgb(PANEL))
             .border_r_1()
             .border_color(rgb(BORDER))
-            .p(px(if icons { 10. } else { 16. }))
+            .when(icons, |el| el.px(px(4.)).py(px(10.)).items_center())
+            .when(!icons, |el| el.p(px(16.)))
             .gap(px(6.))
             .overflow_hidden();
         col = col.child(
             div()
                 .flex()
                 .items_center()
-                .gap(px(10.))
+                .gap(px(if icons { 6. } else { 10. }))
                 .pb(px(8.))
+                .when(icons, |el| el.flex_col().w_full().items_center())
                 .child(
-                    // Force Embedded: `img("icon.png")` is mis-parsed as a URI by gpui 0.2.2.
-                    gpui::img(ImageSource::Resource(Resource::Embedded("icon.png".into())))
-                        .size(px(28.))
-                        .rounded(px(7.))
-                        .flex_shrink_0(),
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .when(icons, |el| el.justify_center())
+                        .when(!icons, |el| el.w_full())
+                        .child(
+                            // Sync BGRA frames — do NOT use img("icon.png"): gpui 0.2.2
+                            // treats that string as a URI, so the mark never loads.
+                            gpui::img(ImageSource::Render(self.brand.clone()))
+                                .id("brand-mark")
+                                .size(px(28.))
+                                .rounded(px(7.))
+                                .object_fit(ObjectFit::Fill)
+                                .flex_shrink_0(),
+                        )
+                        .when(!icons, |el| {
+                            el.child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_lg()
+                                    .font_weight(gpui::FontWeight::BOLD)
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .child("stackr"),
+                            )
+                        })
+                        .when(!icons, |el| el.child(self.sidebar_toggle_btn(cx))),
                 )
-                .when(!icons, |el| {
-                    el.child(
-                        div()
-                            .text_lg()
-                            .font_weight(gpui::FontWeight::BOLD)
-                            .child("stackr"),
-                    )
-                }),
+                .when(icons, |el| el.child(self.sidebar_toggle_btn(cx))),
         );
         // Path lives in the footer (same as webui), not under the brand.
         col = col
@@ -1351,32 +1384,44 @@ impl StackrWindow {
                     }),
             );
         }
-        col = col
-            .child(nav_btn(
-                "icons/collapse.svg",
-                if icons { "Expand" } else { "Collapse" },
-                icons,
-                false,
-                None,
-                cx,
-                |this, cx| {
+        col = col.child(
+            div()
+                .text_xs()
+                .text_color(rgb(MUTED))
+                .when(icons, |el| el.hidden())
+                .child(self.status.clone()),
+        );
+        col
+    }
+
+    fn sidebar_toggle_btn(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        div()
+            .id("sidebar-toggle")
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(32.))
+            .rounded(px(8.))
+            .flex_shrink_0()
+            .text_color(rgb(MUTED))
+            .hover(|s| s.bg(rgb(CARD_HOVER)).text_color(rgb(TEXT)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, cx| {
                     this.sidebar_width = if this.sidebar_icon_only() {
                         SIDEBAR_DEFAULT
                     } else {
                         SIDEBAR_MIN
                     };
                     cx.notify();
-                },
-                |_, _| {},
-            ))
+                }),
+            )
             .child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(MUTED))
-                    .when(icons, |el| el.hidden())
-                    .child(self.status.clone()),
-            );
-        col
+                svg()
+                    .path("icons/collapse.svg")
+                    .size(px(18.))
+                    .text_color(rgb(MUTED)),
+            )
     }
 
     fn open_url(&mut self, url: &str) {
@@ -2640,13 +2685,48 @@ impl StackrWindow {
                     })),
             )
             .child({
+                let validate_id = open_id.clone();
+                let enable_install_id = open_id.clone();
+                let diff_id = open_id.clone();
+                let reset_id = open_id.clone();
                 let recipe_id = open_id.clone();
                 let user_id = open_id;
-                div()
-                    .pt(px(8.))
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(8.))
+                let show_enable_install = !row.enabled && row.valid && row.platform_ok;
+                let mut extras =
+                    div()
+                        .pt(px(8.))
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(8.))
+                        .child(outline_btn("Validate", cx, move |this, cx| {
+                            this.ask(vec!["app".into(), "validate".into(), validate_id.clone()]);
+                            cx.notify();
+                        }));
+                if show_enable_install {
+                    extras = extras.child(outline_btn("Enable + install", cx, move |this, cx| {
+                        this.ask(vec![
+                            "enable".into(),
+                            enable_install_id.clone(),
+                            "--install".into(),
+                            "--yes".into(),
+                        ]);
+                        cx.notify();
+                    }));
+                }
+                extras
+                    .child(outline_btn("Diff core", cx, move |this, cx| {
+                        this.ask(vec!["app".into(), "diff".into(), diff_id.clone()]);
+                        cx.notify();
+                    }))
+                    .child(outline_btn("Reset from core", cx, move |this, cx| {
+                        this.ask(vec![
+                            "app".into(),
+                            "reset".into(),
+                            reset_id.clone(),
+                            "--yes".into(),
+                        ]);
+                        cx.notify();
+                    }))
                     .child(outline_btn("Open recipe", cx, move |this, cx| {
                         this.open_config(&recipe_id);
                         cx.notify();
@@ -3871,7 +3951,10 @@ fn nav_btn(
         .flex()
         .items_center()
         .gap(px(10.))
-        .px(px(if icon_only { 8. } else { 10. }))
+        .when(icon_only, |el| {
+            el.relative().justify_center().w(px(40.)).px(px(4.))
+        })
+        .when(!icon_only, |el| el.px(px(10.)))
         .py(px(8.))
         .rounded(px(8.))
         .text_sm()
@@ -3890,23 +3973,32 @@ fn nav_btn(
                 .text_color(rgb(if active { TEXT } else { MUTED })),
         );
     if !icon_only {
-        row = row.child(div().flex_1().overflow_hidden().child(label));
-    }
-    if let Some(n) = badge {
         row = row.child(
             div()
-                .text_xs()
-                .text_color(rgb(AMBER))
-                .px(px(6.))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        on_badge(this, cx);
-                    }),
-                )
-                .child(n.to_string()),
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .child(label),
         );
+    }
+    if let Some(n) = badge {
+        let mut badge_el = div()
+            .text_xs()
+            .text_color(rgb(AMBER))
+            .px(px(if icon_only { 4. } else { 6. }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    on_badge(this, cx);
+                }),
+            )
+            .child(n.to_string());
+        if icon_only {
+            badge_el = badge_el.absolute().top(px(0.)).right(px(0.));
+        }
+        row = row.child(badge_el);
     }
     row
 }

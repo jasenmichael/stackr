@@ -20,11 +20,23 @@ on the shared page. Docs (`docs/desktop.md`, `docs/webui.md`) must mirror this m
 Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings
 
 Sidebar lists Dashboard → Apps → Setup → Stacks → Services → Doctor in the main
-nav. **Settings** (cog) and **GitHub** (repo link) sit in the footer. The sidebar is
-**resizable** (drag the edge; keyboard arrows on the web resizer) and **collapsible**
-to an icon rail (narrow width / Collapse control). Icon-only mode keeps accessible
-names (`aria-label` / tooltips). App mark is the orange/purple/blue stack icon (not
-the green UI accent); favicon and desktop icon must match that mark.
+nav. **Settings** (cog) and **GitHub** (repo link) sit in the footer with the
+resolved `$STACKR_DIR` and `N apps · enabled · installed`. Brand mark sits at the
+top with a **panel-layout toggle** (icon only — no “Collapse” label). The sidebar is
+**resizable** (thin drag strip after the rail; keyboard arrows on the web resizer)
+and **collapsible** to an icon rail when width ≤ 148px (centered icons; badges on
+the icon). Drag release snaps ≤148 → 56px rail, or 148–180 → default open width, so
+labels never wrap into a vertical column. Icon-only mode keeps accessible names
+(`aria-label` / tooltips). App mark is the cropped orange/purple/blue stack on navy
+(not the green UI accent, not the JPEG neon rim); favicon, tray, and in-window brand
+must match that mark (`assets/icon/README.md`).
+
+**Apps page chrome (both UIs, same order):** header blurb *Each card acts…*; search +
+**Refresh**; status chips All/Installed/Enabled/Off/Updates/Pinned; **Refresh versions**
++ **Update all** + *N shown*; Category row; Sort + Stack row; cards with primary
+actions always visible (Config / Enable / Install / …); expand for config / Validate /
+Enable+install / Diff/Reset / pin / user config (gui: Open recipe + Open user config;
+web: path copy + form).
 
 ## Dashboard (required elements, same order)
 

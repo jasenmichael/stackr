@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { infoLines } from '../utils/appInfo'
+import { cmdText, infoLines } from '../utils/appInfo'
 
 const appsPayload = inject('appsPayload') as Ref<{
   apps?: Array<Record<string, unknown>>
@@ -12,6 +12,7 @@ const { data: stacksData } = await useFetch('/api/stacks')
 
 const q = ref('')
 const filter = ref<'all' | 'installed' | 'enabled' | 'off' | 'updates' | 'pinned'>('all')
+const sort = ref<'name' | 'status' | 'version'>('name')
 const category = ref<string | null>(null)
 const stackFilter = ref<'all' | 'user' | string>('all')
 const expanded = ref<string | null>(null)
@@ -21,6 +22,7 @@ const plan = ref('')
 const pinDraft = ref('')
 const detail = ref<Record<string, unknown> | null>(null)
 const detailLoading = ref(false)
+const purgeById = reactive<Record<string, boolean>>({})
 const userForm = reactive({ cwd: '', envText: '', servicesText: '' })
 
 const stackOwners = computed(() => {
@@ -50,13 +52,24 @@ const categories = computed(() => {
   return [...set].sort()
 })
 
+const updatePending = computed(
+  () => (appsPayload.value?.apps ?? []).filter(a => hasUpdate(a)).length,
+)
+
+function statusRank(a: Record<string, unknown>) {
+  if (a.valid === false) return 0
+  if (a.installed === true) return 1
+  if (a.enabled === true) return 2
+  return 3
+}
+
 const apps = computed(() => {
-  let all = appsPayload.value?.apps ?? []
+  let all = [...(appsPayload.value?.apps ?? [])]
   const needle = q.value.trim().toLowerCase()
   if (needle) {
-    all = all.filter((a) => {
-      return `${a.id} ${a.label ?? ''} ${a.description ?? ''}`.toLowerCase().includes(needle)
-    })
+    all = all.filter(a =>
+      `${a.id} ${a.label ?? ''} ${a.description ?? ''}`.toLowerCase().includes(needle),
+    )
   }
   if (category.value) {
     all = all.filter(a => String(a.category ?? '') === category.value)
@@ -67,7 +80,7 @@ const apps = computed(() => {
   else if (stackFilter.value !== 'all') {
     all = all.filter(a => stackOwners.value.get(String(a.id)) === stackFilter.value)
   }
-  return all.filter((a) => {
+  all = all.filter((a) => {
     switch (filter.value) {
       case 'installed': return a.installed === true
       case 'enabled': return a.enabled === true
@@ -77,12 +90,133 @@ const apps = computed(() => {
       default: return true
     }
   })
+  all.sort((a, b) => {
+    const an = String(a.label || a.id).toLowerCase()
+    const bn = String(b.label || b.id).toLowerCase()
+    if (sort.value === 'status') {
+      const d = statusRank(a) - statusRank(b)
+      return d || an.localeCompare(bn)
+    }
+    if (sort.value === 'version') {
+      const av = String(a.version ?? '')
+      const bv = String(b.version ?? '')
+      if (!av && !bv) return an.localeCompare(bn)
+      if (!av) return 1
+      if (!bv) return -1
+      return av.localeCompare(bv) || an.localeCompare(bn)
+    }
+    return an.localeCompare(bn)
+  })
+  return all
 })
 
 function statusOf(a: Record<string, unknown>) {
-  if (a.installed === true) return { text: 'installed', cls: 'on' }
-  if (a.enabled === true) return { text: 'enabled', cls: 'warn' }
-  return { text: 'off', cls: '' }
+  if (a.valid === false) return { text: 'Invalid', cls: 'err' }
+  if (a.installed === true) return { text: 'Installed', cls: 'on' }
+  if (a.enabled === true) return { text: 'Enabled', cls: 'warn' }
+  return { text: 'Off', cls: '' }
+}
+
+function versionLabel(a: Record<string, unknown>) {
+  const v = String(a.version ?? '').trim()
+  const latest = String(a.latest ?? '').trim()
+  if (hasUpdate(a) && latest) return v ? `${v} → ${latest}` : latest
+  return v || '—'
+}
+
+function oneLine(text: unknown, max: number) {
+  const flat = String(text ?? '').split(/\s+/).filter(Boolean).join(' ')
+  if (flat.length <= max) return flat
+  return `${flat.slice(0, Math.max(0, max - 1))}…`
+}
+
+function runnable(a: Record<string, unknown>) {
+  return a.valid !== false && a.platform_ok !== false
+}
+
+/** Same primary row buttons as gui `card_actions`. */
+function cardActions(a: Record<string, unknown>) {
+  const id = String(a.id)
+  const out: Action[] = [
+    { key: `${id}-config`, label: expanded.value === id ? 'Hide config' : 'Config', kind: 'config' },
+  ]
+  const ok = runnable(a)
+  if (a.enabled === true) {
+    out.push({ key: `${id}-disable`, label: 'Disable', args: ['disable', id], plan: true })
+  }
+  else if (ok) {
+    out.push({ key: `${id}-enable`, label: 'Enable', args: ['enable', id], plan: true })
+  }
+  if (!ok) {
+    if (a.installed === true) {
+      out.push({ key: `${id}-uninstall`, label: 'Uninstall', args: ['uninstall', id], danger: true, plan: true })
+    }
+    return out
+  }
+  if (a.installed === true) {
+    out.push({ key: `${id}-uninstall`, label: 'Uninstall', args: ['uninstall', id], danger: true, plan: true })
+    if (purgeById[id]) {
+      out.push({ key: `${id}-purge`, label: 'Purge', args: ['disable', id, '--purge'], danger: true, plan: true })
+    }
+    out.push({ key: `${id}-check`, label: 'Check', args: ['check', id, '--refresh'] })
+    out.push({
+      key: `${id}-update`,
+      label: 'Update',
+      args: ['update', id, '--refresh'],
+      plan: true,
+      primary: hasUpdate(a),
+    })
+    out.push({ key: `${id}-reinstall`, label: 'Reinstall', args: ['install', id, '--force'], plan: true })
+    const pin = String(a.pin ?? '').trim()
+    const version = String(a.version ?? '').trim()
+    if (pin) out.push({ key: `${id}-unpin`, label: 'Unpin', args: ['app', 'pin', id, '--clear'] })
+    else if (version) out.push({ key: `${id}-pin`, label: 'Pin current', args: ['app', 'pin', id, version] })
+  }
+  else {
+    if (a.enabled === true) {
+      if (purgeById[id]) {
+        out.push({ key: `${id}-purge`, label: 'Purge', args: ['disable', id, '--purge'], danger: true, plan: true })
+      }
+      out.push({ key: `${id}-check`, label: 'Check', args: ['check', id, '--refresh'] })
+    }
+    out.push({ key: `${id}-install`, label: 'Install', args: ['install', id], plan: true, primary: true })
+  }
+  return out
+}
+
+/** Extra actions shown only when the card is expanded (gui detail + web extras). */
+function expandActions(a: Record<string, unknown>): Action[] {
+  const id = String(a.id)
+  const out: Action[] = [
+    { key: `${id}-validate`, label: 'Validate', args: ['app', 'validate', id] },
+  ]
+  if (a.enabled !== true && runnable(a)) {
+    out.push({
+      key: `${id}-enable-install`,
+      label: 'Enable + install',
+      args: ['enable', id, '--install'],
+      plan: true,
+    })
+  }
+  out.push({ key: `${id}-diff`, label: 'Diff core', args: ['app', 'diff', id] })
+  out.push({
+    key: `${id}-reset`,
+    label: 'Reset from core',
+    args: ['app', 'reset', id],
+    plan: true,
+    danger: true,
+  })
+  return out
+}
+
+type Action = {
+  key: string
+  label: string
+  args?: string[]
+  danger?: boolean
+  plan?: boolean
+  primary?: boolean
+  kind?: 'config'
 }
 
 async function loadDetail(id: string, a?: Record<string, unknown>) {
@@ -91,6 +225,8 @@ async function loadDetail(id: string, a?: Record<string, unknown>) {
   try {
     const d = await $fetch<Record<string, unknown>>(`/api/apps/${encodeURIComponent(id)}`)
     detail.value = d
+    const resolved = ((d.info as { resolved?: Record<string, unknown> } | undefined)?.resolved) || {}
+    purgeById[id] = !!cmdText(resolved.purge)
     const p = (d.userConfig as { parsed?: { cwd?: string; service_env?: Record<string, string>; services?: Array<Record<string, unknown>> } })?.parsed
     userForm.cwd = p?.cwd ? String(p.cwd) : ''
     userForm.envText = Object.entries(p?.service_env || {}).map(([k, v]) => `${k}=${v}`).join('\n')
@@ -103,8 +239,7 @@ async function loadDetail(id: string, a?: Record<string, unknown>) {
         return bits.join(' ')
       })
       .join('\n')
-    const ver = String(a?.version ?? '').trim()
-    pinDraft.value = ver
+    pinDraft.value = String(a?.version ?? '').trim()
   }
   catch (e: unknown) {
     note.value = e instanceof Error ? e.message : String(e)
@@ -114,7 +249,7 @@ async function loadDetail(id: string, a?: Record<string, unknown>) {
   }
 }
 
-function toggle(a: Record<string, unknown>) {
+function toggleConfig(a: Record<string, unknown>) {
   const id = String(a.id)
   if (expanded.value === id) {
     expanded.value = null
@@ -129,52 +264,12 @@ function toggle(a: Record<string, unknown>) {
   void loadDetail(id, a)
 }
 
-type Action = { key: string; label: string; args: string[]; danger?: boolean; plan?: boolean; primary?: boolean }
-
-function actionsFor(a: Record<string, unknown>): Action[] {
-  const id = String(a.id)
-  const valid = a.valid !== false
-  const platformOk = a.platform_ok !== false
-  const runnable = valid && platformOk
-  const out: Action[] = []
-  out.push({ key: 'validate', label: 'Validate', args: ['app', 'validate', id] })
-  if (a.enabled === true) {
-    out.push({ key: 'disable', label: 'Disable', args: ['disable', id], plan: true })
-  }
-  else if (runnable) {
-    out.push({ key: 'enable', label: 'Enable', args: ['enable', id], plan: true, primary: true })
-    out.push({ key: 'enable-install', label: 'Enable + install', args: ['enable', id, '--install'], plan: true })
-  }
-  if (!runnable) {
-    if (a.installed === true) {
-      out.push({ key: 'uninstall', label: 'Uninstall', args: ['uninstall', id], danger: true, plan: true })
-    }
-    return out.map(x => ({ ...x, key: `${id}-${x.key}` }))
-  }
-  if (a.installed === true) {
-    out.push({ key: 'check', label: 'Check', args: ['check', id, '--refresh'] })
-    out.push({ key: 'update', label: 'Update', args: ['update', id, '--refresh'], plan: true, primary: hasUpdate(a) })
-    out.push({ key: 'reinstall', label: 'Reinstall', args: ['install', id, '--force'], plan: true })
-    out.push({ key: 'uninstall', label: 'Uninstall', args: ['uninstall', id], danger: true, plan: true })
-    out.push({ key: 'purge', label: 'Purge', args: ['disable', id, '--purge'], danger: true, plan: true })
-    const pin = String(a.pin ?? '').trim()
-    const version = String(a.version ?? '').trim()
-    if (pin) out.push({ key: 'unpin', label: 'Unpin', args: ['app', 'pin', id, '--clear'] })
-    else if (version) out.push({ key: 'pin', label: 'Pin current', args: ['app', 'pin', id, version] })
-  }
-  else {
-    if (a.enabled === true) out.push({ key: 'check', label: 'Check', args: ['check', id, '--refresh'] })
-    out.push({ key: 'install', label: 'Install', args: ['install', id], plan: true, primary: true })
-    if (a.enabled === true) {
-      out.push({ key: 'purge', label: 'Purge', args: ['disable', id, '--purge'], danger: true, plan: true })
-    }
-  }
-  out.push({ key: 'diff', label: 'Diff core', args: ['app', 'diff', id] })
-  out.push({ key: 'reset', label: 'Reset from core', args: ['app', 'reset', id], plan: true, danger: true })
-  return out.map(x => ({ ...x, key: `${id}-${x.key}` }))
-}
-
 async function runAction(a: Record<string, unknown>, act: Action) {
+  if (act.kind === 'config') {
+    toggleConfig(a)
+    return
+  }
+  if (!act.args) return
   busy.value = act.key
   note.value = ''
   plan.value = ''
@@ -269,6 +364,45 @@ async function saveUserConfig(id: string) {
   }
 }
 
+async function refreshVersions() {
+  busy.value = 'refresh-versions'
+  note.value = ''
+  try {
+    const res = await stackrAction(['check', '--refresh'])
+    if (!res) return
+    note.value = res.output || 'versions refreshed'
+    await refresh()
+  }
+  catch (e: unknown) {
+    note.value = e instanceof Error ? e.message : String(e)
+  }
+  finally {
+    busy.value = null
+  }
+}
+
+async function updateAll() {
+  busy.value = 'update-all'
+  note.value = ''
+  plan.value = ''
+  try {
+    const preview = await stackrAction(['update', '--refresh'], { dryRun: true })
+    if (!preview) return
+    plan.value = preview.output || '(empty plan)'
+    if (!window.confirm(`Plan for stackr update --refresh:\n\n${plan.value.slice(0, 1500)}\n\nRun it?`)) return
+    const res = await stackrAction(['update', '--refresh', '--yes'])
+    if (!res) return
+    note.value = res.output || 'update all ok'
+    await refresh()
+  }
+  catch (e: unknown) {
+    note.value = e instanceof Error ? e.message : String(e)
+  }
+  finally {
+    busy.value = null
+  }
+}
+
 const filters = [
   { id: 'all', label: 'All' },
   { id: 'installed', label: 'Installed' },
@@ -277,105 +411,177 @@ const filters = [
   { id: 'updates', label: 'Updates' },
   { id: 'pinned', label: 'Pinned' },
 ] as const
+
+const sorts = [
+  { id: 'name', label: 'Name' },
+  { id: 'status', label: 'Status' },
+  { id: 'version', label: 'Version' },
+] as const
+
+const emptyMsg = computed(() => {
+  if (filter.value === 'updates') return 'No cached updates. Refresh versions looks up every enabled app.'
+  if (filter.value === 'pinned') return 'No pinned apps.'
+  if (stackFilter.value === 'user') return 'No apps outside a stack. Apps you add with stackr app new show up here.'
+  return 'No apps match.'
+})
 </script>
 
 <template>
-  <div>
+  <div class="page-apps">
     <header class="header">
-      <h1>Apps</h1>
-      <p>Same actions as the desktop window. Expand a card for config, pin, validate, and user overrides.</p>
+      <div class="header-row">
+        <div>
+          <h1>Apps</h1>
+          <p>Each card acts. Confirm shows the plan before anything changes.</p>
+        </div>
+        <div class="header-actions">
+          <input
+            v-model="q"
+            class="input search"
+            type="search"
+            placeholder="Search id, label, description"
+            aria-label="Search apps"
+          >
+          <button type="button" class="btn primary" @click="refresh()">
+            Refresh
+          </button>
+        </div>
+      </div>
     </header>
-    <div class="content">
+
+    <div class="content apps-content">
       <div class="toolbar">
-        <input v-model="q" class="input" type="search" placeholder="Search id, label, description">
         <button
           v-for="f in filters"
           :key="f.id"
           type="button"
-          class="btn"
-          :class="{ primary: filter === f.id }"
+          class="chip"
+          :class="{ active: filter === f.id }"
           @click="filter = f.id"
         >
           {{ f.label }}
         </button>
-        <button type="button" class="btn" @click="refresh()">
-          Refresh
+        <button type="button" class="btn" :disabled="busy === 'refresh-versions'" @click="refreshVersions">
+          {{ busy === 'refresh-versions' ? '…' : 'Refresh versions' }}
         </button>
-        <span class="muted" style="font-size: 0.85rem">{{ apps.length }} shown</span>
+        <button
+          type="button"
+          class="btn"
+          :class="{ primary: updatePending > 0 }"
+          :disabled="busy === 'update-all'"
+          @click="updateAll"
+        >
+          {{ busy === 'update-all' ? '…' : 'Update all' }}
+        </button>
+        <span class="toolbar-spacer" />
+        <span class="muted shown-count">{{ apps.length }} shown</span>
       </div>
+
       <div class="toolbar">
-        <button type="button" class="btn" :class="{ primary: !category }" @click="category = null">
-          All categories
+        <span class="muted row-label">Category</span>
+        <button type="button" class="chip" :class="{ active: !category }" @click="category = null">
+          All
         </button>
         <button
           v-for="c in categories"
           :key="c"
           type="button"
-          class="btn"
-          :class="{ primary: category === c }"
+          class="chip"
+          :class="{ active: category === c }"
           @click="category = c"
         >
           {{ c }}
         </button>
       </div>
+
       <div class="toolbar">
-        <span class="muted" style="font-size: 0.85rem">Stack</span>
-        <button type="button" class="btn" :class="{ primary: stackFilter === 'all' }" @click="stackFilter = 'all'">
-          All
-        </button>
+        <span class="muted row-label">Sort</span>
         <button
-          v-for="n in stackNames"
-          :key="n"
+          v-for="s in sorts"
+          :key="s.id"
           type="button"
-          class="btn"
-          :class="{ primary: stackFilter === n }"
-          @click="stackFilter = n"
+          class="chip"
+          :class="{ active: sort === s.id }"
+          @click="sort = s.id"
         >
-          {{ n }}
+          {{ s.label }}
         </button>
-        <button type="button" class="btn" :class="{ primary: stackFilter === 'user' }" @click="stackFilter = 'user'">
-          Yours
-        </button>
-        <span v-if="note" class="muted" style="font-size: 0.85rem">{{ note }}</span>
+        <template v-if="stackNames.length">
+          <span class="stack-gap" />
+          <span class="muted row-label">Stack</span>
+          <button type="button" class="chip" :class="{ active: stackFilter === 'all' }" @click="stackFilter = 'all'">
+            All
+          </button>
+          <button
+            v-for="n in stackNames"
+            :key="n"
+            type="button"
+            class="chip"
+            :class="{ active: stackFilter === n }"
+            @click="stackFilter = n"
+          >
+            {{ n }}
+          </button>
+          <button type="button" class="chip" :class="{ active: stackFilter === 'user' }" @click="stackFilter = 'user'">
+            Yours
+          </button>
+        </template>
+        <span v-if="note" class="muted note">{{ note }}</span>
       </div>
 
       <div v-if="appsPayload && appsPayload.ok === false" class="err">
         {{ appsPayload.error }}
       </div>
+      <div v-else-if="!(appsPayload?.apps?.length)" class="card muted">
+        No app files yet. Add a stack on the Stacks page, or run stackr app new.
+      </div>
       <div v-else-if="!apps.length" class="card muted">
-        No apps match.
+        {{ emptyMsg }}
       </div>
       <div v-else class="app-list">
         <div
           v-for="a in apps"
           :key="String(a.id)"
-          class="app-row"
-          :class="{ open: expanded === a.id }"
+          class="app-card"
+          :class="{ open: expanded === a.id, update: hasUpdate(a) }"
         >
-          <button type="button" class="app-row-hit" :aria-expanded="expanded === a.id" @click="toggle(a)">
-            <div class="app-row-main">
-              <div class="app-row-text">
-                <strong>{{ a.label || a.id }}</strong>
-                <span v-if="a.label && a.label !== a.id" class="muted" style="margin-left: 0.5rem; font-size: 0.85rem">{{ a.id }}</span>
-                <div v-if="a.description" class="muted" style="font-size: 0.85rem; margin-top: 0.2rem">
-                  {{ a.description }}
-                </div>
-                <div v-if="a.valid === false" class="err" style="margin-top: 0.35rem; padding: 0.35rem 0.5rem">
-                  invalid app file
-                </div>
-                <div v-else-if="a.platform_ok === false" class="muted" style="margin-top: 0.25rem; color: var(--amber); font-size: 0.85rem">
-                  not this platform
-                </div>
+          <div class="app-card-top">
+            <div class="app-card-text">
+              <strong>{{ a.label || a.id }}</strong>
+              <div class="muted meta-line">
+                <template v-if="a.category">{{ a.id }} · {{ a.category }}</template>
+                <template v-else>{{ a.id }}</template>
               </div>
-              <div class="app-row-meta">
-                <span class="pill" :class="statusOf(a).cls">{{ statusOf(a).text }}</span>
-                <span v-if="hasUpdate(a)" class="pill warn">update</span>
-                <span v-if="a.pin" class="pill warn">pin {{ a.pin }}</span>
-                <span class="muted" style="font-size: 0.85rem">{{ a.version || '—' }}</span>
-                <span v-if="stackOwners.get(String(a.id))" class="muted" style="font-size: 0.8rem">{{ stackOwners.get(String(a.id)) }}</span>
+              <div v-if="a.description" class="muted desc">
+                {{ oneLine(a.description, 140) }}
+              </div>
+              <div v-if="a.valid === false" class="err inline-err">
+                invalid app file
+              </div>
+              <div v-else-if="a.platform_ok === false" class="platform-note">
+                not this platform
               </div>
             </div>
-          </button>
+            <span class="pill" :class="statusOf(a).cls">{{ statusOf(a).text }}</span>
+            <div class="app-card-ver" :class="{ warn: hasUpdate(a) }">
+              <div>{{ versionLabel(a) }}</div>
+              <div v-if="a.pin" class="pin-line">pin {{ a.pin }}</div>
+            </div>
+          </div>
+
+          <div class="toolbar card-actions">
+            <button
+              v-for="act in cardActions(a)"
+              :key="act.key"
+              type="button"
+              class="btn"
+              :class="{ primary: act.primary, danger: act.danger }"
+              :disabled="busy === act.key"
+              @click="runAction(a, act)"
+            >
+              {{ busy === act.key ? '…' : act.label }}
+            </button>
+          </div>
 
           <div v-if="expanded === a.id" class="app-detail">
             <div class="kv">
@@ -394,27 +600,27 @@ const filters = [
               </div>
             </div>
 
-            <div v-if="detailLoading" class="muted" style="margin-top: 0.75rem">
+            <div class="section-label">
+              Config
+            </div>
+            <div v-if="detailLoading" class="muted">
               Loading config…
             </div>
             <template v-else-if="detail?.info">
-              <div class="muted" style="margin-top: 0.75rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em">
-                Config
-              </div>
-              <div class="kv" style="margin-top: 0.35rem">
+              <div class="kv">
                 <div v-for="([k, v]) in infoLines(detail.info as Record<string, unknown>)" :key="k">
                   <span class="muted">{{ k }}</span>
                   <span class="mono-val">{{ v }}</span>
                 </div>
               </div>
             </template>
-            <div v-else-if="detail?.infoError" class="err" style="margin-top: 0.75rem">
+            <div v-else-if="detail?.infoError" class="err" style="margin-top: 0.5rem">
               {{ detail.infoError }}
             </div>
 
             <div class="toolbar" style="margin-top: 0.85rem">
               <button
-                v-for="act in actionsFor(a)"
+                v-for="act in expandActions(a)"
                 :key="act.key"
                 type="button"
                 class="btn"
@@ -429,8 +635,7 @@ const filters = [
             <div v-if="a.installed === true" class="toolbar" style="margin-top: 0.75rem">
               <input
                 v-model="pinDraft"
-                class="input"
-                style="max-width: 12rem"
+                class="input pin-input"
                 :placeholder="String(a.version || a.latest || 'version')"
               >
               <button type="button" class="btn" :disabled="!!busy" @click="pinVersion(a)">
@@ -438,7 +643,7 @@ const filters = [
               </button>
             </div>
 
-            <div class="card" style="margin-top: 0.85rem; background: var(--bg)">
+            <div class="card user-config">
               <strong>User config</strong>
               <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
                 <code>{{ (detail?.userConfig as { path?: string })?.path || `config/apps/${a.id}.yml` }}</code>
@@ -462,20 +667,127 @@ const filters = [
         </div>
       </div>
     </div>
+
+    <footer class="page-foot muted">
+      Uninstall removes the tool. Purge also deletes its data. Both show a plan first.
+    </footer>
   </div>
 </template>
 
 <style scoped>
-.app-row-hit {
+.page-apps {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.header-actions .search {
+  width: 14rem;
+  max-width: 40vw;
+}
+.apps-content {
+  flex: 1;
+  gap: 0.65rem;
+}
+.toolbar-spacer {
+  flex: 1;
+}
+.shown-count,
+.row-label,
+.note {
+  font-size: 0.85rem;
+}
+.stack-gap {
+  width: 1rem;
+}
+.chip {
   appearance: none;
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  color: inherit;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.8rem;
   cursor: pointer;
-  background: transparent;
-  border: none;
-  padding: 0;
+}
+.chip.active {
+  border-color: var(--text);
+  background: var(--card);
+}
+@media (hover: hover) {
+  .chip:hover {
+    background: var(--card-hover);
+  }
+}
+.app-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.app-card.update {
+  border-color: var(--amber);
+}
+.app-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.app-card-text {
+  flex: 1;
+  min-width: 0;
+}
+.meta-line,
+.desc {
+  font-size: 0.85rem;
+  margin-top: 0.15rem;
+}
+.inline-err {
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.5rem;
+}
+.platform-note {
+  margin-top: 0.25rem;
+  color: var(--amber);
+  font-size: 0.85rem;
+}
+.app-card-ver {
+  text-align: end;
+  font-size: 0.9rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.app-card-ver.warn {
+  color: var(--amber);
+}
+.pin-line {
+  font-size: 0.75rem;
+  color: var(--amber);
+}
+.card-actions {
+  margin-top: 0.15rem;
+}
+.app-detail {
+  margin-top: 0.35rem;
+  padding: 0.75rem 1rem;
+  background: var(--panel);
+  border-radius: 8px;
+}
+.section-label {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 .kv {
   display: grid;
@@ -499,5 +811,21 @@ const filters = [
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+.pin-input {
+  max-width: 12rem;
+}
+.user-config {
+  margin-top: 0.85rem;
+  background: var(--bg);
+}
+.page-foot {
+  padding: 1rem 1.75rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.pill.err {
+  background: var(--red-bg);
+  color: var(--red);
 }
 </style>

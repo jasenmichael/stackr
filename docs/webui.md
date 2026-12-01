@@ -6,9 +6,10 @@ out to the `stackr` CLI — same commands as the desktop window.
 **UI contract (gui ≡ webui):** [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md).
 Same pages, same Dashboard elements (Versions + Apps/Enabled/Installed/Missing/Updates/Doctor/Services up), same actions. This page is the install/run guide.
 
-Browser tab icon: `/favicon.ico` + `/favicon.png` (same orange/purple/blue stack as
-desktop). Sidebar matches desktop: SVG nav icons, drag-resize, collapse to icon rail,
-Settings + GitHub footer.
+Browser tab icon: `/favicon.ico` + `/favicon.png` + `/icon.png` (same cropped stack
+mark as desktop — bump `?v=` after regenerating). Sidebar matches desktop: brand +
+panel toggle at top; SVG nav icons; drag-resize (no overlap of nav); icon rail when
+narrow (≤148px, snap on release); Settings + GitHub footer; dir + app counts.
 
 ## Install / run
 
@@ -32,7 +33,7 @@ Doctor → Settings.
 | Page | Notes |
 | --- | --- |
 | **Dashboard** | Same tiles and Versions controls as desktop |
-| **Apps** | Filters + category + stack; human source labels; Validate / Diff / Reset; pin field prefills installed version; user-config form |
+| **Apps** | Same as desktop: search/Refresh; status chips; Refresh versions / Update all; Category; Sort; Stack; always-visible card actions; expand for info / Validate / Enable+install / Diff/Reset / pin / user-config form |
 | **Services** | Create host service; edit `service.yml` in place; Start/Stop (core + host + app) |
 | **Settings** | Edit/save `stackr.yml`; MCP host/port save; **Start/Stop mcp-server**; skills install; path inventory |
 

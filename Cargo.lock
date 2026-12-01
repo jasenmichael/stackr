@@ -5765,8 +5765,10 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "gpui",
+ "image",
  "serde",
  "serde_json",
+ "smallvec",
 ]
 
 [[package]]

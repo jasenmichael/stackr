@@ -76,6 +76,15 @@ Details: `spec-gui.md`.
   site (`src/website/app.css`): bg `#09090b`, panel `#0c0c0e`, card `#18181b`, border
   `#27272a`, text `#fafafa` / muted `#a1a1aa`, accent green `#4ade80`, fonts IBM Plex
   Sans + Mono. Docs force dark (`docus.colorMode: dark`). Owner, 2026-11-30.
+- **Brand mark crop:** Source JPEG includes gray matte + neon orange→cyan rim. Canonical
+  rasters inset past that rim into the navy card and use a rounded alpha mask
+  (`assets/icon/README.md`). Tray/favicon/gui brand must use those rasters — not the raw
+  JPEG. Gui paints the mark via `ImageSource::Render` (gpui 0.2.2 treats `img("icon.png")`
+  as a URI). Owner, 2026-12-01.
+- **Sidebar chrome:** Panel-layout toggle at top (no “Collapse” text). Icon rail when
+  width ≤ 148px; drag release snaps ≤148 → 56 or 148–180 → default so labels never wrap
+  vertically; resizer must not overlap nav hits. Same thresholds in gui and webui.
+  Owner, 2026-12-01.
 - **License:** `GPL-3.0-only`. One root [`LICENSE`](../../LICENSE) (GNU GPL v3). Crates
   (`Cargo.toml` workspace `license`) and `@jasenmichael/stackr` match. Dual MIT/Apache and
   `LICENSE-MIT` / `LICENSE-APACHE` were removed (owner, 2026-11-30).

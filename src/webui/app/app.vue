@@ -2,9 +2,9 @@
 useHead({
   title: 'stackr',
   link: [
-    { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=3' },
-    { rel: 'icon', type: 'image/png', href: '/favicon.png?v=3' },
-    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=3' },
+    { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=6' },
+    { rel: 'icon', type: 'image/png', href: '/favicon.png?v=6' },
+    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=6' },
     {
       rel: 'stylesheet',
       href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap',
@@ -16,8 +16,10 @@ const REPO_URL = 'https://github.com/jasenmichael/stackr'
 const SIDEBAR_KEY = 'stackr.sidebarWidth'
 const SIDEBAR_MIN = 56
 const SIDEBAR_MAX = 360
-const SIDEBAR_ICON = 72
+/** Icon rail below this — keep high enough that labels never wrap vertically. */
+const SIDEBAR_ICON = 148
 const SIDEBAR_DEFAULT = 220
+const SIDEBAR_SNAP_OPEN = 180
 
 const route = useRoute()
 const { data: health, refresh: refreshHealth } = await useFetch('/api/health')
@@ -29,6 +31,13 @@ const apps = computed(() => (appsPayload.value?.apps ?? []) as Array<Record<stri
 const updateCount = computed(
   () => apps.value.filter(a => hasUpdate(a)).length,
 )
+const enabledCount = computed(() => apps.value.filter(a => a.enabled === true).length)
+const installedCount = computed(() => apps.value.filter(a => a.installed === true).length)
+const sidebarStatus = computed(() => {
+  const n = apps.value.length
+  if (!n && appsPayload.value?.ok === false) return 'App list unavailable'
+  return `${n} apps · ${enabledCount.value} enabled · ${installedCount.value} installed`
+})
 
 function hasUpdate(a: Record<string, unknown>) {
   const latest = String(a.latest ?? '').trim()
@@ -100,6 +109,8 @@ function onResizeStart(ev: PointerEvent) {
     target.releasePointerCapture(e.pointerId)
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
+    if (sidebarWidth.value <= SIDEBAR_ICON) sidebarWidth.value = SIDEBAR_MIN
+    else if (sidebarWidth.value < SIDEBAR_SNAP_OPEN) sidebarWidth.value = SIDEBAR_DEFAULT
     persistWidth()
   }
   window.addEventListener('pointermove', onMove)
@@ -128,8 +139,18 @@ provide('health', health)
   >
     <aside class="sidebar" :aria-label="iconOnly ? 'Navigation (icons)' : 'Navigation'">
       <div class="brand">
-        <img src="/icon.png" width="28" height="28" alt="" class="brand-icon">
+        <img src="/icon.png?v=6" width="28" height="28" alt="" class="brand-icon">
         <span v-if="!iconOnly" class="brand-text">stackr</span>
+        <button
+          type="button"
+          class="sidebar-toggle"
+          :aria-expanded="!iconOnly"
+          :aria-label="iconOnly ? 'Expand sidebar' : 'Collapse sidebar'"
+          :title="iconOnly ? 'Expand sidebar' : 'Collapse sidebar'"
+          @click="toggleSidebar"
+        >
+          <NavIcon name="collapse" label="Sidebar" />
+        </button>
       </div>
       <nav class="nav-main" aria-label="Primary">
         <NuxtLink
@@ -172,21 +193,10 @@ provide('health', health)
           <div class="truncate" :title="health?.dir || ''">
             {{ health?.dir || '…' }}
           </div>
-          <div class="muted truncate" style="margin-top: 0.35rem" :title="health?.bin || ''">
-            {{ health?.bin || 'stackr' }}
+          <div class="muted truncate" style="margin-top: 0.35rem">
+            {{ sidebarStatus }}
           </div>
         </div>
-        <button
-          type="button"
-          class="nav-link sidebar-toggle"
-          :aria-expanded="!iconOnly"
-          :aria-label="iconOnly ? 'Expand sidebar' : 'Collapse sidebar'"
-          :title="iconOnly ? 'Expand sidebar' : 'Collapse sidebar'"
-          @click="toggleSidebar"
-        >
-          <NavIcon name="collapse" label="Collapse" />
-          <span v-if="!iconOnly" class="nav-label">Collapse</span>
-        </button>
       </div>
     </aside>
     <div

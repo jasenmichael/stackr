@@ -103,13 +103,13 @@ code {
 }
 
 .sidebar-resizer {
-  width: 6px;
-  margin-inline-start: -3px;
+  width: 4px;
+  margin-inline-start: 0;
   cursor: col-resize;
   touch-action: none;
   background: transparent;
   position: relative;
-  z-index: 2;
+  z-index: 1;
 }
 
 .sidebar-resizer:hover,
@@ -156,34 +156,35 @@ code {
   display: block;
 }
 
-.shell.sidebar-collapsed .nav-link {
-  justify-content: center;
-  padding-inline: 0.55rem;
-}
-
-.shell.sidebar-collapsed .badge {
-  position: absolute;
-  top: 0.2rem;
-  inset-inline-end: 0.2rem;
-  font-size: 0.65rem;
-  padding: 0.05rem 0.3rem;
+.shell.sidebar-collapsed .sidebar {
+  padding-inline: 0.35rem;
+  align-items: center;
 }
 
 .shell.sidebar-collapsed .nav-link {
   position: relative;
+  justify-content: center;
+  width: 2.5rem;
+  padding-inline: 0.35rem;
+  margin-inline: auto;
 }
 
-.shell.sidebar-collapsed .collapse .nav-icon,
-.shell.sidebar-collapsed .sidebar-toggle .nav-icon {
-  transform: rotate(180deg);
+.shell.sidebar-collapsed .badge {
+  position: absolute;
+  top: 0.15rem;
+  inset-inline-end: 0.05rem;
+  font-size: 0.65rem;
+  padding: 0.05rem 0.3rem;
+  z-index: 2;
+}
+
+.shell.sidebar-collapsed .nav-label {
+  display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .shell {
     transition: grid-template-columns 120ms ease;
-  }
-  .sidebar-toggle .nav-icon {
-    transition: transform 120ms ease;
   }
 }
 
@@ -207,6 +208,45 @@ code {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
+}
+
+.sidebar-toggle {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .sidebar-toggle:hover {
+    background: var(--card-hover);
+    color: var(--text);
+  }
+}
+
+.sidebar-toggle:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.shell.sidebar-collapsed .brand {
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-inline: 0.25rem;
+}
+
+.shell.sidebar-collapsed .sidebar-toggle {
+  margin-inline-start: 0;
 }
 
 .truncate {

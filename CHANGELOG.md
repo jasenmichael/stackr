@@ -23,8 +23,8 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 - **Packages on the release.** Same tag as the CLI ships `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `stackr-webui` archives (`*-unknown-linux-gnu.tar.gz`). Prod `stackr webui|mcp|mcp-server|services|gui` download onto `PATH` like the CLI installers (curl / cargo / npm).
 - **Packages (runtime).** `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `src/webui` Nuxt UI.
 - **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
-- **App icon.** Brand mark is the orange/purple/blue stack (`assets/icon/`) → Linux `.desktop` + hicolor + webui favicon/ico. Prod `stackr gui` installs the desktop entry and prefers `gio`/`gtk-launch`; dev / `--dir` exec the binary.
-- **Sidebar chrome (gui ≡ webui).** Brand icon + SVG nav icons; drag-resize; collapse to icon rail; Settings cog + GitHub in the footer; stack path in the footer.
+- **App icon.** Brand mark is the cropped orange/purple/blue stack on navy (`assets/icon/`, inset past JPEG neon rim + rounded alpha) → Linux `.desktop` + hicolor + webui favicon/`icon.png`. Gui brand uses sync `RenderImage`. Prod `stackr gui` installs the desktop entry and prefers `gio`/`gtk-launch`; dev / `--dir` exec the binary.
+- **Sidebar chrome (gui ≡ webui).** Brand + panel-layout toggle at top; SVG nav icons; drag-resize without covering nav; icon rail ≤148px with snap; Settings + GitHub + path + app counts in the footer.
 - **`skills install`.** Default target is both `~/.claude/skills` and `~/.agents/skills` (Cursor / agents). `--dir` still writes one place only.
 
 ### Changed
@@ -39,6 +39,9 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Fixed
 
+- **Apps page parity (gui ≡ webui).** Same header blurb, search/Refresh, status chips, Refresh versions / Update all, Category / Sort / Stack, always-visible card actions, expand extras (Validate / Enable+install / Diff / Reset / pin / user config).
+- **Sidebar hit targets + icon rail.** Mid-width no longer wraps labels vertically; icons centered on the rail; resizer strip does not steal nav clicks; drag snaps out of the dead zone.
+- **Tray/favicon rim.** Regenerated mark without gray matte / neon rim so dock and tab icons match the in-app brand.
 - **Dashboard parity.** Gui Dashboard matches webui: Versions (Refresh versions / Update all / Reload) then tiles Apps, Enabled, Installed, Missing, Updates, Doctor, Services up. Sidebar Settings sits in the same nav order. Fresh-shell PATH baseline so doctor / installed counts agree across gui, webui, and CLI.
 - **Dev packages.** From a checkout, `stackr gui|services|mcp|mcp-server|webui` use workspace builds / `src/webui` (never a prod `~/.local/bin` or missing GitHub Release).
 - **Webui JSON.** Apps/doctor/stacks parse the first JSON value when CLI notices share stdout.

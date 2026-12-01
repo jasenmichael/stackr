@@ -8,17 +8,23 @@ Same pages, same Dashboard elements (Versions + Apps/Enabled/Installed/Missing/U
 
 ## Icon + sidebar
 
-Brand art: orange/purple/blue stack (`assets/icon/stackr.png`, from
-`stackr-source.jpeg`). Same mark is the webui tab favicon. On launch, stackr installs:
+Brand art: orange/purple/blue stack on navy (`assets/icon/stackr.png`, from
+`stackr-source.jpeg` after crop past the JPEG gray matte and neon rim — see
+`assets/icon/README.md`). Same mark is the webui tab favicon and in-window brand.
+Gui embeds `stackr-48.png` as a sync `RenderImage` (gpui mis-parses `img("icon.png")`
+as a URI). On launch, stackr installs:
 
 - `~/.local/share/applications/stackr-gui.desktop`
 - `~/.local/share/icons/hicolor/*/apps/stackr-gui.png`
 
 Window `app_id` is `stackr-gui` so Wayland/X11 pick up that icon.
 
-Sidebar: brand icon + SVG nav icons; drag edge to resize; Collapse to icon rail;
-**Settings** cog and **GitHub** at the bottom (opens https://github.com/jasenmichael/stackr);
-`$STACKR_DIR` path in the footer (same as webui).
+Sidebar (same as webui): brand mark; panel-layout toggle at the top (not a
+“Collapse” label); SVG nav icons; drag the right edge to resize (thin strip, does
+not cover nav hits). Width ≤ 148px is icon rail (centered icons); drag release
+snaps ≤148 → 56px rail, or 148–180 → default open width. **Settings** cog and
+**GitHub** in the footer (opens https://github.com/jasenmichael/stackr);
+`$STACKR_DIR` and `N apps · enabled · installed` under that.
 
 **Prod** (`stackr` not from a checkout, no `--dir`, no `STACKR_GUI`): installs the
 `.desktop` then prefers `gio launch` / `gtk-launch` so the session starts the entry
@@ -50,7 +56,7 @@ Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings (Ct
 | Page | Highlights |
 | --- | --- |
 | **Dashboard** | Versions (Refresh versions / Update all / Reload); tiles Apps, Enabled, Installed, Missing, Updates, Doctor, Services up; attention + Install missing |
-| **Apps** | Filters, categories, stack ownership; Config from `info --json`; Enable / Disable / Install / Update / Check / Reinstall / Uninstall / Purge; Pin; Validate; Diff/Reset core; Open recipe + **Open user config** |
+| **Apps** | Same chrome as webui: search + Refresh; status chips; Refresh versions / Update all; Category; Sort; Stack; cards always show Config / Enable / Install / …; expand for info, Validate, Enable+install, Diff/Reset, pin, Open recipe + **Open user config** |
 | **Services** | Core + host + app; Start / Stop; **Open service.yml** / mcp-server.yml |
 | **Settings** | Directory; Check/Update stackr; **stackr.yml** view/open; config paths; **Open mcp-server.yml**; **Install skills**; preferred editor |
 

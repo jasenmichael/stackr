@@ -21,10 +21,15 @@ defineProps<{
       <rect x="3" y="16" width="7" height="5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.75" />
     </template>
     <template v-else-if="name === 'apps'">
-      <rect x="3" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.75" />
-      <rect x="14" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.75" />
-      <rect x="3" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.75" />
-      <rect x="14" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.75" />
+      <rect x="3" y="3" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.75" />
+      <rect x="9.75" y="3" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.75" />
+      <rect x="16.5" y="3" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.75" />
+      <rect x="3" y="9.75" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.75" />
+      <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.75" />
+      <rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.75" />
+      <rect x="3" y="16.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.75" />
+      <rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.75" />
+      <rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.75" />
     </template>
     <template v-else-if="name === 'setup'">
       <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
@@ -63,7 +68,11 @@ defineProps<{
       />
     </template>
     <template v-else-if="name === 'collapse'">
-      <path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2.5" />
+        <path d="M9 4v16" />
+        <path d="M3.75 5.5h4.5v13h-4.5z" fill="currentColor" stroke="none" />
+      </g>
     </template>
   </svg>
 </template>
