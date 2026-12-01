@@ -2,6 +2,12 @@ import { useNuxt } from '@nuxt/kit'
 
 export default defineNuxtConfig({
   extends: ['docus'],
+  // Local docs preview only (prod is static GitHub Pages). Port 7438 — not 3000.
+  // Override with PORT / NITRO_PORT. Adjacent to stackr-webui (7437).
+  devServer: {
+    host: '127.0.0.1',
+    port: 7438,
+  },
   // Build outputs live under the repo's build/, one folder per src/ package.
   // .nuxt stays here: Nuxt Content expects it under the app root.
   nitro: {

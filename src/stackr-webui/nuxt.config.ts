@@ -1,8 +1,12 @@
-// Package web UI for stackr. Local only: it binds to 127.0.0.1 (see the dev script;
-// the production host/port is set when the server lands).
+// Package web UI for stackr. Loopback only. Default port 7437 (dev + prod) — not 3000
+// (leave that free for other local servers). Override with PORT / NITRO_PORT.
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
+  devServer: {
+    host: '127.0.0.1',
+    port: 7437,
+  },
   app: {
     head: {
       title: 'stackr',

@@ -101,6 +101,17 @@ Details: `spec-gui.md`.
   All Dockerfiles live under `docker/`. Build outputs mirror src: `build/stackr`,
   `build/stackr-website`, `build/stackr-webui`, and `build/<package>` for release package builds.
   Owner, 2026-12-01 (overrides earlier “Cargo/.dockerignore must stay at repo root”).
+- **`mise.toml` is contributor-only.** Pins Rust/Node and wraps doctor/lint/test/website
+  tasks for this checkout. End users never need mise to run stackr (curl / cargo / npm);
+  mise is also an optional core app. Owner, 2026-12-01.
+- **stackr package listen ports leave 3000 free.** `stackr-webui` defaults to **7437**
+  (dev + prod, `PORT` / `NITRO_PORT` override). Local docs site `stackr-website` uses
+  **7438**. MCP HTTP stays **3921**. Core-app webuis keep their own ports (e.g. pi-pocket
+  8787). Owner, 2026-12-01.
+- **PR `cargo test` = one Linux + one macOS host.** Matrix `ubuntu-latest` +
+  `macos-latest` (fail-fast false). Lint / clippy / MSRV stay Linux-only. Release still
+  builds every cargo-dist target (both musl + both apple-darwin). Docker E2E stays
+  Linux-only on merge to `main` (quick set; `E2E_FULL=1` never in CI). Owner, 2026-12-01.
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
 - **Embedded assets live in the core crate** (`src/stackr-core/{core-apps,skills}`), so
   `cargo publish` can include them. The root-level `core-apps/` and `skills/` from §10.1

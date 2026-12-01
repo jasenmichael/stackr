@@ -1,8 +1,9 @@
-# Tool versions and the task contract for this repo.
-# The tasks wrap the commands CI runs today (.github/workflows/ci.yml); CI itself still calls
-# cargo with --manifest-path src/Cargo.toml. Rust builds go to build/stackr
-# (src/.cargo/config.toml). Versions are written by `stackr release --write`
-# (.github/workflows/version.yml), not by a mise task: see docs/release.md.
+# Repo / contributor tooling only. End users never need mise to install or run stackr —
+# releases are curl / cargo / npm, and mise itself is an optional core app stackr can install.
+# Tasks wrap what CI runs (.github/workflows/ci.yml); CI still calls cargo with
+# --manifest-path src/Cargo.toml. Rust builds go to build/stackr (src/.cargo/config.toml).
+# Versions are written by `stackr release --write` (.github/workflows/version.yml),
+# not by a mise task: see docs/release.md.
 
 [env]
 # Workspace is src/; src/.cargo is not read when cwd is the git root.

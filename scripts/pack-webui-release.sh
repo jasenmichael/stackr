@@ -46,7 +46,8 @@ set -eu
 ROOT="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
 DATA="$ROOT/stackr-webui.d/server/index.mjs"
 export HOST="${HOST:-127.0.0.1}"
-export PORT="${PORT:-${NITRO_PORT:-8787}}"
+# Same default as src/stackr-webui (dev + prod). Not 3000; not pi-pocket 8787.
+export PORT="${PORT:-${NITRO_PORT:-7437}}"
 export NITRO_PORT="$PORT"
 if [ ! -f "$DATA" ]; then
   echo "stackr-webui: missing $DATA" >&2

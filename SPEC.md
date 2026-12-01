@@ -545,6 +545,8 @@ user-facing install/run story.
 not link `stackr-core` for install/update/uninstall. Same sudo-via-CLI pattern as the GUI when
 `STACKR_SUDO_PASSWORD_STDIN=1` is set. Host path: release binary → bun → pnpm (prompt
 `stackr install pnpm`). Dev: `STACKR_WEBUI_DIR` or a checkout's `src/stackr-webui`.
+Default listen **`http://127.0.0.1:7437`** (dev and prod; override with `PORT` /
+`NITRO_PORT`). Not 3000. Local docs site (`src/stackr-website`) uses **7438**.
 **gui ≡ webui:** same pages and same UI elements (Dashboard Versions + metric tiles including
 Doctor and Services up). Contract: [spec-ui.md](.agents/docs/spec-ui.md).
 

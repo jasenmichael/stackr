@@ -449,11 +449,34 @@ fn which_bin(name: &str) -> Option<PathBuf> {
     None
 }
 
+/// Default listen port for stackr-webui (dev + release). Override with PORT / NITRO_PORT.
+const WEBUI_DEFAULT_PORT: &str = "7437";
+
+fn apply_webui_port_env(cmd: &mut std::process::Command) {
+    // Only fill defaults when the caller did not set them — keep overrideable.
+    let port = std::env::var("PORT").ok();
+    let nitro = std::env::var("NITRO_PORT").ok();
+    match (port.as_deref(), nitro.as_deref()) {
+        (None, None) => {
+            cmd.env("PORT", WEBUI_DEFAULT_PORT);
+            cmd.env("NITRO_PORT", WEBUI_DEFAULT_PORT);
+        }
+        (Some(p), None) => {
+            cmd.env("NITRO_PORT", p);
+        }
+        (None, Some(p)) => {
+            cmd.env("PORT", p);
+        }
+        (Some(_), Some(_)) => {}
+    }
+}
+
 fn exec_webui_bin(bin: &Path, dir: Option<&str>) -> Result<i32> {
     let mut cmd = std::process::Command::new(bin);
     if let Some(d) = dir {
         cmd.arg("--dir").arg(d);
     }
+    apply_webui_port_env(&mut cmd);
     Ok(cmd
         .status()
         .with_context(|| format!("running {}", bin.display()))?
@@ -463,7 +486,10 @@ fn exec_webui_bin(bin: &Path, dir: Option<&str>) -> Result<i32> {
 
 fn run_webui_with_runtime(runtime: &Path, kind: &str, dir: Option<&str>) -> Result<i32> {
     let root = webui_source_dir()?;
-    eprintln!("running webui with {kind} from {}", root.display());
+    eprintln!(
+        "running webui with {kind} from {} (http://127.0.0.1:{WEBUI_DEFAULT_PORT})",
+        root.display()
+    );
     let mut cmd = std::process::Command::new(runtime);
     if kind == "bun" {
         cmd.args(["run", "dev"]);
@@ -476,12 +502,16 @@ fn run_webui_with_runtime(runtime: &Path, kind: &str, dir: Option<&str>) -> Resu
     if let Ok(exe) = std::env::current_exe() {
         cmd.env("STACKR_BIN", exe);
     }
+    apply_webui_port_env(&mut cmd);
     Ok(cmd.status()?.code().unwrap_or(1))
 }
 
 fn run_webui_with_pnpm(dir: Option<&str>) -> Result<i32> {
     let root = webui_source_dir()?;
-    eprintln!("running webui with pnpm from {}", root.display());
+    eprintln!(
+        "running webui with pnpm from {} (http://127.0.0.1:{WEBUI_DEFAULT_PORT})",
+        root.display()
+    );
     let frozen = std::process::Command::new("pnpm")
         .args(["install", "--frozen-lockfile"])
         .current_dir(&root)
@@ -501,6 +531,7 @@ fn run_webui_with_pnpm(dir: Option<&str>) -> Result<i32> {
     if let Ok(exe) = std::env::current_exe() {
         cmd.env("STACKR_BIN", exe);
     }
+    apply_webui_port_env(&mut cmd);
     Ok(cmd.status()?.code().unwrap_or(1))
 }
 

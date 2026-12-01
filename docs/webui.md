@@ -14,7 +14,8 @@ toggle + Settings + GitHub footer; dir + app counts. Dark default; brand pink / 
 
 ## Install / run
 
-**Production:** `stackr webui` (release binary on `PATH`).
+**Production:** `stackr webui` (release binary on `PATH`) →
+`http://127.0.0.1:7437` by default (`PORT` / `NITRO_PORT` override).
 
 **Development:**
 
@@ -23,8 +24,9 @@ cargo run -p stackr-cli -- webui
 # or: cd src/stackr-webui && pnpm install && pnpm run dev
 ```
 
-Checkout always runs `src/stackr-webui` (bun/pnpm); never a PATH release binary.
-`pnpm-workspace.yaml` allowlists `esbuild` builds.
+Same default port **7437** (not 3000). Checkout always runs `src/stackr-webui`
+(bun/pnpm); never a PATH release binary. `pnpm-workspace.yaml` allowlists `esbuild`
+builds.
 
 ## Pages
 

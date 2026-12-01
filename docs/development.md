@@ -26,7 +26,9 @@ cd stackr
 | pnpm or bun | webui (and bun optional for release compile) |
 | Linux desktop libs | only if you build `stackr-gui` |
 
-Optional: `mise run setup` links agent skills; `mise run doctor` checks workspace layout.
+Optional (contributors only): root [`mise.toml`](../mise.toml) pins Rust/Node and wraps
+`doctor` / `lint` / `test` / website tasks. **Users never need mise to run stackr** —
+releases are curl / cargo / npm, and mise is also an optional core app.
 
 Work on branch `development`. Open PRs into `main`. Do not push feature work to `main`.
 
@@ -130,7 +132,7 @@ cargo run --manifest-path src/Cargo.toml -p stackr-cli -- webui   # preferred fr
 # or:
 cd src/stackr-webui
 pnpm install                            # or bun install
-pnpm run dev                            # http://127.0.0.1:3000
+pnpm run dev                            # http://127.0.0.1:7437 (PORT / NITRO_PORT override)
 pnpm run build                          # → build/stackr-webui/
 ```
 
@@ -144,7 +146,7 @@ dev/build — do not edit that tree by hand.
 ```sh
 cd src/stackr-website
 npm install
-npm run dev                  # http://localhost:3000 — regenerates content first
+npm run dev                  # http://127.0.0.1:7438 — regenerates content first
 npm run generate             # → build/stackr-website/public
 ```
 
