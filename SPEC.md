@@ -372,8 +372,8 @@ stackr/
 ├── build/                     # git-ignored; mirrors src/ (stackr, website, webui, …)
 ├── core-apps -> src/stackr-core/core-apps
 ├── skills    -> src/stackr-core/skills
-├── examples/docker/           # sample Dockerfiles (see docs/docker.md)
-├── tests/e2e/                 # Docker E2E
+├── docker/                    # all Dockerfiles + compose (see docs/docker.md)
+├── tests/e2e/                 # E2E scripts + fixture data (images in docker/)
 ├── AGENTS.md
 └── .agents/
 ```

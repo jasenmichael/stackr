@@ -57,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example .
+      - run: docker build -f docker/stack-example/Dockerfile -t stackr-stack-example .
       - run: docker run --rm stackr-stack-example
 
   # Real core apps from the network. Same trigger as e2e-stack-example.

@@ -1,4 +1,5 @@
-# Core-apps E2E. Use run.sh, which sets the variables below. See .agents/docs/testing.md.
+# Core-apps E2E. Use tests/e2e/core-apps/run.sh (sets DATA, RELEASE, …).
+# Dockerfiles live here; scripts and data stay under tests/e2e/.
 services:
   # Long-running dev box. Its home and /nix are host directories, so stackr and the apps
   # it installed survive `down`, image rebuilds and new containers.
@@ -16,8 +17,8 @@ services:
       - ${DATA:?}/home:/home/dev
       - ${DATA:?}/nix:/nix
       - ${RELEASE:?}:/release:ro
-      - ../../../scripts/install.sh:/opt/install.sh:ro
-      - ./e2e.sh:/opt/e2e.sh:ro
+      - ../../scripts/install.sh:/opt/install.sh:ro
+      - ../../tests/e2e/core-apps/e2e.sh:/opt/e2e.sh:ro
     environment:
       - E2E_FULL
       - E2E_UNINSTALL
@@ -32,8 +33,8 @@ services:
     image: stackr-e2e-build
     pull_policy: build
     volumes:
-      - ../../..:/src:ro
-      - ./build.sh:/opt/build.sh:ro
+      - ../..:/src:ro
+      - ../../tests/e2e/core-apps/build.sh:/opt/build.sh:ro
       - ${RELEASE:?}:/out
       - cargo-registry:/usr/local/cargo/registry
       - cargo-target:/target

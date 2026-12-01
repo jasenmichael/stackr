@@ -13,6 +13,8 @@
 # runs every sudo-free core app, starts fresh, and uninstalls everything at the end.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/../../.." && pwd)
+compose="$repo/docker/core-apps/compose.yml"
 fresh=0
 if [ "${1:-}" = --fresh ]; then fresh=1; shift; fi
 [ "${E2E_FULL:-0}" = 1 ] && fresh=1
@@ -24,7 +26,7 @@ export TAG DATA="$data_root/$TAG" RELEASE="$data_root/release"
 E2E_UID=$(id -u) E2E_GID=$(id -g)
 export E2E_UID E2E_GID
 
-dc() { docker compose -f "$here/compose.yml" -p "stackr-e2e-$TAG" "$@"; }
+dc() { docker compose -f "$compose" -p "stackr-e2e-$TAG" "$@"; }
 trap 'dc down >/dev/null 2>&1 || true' EXIT
 
 if [ "$fresh" = 1 ] && [ -d "$DATA" ]; then

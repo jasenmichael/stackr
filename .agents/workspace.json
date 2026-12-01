@@ -201,8 +201,7 @@
       ".cargo",
       "dist-workspace.toml",
       "core-apps",
-      ".dockerignore",
-      "examples"
+      ".dockerignore"
     ]
   }
 }

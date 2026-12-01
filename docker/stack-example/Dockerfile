@@ -1,6 +1,6 @@
 # Docker E2E example: a project ships its own stack and installs it at build time.
 # Build from the repo root:
-#   docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example .
+#   docker build -f docker/stack-example/Dockerfile -t stackr-stack-example .
 #   docker run --rm stackr-stack-example
 #
 # Stage 1 builds stackr from this checkout. A real project would install a
@@ -29,6 +29,7 @@ RUN echo 'export PATH="$HOME/.local/bin:$PATH"' >> /home/dev/.profile
 ENV PATH=/home/dev/.local/bin:$PATH
 
 # 1. The stack in its own layer: later layers rebuild only when the stack changes.
+# Fixture data stays under tests/e2e/; only the Dockerfile lives in docker/.
 COPY --chown=dev:dev tests/e2e/stack-example/stack /home/dev/stack
 
 # 2. Add, enable (manifest default + deps) and install, non-interactively.

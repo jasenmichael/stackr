@@ -24,7 +24,7 @@ src/website/                  docs site (Docus)
 src/npm/                      @jasenmichael/stackr
 core-apps -> src/stackr-core/core-apps
 skills    -> src/stackr-core/skills
-examples/docker/              sample Dockerfiles (docs/docker.md)
+docker/                       all Dockerfiles + compose (docs/docker.md)
 .agents/skills/               managed skill links (`mise run setup`)
 .agents/workspace.json        packages, skill profiles, root allowlist
 docs/                         human guide + website docs pages

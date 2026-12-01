@@ -7,13 +7,13 @@ missing gets installed.
 
 ## Recommended Dockerfile pattern
 
-Checked-in samples:
+All Dockerfiles and compose files live under [docker/](../docker/). See [docker/README.md](../docker/README.md).
 
 | Path | Use |
 | --- | --- |
-| [examples/docker/Dockerfile](../examples/docker/Dockerfile) | Minimal image + `install.sh` |
-| [tests/e2e/stack-example/](../tests/e2e/stack-example/) | Fixture stack, `stack add --install` |
-| [tests/e2e/core-apps/](../tests/e2e/core-apps/) | Persistence E2E (`/nix` + `$HOME`) |
+| [docker/example/Dockerfile](../docker/example/Dockerfile) | Minimal image + `install.sh` |
+| [docker/stack-example/Dockerfile](../docker/stack-example/Dockerfile) | Fixture stack build (`tests/e2e/stack-example/stack`) |
+| [docker/core-apps/](../docker/core-apps/) | Persistence E2E compose; run via `tests/e2e/core-apps/run.sh` |
 
 Root `.dockerignore` keeps `build/`, `.git`, and cargo target junk out of the build context
 when the Dockerfile is built from the repo root.
@@ -123,6 +123,6 @@ being reinstalled.
 beyond the Docker build):
 
 ```sh
-docker build -f tests/e2e/stack-example/Dockerfile -t stackr-stack-example .
+docker build -f docker/stack-example/Dockerfile -t stackr-stack-example .
 docker run --rm stackr-stack-example
 ```

@@ -1,7 +1,6 @@
-# Sample image: install stackr, then a local stack. See docs/docker.md.
-# Build from the repo root:
-#   docker build -f examples/docker/Dockerfile -t stackr-example .
-# For a fuller fixture (no network beyond the build), see tests/e2e/stack-example/.
+# Sample image: install stackr. See docs/docker.md and docker/README.md.
+#   docker build -f docker/example/Dockerfile -t stackr-example .
+# Fuller fixture: docker/stack-example/Dockerfile
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
