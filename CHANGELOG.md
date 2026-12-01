@@ -16,6 +16,8 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`6598bc5`](https://github.com/jasenmichael/stackr/commit/6598bc5) ci: drop Docker E2E from Actions; stage local quick then full
+- [`69760a5`](https://github.com/jasenmichael/stackr/commit/69760a5) docs: list local-only E2E CI change in Unreleased
 - [](https://github.com/jasenmichael/stackr/commit/6598bc57) ci: drop Docker E2E from Actions; stage local quick then full
 - [`6b402f1`](https://github.com/jasenmichael/stackr/commit/6b402f1) docs: list port and macOS CI commits in Unreleased
 - [`dca4fb4`](https://github.com/jasenmichael/stackr/commit/dca4fb4) ci: restore macOS cargo test on one host arch
