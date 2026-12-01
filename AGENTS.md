@@ -7,39 +7,32 @@ is the source of truth. `.agents/docs/decisions.md` records choices the spec lef
 ## Layout
 
 ```
-Cargo.toml                    workspace
-SPEC.md                       the product as it should be today (source of truth)
-VERSION                       the version, one semver line (CI writes it; do not edit by hand)
-src/stackr-core/       library: ALL behavior
-  src/                        dirs, settings, app, frontmatter, source, registry, graph,
-                              plan, planner, runner, pathenv, probe, version, check, state,
-                              doctor, setup, coresync, stacks, events, exec, github,
-                              selfupdate, skills, lock, platform, release_version
-  core-apps/<id>/<id>.md      embedded core apps (all `enabled: false`)
-  skills/                     bundled agent skills (embedded)
-src/stackr/            `stackr` binary (package `stackr-cli`, because crates.io `stackr` is taken): clap, prompts, tables
+Cargo.toml / Cargo.lock       workspace (must stay at repo root)
+.cargo/config.toml            cargo target-dir = build/stackr
+dist-workspace.toml           cargo-dist release plan (must stay at repo root)
+SPEC.md                       product as it should be today (source of truth)
+VERSION                       one semver line (CI writes it; do not edit by hand)
+src/stackr-core/              library: ALL behavior (+ embedded core-apps/, skills/)
+src/stackr/                   `stackr` binary (package `stackr-cli`); clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
-src/stackr-gui/        `stackr-gui` binary (crates.io and Linux release archives): gpui window, runs the `stackr` CLI, no `stackr-core`
-src/npm/                      the `@jasenmichael/stackr` npm package
-src/website/                  docs website (Docus): landing, docs/ pages, a page per core app
-src/webui/                    stackr-webui (Nuxt); local control plane UI
-src/stackr-mcp/        stdio MCP CLI for agents
-src/stackr-mcp-server/ HTTP MCP server (loopback)
-src/stackr-services/   service manager (command services; re-adopt)
-core-apps -> src/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
+src/stackr-gui/               Linux window (gpui); runs CLI; no stackr-core
+src/stackr-mcp/               stdio MCP companion
+src/stackr-mcp-server/        HTTP MCP companion
+src/stackr-services/          service manager companion
+src/webui/                    Nuxt stackr-webui
+src/website/                  docs site (Docus)
+src/npm/                      @jasenmichael/stackr
+core-apps -> src/stackr-core/core-apps
 skills    -> src/stackr-core/skills
-.agents/skills/               managed skill links (`mise run setup`); .claude/skills -> ../.agents/skills
-.agents/workspace.json        workspace config: packages, skill profiles, root allowlist
-docs/                         human guide, also the website's docs pages (guide, desktop, skills, development, release, docker)
-ROADMAP.md                    where stackr is headed
-.agents/docs/                 decisions, verify and testing notes, GUI and stacks specs,
-                              adrs/, changes/<id>-<slug>/ (spec + plan per change), templates/
-scripts/workspace/            vendored workspace tools (doctor, skills-sync, …); `mise run doctor`
-mise.toml                     tool pins and tasks (lint, test, build, ci, doctor, setup)
+examples/docker/              sample Dockerfiles (docs/docker.md)
+.agents/skills/               managed skill links (`mise run setup`)
+.agents/workspace.json        packages, skill profiles, root allowlist
+docs/                         human guide + website docs pages
+ROADMAP.md / .agents/docs/    roadmap; decisions; ADRs; changes/; templates/
+scripts/                      install, sign-release, pack-webui, workspace tools
+mise.toml                     tool pins and tasks
 tests/e2e/                    Docker E2E (real core apps, needs network)
-build/                        all build output, git-ignored; mirrors src/:
-                              build/stackr (cargo workspace target-dir), build/<companion>,
-                              build/website, build/webui
+build/                        git-ignored; mirrors src/ (stackr, website, webui, companions)
 ```
 
 ## Rules

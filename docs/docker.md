@@ -7,6 +7,17 @@ missing gets installed.
 
 ## Recommended Dockerfile pattern
 
+Checked-in samples:
+
+| Path | Use |
+| --- | --- |
+| [examples/docker/Dockerfile](../examples/docker/Dockerfile) | Minimal image + `install.sh` |
+| [tests/e2e/stack-example/](../tests/e2e/stack-example/) | Fixture stack, `stack add --install` |
+| [tests/e2e/core-apps/](../tests/e2e/core-apps/) | Persistence E2E (`/nix` + `$HOME`) |
+
+Root `.dockerignore` keeps `build/`, `.git`, and cargo target junk out of the build context
+when the Dockerfile is built from the repo root.
+
 ```dockerfile
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -21,7 +32,7 @@ USER dev
 ENV HOME=/home/dev STACKR_DIR=/home/dev/.stackr SHELL=/bin/bash
 
 # Install stackr into ~/.local/bin. Pin a version for reproducible images.
-ARG STACKR_VERSION=v0.0.1
+ARG STACKR_VERSION=v0.2.0
 RUN curl -fsSL https://jasenmichael.github.io/stackr/install.sh \
     | STACKR_VERSION="$STACKR_VERSION" sh
 # The PATH refresh reads a *login* shell's PATH, so put user bin dirs in ~/.profile.

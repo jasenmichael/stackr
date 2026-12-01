@@ -354,16 +354,28 @@ Finally, write `.core-version`.
 ### 10.1 Repository
 ```
 stackr/
-├── Cargo.toml                 # workspace
-├── crates/
+├── Cargo.toml                 # workspace (must stay at repo root)
+├── Cargo.lock
+├── .cargo/config.toml         # target-dir = build/stackr
+├── dist-workspace.toml        # cargo-dist: release archives / CI plan
+├── VERSION                    # one semver line; CI writes it
+├── src/
 │   ├── stackr-core/           # lib — ALL logic, no terminal I/O, no prompts
-│   │   └── src/{dirs,settings,app,frontmatter,source,registry,graph,plan,runner,pathenv,probe,version,check,state,doctor,coresync,events}.rs
-│   └── stackr/                # bin — clap CLI, prompts, tables, rendering
-├── core-apps/<id>/<id>.md     # embedded at build time; all have enabled: false
-├── skills/                    # bundled agent skills (embedded, see §11)
-├── tests/                     # integration tests + fixtures
-├── AGENTS.md                  # + CLAUDE.md symlink → AGENTS.md
-└── .agents/skills/ → ../skills  (+ .claude/skills symlink)
+│   ├── stackr/                # bin package stackr-cli — clap, prompts, tables
+│   ├── stackr-gui/            # Linux window (gpui); runs CLI, no stackr-core
+│   ├── stackr-mcp/            # stdio MCP companion
+│   ├── stackr-mcp-server/     # HTTP MCP companion
+│   ├── stackr-services/       # service manager companion
+│   ├── webui/                 # Nuxt stackr-webui
+│   ├── website/               # docs site (Docus)
+│   └── npm/                   # @jasenmichael/stackr
+├── build/                     # git-ignored; mirrors src/ (stackr, website, webui, …)
+├── core-apps -> src/stackr-core/core-apps
+├── skills    -> src/stackr-core/skills
+├── examples/docker/           # sample Dockerfiles (see docs/docker.md)
+├── tests/e2e/                 # Docker E2E
+├── AGENTS.md
+└── .agents/
 ```
 
 ### 10.2 Core API shape (so API/GUI can come later without refactoring)
@@ -373,10 +385,12 @@ stackr/
 - `stackr.execute(plan, sink: impl EventSink) -> RunReport`. Events: `StepStarted`, `Output{app, line, stream}`, `PathRefreshed{changed}`, `StepFinished{status, duration}`, `PlanFinished`. The CLI prints them. The future API streams them over SSE.
 - `stackr.set_enabled(ids, bool)` / `set_pin(id, Option<String>)` do the line-level frontmatter edits (§4.1).
 
-### 10.3 Suggested crates **[verify current versions/maintenance]**
-`clap` (derive), `serde`, a **maintained** YAML deserializer (`serde_yaml` is archived, so pick a maintained fork or alternative after checking), `schemars`, `semver`, `regex`, `reqwest` (rustls), `tokio`, `which`, `inquire` or `dialoguer`, `comfy-table`, `include_dir`, `dirs`, `fs4`/`fd-lock`, `similar` (diffs), `anyhow` + `thiserror`, `tracing`, `termimad` (Markdown rendering in `info`), `strsim` (did-you-mean), `assert_cmd` + `tempfile` + `wiremock` (tests).
-
-Frontmatter splitting and the `enabled`/`pin` line edits are implemented directly. No crate needed.
+### 10.3 Crates in use (see `Cargo.toml`)
+`clap` (derive), `serde`, `serde-saphyr` (YAML), `schemars`, `semver`, `regex`, `ureq` (rustls),
+`which`, `inquire`, `comfy-table`, `include_dir`, `dirs`, `std::fs` file lock (no `fs4`),
+`similar`, `anyhow` + `thiserror`, `termimad`, `strsim`, `minisign` / `minisign-verify`,
+`assert_cmd` + `tempfile` + `wiremock` (tests). GUI: `gpui` 0.2.2. Companions: clap/serde only
+stubs where noted. Frontmatter `enabled`/`pin` edits are hand-written (no YAML rewrite).
 
 ### 10.4 Testing
 - **Unit:** frontmatter parsing, schema validation, source-default resolution, version extraction (table of real-world `--version` outputs), semver compare, topo sort and cycles, STACKR_DIR precedence and `~` expansion, **`enabled`/`pin` line edits leave the rest of the file byte-identical**, core-sync comparison that ignores `enabled`/`pin`, PATH marker extraction from noisy shell output.
@@ -464,31 +478,34 @@ See change `0008-companions-webui-mcp-services` and ADR 0004. Summary:
   `~/.local/bin`). Webui host path: installed release binary → bun → pnpm (prompt
   `stackr install pnpm`). Users never need Cargo for companions.
 
-## 13. Later phases (shape only, don't build in v1)
+## 13. Front ends and companions (shipping)
 
-### 13.1 API + web UI — recommended direction
-`stackr-webui` and `stackr-gui` are frontends. Both run the `stackr` CLI. Neither links `stackr-core` to install, update, or uninstall. When a front end sets `STACKR_SUDO_PASSWORD_STDIN=1`, stdin is a FIFO, and a step needs sudo, the CLI writes `sudo needed: <id>` on stderr, reads one password line from stdin, passes it to the system `sudo -S -v`, and continues that same run. The UI shows the field and writes the line. Without the variable a pipe is never a password. Details: [spec-gui.md](.agents/docs/spec-gui.md).
+Canonical rules for services + companions: **§12b** and ADR 0004. This section is the
+user-facing install/run story.
 
-The original plan was Bun + Elysia + HTMX-over-WebSocket + vanilla TS + Tailwind CDN/shadcn, as a separate web UI talking to a Rust REST API. Problems with that:
-- **HTMX expects HTML responses, and the REST API returns JSON.** You'd need a third rendering layer (the Bun server) to turn one into the other. That's two servers, two languages and two runtimes for one local tool.
-- **shadcn/ui is a React component library.** It doesn't work with vanilla TS/HTMX without a build. Similar-looking class-based kits exist **[verify which]**.
-- **Tailwind's Play CDN is meant for prototyping, not production** **[verify]**. Use the Tailwind standalone CLI at build time instead (no Node needed).
+### 13.1 Web UI (`stackr webui`)
+`stackr-webui` is a Nuxt app under `src/webui`. It runs the `stackr` CLI (wrappers); it does
+not link `stackr-core` for install/update/uninstall. Same sudo-via-CLI pattern as the GUI when
+`STACKR_SUDO_PASSWORD_STDIN=1` is set. Host path: release binary → bun → pnpm (prompt
+`stackr install pnpm`). Dev: `STACKR_WEBUI_DIR` or a checkout's `src/webui`.
 
-**Superseded by §12b / ADR 0004:** split companions + CLI wrappers. Historical note — earlier recommendation was `stackr serve` in the same binary (behind a cargo feature), using axum. It serves the JSON API at `/api/*` and the HTMX UI at `/` with server-side templates (askama or maud). Live install logs stream over **SSE**. Everything calls `stackr-core` directly, and the app `.md` bodies render as the docs pages. Bind to `127.0.0.1` by default, and require a token if bound elsewhere, because this endpoint runs shell commands.
+**Historical:** an earlier §13.1 draft was one `stackr serve` axum+HTMX binary linking core, or
+Bun+Elysia over a Rust API. That is **superseded** by §12b (split companions, no `stackr-api`).
 
-If you still want Bun/Elysia, keep the Rust JSON API as the only backend and treat the Bun layer purely as an HTML renderer.
+### 13.2 Desktop GUI (`stackr gui`)
+`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io,
+not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run
+`sudo` itself. The release builds `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` next to the musl
+CLI archives (job `build-companions`). When missing, `stackr gui` downloads that archive for the
+running CLI version, verifies the release signature, installs to `~/.local/bin`, and opens it. A
+cargo-installed CLI instead runs `cargo install stackr-gui --locked --force --version <CLI
+version>`. `--dry-run` prints the URL or that command. `scripts/install-gui.sh` builds a git
+checkout only (docs/development.md). Window behavior: [spec-gui.md](.agents/docs/spec-gui.md).
 
-### 13.2 Desktop GUI
-`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io, not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run `sudo` itself. The release builds it as `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` and uploads it next to the musl CLI archives. When no `stackr-gui` is found, `stackr gui` downloads that archive for the running CLI's version, checks the release signature, installs `stackr-gui` to `~/.local/bin`, and opens it. A cargo-installed CLI instead runs `cargo install stackr-gui --locked --force --version <CLI version>`. `--dry-run` prints the URL or that command and does not install. `scripts/install-gui.sh` only builds a git checkout (see docs/development.md).
-
-What the window does: [spec-gui.md](.agents/docs/spec-gui.md).
-
-### 13.3 Companion installers: `webui` and `gui`
-`stackr-gui` is as in §13.2. `stackr webui` installs the matching `stackr-webui` release
-archive when missing, then falls back to bun or pnpm against `src/webui` / `STACKR_WEBUI_DIR`.
-`stackr mcp`, `stackr mcp-server`, and `stackr services` install the same way as `stackr gui`
-(signed release into `~/.local/bin`). `scripts/install-gui.sh` remains the from-source GUI
-helper. The ids `webui`, `gui`, `mcp`, `mcp-server`, and `services` are reserved.
+### 13.3 Other companions (`mcp`, `mcp-server`, `services`)
+`stackr mcp`, `stackr mcp-server`, and `stackr services` install like `stackr gui` (signed
+release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `webui`, `gui`,
+`mcp`, `mcp-server`, `services` (and `stackr`).
 
 ---
 
@@ -501,7 +518,7 @@ helper. The ids `webui`, `gui`, `mcp`, `mcp-server`, and `services` are reserved
 | **M2** | Version extraction, check shorthands, cache, `check`, `update`, pins. **M2b:** `github-release` source | Version table tests pass. Mocked registries. Pin skip/override tested. |
 | **M3** | `setup` wizard, `doctor` (+ `--fix`) | Every doctor issue in §7.2 has a test. Setup plan computation is unit-tested (prompt layer thin). |
 | **M4** | Self-update, changed-core prompt + `app diff/reset`, `skills install`, dist pipeline, docs, Docker E2E | Core sync replace/keep paths tested with `enabled`/`pin` preserved. Release installs via shell installer, cargo and npm on Linux + macOS. E2E container run green. |
-| M5+ | `stackr serve` (API + UI), GUI | Separate spec. |
+| M5+ | Companions (gui/webui/mcp/mcp-server/services), services on md | §12b / §13 / ADR 0004. GUI shipped; other companions scaffold + release packaging. |
 
 ---
 

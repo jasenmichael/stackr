@@ -66,7 +66,7 @@ stackr installs tools from markdown but has no local control plane: no web UI pe
 - Borrow: servdeck lifecycle/re-adopt/safety; Bros interfaces + config/apps user layer
 - Md `env:` = shell rc lines; user `service_env:` = process env map
 - ADR: `.agents/docs/adrs/0004-companions-use-cli-wrappers-md-is-sot-for-services-user-config-is-overrides-only.md`
-- Build output: new crates under `src/crates/`; webui under `src/webui/` (or `src/crates` N/A for Nuxt — use `src/webui`)
+- Build output: companions under `src/<name>/`; webui under `src/webui/`; builds under `build/<name>/`
 
 ## Impact on SPEC.md
 

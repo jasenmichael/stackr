@@ -41,11 +41,12 @@ stackr gui
 | | |
 | --- | --- |
 | `stackr` | the CLI. Lists apps, installs, updates, removes, and checks versions. |
-| `stackr gui` | downloads the Linux window from the same release and opens it. |
+| `stackr gui` | Linux window from the same release (downloads if needed). |
+| `stackr webui` / `mcp` / `mcp-server` / `services` | companions from that same release (webui also falls back to bun/pnpm). |
 | App files | one Markdown file per tool, in `~/.stackr/apps`. Enable a line and the tool is installed into your home directory. |
 | Stacks | a directory or a git repo of app files you sync on top of the built-in set. |
 
-The window is the CLI with a screen. It does not install tools on its own, and it does not run `sudo` itself.
+Front ends run the CLI. They do not install tools on their own, and they do not run `sudo` themselves.
 
 ## Docs
 

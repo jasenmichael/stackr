@@ -1,6 +1,6 @@
 # Companions: webui, MCP, services, per-app user config
 
-Status: Draft idea (2026-11-30). Not a SPEC yet. Overrides SPEC §13.1 direction.
+Status: Accepted into SPEC §12b / ADR 0004 / change 0008 (2026-11-30). Runtime still WIP; release packaging on PR #10.
 
 ## Problem Statement
 

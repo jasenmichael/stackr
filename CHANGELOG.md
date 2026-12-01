@@ -21,6 +21,7 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 ### Changed
 
 - **Layout.** Packages live under `src/<name>/` (no `src/crates/`). Build outputs mirror that: `build/stackr`, `build/website`, `build/webui`, and `build/<companion>` for release companion builds.
+- **Docs alignment.** SPEC §10.1 / §13, ROADMAP, AGENTS.md, decisions, and docker docs match companions + flat `src/`. Sample image: `examples/docker/`.
 
 ### Fixed
 
