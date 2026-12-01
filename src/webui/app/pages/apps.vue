@@ -12,6 +12,7 @@ const q = ref('')
 const expanded = ref<string | null>(null)
 const busy = ref<string | null>(null)
 const note = ref('')
+const plan = ref('')
 
 const apps = computed(() => {
   const all = appsPayload.value?.apps ?? []
@@ -34,9 +35,10 @@ function statusOf(a: Record<string, unknown>) {
 function toggle(id: string) {
   expanded.value = expanded.value === id ? null : id
   note.value = ''
+  plan.value = ''
 }
 
-type Action = { key: string; label: string; cmd: string; extra?: string[]; danger?: boolean }
+type Action = { key: string; label: string; args: string[]; danger?: boolean; plan?: boolean }
 
 function actionsFor(a: Record<string, unknown>): Action[] {
   const id = String(a.id)
@@ -45,45 +47,58 @@ function actionsFor(a: Record<string, unknown>): Action[] {
   const runnable = valid && platformOk
   const out: Action[] = []
   if (a.enabled === true) {
-    out.push({ key: 'disable', label: 'Disable', cmd: 'disable' })
+    out.push({ key: 'disable', label: 'Disable', args: ['disable', id], plan: true })
   }
   else if (runnable) {
-    out.push({ key: 'enable', label: 'Enable', cmd: 'enable' })
+    out.push({ key: 'enable', label: 'Enable', args: ['enable', id], plan: true })
   }
   if (!runnable) {
     if (a.installed === true) {
-      out.push({ key: 'uninstall', label: 'Uninstall', cmd: 'uninstall', danger: true })
+      out.push({ key: 'uninstall', label: 'Uninstall', args: ['uninstall', id], danger: true, plan: true })
     }
-    return out
+    return out.map(x => ({ ...x, key: `${id}-${x.key}` }))
   }
   if (a.installed === true) {
-    out.push({ key: 'check', label: 'Check', cmd: 'check' })
-    out.push({ key: 'update', label: 'Update', cmd: 'update', extra: ['--refresh'] })
-    out.push({ key: 'reinstall', label: 'Reinstall', cmd: 'install', extra: ['--force'] })
-    out.push({ key: 'uninstall', label: 'Uninstall', cmd: 'uninstall', danger: true })
+    out.push({ key: 'check', label: 'Check', args: ['check', id] })
+    out.push({ key: 'update', label: 'Update', args: ['update', id, '--refresh'], plan: true })
+    out.push({ key: 'reinstall', label: 'Reinstall', args: ['install', id, '--force'], plan: true })
+    out.push({ key: 'uninstall', label: 'Uninstall', args: ['uninstall', id], danger: true, plan: true })
+    const pin = String(a.pin ?? '').trim()
+    const version = String(a.version ?? '').trim()
+    if (pin) {
+      out.push({ key: 'unpin', label: 'Unpin', args: ['app', 'pin', id, '--clear'] })
+    }
+    else if (version) {
+      out.push({ key: 'pin', label: 'Pin current', args: ['app', 'pin', id, version] })
+    }
   }
   else {
-    if (a.enabled === true) {
-      out.push({ key: 'check', label: 'Check', cmd: 'check' })
-    }
-    out.push({ key: 'install', label: 'Install', cmd: 'install' })
+    if (a.enabled === true) out.push({ key: 'check', label: 'Check', args: ['check', id] })
+    out.push({ key: 'install', label: 'Install', args: ['install', id], plan: true })
   }
   return out.map(x => ({ ...x, key: `${id}-${x.key}` }))
 }
 
 async function runAction(a: Record<string, unknown>, act: Action) {
   const id = String(a.id)
-  if (!window.confirm(`Run stackr ${act.cmd} ${id}${act.extra?.length ? ' ' + act.extra.join(' ') : ''}?`)) {
-    return
-  }
   busy.value = act.key
   note.value = ''
+  plan.value = ''
   try {
-    const res = await $fetch<{ output?: string }>('/api/run', {
-      method: 'POST',
-      body: { cmd: act.cmd, id, extra: act.extra ?? [] },
-    })
-    note.value = res.output || `${act.cmd} ${id} ok`
+    if (act.plan) {
+      const preview = await stackrAction(act.args, { dryRun: true })
+      if (!preview) return
+      plan.value = preview.output || '(empty plan)'
+      if (!window.confirm(`Plan for stackr ${act.args.join(' ')}:\n\n${plan.value.slice(0, 1500)}\n\nRun it?`)) {
+        return
+      }
+    }
+    else if (!window.confirm(`Run stackr ${act.args.join(' ')}?`)) {
+      return
+    }
+    const res = await stackrAction(act.args)
+    if (!res) return
+    note.value = res.output || `${act.label} ${id} ok`
     await refresh()
   }
   catch (e: unknown) {
@@ -99,7 +114,7 @@ async function runAction(a: Record<string, unknown>, act: Action) {
   <div>
     <header class="header">
       <h1>Apps</h1>
-      <p>Click a row for details and actions. Installed means on a fresh login-shell PATH.</p>
+      <p>Click a row for details and actions (same commands as the desktop window).</p>
     </header>
     <div class="content">
       <div class="toolbar">
@@ -111,9 +126,6 @@ async function runAction(a: Record<string, unknown>, act: Action) {
       </div>
       <div v-if="appsPayload && appsPayload.ok === false" class="err">
         {{ appsPayload.error }}
-        <div class="muted" style="margin-top: 0.35rem">
-          bin: {{ appsPayload.bin }}
-        </div>
       </div>
       <div v-else-if="!apps.length" class="card muted">
         No apps match.
@@ -156,12 +168,6 @@ async function runAction(a: Record<string, unknown>, act: Action) {
               <div v-if="a.latest">
                 latest: {{ a.latest }}
               </div>
-              <div v-if="a.valid === false" class="err" style="margin-top: 0.5rem">
-                invalid recipe
-              </div>
-              <div v-if="a.platform_ok === false" class="muted" style="margin-top: 0.35rem; color: var(--amber)">
-                not this platform
-              </div>
             </div>
             <div class="toolbar" style="margin-top: 0.75rem">
               <button
@@ -169,13 +175,14 @@ async function runAction(a: Record<string, unknown>, act: Action) {
                 :key="act.key"
                 type="button"
                 class="btn"
-                :class="{ primary: act.cmd === 'install' || act.cmd === 'enable', danger: act.danger }"
+                :class="{ primary: act.args[0] === 'install' || act.args[0] === 'enable', danger: act.danger }"
                 :disabled="busy === act.key"
                 @click="runAction(a, act)"
               >
                 {{ busy === act.key ? '…' : act.label }}
               </button>
             </div>
+            <pre v-if="plan && expanded === a.id" class="plan-box">{{ plan }}</pre>
           </div>
         </button>
       </div>

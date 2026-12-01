@@ -1,47 +1,97 @@
 import { stackr } from '../utils/stackr'
 
-const ALLOWED = new Set([
+const ROOTS = new Set([
   'enable',
   'disable',
   'install',
   'uninstall',
   'update',
   'check',
+  'setup',
+  'stack',
+  'core',
+  'app',
+  'doctor',
 ])
 
-/** Run an allowlisted mutate/check command: `{ "cmd": "install", "id": "jq", "extra"?: ["--force"] }`. */
-export default defineEventHandler(async (event) => {
-  const body = await readBody<{ cmd?: string; id?: string; extra?: string[] }>(event).catch(
-    () => ({}),
-  )
-  const cmd = body?.cmd
-  const id = body?.id
-  if (!cmd || !ALLOWED.has(cmd)) {
-    throw createError({ statusCode: 400, statusMessage: 'cmd must be an allowlisted action' })
+const SAFE = /^[A-Za-z0-9._@/:+=~,-]+$/
+const SAFE_FLAG = /^--[A-Za-z0-9][A-Za-z0-9-]*$/
+
+function assertArg(a: string) {
+  // Empty values are valid after flags like `--apps` (setup with none selected).
+  if (a === '' || SAFE_FLAG.test(a) || SAFE.test(a)) return
+  throw createError({ statusCode: 400, statusMessage: `unsafe arg: ${a}` })
+}
+
+function normalizeArgs(raw: string[], dryRun: boolean): string[] {
+  if (!raw.length || !ROOTS.has(raw[0])) {
+    throw createError({ statusCode: 400, statusMessage: 'args[0] must be an allowlisted command' })
   }
-  if (!id || !/^[A-Za-z0-9._-]+$/.test(id)) {
-    throw createError({ statusCode: 400, statusMessage: 'invalid app id' })
+  for (const a of raw) assertArg(a)
+  const args = [...raw]
+  const root = args[0]
+  const needsYes = !['check', 'doctor'].includes(root) && root !== 'app'
+  // stack list / doctor report are read-only elsewhere; mutate paths need --yes
+  const mutate
+    = root === 'enable'
+      || root === 'disable'
+      || root === 'install'
+      || root === 'uninstall'
+      || root === 'update'
+      || root === 'setup'
+      || (root === 'stack' && ['add', 'sync', 'remove'].includes(args[1] || ''))
+      || (root === 'core' && args[1] === 'sync')
+      || (root === 'app' && args[1] === 'pin')
+  if (dryRun && mutate && !args.includes('--dry-run')) {
+    args.push('--dry-run', '--json')
   }
-  const allowExtra = new Set(['--force', '--purge', '--yes', '--refresh'])
-  const extra = Array.isArray(body?.extra)
-    ? body!.extra!.filter(a => typeof a === 'string' && allowExtra.has(a))
-    : []
-  // Always non-interactive for the web UI.
-  const args = [cmd, id, ...extra]
-  if (cmd !== 'check' && !args.includes('--yes')) {
+  if (!dryRun && needsYes && mutate && !args.includes('--yes')) {
     args.push('--yes')
   }
-  const r = await stackr(args, { timeoutMs: 600_000 })
+  return args
+}
+
+/**
+ * Run an allowlisted `stackr` argv.
+ * Body: `{ "args": ["install","jq"], "dryRun"?: true }`
+ * Doctor fixes and stack/setup use the same endpoint.
+ */
+export default defineEventHandler(async (event) => {
+  const body = await readBody<{
+    args?: string[]
+    cmd?: string
+    id?: string
+    extra?: string[]
+    dryRun?: boolean
+  }>(event).catch(() => ({}))
+
+  let raw: string[] = []
+  if (Array.isArray(body?.args) && body!.args!.length) {
+    raw = body!.args!.map(String)
+  }
+  else if (body?.cmd) {
+    // Back-compat with earlier apps page shape
+    raw = [body.cmd]
+    if (body.id) raw.push(body.id)
+    if (Array.isArray(body.extra)) raw.push(...body.extra.map(String))
+  }
+  else {
+    throw createError({ statusCode: 400, statusMessage: 'args required' })
+  }
+
+  const dryRun = body?.dryRun === true
+  const args = normalizeArgs(raw, dryRun)
+  const r = await stackr(args, { timeoutMs: dryRun ? 120_000 : 600_000 })
   if (!r.ok) {
     throw createError({
       statusCode: 500,
-      statusMessage: r.stderr || r.stdout || `${cmd} failed`,
+      statusMessage: r.stderr || r.stdout || 'stackr failed',
     })
   }
   return {
     ok: true,
-    cmd,
-    id,
+    args,
+    dryRun,
     output: (r.stdout || r.stderr).trim(),
     bin: r.bin,
   }

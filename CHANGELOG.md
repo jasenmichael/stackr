@@ -14,11 +14,12 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Added
 
+- **GUI ↔ web UI parity.** Both UIs share Dashboard / Apps / Setup / Stacks / Services / Doctor / Settings with the same CLI actions (plans via dry-run, then `--yes`). Docs (`desktop.md`, `webui.md`) list the shared capability matrix.
 - **Services UI.** `stackr-gui` Services page (Ctrl+5): list / start / stop via `stackr services`.
-- **Web UI shell.** Dark Dashboard / Apps / Stacks / Services / Doctor / Settings mirroring the desktop nav; finds CLI via `STACKR_BIN` / build output / `~/.local/bin`. Apps rows expand with enable/install/update/uninstall actions (`POST /api/run`).
+- **Web UI shell.** Dark shell mirroring the desktop; finds CLI via `STACKR_BIN` / build output; mutate through `POST /api/run`.
 - **Brand theme.** Docs site forced dark with the same zinc/green/IBM Plex tokens as gui and webui (`src/website/app.css`).
-- **Packages on the release.** Same tag as the CLI ships `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `stackr-webui` archives (`*-unknown-linux-gnu.tar.gz`). `stackr webui|mcp|mcp-server|services` download and install like `stackr gui`. Webui picks release binary, then bun, then pnpm.
-- **Packages (WIP runtime).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` dark Nuxt shell (list/status; mutate plans still desktop).
+- **Packages on the release.** Same tag as the CLI ships `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `stackr-webui` archives (`*-unknown-linux-gnu.tar.gz`). Prod `stackr webui|mcp|mcp-server|services|gui` download onto `PATH` like the CLI installers (curl / cargo / npm).
+- **Packages (runtime).** `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `src/webui` Nuxt UI.
 - **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
 
 ### Changed
@@ -29,10 +30,11 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 - **Docs site.** Landing page with install one-liner, screenshots, GPL note; guide pages for CLI, apps, packages, agents/MCP, services, webui, stacks, docker, development, release, changelog.
 - **Docs alignment.** SPEC §10.1 / §10.5 / §13, ROADMAP, AGENTS.md, decisions, README, and docker docs match packages + flat `src/` + GPL-3.
 - **Docker layout.** All Dockerfiles and compose files live under `docker/` (E2E scripts/data stay in `tests/e2e/`).
+- **Prod vs dev.** Prod installers put bins on `PATH`. Dev checkout runs packages from the project (`cargo` / `src/webui`) and never installs those package bins onto `PATH`.
 
 ### Fixed
 
-- **Dev packages.** From a checkout, `stackr services|mcp|mcp-server` use `build/stackr/*` (cargo build if needed) instead of a missing GitHub Release.
+- **Dev packages.** From a checkout, `stackr gui|services|mcp|mcp-server|webui` use workspace builds / `src/webui` (never a prod `~/.local/bin` or missing GitHub Release).
 - **Webui JSON.** Apps/doctor/stacks parse the first JSON value when CLI notices share stdout.
 - **Webui pnpm.** `allowBuilds.esbuild: true` so pnpm 11 install/dev works (`ERR_PNPM_IGNORED_BUILDS`).
 - **Cargo metadata.** Workspace `homepage` is the docs site, so it is not the same URL as `repository` (silences `redundant_homepage` in CI).

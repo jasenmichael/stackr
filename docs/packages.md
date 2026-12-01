@@ -9,6 +9,14 @@ signed archive into `~/.local/bin` when the binary is missing (same idea as `sta
 
 (Older docs said “companions”; that term is retired.)
 
+## Prod vs dev
+
+| | Production | Development |
+| --- | --- | --- |
+| Install | curl script, `cargo install stackr-cli`, or `npm i -g @jasenmichael/stackr` | git checkout |
+| CLI on `PATH` | Yes | No — `cargo run -p stackr-cli -- …` from the project dir |
+| `stackr gui\|webui\|mcp\|…` | Downloads matching release bin into `~/.local/bin` (on `PATH`) | Cargo-builds under `build/stackr/` or runs `src/webui` with bun/pnpm. Never installs those onto `PATH` |
+
 ## Matrix
 
 | CLI command | Package / binary | Crate / path | Role |
@@ -22,6 +30,9 @@ signed archive into `~/.local/bin` when the binary is missing (same idea as `sta
 | `stackr services` | `stackr-services` | `src/stackr-services` | Service manager |
 | npm | `@jasenmichael/stackr` | `src/npm` | Installs CLI from release |
 | — | docs site | `src/website` | This documentation |
+
+**GUI and web UI** share the same pages and CLI actions (Dashboard, Apps, Setup, Stacks,
+Services, Doctor, Settings). See [desktop.md](desktop.md) and [webui.md](webui.md).
 
 Release archives (Linux gnu packages): `<bin>-<arch>-unknown-linux-gnu.tar.gz`.
 CLI archives stay musl: `stackr-cli-<arch>-unknown-linux-musl.tar.gz`.

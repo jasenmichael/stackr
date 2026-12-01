@@ -1,73 +1,72 @@
 # Web UI
 
-`stackr webui` starts the local control plane (`stackr-webui`). It binds to loopback. It
-runs the `stackr` CLI for app data; it does not link `stackr-core` for mutate.
+`stackr webui` starts the local control plane (`stackr-webui`). It binds to loopback.
+It shells out to the `stackr` CLI for every action — same commands as the desktop
+window. It does not link `stackr-core` for mutate.
 
-## Run (users)
+## Install / run
+
+**Production** (bins on `PATH`):
 
 ```sh
 stackr webui
 ```
 
-Host path (first win):
+After curl / cargo / npm put `stackr` on `PATH`, the first `stackr webui` installs the
+matching release `stackr-webui` binary into `~/.local/bin` (same idea as `stackr gui`).
+Open the URL it prints (loopback).
 
-1. Installed release binary / `STACKR_WEBUI`
-2. Download matching release binary; on failure try **bun** against source
-3. Else **pnpm** (`pnpm install` then `pnpm run dev`)
-4. Else tell you to `stackr install pnpm --yes`
-
-Open the URL Nuxt prints (dev default `http://127.0.0.1:3000`).
-
-## Run from source
+**Development** (project dir only — never a release binary / never on `PATH`):
 
 ```sh
-cd src/webui
-pnpm install          # or: bun install
-pnpm run dev          # or: bun run dev
+cargo run -p stackr-cli -- webui
+# or:
+cd src/webui && pnpm install && pnpm run dev
 ```
 
+Checkout always runs Nuxt from `src/webui` (bun or pnpm). It sets `STACKR_BIN` to the
+running CLI. It does **not** use `~/.local/bin/stackr-webui` or download a release.
+
 pnpm 10+ ignores package build scripts until allowlisted. This tree ships
-`pnpm-workspace.yaml` with `allowBuilds.esbuild: true` (Nuxt/Vite need it).
-If you still see `ERR_PNPM_IGNORED_BUILDS`, run `pnpm approve-builds --all`
-once, or set that key yourself.
+`pnpm-workspace.yaml` with `allowBuilds.esbuild: true`. If you still see
+`ERR_PNPM_IGNORED_BUILDS`, run `pnpm approve-builds --all` once.
 
 ```sh
-pnpm run build        # output → build/webui/
+pnpm run build        # → build/webui/
 pnpm run preview
 ```
 
-Point the CLI at a tree without installing a release binary:
+Optional: `STACKR_WEBUI_DIR`, `STACKR_DIR`, `STACKR_BIN`. `$STACKR_DIR/webui.yml` is
+reserved for future settings.
 
-```sh
-export STACKR_WEBUI_DIR=/path/to/stackr/src/webui
-stackr webui
-```
+## Pages (same as desktop)
 
-Optional `$STACKR_DIR/webui.yml` for future settings. `STACKR_DIR` selects which stackr
-directory the API routes query.
+| Page | What you can do |
+| --- | --- |
+| **Dashboard** | Metrics; attention list; Refresh versions; Update all; Install missing |
+| **Apps** | Search; expand a row; Enable / Disable / Install / Update / Check / Reinstall / Uninstall / Pin |
+| **Setup** | Pick enabled set by category; purge choices; Review plan → `stackr setup` |
+| **Stacks** | Add (path/git, ref, subdir, name, enable, conflict); Sync / replace; Remove / purge files |
+| **Services** | List host services; Start / Stop; MCP status |
+| **Doctor** | List issues; run one fix after plan confirm |
+| **Settings** | Stack directory + CLI path; Check stackr / Update stackr |
 
-## What it does today
+`POST /api/run` allowlists argv (`enable`, `disable`, `install`, `uninstall`, `update`,
+`check`, `setup`, `stack`, `core`, `app`, `doctor`). Mutate paths dry-run with
+`--dry-run --json`, then run with `--yes` after browser confirm.
 
-Dark shell mirroring the desktop window nav: **Dashboard**, **Apps**, **Stacks**,
-**Services**, **Doctor**, **Settings**. API routes shell out to the `stackr` CLI
-(`STACKR_BIN`, then `~/.local/bin/stackr`, then `build/stackr/{debug,release}/stackr`,
-then `PATH`). `stackr webui` via bun/pnpm sets `STACKR_BIN` to the running CLI.
-
-From a git checkout, `stackr services|mcp|mcp-server` prefer workspace binaries under
-`build/stackr/{debug,release}/` (and `cargo build -p …` if missing). They do **not**
-download a GitHub Release unless you are not in a checkout.
-
-**Apps:** click a row to expand details; Enable / Disable / Install / Update / Check /
-Uninstall run via `POST /api/run` (`stackr … --yes`). Confirm in the browser first.
-
-Services: start/stop host services. MCP status on the Services page. Websockets and
-richer plan preview come later (SPEC §12b).
+Nav order matches the desktop window: Dashboard → Apps → Setup → Stacks → Services →
+Doctor → Settings.
 
 **Look:** same dark zinc + green brand as `stackr-gui` and the docs site (IBM Plex).
 
+Desktop-only extras: preferred editor keybinding UI, in-window sudo password prompt,
+full-screen run log. Web uses browser confirm + plan text instead.
+
 ## Related
 
+- [desktop.md](desktop.md) — same capabilities in the window  
 - [services.md](services.md) — host services and CLI  
-- [packages.md](packages.md) — release install  
+- [packages.md](packages.md) — release install vs checkout  
 - [agents.md](agents.md) — MCP next to webui  
 - [development.md](development.md) — package layout  

@@ -35,6 +35,7 @@ const runningServices = computed(
 const nav = computed(() => [
   { to: '/', label: 'Dashboard', match: (p: string) => p === '/' },
   { to: '/apps', label: 'Apps', badge: updateCount.value || undefined, match: (p: string) => p.startsWith('/apps') },
+  { to: '/setup', label: 'Setup', match: (p: string) => p.startsWith('/setup') },
   { to: '/stacks', label: 'Stacks', match: (p: string) => p.startsWith('/stacks') },
   {
     to: '/services',

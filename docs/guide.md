@@ -4,17 +4,25 @@ stackr installs, updates, and removes the tools on your machine from a folder of
 Markdown files. One CLI. Packages for a Linux window, a local web UI, MCP for
 agents, and a service manager — all version-matched on the same release.
 
-## Install
+## Install (production)
+
+All three put `stackr` on your `PATH` and can install the matching package binaries
+(`stackr-gui`, `stackr-webui`, …) the same way:
 
 ```sh
 curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh
+# or
+npm i -g @jasenmichael/stackr
+# or
+cargo install stackr-cli   # crates.io name; the command is still `stackr`
 ```
 
-Other options: `npm i -g @jasenmichael/stackr`, or `cargo install stackr-cli`
-(the crates.io name; the command is still `stackr`). Details and from-source
-builds: [development.md](development.md).
+Put `~/.local/bin` on your `PATH` if the shell installer says so. Then
+`stackr gui` / `stackr webui` / `stackr mcp` download into that dir when missing.
 
-Put `~/.local/bin` on your `PATH` if the shell installer says so.
+**Development** is different: clone the repo and run from the project dir with
+`cargo run -p stackr-cli -- …`. Dev never puts package bins on `PATH`. Details:
+[development.md](development.md).
 
 ## First five minutes
 

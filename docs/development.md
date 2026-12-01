@@ -3,6 +3,15 @@
 How to run stackr **from source**, work on each package, test, and contribute back.
 Users who only install releases can ignore this page — use [guide.md](guide.md).
 
+## Prod vs dev
+
+| | Production | Development |
+| --- | --- | --- |
+| How you get it | `curl` install script, `cargo install stackr-cli`, or `npm i -g @jasenmichael/stackr` | `git clone` + `cargo` / `pnpm` from the repo |
+| `stackr` on `PATH` | Yes (`~/.local/bin` or cargo/npm bin dir) | No — run from the project (`cargo run -p stackr-cli -- …` or `./build/stackr/debug/stackr`) |
+| Packages (gui, webui, mcp, …) | First `stackr <name>` downloads the matching release into `~/.local/bin` (on `PATH`) | Checkout CLI cargo-builds into `build/stackr/` (or runs Nuxt from `src/webui`). Never installs those bins onto `PATH` |
+| Must be in project dir | No | Yes |
+
 ## Clone and tools
 
 ```sh
@@ -53,6 +62,9 @@ cargo run -q -p stackr-cli -- --dir "$(mktemp -d)" app validate
 
 Release binary: `cargo build --release -p stackr-cli` → `build/stackr/release/stackr`.
 
+Do **not** copy `build/stackr/*/stackr` onto `PATH` while developing — that mixes prod and
+dev. Use `cargo run` or the path under `build/` explicitly.
+
 ## Library (`stackr-core`)
 
 ```sh
@@ -73,51 +85,50 @@ sudo apt install build-essential pkg-config libwayland-dev \
 ```
 
 ```sh
+cargo run -p stackr-cli -- gui          # preferred: builds gui if needed
 cargo run -p stackr-gui
 cargo run -p stackr-gui -- --dir /path/to/stackr-dir
-cargo test -p stackr-gui          # no window
+cargo test -p stackr-gui                # no window
 ```
 
-Finds CLI via `STACKR_BIN`, sibling of the gui binary, then `PATH`.
-`scripts/install-gui.sh` installs from this checkout into `~/.local/bin`.
+Checkout finds/builds `build/stackr/{debug,release}/stackr-gui`. Prod `stackr gui`
+installs from the GitHub Release onto `PATH`. Pages and actions match the web UI —
+[desktop.md](desktop.md).
 
 ## MCP stdio (`stackr-mcp`)
 
 ```sh
+cargo run -q -p stackr-cli -- mcp
 cargo run -q -p stackr-mcp
 cargo test -p stackr-mcp
-# smoke: echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | cargo run -q -p stackr-mcp
 ```
 
 ## MCP HTTP (`stackr-mcp-server`)
 
 ```sh
-cargo run -q -p stackr-mcp-server -- --dir ~/.stackr
+cargo run -q -p stackr-cli -- mcp-server -- --dir ~/.stackr
 # → http://127.0.0.1:3921/mcp
 ```
 
 ## Services (`stackr-services`)
 
 ```sh
-cargo run -q -p stackr-services -- --dir ~/.stackr list
+cargo run -q -p stackr-cli -- services -- --dir ~/.stackr list
 cargo test -p stackr-services
 ```
 
 ## Web UI (`src/webui`)
 
 ```sh
+cargo run -p stackr-cli -- webui        # preferred from checkout
+# or:
 cd src/webui
-pnpm install                 # or bun install
-pnpm run dev                 # http://127.0.0.1:3000
-pnpm run build               # → build/webui/
+pnpm install                            # or bun install
+pnpm run dev                            # http://127.0.0.1:3000
+pnpm run build                          # → build/webui/
 ```
 
-Via CLI from a checkout (after `cargo build -p stackr-cli`):
-
-```sh
-export PATH="$PWD/build/stackr/debug:$PATH"
-stackr webui                 # uses src/webui or STACKR_WEBUI_DIR
-```
+Same pages/actions as the desktop window — [webui.md](webui.md).
 
 ## Docs website (`src/website`)
 
@@ -182,9 +193,9 @@ Contributions are under the same **GPL-3.0-only** license as the project.
 | --- | --- | --- |
 | stackr-cli | `cargo run -p stackr-cli -- …` | `build/stackr/…/stackr` |
 | stackr-core | `cargo test -p stackr-core` | (lib) |
-| stackr-gui | `cargo run -p stackr-gui` | `build/stackr/…/stackr-gui` |
-| stackr-mcp | `cargo run -p stackr-mcp` | binary |
-| stackr-mcp-server | `cargo run -p stackr-mcp-server` | binary |
-| stackr-services | `cargo run -p stackr-services -- --dir …` | binary |
-| webui | `cd src/webui && pnpm run dev` | `build/webui` on build |
+| stackr-gui | `cargo run -p stackr-cli -- gui` | `build/stackr/…/stackr-gui` |
+| stackr-mcp | `cargo run -p stackr-cli -- mcp` | binary under `build/stackr/` |
+| stackr-mcp-server | `cargo run -p stackr-cli -- mcp-server` | binary under `build/stackr/` |
+| stackr-services | `cargo run -p stackr-cli -- services -- …` | binary under `build/stackr/` |
+| webui | `cargo run -p stackr-cli -- webui` | Nuxt from `src/webui` |
 | website | `cd src/website && npm run dev` | `build/website` on generate |

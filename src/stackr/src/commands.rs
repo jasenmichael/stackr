@@ -244,6 +244,10 @@ fn find_installed_package(bin: &str) -> Option<PathBuf> {
     if let Some(p) = find_workspace_package_bin(bin) {
         return Some(p);
     }
+    // Checkout CLI: use workspace / source only. Never pick a prod ~/.local/bin or PATH copy.
+    if workspace_root_from_exe().is_some() {
+        return None;
+    }
     let installed = package_install_dir().join(bin);
     if installed.is_file() {
         return Some(installed);
@@ -367,10 +371,13 @@ fn launch_package_bin(bin: &str, dir: Option<&str>, args: &[String], dry_run: bo
     Ok(status.code().unwrap_or(1))
 }
 
-/// Fastest host path: release binary → bun → pnpm (prompt to install pnpm core-app).
+/// Prod: release binary on PATH. Dev checkout: Nuxt from `src/webui` (bun/pnpm).
 fn launch_webui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
+    let in_checkout = workspace_root_from_exe().is_some() && webui_source_dir().is_ok();
     if dry_run {
-        if find_installed_package("stackr-webui").is_some() {
+        if in_checkout {
+            println!("would run webui from src/webui (bun or pnpm)");
+        } else if find_installed_package("stackr-webui").is_some() {
             println!("would run installed stackr-webui");
         } else if which_bin("bun").is_some() {
             println!("would run via bun (stackr-webui not installed yet)");
@@ -381,18 +388,29 @@ fn launch_webui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
         }
         return Ok(0);
     }
+    // Dev: always source tree; never a prod ~/.local/bin release binary.
+    if in_checkout {
+        eprintln!("checkout: running webui from source (no PATH / release binary)");
+        if let Some(bun) = which_bin("bun") {
+            return run_webui_with_runtime(&bun, "bun", dir);
+        }
+        if which_bin("pnpm").is_some() {
+            return run_webui_with_pnpm(dir);
+        }
+        eprintln!(
+            "checkout webui needs bun or pnpm in PATH for Node tooling only.\n\
+             Install pnpm with: stackr install pnpm --yes\n\
+             Then re-run from the project: cargo run -p stackr-cli -- webui"
+        );
+        return Ok(1);
+    }
     if let Some(bin) = find_installed_package("stackr-webui") {
         return exec_webui_bin(&bin, dir);
     }
-    // Checkout: run Nuxt from src/webui — do not wait on a missing GitHub Release.
-    if workspace_root_from_exe().is_some() && webui_source_dir().is_ok() {
-        eprintln!("checkout: running webui from source (no release binary)");
-    } else {
-        match install_package_now("stackr-webui") {
-            Ok(bin) => return exec_webui_bin(&bin, dir),
-            Err(e) => {
-                eprintln!("release stackr-webui unavailable ({e}); trying bun/pnpm");
-            }
+    match install_package_now("stackr-webui") {
+        Ok(bin) => return exec_webui_bin(&bin, dir),
+        Err(e) => {
+            eprintln!("release stackr-webui unavailable ({e}); trying bun/pnpm");
         }
     }
     if let Some(bun) = which_bin("bun") {
@@ -648,11 +666,23 @@ fn find_installed_gui() -> Option<PathBuf> {
     let sibling = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(|parent| parent.join(GUI_BIN)));
+    if let Some(p) = &sibling
+        && p.is_file()
+    {
+        return Some(p.clone());
+    }
+    if let Some(p) = find_workspace_package_bin(GUI_BIN) {
+        return Some(p);
+    }
+    // Checkout CLI: cargo-build gui; do not use a prod PATH install.
+    if workspace_root_from_exe().is_some() {
+        return None;
+    }
     let path = path_dirs();
     let install_dir = gui_install_dir();
     lookup_gui(&GuiLookup {
         explicit: None,
-        sibling: sibling.as_deref(),
+        sibling: None,
         install_dir: &install_dir,
         path_dirs: &path,
     })
@@ -739,6 +769,10 @@ fn launch_gui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
             println!("{}", bin.display());
             return Ok(0);
         }
+        if workspace_root_from_exe().is_some() {
+            println!("would cargo build -p {GUI_BIN} from workspace, then run it");
+            return Ok(0);
+        }
         match cargo_gui_command()? {
             Some(c) => println!("would run {c}"),
             None => println!("would download {}", gui_release_url()?),
@@ -747,6 +781,8 @@ fn launch_gui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
     }
     let bin = if let Some(bin) = find_installed_gui() {
         bin
+    } else if workspace_root_from_exe().is_some() {
+        ensure_workspace_package(GUI_BIN)?
     } else {
         install_gui_now()?
     };
