@@ -96,12 +96,14 @@ Recipe markdown stays the source of truth for `source`, service `type` / `start`
 
 | Action | Desktop (`stackr gui`) | Web UI (`stackr webui`) |
 | --- | --- | --- |
+| Search + Refresh; status chips; Refresh versions / Update all | yes | yes |
+| Category / Sort / Stack filters | yes | yes |
+| Always-visible card actions (Config / Enable / Install / …) | yes | yes |
 | View resolved recipe / commands | Apps → Config (`info --json`) | Apps → expand (human source labels) |
 | Open recipe `.md` | Open recipe (preferred editor) | path + copy |
 | Edit user overrides | Open user config | form → Save user config |
 | Pin / unpin / pin version | yes | yes (pin field prefills installed version) |
-| Purge / Validate / Diff / Reset | yes | yes |
-| Filters / category / stack | yes | yes |
+| Validate / Enable+install / Diff / Reset / Purge | yes | yes |
 
 Contract: [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md). Settings: [desktop.md](desktop.md), [webui.md](webui.md).
 

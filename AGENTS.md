@@ -47,6 +47,8 @@ build/                        git-ignored; mirrors src/ (stackr, website, webui,
 - No `unwrap()`/`expect()` outside tests, except `expect` on compile-time-constant regexes.
 - stackr changes only the `enabled:` and `pin:` lines of an app file, through
   `frontmatter::set_field`. It never re-serializes YAML.
+- The CLI never auto-writes `stackr.yml`. Gui and webui Settings may Save intentional
+  user edits (same file). Do not claim “stackr never edits config” in UI copy.
 - "Installed" is always probed (`exposes` on the fresh-shell PATH), never read from `state.json`.
 - Never hard-code binary locations. The one exception: `github-release` places bins in `~/.local/bin`.
 - Core apps stay user-level: no `sudo` in any core app recipe.

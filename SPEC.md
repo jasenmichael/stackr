@@ -1,6 +1,6 @@
 # stackr — Specification v1.1
 
-> Build target for the implementing agent. Phase 1 is the CLI only. Later phases (API, web UI, GUI) appear here only so v1 doesn't block them.
+> Source of truth for product behavior today (CLI + packages: gui, webui, mcp, services).
 > Lines marked **[verify]** are assumptions to check against current docs or crates.io before relying on them.
 
 ---
@@ -14,7 +14,7 @@ stackr ships with **core apps**, which are optional and disabled by default. The
 **Design principles**
 1. **One file per app.** Everything about an app, including whether it's enabled and pinned, lives in `apps/<id>/<id>.md`. stackr reads only `apps/`.
 2. **"Installed" is probed, never stored.** An app is installed when its `exposes` commands can be found on the PATH a fresh terminal would have (§6.3). stackr never hard-codes binary locations. Making the command reachable is the job of the app's install command (or the user).
-3. **Core logic is a library.** All behavior lives in `stackr-core`. The CLI is a thin frontend. The future API and GUI call the same library. Core never prompts. It returns *plans*, and frontends decide how to confirm them.
+3. **Core logic is a library.** All install/update/doctor behavior lives in `stackr-core`. The CLI is a thin frontend. `stackr-gui` and `stackr-webui` run the CLI (they do not link `stackr-core`). Core never prompts. It returns *plans*, and frontends decide how to confirm them.
 4. **Small app files.** The common cases (npm, cargo) need no shell commands at all. A typed `source` provides the defaults.
 5. **Every prompt has a flag.** Everything works non-interactively (`--yes`, `--json`) so it can be scripted, run in CI and driven by agents.
 
@@ -24,12 +24,18 @@ stackr ships with **core apps**, which are optional and disabled by default. The
 
 ```
 $STACKR_DIR (default ~/.stackr)
-├── stackr.yml             # global settings only (no per-app data)
+├── stackr.yml             # global settings (CLI never auto-writes; UIs may save)
+├── mcp-server.yml         # optional HTTP MCP bind (both UIs edit/save)
+├── webui.yml              # reserved name (not consumed yet)
+├── env.sh                 # shell env lines (rewritten by installs)
 ├── apps/                  # ALL app definitions stackr uses (core copies + user apps)
 │   └── <id>/
 │       ├── <id>.md        #   definition + enabled/pin + docs
 │       ├── <id>.md.bak    #   backup made when a core update replaced a modified file
 │       └── …              #   helper scripts/files referenced by relative path
+├── config/apps/<id>.yml   # optional user overrides (cwd, service_env, ports)
+├── services/<id>/         # host services (service.yml)
+├── run/                   # runtime status (pids; run/mcp-server.yml)
 ├── .core-version          # stackr version whose core apps were last synced into apps/
 ├── state.json             # which apps stackr itself installed (§5)
 ├── cache/                 # version-check results (TTL), downloads

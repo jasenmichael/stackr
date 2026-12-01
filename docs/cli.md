@@ -108,8 +108,8 @@ Missing binaries download from the matching release (same as CLI version). These
 `STACKR_INSTALL_DIR`. See [packages.md](packages.md).
 
 `gui` and `webui` share the same pages and settings surfaces (edit/save `stackr.yml` +
-`mcp-server.yml`, config paths, app user overrides, `service.yml`) —
-[desktop.md](desktop.md), [webui.md](webui.md).
+`mcp-server.yml`, MCP Start/Stop on Settings, config paths, app user overrides,
+`service.yml`) — [desktop.md](desktop.md), [webui.md](webui.md).
 
 ### Release helpers (maintainers)
 

@@ -1,6 +1,8 @@
 # Packages: webui, MCP, services, per-app user config
 
-Status: Accepted into SPEC §12b / ADR 0004 / change 0008 (2026-11-30). Runtime still WIP; release packaging on PR #10.
+Status: Accepted into SPEC §12b / ADR 0004 / change 0008 (2026-11-30). Runtime and
+release packaging shipped through `v0.3.0`. UI parity / Settings save continue on PR #11
+(`release v0.4.0`).
 
 ## Problem Statement
 
@@ -25,7 +27,7 @@ Flat files in `$STACKR_DIR` next to `stackr.yml` (not one mega-config):
 
 ```text
 $STACKR_DIR/
-  stackr.yml                 # core settings (stackr never writes)
+  stackr.yml                 # core settings (CLI never auto-writes; UIs may save)
   state.json
   apps/<id>/<id>.md          # recipe + defaults (core sync / user apps)
   config/apps/<id>.yml       # user overrides (UI or hand edit)
