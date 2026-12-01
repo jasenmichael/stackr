@@ -22,6 +22,10 @@ src/crates/stackr/            `stackr` binary (package `stackr-cli`, because cra
 src/crates/stackr-gui/        `stackr-gui` binary (crates.io and Linux release archives): gpui window, runs the `stackr` CLI, no `stackr-core`
 src/npm/                      the `@jasenmichael/stackr` npm package
 src/website/                  docs website (Docus): landing, docs/ pages, a page per core app
+src/webui/                    stackr-webui (Nuxt); local control plane UI
+src/crates/stackr-mcp/        stdio MCP CLI for agents
+src/crates/stackr-mcp-server/ HTTP MCP server (loopback)
+src/crates/stackr-services/   service manager (command services; re-adopt)
 core-apps -> src/crates/stackr-core/core-apps    (symlink; real files live in the crate so it can be published)
 skills    -> src/crates/stackr-core/skills
 .agents/skills/               managed skill links (`mise run setup`); .claude/skills -> ../.agents/skills

@@ -1,6 +1,6 @@
 # 0004. Companions use CLI wrappers; md is SoT for services; user config is overrides only
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Change: `0008-companions-webui-mcp-services` / issue #8
 

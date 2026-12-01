@@ -1,6 +1,13 @@
 [workspace]
 resolver = "3"
-members = ["src/crates/stackr-core", "src/crates/stackr", "src/crates/stackr-gui"]
+members = [
+    "src/crates/stackr-core",
+    "src/crates/stackr",
+    "src/crates/stackr-gui",
+    "src/crates/stackr-mcp",
+    "src/crates/stackr-mcp-server",
+    "src/crates/stackr-services",
+]
 
 [workspace.package]
 version = "0.1.1"

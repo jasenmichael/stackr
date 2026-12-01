@@ -1,0 +1,23 @@
+[package]
+name = "stackr-mcp-server"
+description = "HTTP MCP server for stackr (loopback; start/stop independently or from webui)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+publish = false
+
+[[bin]]
+name = "stackr-mcp-server"
+path = "src/main.rs"
+
+[dependencies]
+stackr-core.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+serde-saphyr.workspace = true

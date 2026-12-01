@@ -14,6 +14,7 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Added
 
+- **Companions (WIP).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` Nuxt scaffold. CLI: `stackr webui|mcp|mcp-server|services`.
 - **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
 
 ### Commits
