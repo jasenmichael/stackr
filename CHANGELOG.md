@@ -16,8 +16,8 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`930f05b`](https://github.com/jasenmichael/stackr/commit/930f05b) docs: list the docs cut commit in the changelog
 - [`290bae6`](https://github.com/jasenmichael/stackr/commit/290bae6) docs: cut CHANGELOG/ROADMAP for release v0.4.0
-
 - [`ae4c727`](https://github.com/jasenmichael/stackr/commit/ae4c727) fix(ci): sync Cargo.lock workspace versions after main merge
 - [`75cfcc3`](https://github.com/jasenmichael/stackr/commit/75cfcc3) merge main: sync release v0.3.0 into development
 - [`0e42a91`](https://github.com/jasenmichael/stackr/commit/0e42a91) feat(ui): save stackr.yml and mcp config in both UIs
