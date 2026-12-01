@@ -57,8 +57,11 @@ From a git checkout, `stackr services|mcp|mcp-server` prefer workspace binaries 
 `build/stackr/{debug,release}/` (and `cargo build -p …` if missing). They do **not**
 download a GitHub Release unless you are not in a checkout.
 
-Services: start/stop host services. MCP status on the Services page. Enable/install
-plans still belong in the desktop GUI for now; websockets come later (SPEC §12b).
+**Apps:** click a row to expand details; Enable / Disable / Install / Update / Check /
+Uninstall run via `POST /api/run` (`stackr … --yes`). Confirm in the browser first.
+
+Services: start/stop host services. MCP status on the Services page. Websockets and
+richer plan preview come later (SPEC §12b).
 
 **Look:** same dark zinc + green brand as `stackr-gui` and the docs site (IBM Plex).
 
