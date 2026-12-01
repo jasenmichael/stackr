@@ -34,6 +34,23 @@ watch(
 const d = computed(() => diff(apps.value, sel.value))
 const grouped = computed(() => groups(apps.value))
 
+function appLabel(row: AppRow) {
+  return String(row.label || row.id)
+}
+
+function oneLine(text: unknown, max: number) {
+  const flat = String(text ?? '').split(/\s+/).filter(Boolean).join(' ')
+  if (flat.length <= max) return flat
+  return `${flat.slice(0, Math.max(0, max - 1))}…`
+}
+
+function statusOf(row: AppRow) {
+  if (row.valid === false) return { text: 'Invalid', cls: 'err' }
+  if (row.installed === true) return { text: 'Installed', cls: 'on' }
+  if (row.enabled === true) return { text: 'Enabled', cls: 'warn' }
+  return { text: 'Off', cls: '' }
+}
+
 function toggle(id: string) {
   dirty.value = true
   const next = new Set(sel.value)
@@ -59,6 +76,14 @@ function togglePurge(id: string) {
   if (next.has(id)) next.delete(id)
   else next.add(id)
   purge.value = next
+}
+
+function resetSetup() {
+  sel.value = currentSelection(apps.value)
+  purge.value = new Set()
+  dirty.value = false
+  note.value = ''
+  plan.value = ''
 }
 
 async function runPlan() {
@@ -91,8 +116,20 @@ async function runPlan() {
 <template>
   <div>
     <header class="header">
-      <h1>Setup</h1>
-      <p>Pick apps that should be enabled. Review plan before anything changes (same as desktop).</p>
+      <div class="header-row">
+        <div>
+          <h1>Setup</h1>
+          <p>Choose what should be enabled. The plan shows installs and uninstalls first.</p>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn" :disabled="busy" @click="resetSetup">
+            Reset
+          </button>
+          <button type="button" class="btn primary" :disabled="busy" @click="runPlan">
+            {{ busy ? '…' : 'Review plan' }}
+          </button>
+        </div>
+      </div>
     </header>
     <div class="content">
       <div v-if="appsPayload && appsPayload.ok === false" class="err">
@@ -132,15 +169,9 @@ async function runPlan() {
             Dependencies are added by the plan. Nothing is pre-selected for purge.
           </div>
         </template>
-        <div class="toolbar" style="margin-top: 1rem">
-          <button type="button" class="btn primary" :disabled="busy" @click="runPlan">
-            {{ busy ? '…' : 'Review plan' }}
-          </button>
-          <button type="button" class="btn" @click="refresh()">
-            Refresh
-          </button>
-          <span v-if="note" class="muted" style="font-size: 0.85rem">{{ note }}</span>
-        </div>
+        <p v-if="note" class="muted" style="margin: 0.75rem 0 0; font-size: 0.85rem">
+          {{ note }}
+        </p>
         <pre v-if="plan" class="plan-box">{{ plan }}</pre>
       </div>
 
@@ -166,14 +197,47 @@ async function runPlan() {
             :checked="sel.has(String(row.id))"
             @change="toggle(String(row.id))"
           >
-          <span>
-            <strong>{{ row.id }}</strong>
-            <span v-if="row.description" class="muted" style="margin-left: 0.5rem; font-size: 0.85rem">
-              {{ row.description }}
-            </span>
-          </span>
+          <span class="setup-name">{{ appLabel(row) }}</span>
+          <span class="setup-desc muted">{{ oneLine(row.description, 90) }}</span>
+          <span class="pill" :class="statusOf(row).cls">{{ statusOf(row).text }}</span>
         </label>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.setup-name {
+  width: 11.25rem;
+  flex-shrink: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.setup-desc {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setup-row .pill {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.pill.err {
+  background: var(--red-bg);
+  color: var(--red);
+}
+</style>

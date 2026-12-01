@@ -610,7 +610,7 @@ code {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.45rem 0.25rem;
+  padding: 0.4rem 0.5rem;
   cursor: pointer;
   border-radius: 6px;
 }
@@ -620,7 +620,10 @@ code {
 }
 
 .setup-row input {
-  accent-color: var(--green);
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--text);
 }
 
 .settings-grid {
