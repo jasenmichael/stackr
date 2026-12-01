@@ -11,6 +11,8 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # Workspace is src/; config under src/.cargo is not read when cwd is the git root.
+  CARGO_TARGET_DIR: build/stackr
 
 jobs:
   lint:

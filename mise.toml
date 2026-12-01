@@ -4,6 +4,10 @@
 # (src/.cargo/config.toml). Versions are written by `stackr release --write`
 # (.github/workflows/version.yml), not by a mise task: see docs/release.md.
 
+[env]
+# Workspace is src/; src/.cargo is not read when cwd is the git root.
+CARGO_TARGET_DIR = "build/stackr"
+
 [tools]
 rust = "stable"   # MSRV 1.89 is checked in CI (msrv job)
 node = "24"       # docs site (src/website) and the npm wrapper (src/npm)

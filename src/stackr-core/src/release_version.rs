@@ -143,7 +143,11 @@ pub fn rewrite_workspace_version(toml: &str, new_version: &str) -> Result<String
         let updated = if in_package && version_value(trimmed).is_some() {
             saw_package = true;
             assign_version(raw, new_version)
-        } else if trimmed.contains("path = \"src/stackr-core\"") {
+        } else if trimmed.contains("path = \"stackr-core\"")
+            || trimmed.contains("path = \"src/stackr-core\"")
+        {
+            // Workspace root is src/ (`path = "stackr-core"`). Older checkouts used
+            // `path = "src/stackr-core"` when Cargo.toml lived at the git root.
             saw_dep = true;
             replace_inline_version(raw, new_version)?
         } else {
@@ -390,11 +394,11 @@ mod tests {
         let current = workspace_version(toml).unwrap();
         let out = rewrite_workspace_version(toml, "9.9.9").unwrap();
         assert_eq!(workspace_version(&out).unwrap(), "9.9.9");
-        assert!(out.contains("stackr-core = { path = \"src/stackr-core\", version = \"=9.9.9\" }"));
+        assert!(out.contains("stackr-core = { path = \"stackr-core\", version = \"=9.9.9\" }"));
         assert!(out.contains("anyhow = \"1.0.105\""));
         assert!(!out.contains(&format!("version = \"{current}\"")));
         let lock = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Cargo.lock"),
         )
         .unwrap();
         let lock = rewrite_lock_versions(&lock, "9.9.9").unwrap();

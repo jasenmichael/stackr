@@ -75,7 +75,8 @@ cargo run -q --manifest-path src/Cargo.toml -p stackr-cli -- --dir "$(mktemp -d)
 ```
 
 Day-to-day loop is `mise run test` (or cargo with `--manifest-path src/Cargo.toml`).
-It uses fixture apps and does not touch the network.
+From the git root set `CARGO_TARGET_DIR=build/stackr` (mise does this) so output does
+not land in `src/target/`. It uses fixture apps and does not touch the network.
 Do not run `tests/e2e/core-apps/run.sh` or the `tests/e2e/stack-example` Docker build while iterating.
 Those download Nix or rebuild stackr inside Docker (many minutes). Run the quick
 core-apps set only when install or persistence behavior changes, and reuse `tests/e2e/.data`
