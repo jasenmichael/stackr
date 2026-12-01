@@ -16,6 +16,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`888a371`](https://github.com/jasenmichael/stackr/commit/888a371) fix(gui): use as_chunks in brand mark test
 - [`9984c0f`](https://github.com/jasenmichael/stackr/commit/9984c0f) docs: list brand test fix in changelog
 - [`d8af00d`](https://github.com/jasenmichael/stackr/commit/d8af00d) fix(gui): accept 3-tone brand in mark pixel test
 - [`47b9e20`](https://github.com/jasenmichael/stackr/commit/47b9e20) docs: list turquoise brand commit in changelog
