@@ -34,6 +34,7 @@ pub mod stacks;
 pub mod state;
 pub mod sudo;
 mod testutil;
+pub mod userconfig;
 pub mod version;
 
 pub use error::{Error, Result};

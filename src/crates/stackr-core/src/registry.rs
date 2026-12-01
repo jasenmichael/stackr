@@ -313,6 +313,23 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
     {
         e.push("exposes entries must be bare command names".into());
     }
+    {
+        let mut seen = std::collections::BTreeSet::new();
+        for svc in &d.services {
+            if !valid_id(&svc.id) {
+                e.push(format!(
+                    "services id '{}' must match ^[a-z0-9][a-z0-9-]*$",
+                    svc.id
+                ));
+            }
+            if !seen.insert(svc.id.clone()) {
+                e.push(format!("duplicate services id '{}'", svc.id));
+            }
+            if svc.start.trim().is_empty() {
+                e.push(format!("services '{}' start must not be empty", svc.id));
+            }
+        }
+    }
     if let Some(re) = &d.version_regex {
         match Regex::new(re) {
             Ok(r) if r.captures_len() < 2 => {

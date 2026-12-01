@@ -4,9 +4,9 @@ Spec: [spec.md](spec.md) · Issue: #8 · Branch: `feat/0008-companions-webui-mcp
 
 ## Phase 1: Core schema + user settings merge
 
-- [ ] T1 [data] Add `services:` to `AppDef` + schemars; validate types; fixture test (R1) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test -p stackr-core --lib -- services — depends:
-- [ ] T2 [data] Layout paths for `config/apps/<id>.yml` and `run/`; user settings load + allowlisted merge (R2, R3, R8) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test -p stackr-core --lib — depends: T1
-- [ ] T3 Expand `RESERVED_IDS`; document in schema/help (R9) — skills: incremental-implementation — verify: cargo test -p stackr-core --lib — depends: T1
+- [x] T1 [data] Add `services:` to `AppDef` + schemars; validate types; fixture test (R1) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test -p stackr-core --lib -- services — depends:
+- [x] T2 [data] Layout paths for `config/apps/<id>.yml` and `run/`; user settings load + allowlisted merge (R2, R3, R8) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test -p stackr-core --lib — depends: T1
+- [x] T3 Expand `RESERVED_IDS`; document in schema/help (R9) — skills: incremental-implementation — verify: cargo test -p stackr-core --lib — depends: T1
 
 ## Phase 2: CLI wrappers + MCP
 

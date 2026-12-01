@@ -12,6 +12,10 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ## [Unreleased]
 
+### Added
+
+- **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
+
 ### Commits
 
 - [`c94e723`](https://github.com/jasenmichael/stackr/commit/c94e723) fix(release): build only stackr-cli for the CLI archives
