@@ -1,8 +1,9 @@
 name: CI
 
-# A pull request runs lint, fmt, clippy, and cargo test.
-# A merge into main runs those, plus the Docker E2E jobs.
+# A pull request runs lint, fmt, clippy, and cargo test (Linux + one macOS arch).
+# A merge into main runs those, plus the Docker E2E jobs (quick core-apps set).
 # Pushes to other branches do not start CI.
+# Release still builds all cargo-dist arches (linux musl + both apple-darwin).
 on:
   pull_request:
   push:
@@ -36,10 +37,16 @@ jobs:
 
   test:
     if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')"
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # One host arch each. Release still ships both linux musl + both apple-darwin.
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
       - name: Install stackr-gui link deps
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq pkg-config libwayland-dev libxkbcommon-dev \
@@ -81,7 +88,8 @@ jobs:
       - run: docker run --rm stackr-stack-example
 
   # Real core apps from the network. Same trigger as e2e-stack-example.
-  # Quick set. The full app set is E2E_FULL=1, started by hand, not on every merge.
+  # Quick set only (E2E_FULL=0). Full every-app set is manual: E2E_FULL=1 locally;
+  # CI never starts it (not on PR, not on merge, not on release/tag).
   e2e-core-apps:
     if: "github.event_name == 'push' && github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     runs-on: ubuntu-latest

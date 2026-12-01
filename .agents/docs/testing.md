@@ -8,10 +8,11 @@ There are three tiers. Only the first runs on every `cargo test`.
 | Fixture-stack Docker E2E | `docker build -f docker/stack-example/Dockerfile --ignorefile docker/.dockerignore -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
 | Real core-apps E2E | `tests/e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (`/home/dev` and `/nix` under `tests/e2e/.data/`) |
 
-A pull request runs `cargo test` (plus fmt and clippy). Pushes to other branches do
-not start CI. Both Docker tiers run only when that pull request is merged into `main`.
-The merge runs the quick core-app set, not every app. Day to day, do not run the Docker
-jobs. They rebuild stackr in Docker or download Nix.
+A pull request runs `cargo test` on **one Linux + one macOS** host (plus fmt/clippy/MSRV
+on Linux). Pushes to other branches do not start CI. Both Docker tiers run only when
+that pull request is merged into `main`. The merge runs the **quick** core-app set
+(`E2E_FULL=0`), not every app. Full every-app E2E is manual only. Day to day, do not run
+the Docker jobs. They rebuild stackr in Docker or download Nix.
 
 ## 1. `cargo test` (unit + integration)
 
@@ -83,8 +84,10 @@ Two sizes:
   The lock and step-timeout checks run too (fixture apps, a few seconds).
 - **Full (`E2E_FULL=1`, 20–40 minutes from empty):** every sudo-free core app. It starts
   fresh and ends with `uninstall --purge` of everything (nothing installed, nothing on PATH,
-  `doctor` clean). Run it before a release; CI runs it on `v*` tags (and on manual dispatch
-  with `full`). `E2E_UNINSTALL=1` adds the uninstall phase to a quick run.
+  `doctor` clean). **CI never starts this** — not on PR, not on merge to `main`, not in the
+  release workflow. Run by hand before a first/risky release:
+  `E2E_FULL=1 tests/e2e/core-apps/run.sh`. `E2E_UNINSTALL=1` adds the uninstall phase to a
+  quick run.
 
 ```sh
 tests/e2e/core-apps/run.sh                         # quick, reuses tests/e2e/.data/debian-bookworm

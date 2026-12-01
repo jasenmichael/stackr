@@ -23,8 +23,6 @@ webui dark shell; shared brand theme. Tags through `v0.3.0` exist.
   the branch stays at the last tag (`0.3.0`) until merge.
 - **Harden packages.** Real MCP tools, richer services lifecycle, webui mutate plans +
   websockets; Bun `--compile` for webui when it sticks.
-- **macOS PR CI.** PR `cargo test` is Linux-only. Release still ships
-  `aarch64-apple-darwin` / `x86_64-apple-darwin` CLI archives via cargo-dist.
 - **fish support for `env.sh`.** Only POSIX shells (bash, zsh, sh) source it today.
 - **Shadowing in `doctor`.** Warn when an app's command is shadowed earlier on PATH.
 - **More `check` coverage** for script apps that have no shorthand (docker, ollama,
@@ -39,7 +37,8 @@ webui dark shell; shared brand theme. Tags through `v0.3.0` exist.
 
 ## Open questions (SPEC §16)
 
-- macOS in v1, or Linux-only first? (Code supports macOS; testing is Linux-first.)
+- ~~macOS in v1, or Linux-only first?~~ **Decided:** ship both; PR `cargo test` on one
+  Linux + one macOS host; release builds all cargo-dist arches.
 - Should stackr refuse to run as root, or only warn? (It warns today.)
 - Apps researched but not added, waiting on the owner: `openbot` (several unrelated projects
   share the name), `grokbot` (only an unofficial npm CLI), `pi-durable` (a library, not a
