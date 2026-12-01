@@ -1409,6 +1409,157 @@ pub fn save_mcp_server_draft(root: &Path, draft: &McpServerDraft) -> Result<()> 
     Ok(())
 }
 
+/// Editable `$STACKR_DIR/services/<id>/service.yml` (host services).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct HostServiceDraft {
+    pub name: String,
+    pub start: String,
+    pub cwd: String,
+    pub port: String,
+    pub pre_start: String,
+    pub post_start: String,
+    pub pre_stop: String,
+    pub post_stop: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostSvcFocus {
+    Name,
+    Start,
+    Cwd,
+    Port,
+    PreStart,
+    PostStart,
+    PreStop,
+    PostStop,
+}
+
+impl HostServiceDraft {
+    pub fn from_yaml(text: &str) -> Self {
+        let mut d = Self::default();
+        for raw in text.lines() {
+            let line = raw.split('#').next().unwrap_or("").trim();
+            let Some((key, rest)) = line.split_once(':') else {
+                continue;
+            };
+            let val = unquote_yaml(rest.trim());
+            match key.trim() {
+                "name" => d.name = val,
+                "start" => d.start = val,
+                "cwd" => d.cwd = val,
+                "port" => d.port = val,
+                "pre_start" => d.pre_start = val,
+                "post_start" => d.post_start = val,
+                "pre_stop" => d.pre_stop = val,
+                "post_stop" => d.post_stop = val,
+                _ => {}
+            }
+        }
+        d
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        if self.start.trim().is_empty() {
+            anyhow::bail!("start command required");
+        }
+        if !self.port.trim().is_empty() {
+            let port: u16 = self.port.trim().parse().context("port must be 1–65535")?;
+            if port == 0 {
+                anyhow::bail!("port must be 1–65535");
+            }
+        }
+        Ok(())
+    }
+
+    fn yaml_scalar(s: &str) -> String {
+        let t = s.trim();
+        if t.is_empty() {
+            return String::new();
+        }
+        if t.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(c, '.' | '/' | '~' | '@' | '$' | '+' | ':' | '-' | '_')
+        }) {
+            t.to_string()
+        } else {
+            format!("{:?}", t)
+        }
+    }
+
+    pub fn to_yaml(&self) -> Result<String> {
+        self.validate()?;
+        let mut lines = Vec::new();
+        if !self.name.trim().is_empty() {
+            lines.push(format!("name: {}", Self::yaml_scalar(&self.name)));
+        }
+        lines.push(format!("start: {}", Self::yaml_scalar(&self.start)));
+        if !self.cwd.trim().is_empty() {
+            lines.push(format!("cwd: {}", Self::yaml_scalar(&self.cwd)));
+        }
+        if !self.port.trim().is_empty() {
+            let port: u16 = self.port.trim().parse().unwrap_or(0);
+            lines.push(format!("port: {port}"));
+        }
+        for (key, val) in [
+            ("pre_start", &self.pre_start),
+            ("post_start", &self.post_start),
+            ("pre_stop", &self.pre_stop),
+            ("post_stop", &self.post_stop),
+        ] {
+            if !val.trim().is_empty() {
+                lines.push(format!("{key}: {}", Self::yaml_scalar(val)));
+            }
+        }
+        Ok(format!("{}\n", lines.join("\n")))
+    }
+}
+
+pub fn host_svc_focus_value(draft: &HostServiceDraft, focus: HostSvcFocus) -> &str {
+    match focus {
+        HostSvcFocus::Name => &draft.name,
+        HostSvcFocus::Start => &draft.start,
+        HostSvcFocus::Cwd => &draft.cwd,
+        HostSvcFocus::Port => &draft.port,
+        HostSvcFocus::PreStart => &draft.pre_start,
+        HostSvcFocus::PostStart => &draft.post_start,
+        HostSvcFocus::PreStop => &draft.pre_stop,
+        HostSvcFocus::PostStop => &draft.post_stop,
+    }
+}
+
+pub fn host_svc_focus_value_mut(draft: &mut HostServiceDraft, focus: HostSvcFocus) -> &mut String {
+    match focus {
+        HostSvcFocus::Name => &mut draft.name,
+        HostSvcFocus::Start => &mut draft.start,
+        HostSvcFocus::Cwd => &mut draft.cwd,
+        HostSvcFocus::Port => &mut draft.port,
+        HostSvcFocus::PreStart => &mut draft.pre_start,
+        HostSvcFocus::PostStart => &mut draft.post_start,
+        HostSvcFocus::PreStop => &mut draft.pre_stop,
+        HostSvcFocus::PostStop => &mut draft.post_stop,
+    }
+}
+
+pub fn host_service_path(root: &Path, id: &str) -> PathBuf {
+    root.join("services").join(id).join("service.yml")
+}
+
+pub fn load_host_service_draft(root: &Path, id: &str) -> HostServiceDraft {
+    let path = host_service_path(root, id);
+    std::fs::read_to_string(path)
+        .map(|t| HostServiceDraft::from_yaml(&t))
+        .unwrap_or_default()
+}
+
+pub fn save_host_service_draft(root: &Path, id: &str, draft: &HostServiceDraft) -> Result<PathBuf> {
+    let yaml = draft.to_yaml()?;
+    let dir = root.join("services").join(id);
+    std::fs::create_dir_all(&dir).with_context(|| format!("mkdir {}", dir.display()))?;
+    let path = dir.join("service.yml");
+    std::fs::write(&path, yaml).with_context(|| format!("write {}", path.display()))?;
+    Ok(path)
+}
+
 pub fn settings_path() -> PathBuf {
     let base = std::env::var("XDG_CONFIG_HOME")
         .ok()
@@ -1842,6 +1993,42 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         save_mcp_server_draft(&dir, &good).unwrap();
         assert_eq!(load_mcp_server_draft(&dir).port, "3921");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn host_service_draft_roundtrip() {
+        let empty = HostServiceDraft::default();
+        assert!(empty.validate().is_err());
+        let draft = HostServiceDraft {
+            name: "demo".into(),
+            start: "sleep 60".into(),
+            cwd: "~/work".into(),
+            port: "8080".into(),
+            pre_start: String::new(),
+            post_start: String::new(),
+            pre_stop: String::new(),
+            post_stop: String::new(),
+        };
+        let yaml = draft.to_yaml().unwrap();
+        assert!(yaml.contains("sleep 60"));
+        assert!(yaml.contains("port: 8080"));
+        let parsed = HostServiceDraft::from_yaml(&yaml);
+        assert_eq!(parsed.name, "demo");
+        assert_eq!(parsed.start, "sleep 60");
+        assert_eq!(parsed.port, "8080");
+        let dir = std::env::temp_dir().join(format!(
+            "host-svc-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        save_host_service_draft(&dir, "demo", &draft).unwrap();
+        let loaded = load_host_service_draft(&dir, "demo");
+        assert_eq!(loaded.cwd, "~/work");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

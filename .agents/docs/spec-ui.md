@@ -77,9 +77,9 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 | | Sync all external | `stack sync` (no name) | required |
 | **Services** | List **core** + host + app services; Start / Stop / Status | `services list\|start\|stop\|status` | required |
 | | Core `mcp-server` start/stop + edit `mcp-server.yml` | `stackr-mcp-server` + `mcp-server.yml` | required |
-| | View + edit host `service.yml` (start, cwd, port, name, hooks) | `$STACKR_DIR/services/<id>/service.yml` | required |
-| | App services (multiple ports OK); overrides | recipe `services:` + `config/apps/<id>.yml` | required |
-| | Create host service | write `services/<id>/service.yml` | required (web: form; gui: same files via editor / path) |
+| | View + edit host `service.yml` (start, cwd, port, name, hooks) | `$STACKR_DIR/services/<id>/service.yml` | required (both: structured form; gui also Open in editor) |
+| | App services (multiple ports OK); overrides | recipe `services:` + `config/apps/<id>.yml` | required (both: User config → Apps structured form) |
+| | Create host service | write `services/<id>/service.yml` | required (both: New host stub → form) |
 | | MCP status URL | `run/mcp-server.yml` | required |
 | **Doctor** | List issues; one-click fixes with plan | `doctor --json` + fix argv | required |
 | **Settings** | Stack directory; CLI binary | `dir`, process env | required |
@@ -102,7 +102,7 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 
 | Item | Why |
 | --- | --- |
-| Preferred editor + Open recipe/user-config/service.yml/stackr.yml/mcp-server.yml in that editor | Native process launch (forms still Save in-window) |
+| Preferred editor + Open recipe/user-config/service.yml/stackr.yml/mcp-server.yml in that editor | Native process launch (forms still primary Save in-window) |
 | Keyboard: Ctrl+1–7, Ctrl+F, Ctrl+R, Tab fields, Ctrl+V/W/U | Window focus model |
 | In-window sudo password (`STACKR_SUDO_PASSWORD_STDIN`) | FIFO to child |
 | Full-screen run log / Stop process tree | gpui run view |

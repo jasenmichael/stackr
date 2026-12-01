@@ -21,6 +21,10 @@ export default defineEventHandler(async (event) => {
     start?: string
     cwd?: string
     port?: number | null
+    pre_start?: string
+    post_start?: string
+    pre_stop?: string
+    post_stop?: string
     raw?: string
   }>(event).catch(() => ({}))
 
@@ -42,6 +46,10 @@ export default defineEventHandler(async (event) => {
     if (body.cwd?.trim()) lines.push(`cwd: ${yamlScalar(body.cwd.trim())}`)
     if (body.port != null && Number.isFinite(Number(body.port))) {
       lines.push(`port: ${Number(body.port)}`)
+    }
+    for (const key of ['pre_start', 'post_start', 'pre_stop', 'post_stop'] as const) {
+      const val = body[key]?.trim()
+      if (val) lines.push(`${key}: ${yamlScalar(val)}`)
     }
     yaml = `${lines.join('\n')}\n`
   }

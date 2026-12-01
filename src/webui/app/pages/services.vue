@@ -19,7 +19,15 @@ const detail = ref<{
   kind?: string
   note?: string
 } | null>(null)
-const editRaw = ref('')
+
+const editName = ref('')
+const editStart = ref('')
+const editCwd = ref('')
+const editPort = ref('')
+const editPreStart = ref('')
+const editPostStart = ref('')
+const editPreStop = ref('')
+const editPostStop = ref('')
 
 type Svc = { id: string; status: string; running: boolean; kind?: string }
 
@@ -45,6 +53,46 @@ function pathHint(s: Svc) {
 }
 function appId(s: Svc) {
   return s.id.includes('/') ? s.id.split('/')[0] : null
+}
+
+function parseHostYaml(raw: string) {
+  const out = {
+    name: '',
+    start: '',
+    cwd: '',
+    port: '',
+    pre_start: '',
+    post_start: '',
+    pre_stop: '',
+    post_stop: '',
+  }
+  for (const line of raw.split('\n')) {
+    const bare = line.split('#')[0]?.trim() || ''
+    const i = bare.indexOf(':')
+    if (i < 0) continue
+    const key = bare.slice(0, i).trim()
+    let val = bare.slice(i + 1).trim()
+    if (
+      (val.startsWith('"') && val.endsWith('"'))
+      || (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1)
+    }
+    if (key in out) (out as Record<string, string>)[key] = val
+  }
+  return out
+}
+
+function applyHostFields(raw: string) {
+  const d = parseHostYaml(raw || '')
+  editName.value = d.name
+  editStart.value = d.start
+  editCwd.value = d.cwd
+  editPort.value = d.port
+  editPreStart.value = d.pre_start
+  editPostStart.value = d.post_start
+  editPreStop.value = d.pre_stop
+  editPostStop.value = d.post_stop
 }
 
 const services = computed(() => servicesPayload.value?.services ?? [])
@@ -83,7 +131,9 @@ async function loadDetail(id: string) {
   try {
     const d = await $fetch<NonNullable<typeof detail.value>>(`/api/services/${encodeURIComponent(id)}`)
     detail.value = d
-    editRaw.value = d.raw || 'start: \n'
+    if (d.kind === 'host' || (!d.kind && !id.includes('/') && id !== 'mcp-server')) {
+      applyHostFields(d.raw || '')
+    }
   }
   catch (e: unknown) {
     note.value = e instanceof Error ? e.message : String(e)
@@ -101,13 +151,27 @@ async function toggle(id: string) {
   await loadDetail(id)
 }
 
-async function saveService(id: string) {
+async function saveHost(id: string) {
   busy.value = `save-${id}`
   note.value = ''
   try {
+    const portTrim = editPort.value.trim()
+    const port = portTrim ? Number(portTrim) : null
+    if (portTrim && (!Number.isFinite(port) || port! <= 0 || port! > 65535)) {
+      throw new Error('port must be 1–65535')
+    }
     await $fetch(`/api/services/${encodeURIComponent(id)}`, {
       method: 'PUT',
-      body: { raw: editRaw.value },
+      body: {
+        name: editName.value,
+        start: editStart.value,
+        cwd: editCwd.value,
+        port,
+        pre_start: editPreStart.value,
+        post_start: editPostStart.value,
+        pre_stop: editPreStop.value,
+        post_stop: editPostStop.value,
+      },
     })
     note.value = `saved ${id}`
     await refresh()
@@ -121,7 +185,7 @@ async function saveService(id: string) {
   }
 }
 
-/** Match gui `create_host_service_stub`. */
+/** Match gui create_host_service_stub. */
 async function newHostStub() {
   busy.value = 'stub'
   note.value = ''
@@ -131,7 +195,6 @@ async function newHostStub() {
       body: {
         name: 'new-service',
         start: 'sleep 3600',
-        raw: 'name: new-service\nstart: sleep 3600\n# edit start/cwd/port, rename folder for a new id\n',
       },
     })
     note.value = 'created services/new-service/service.yml'
@@ -198,7 +261,7 @@ async function newHostStub() {
 
       <div v-for="s in services" :key="s.id" class="card service-card">
         <div class="service-main">
-          <button type="button" class="service-id" @click="toggle(s.id)">
+          <button type="button" class="service-id" @click="!isCore(s) && toggle(s.id)">
             <strong>{{ s.id }}</strong>
             <span class="muted meta">{{ kindOf(s) }} · {{ s.status }}</span>
             <span class="muted path">{{ pathHint(s) }}</span>
@@ -223,32 +286,46 @@ async function newHostStub() {
               Stop
             </button>
             <NuxtLink v-if="isCore(s)" class="btn" to="/settings">
-              Open mcp-server.yml
+              MCP settings
             </NuxtLink>
             <NuxtLink v-else-if="isApp(s) && appId(s)" class="btn" :to="{ path: '/apps', query: { q: appId(s)! } }">
-              Open user config
+              User config
             </NuxtLink>
             <button v-else type="button" class="btn" @click="toggle(s.id)">
-              Open service.yml
+              {{ expanded === s.id ? 'Hide config' : 'Config' }}
             </button>
           </div>
         </div>
         <div v-if="expanded === s.id" class="service-detail">
-          <div class="muted" style="font-size: 0.85rem">
-            <code>{{ detail?.path }}</code>
-            <span v-if="detail?.note" style="margin-inline-start: 0.5rem">{{ detail.note }}</span>
-          </div>
           <template v-if="isApp(s)">
+            <div class="muted" style="font-size: 0.85rem">
+              <code>{{ detail?.path }}</code>
+              <span v-if="detail?.note" style="margin-inline-start: 0.5rem">{{ detail.note }}</span>
+            </div>
             <pre class="detail-pre">{{ detail?.raw || '' }}</pre>
           </template>
-          <template v-else>
-            <textarea v-model="editRaw" class="input detail-edit" rows="8" aria-label="Service YAML" />
-            <div class="toolbar" style="margin-top: 0.5rem">
-              <button type="button" class="btn primary" :disabled="!!busy" @click="saveService(s.id)">
-                {{ isCore(s) ? 'Save mcp-server.yml' : 'Save service.yml' }}
-              </button>
-            </div>
-          </template>
+          <HostServiceEditor
+            v-else-if="!isCore(s)"
+            :path="detail?.path || `services/${s.id}/service.yml`"
+            :name="editName"
+            :start="editStart"
+            :cwd="editCwd"
+            :port="editPort"
+            :pre-start="editPreStart"
+            :post-start="editPostStart"
+            :pre-stop="editPreStop"
+            :post-stop="editPostStop"
+            :busy="!!busy"
+            @update:name="editName = $event"
+            @update:start="editStart = $event"
+            @update:cwd="editCwd = $event"
+            @update:port="editPort = $event"
+            @update:pre-start="editPreStart = $event"
+            @update:post-start="editPostStart = $event"
+            @update:pre-stop="editPreStop = $event"
+            @update:post-stop="editPostStop = $event"
+            @save="saveHost(s.id)"
+          />
         </div>
       </div>
     </div>
@@ -342,12 +419,6 @@ async function newHostStub() {
   font-family: var(--mono);
   font-size: 0.85rem;
   color: var(--muted);
-}
-
-.detail-edit {
-  margin-top: 0.5rem;
-  font-family: var(--mono);
-  max-width: 100%;
 }
 
 .page-hint {
