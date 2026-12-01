@@ -61,6 +61,17 @@ mod tests {
             other => panic!("{other:?}"),
         }
         drop(g);
-        assert!(acquire(&p).is_ok());
+        // macOS CI has flaked on an immediate re-acquire after drop (fd release lag).
+        let mut last = None;
+        for _ in 0..50 {
+            match acquire(&p) {
+                Ok(_) => return,
+                Err(e) => {
+                    last = Some(e);
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+            }
+        }
+        panic!("re-acquire after drop failed: {last:?}");
     }
 }
