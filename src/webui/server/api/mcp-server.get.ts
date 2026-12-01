@@ -1,10 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { homedir } from 'node:os'
-
-function stackrDir(): string {
-  return process.env.STACKR_DIR || join(homedir(), '.stackr')
-}
+import { stackrDir } from '../utils/stackr'
 
 /** Read `$STACKR_DIR/run/mcp-server.yml` written by stackr-mcp-server. */
 export default defineEventHandler(async () => {
@@ -20,12 +16,14 @@ export default defineEventHandler(async () => {
       try {
         process.kill(Number(pid), 0)
         running = true
-      } catch {
+      }
+      catch {
         running = false
       }
     }
     return { running, pid: pid ? Number(pid) : null, url, host, port: port ? Number(port) : null }
-  } catch {
+  }
+  catch {
     return { running: false, pid: null, url: null, host: null, port: null }
   }
 })

@@ -374,6 +374,10 @@ fn run_webui_with_runtime(runtime: &Path, kind: &str, dir: Option<&str>) -> Resu
     if let Some(d) = dir {
         cmd.env("STACKR_DIR", d);
     }
+    // So Nuxt API routes can find this CLI without relying on PATH.
+    if let Ok(exe) = std::env::current_exe() {
+        cmd.env("STACKR_BIN", exe);
+    }
     Ok(cmd.status()?.code().unwrap_or(1))
 }
 
@@ -395,6 +399,9 @@ fn run_webui_with_pnpm(dir: Option<&str>) -> Result<i32> {
     cmd.args(["run", "dev"]).current_dir(&root);
     if let Some(d) = dir {
         cmd.env("STACKR_DIR", d);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        cmd.env("STACKR_BIN", exe);
     }
     Ok(cmd.status()?.code().unwrap_or(1))
 }

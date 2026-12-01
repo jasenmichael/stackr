@@ -48,10 +48,13 @@ directory the API routes query.
 
 ## What it does today
 
-Scaffold: health check, apps list via CLI, mcp-server status / copy URL, and a
-**Services** section (`GET /api/services`, `POST /api/services/:id` with
-`{ "action": "start"|"stop" }`) that shells out to `stackr services`. Full dashboard
-and live websockets are in progress (SPEC §12b).
+Dark shell mirroring the desktop window nav: **Dashboard**, **Apps**, **Stacks**,
+**Services**, **Doctor**, **Settings**. API routes shell out to the `stackr` CLI
+(`STACKR_BIN`, then `~/.local/bin/stackr`, then `build/stackr/{debug,release}/stackr`,
+then `PATH`). `stackr webui` via bun/pnpm sets `STACKR_BIN` to the running CLI.
+
+Services: start/stop host services. MCP status on the Services page. Enable/install
+plans still belong in the desktop GUI for now; websockets come later (SPEC §12b).
 
 ## Related
 

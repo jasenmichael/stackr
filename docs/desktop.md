@@ -24,6 +24,9 @@ Enter runs, Escape cancels. Keyboard: Ctrl+1–7 pages, Ctrl+F search, Ctrl+R re
 **Services** lists host services from `stackr services list` (`$STACKR_DIR/services`)
 and offers Start / Stop (confirm, then `stackr services start|stop <id>`).
 
+The local **web UI** (`stackr webui`) mirrors this nav (Dashboard / Apps / Stacks /
+Services / Doctor / Settings) in the browser; mutate plans stay in this window for now.
+
 Editor preference: `$XDG_CONFIG_HOME/stackr-gui/settings.json` or
 `~/.config/stackr-gui/settings.json`.
 
