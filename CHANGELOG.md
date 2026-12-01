@@ -16,6 +16,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`9724c8b`](https://github.com/jasenmichael/stackr/commit/9724c8b) fix(brand): solid stack slabs from user icon
 - [`888a371`](https://github.com/jasenmichael/stackr/commit/888a371) fix(gui): use as_chunks in brand mark test
 - [`9984c0f`](https://github.com/jasenmichael/stackr/commit/9984c0f) docs: list brand test fix in changelog
 - [`d8af00d`](https://github.com/jasenmichael/stackr/commit/d8af00d) fix(gui): accept 3-tone brand in mark pixel test
@@ -52,6 +53,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Fixed
 
+- **Brand mark.** Solid pink / turquoise / ginger slabs (not striped); transparent outside rounded navy card (`?v=9`).
 - **Apps page parity (gui ≡ webui).** Same header blurb, search/Refresh, status chips,
   Refresh versions / Update all, Category / Sort / Stack, always-visible card actions,
   expand extras (Validate / Enable+install / Diff / Reset / pin / user config).
