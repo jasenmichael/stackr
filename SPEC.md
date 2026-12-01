@@ -513,17 +513,18 @@ what's missing. docs/docker.md has the recommended mounts and an example.
 
 ---
 
-## 12b. Packages and services (in progress)
+## 12b. Packages and services
 
-See change `0008-companions-webui-mcp-services` and ADR 0004. Summary:
+See change `0008-companions-webui-mcp-services`, change `0009-core-app-services`, and ADR 0004. Summary:
 
 - App md may declare `services:` (one or many): optional `label`, `type`
   webui|api|openapi|mcp (CLI/desktop kinds later), `start`, optional `port`/`url`/`cwd`,
   optional hooks `pre_start` / `post_start` / `pre_stop` / `post_stop`. Md is source of
   truth. List id `app/svc`. Distinct from `exposes` (PATH install probe).
 - `$STACKR_DIR/config/apps/<id>.yml` holds user overrides (`cwd`, `service_env`, per-service port/url).
-- **Core services** (always listed by `stackr services`): `mcp-server` first — same Start/Stop
-  path as host/app; config `mcp-server.yml`, status `run/mcp-server.yml`.
+- **Core service** `mcp-server`: `stackr services` still lists and Start/Stops it (CLI /
+  agents). Config `mcp-server.yml`, status `run/mcp-server.yml`. **Both UIs expose MCP
+  only on Settings** (edit/save + Start/Stop + URL) — not on the Services page.
 - Standalone services: `$STACKR_DIR/services/<id>/service.yml` (same optional hooks; not a stackr app).
 - Packages: `stackr-webui`, `stackr-mcp` (stdio), `stackr-mcp-server` (HTTP), `stackr-services`. No `stackr-api` binary. Mutate via CLI wrappers.
 - Flat configs beside `stackr.yml`: `mcp-server.yml` (HTTP MCP bind; both UIs edit/save);

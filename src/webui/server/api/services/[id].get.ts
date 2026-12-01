@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
       status: statusR.ok ? statusR.stdout.trim() : (statusR.stderr || 'unknown'),
       statusOk: statusR.ok,
       bin: statusR.bin,
-      note: 'Core service — edit mcp-server.yml; start/stop via Services (same as stackr mcp-server).',
+      note: 'Core service — edit mcp-server.yml and Start/Stop on Settings (CLI: stackr services start|stop mcp-server).',
     }
   }
 

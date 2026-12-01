@@ -18,13 +18,15 @@ stackr services --dir ~/.stackr stop <id>
 
 ### 1. Core services
 
-Built into `stackr-services` (always listed). Ready to Start/Stop from both UIs.
+Built into `stackr-services` (always listed by the CLI for agents/scripts).
 
 | id | What |
 | --- | --- |
 | `mcp-server` | HTTP MCP (`stackr-mcp-server`). Config: `$STACKR_DIR/mcp-server.yml`. Status: `run/mcp-server.yml`. |
 
-More core packages can join this list later (same Start/Stop path).
+**UI:** Start/Stop and edit `mcp-server.yml` on **Settings only** (gui and webui). The
+Services page does not show `mcp-server`. More core packages can join the CLI list later
+(same Start/Stop path).
 
 ### 2. Standalone services
 
@@ -99,19 +101,19 @@ services may be added later; until then use CLI. [agents.md](agents.md).
 
 ## Front ends
 
-Both UIs share the Services page (contract: [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md)):
+Both UIs share the Services + Settings contract
+([.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md)):
 
 | Action | Desktop | Web UI |
 | --- | --- | --- |
-| List core / host / app | yes | yes |
-| Start / Stop (incl. `mcp-server`) | yes | yes |
-| View / edit standalone `service.yml` | Config form + Save / Delete; Open in editor optional | Config form + Save / Delete |
-| View / edit `mcp-server.yml` | Settings only (Save + Start/Stop) | Settings only |
-| App service overrides | Services → User config → Apps form | Services → User config → Apps form |
+| List app + standalone (hide `mcp-server`) | yes | yes |
+| Start / Stop listed services | yes | yes |
+| View / edit standalone `service.yml` | Config form + Save / Cancel / Delete; Open in editor optional | Config form + Save / Cancel / Delete |
 | Create standalone service | Add service → form → Save (no disk until Save) | same |
-| MCP status URL | Settings | Settings |
+| App service overrides | User config on Apps | User config on Apps |
+| MCP (`mcp-server.yml` + Start/Stop + URL) | Settings only | Settings only |
 
 ## Status
 
-Command-type **core**, **host**, and **app** services work today. Docker/compose/systemd
-backends and richer dashboards are later (SPEC §12b / ROADMAP).
+Command-type **core** (CLI), **standalone**, and **app** services work today.
+Docker/compose/systemd backends and richer dashboards are later (SPEC §12b / ROADMAP).

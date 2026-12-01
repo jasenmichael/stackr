@@ -243,8 +243,9 @@ because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
   checkout builds (`npm install`); `post_install` sees refreshed PATH.
 - **Service hooks:** `pre_start` / `post_start` / `pre_stop` / `post_stop` on app
   `services:` and host `service.yml`. `post_stop` is the after-stop hook (not `post_start`).
-- **Core services:** `stackr services` always lists built-ins (`mcp-server` first). Same
-  Start/Stop CLI as host/app so UIs drive MCP via Services.
+- **Core services:** `stackr services` always lists built-ins (`mcp-server` first) so
+  CLI/agents share one Start/Stop path. **Both UIs put MCP on Settings only** (Services
+  page lists app + standalone services; it hides `mcp-server`).
 - **`post_install`:** a shell command run after a successful install, once `env.sh` and PATH
   are refreshed, so it sees what the install put on PATH. `node` uses it for the npm prefix
   instead of overriding its whole `install`.

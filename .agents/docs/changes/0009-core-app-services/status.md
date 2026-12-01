@@ -5,16 +5,15 @@ Branch: development
 PR: #11 https://github.com/jasenmichael/stackr/pull/11 — **merge-ready**
 
 ## Now
-- Done: turquoise brand, solid 3-tone icon, app services, gui≡webui page parity, sticky webui sidebar, services `--dir`, structured User config + host service Config (both UIs), human + agent docs, PR body
-- CI: green on HEAD (lint / ubuntu+macos / msrv). Merge publishes **v0.4.0**
+- All 0009 plan tasks complete (T1–T4)
+- Product for v0.4.0 complete: brand, app services, gui≡webui, structured User config +
+  standalone service editors, draft-then-save Add service, MCP **Settings only** (docs + UI)
 - Blockers: none
-- Tree: clean
-
-## Next
-1. Merge #11 → version workflow tags v0.4.0
-2. Confirm GitHub Release + packages
+- Next human step only: wait for CI green on HEAD, then merge #11 → version workflow tags
+  **v0.4.0**
 
 ## Do not redo
 - Do not rename PR off `release v0.4.0`
+- Do not reopen per-service `enabled` here — that is a future change, not 0.4.0
 
 <!-- Agents: rewrite this file at every handoff. See workspace-continue. -->

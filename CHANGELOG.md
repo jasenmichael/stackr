@@ -16,6 +16,13 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`45d5938`](https://github.com/jasenmichael/stackr/commit/45d5938) style(gui): rustfmt after guidelines copy edits
+- [`2743fed`](https://github.com/jasenmichael/stackr/commit/2743fed) fix(ui): align webui and gui with Web Interface Guidelines
+- [`2191bc6`](https://github.com/jasenmichael/stackr/commit/2191bc6) fix(ui): drop host stub wording for service vocabulary
+- [`d217f66`](https://github.com/jasenmichael/stackr/commit/d217f66) fix(ui): draft-then-save Add service with delete
+- [`65645fe`](https://github.com/jasenmichael/stackr/commit/65645fe) docs: point 0009 status at current merge-ready HEAD
+- [`a72862a`](https://github.com/jasenmichael/stackr/commit/a72862a) docs: mark 0009 merge-ready on green CI
+- [`ad6103b`](https://github.com/jasenmichael/stackr/commit/ad6103b) docs: list e31edae in Unreleased commits
 - [`e31edae`](https://github.com/jasenmichael/stackr/commit/e31edae) docs: finish v0.4.0 agent specs and inventory copy for forms
 - [`cfa3757`](https://github.com/jasenmichael/stackr/commit/cfa3757) docs: sync v0.4.0 guides and PR facts for structured editors
 - [`3307d4e`](https://github.com/jasenmichael/stackr/commit/3307d4e) feat(ui): structured host service editor in gui and webui
@@ -56,8 +63,9 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
   show services with type/port.
 - **Settings edit/save (both UIs).** Desktop and web Settings edit/save `stackr.yml` and
   `mcp-server.yml`. Gui: form fields + Save + Open in editor; web: textarea/form Save.
-  MCP Start/Stop on Settings (and Services). Path inventory clarifies reserved `webui.yml`
-  and CLI-owned `env.sh`. CLI never auto-writes `stackr.yml`; UI Save is intentional.
+  MCP Start/Stop + URL on **Settings only** (Services page hides `mcp-server`; CLI still
+  lists it). Path inventory clarifies reserved `webui.yml` and CLI-owned `env.sh`. CLI
+  never auto-writes `stackr.yml`; UI Save is intentional.
 - **Light mode (dark default).** Gui Settings Appearance toggle; webui sidebar Light/Dark;
   docs site color-mode toggle. Surfaces stay zinc; accent is brand ginger.
 
@@ -88,9 +96,10 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Docs
 
-- SPEC / spec-ui / desktop / webui / apps / services / development / ROADMAP / CHANGELOG /
-  icon README match pink/turquoise/ginger brand, light mode, Settings save, Apps chrome,
-  structured user-config + host-service forms, and app services.
+- SPEC / decisions / spec-ui / spec-gui / desktop / webui / apps / services / agents /
+  development / ROADMAP / CHANGELOG / icon README match pink/turquoise/ginger brand, light
+  mode, Settings-only MCP, Apps chrome, structured user-config + standalone service forms,
+  draft-then-save Add service, and app services.
 
 ## [0.3.0] - 2026-12-01
 

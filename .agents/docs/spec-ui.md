@@ -75,19 +75,17 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 | | Add (source, ref, subdir, name, enable, install, conflict) | `stack add …` | required |
 | | Sync / Sync replace / Remove / Remove+purge-files | `stack sync` / `remove` | required |
 | | Sync all external | `stack sync` (no name) | required |
-| **Services** | List **core** + host + app services; Start / Stop / Status | `services list\|start\|stop\|status` | required |
-| | Core `mcp-server` start/stop + edit `mcp-server.yml` | `stackr-mcp-server` + `mcp-server.yml` | required |
-| | View + edit standalone `service.yml` (start, cwd, port, name, hooks) | `$STACKR_DIR/services/<id>/service.yml` | required (both: structured form; gui also Open in editor) |
+| **Services** | List **app** + **standalone** services; Start / Stop / Status (hide `mcp-server`) | `services list\|start\|stop\|status` | required |
+| | View + edit standalone `service.yml` (start, cwd, port, name, hooks) | `$STACKR_DIR/services/<id>/service.yml` | required (both: structured form; Add service draft→Save; Cancel; Delete; gui also Open in editor) |
 | | App services (multiple ports OK); overrides | recipe `services:` + `config/apps/<id>.yml` | required (both: User config → Apps structured form) |
-| | Create standalone service | write `services/<id>/service.yml` | required (both: Add service → form → Save) |
-| | MCP status URL | `run/mcp-server.yml` | required |
+| | Create standalone service | write `services/<id>/service.yml` | required (both: Add service → form → Save; nothing on disk until Save) |
 | **Doctor** | List issues; one-click fixes with plan | `doctor --json` + fix argv | required |
 | **Settings** | Stack directory; CLI binary | `dir`, process env | required |
 | | Effective global settings; edit/save `stackr.yml` | `$STACKR_DIR/stackr.yml` (CLI never auto-writes; both UIs Save intentional edits; gui also Open in editor) | required |
 | | Config path inventory | layout paths (present/missing + open/copy; `webui.yml` reserved unused) | required |
 | | Check / Update stackr | `check stackr` / `update stackr` | required |
 | | MCP HTTP: host/port config | `mcp-server.yml` (both UIs Save) | required |
-| | MCP HTTP: start / stop / show URL | `services start\|stop mcp-server` + `run/mcp-server.yml` (Settings page both UIs; also Services) | required |
+| | MCP HTTP: start / stop / show URL | `services start\|stop mcp-server` + `run/mcp-server.yml` (**Settings only** both UIs) | required |
 | | Skills install | `skills install` (+ optional `--dir`) | required |
 | | Prod vs dev note | — | required |
 
