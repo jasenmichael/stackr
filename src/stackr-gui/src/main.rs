@@ -1401,11 +1401,11 @@ impl StackrWindow {
                         .child(
                             // Sync BGRA frames — do NOT use img("icon.png"): gpui 0.2.2
                             // treats that string as a URI, so the mark never loads.
+                            // Asset is already rounded; extra .rounded() AA'd a pale rim.
                             gpui::img(ImageSource::Render(self.brand.clone()))
                                 .id("brand-mark")
                                 .size(px(28.))
-                                .rounded(px(7.))
-                                .object_fit(ObjectFit::Fill)
+                                .object_fit(ObjectFit::Contain)
                                 .flex_shrink_0(),
                         )
                         .when(!icons, |el| {

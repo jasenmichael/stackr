@@ -2,7 +2,7 @@
 
 **Canonical mark:** the stacked cubes on navy (`stackr-source.jpeg` → `stackr.png` /
 `stackr-*.png`), solid pink / turquoise / ginger slabs (one color per stack item, not vertical stripes);
-transparent outside the rounded navy card (`?v=10`). Not yellow/amber UI chrome, not a green accent.
+transparent outside the rounded navy card (`?v=11`). Not yellow/amber UI chrome, not a green accent.
 
 Used for:
 
@@ -28,4 +28,4 @@ When regenerating rasters from `stackr-source.jpeg`:
    `src/stackr-gui/assets/`, `src/webui/public/`, and `src/website/public/`.
 
 Gui brand embeds `stackr-48.png` (28px, same as webui). Bump `?v=` on favicon /
-`icon.png` links in webui after regenerating (currently `?v=10`).
+`icon.png` links in webui after regenerating (currently `?v=11`).
