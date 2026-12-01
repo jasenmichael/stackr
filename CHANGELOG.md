@@ -16,6 +16,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`e31edae`](https://github.com/jasenmichael/stackr/commit/e31edae) docs: finish v0.4.0 agent specs and inventory copy for forms
 - [`cfa3757`](https://github.com/jasenmichael/stackr/commit/cfa3757) docs: sync v0.4.0 guides and PR facts for structured editors
 - [`3307d4e`](https://github.com/jasenmichael/stackr/commit/3307d4e) feat(ui): structured host service editor in gui and webui
 - [`26a90fc`](https://github.com/jasenmichael/stackr/commit/26a90fc) feat(ui): structured user config editor in gui and webui
