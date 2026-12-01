@@ -43,11 +43,14 @@ directory the API routes query.
 
 ## What it does today
 
-Scaffold: health check, apps list via CLI, mcp-server status / copy URL. Full dashboard
+Scaffold: health check, apps list via CLI, mcp-server status / copy URL, and a
+**Services** section (`GET /api/services`, `POST /api/services/:id` with
+`{ "action": "start"|"stop" }`) that shells out to `stackr services`. Full dashboard
 and live websockets are in progress (SPEC §12b).
 
 ## Related
 
+- [services.md](services.md) — host services and CLI  
 - [packages.md](packages.md) — release install  
 - [agents.md](agents.md) — MCP next to webui  
 - [development.md](development.md) — package layout  

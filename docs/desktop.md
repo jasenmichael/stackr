@@ -18,8 +18,11 @@ stackr gui --dry-run          # print path or download URL
 
 ## Pages
 
-Dashboard, Apps, Doctor, Setup, Stacks, Settings. Plans show on screen; Enter runs,
-Escape cancels. Keyboard: Ctrl+1–6 pages, Ctrl+F search, Ctrl+R reload.
+Dashboard, Apps, Setup, Stacks, **Services**, Doctor, Settings. Plans show on screen;
+Enter runs, Escape cancels. Keyboard: Ctrl+1–7 pages, Ctrl+F search, Ctrl+R reload.
+
+**Services** lists host services from `stackr services list` (`$STACKR_DIR/services`)
+and offers Start / Stop (confirm, then `stackr services start|stop <id>`).
 
 Editor preference: `$XDG_CONFIG_HOME/stackr-gui/settings.json` or
 `~/.config/stackr-gui/settings.json`.

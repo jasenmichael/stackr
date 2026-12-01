@@ -55,7 +55,12 @@ Pids / status under `$STACKR_DIR/run/`. Do not hand-edit.
 An agent with a shell can run the same `stackr services` commands. MCP tools for
 services may be added later; until then use CLI. [agents.md](agents.md).
 
+## Front ends
+
+- **Desktop:** Services page in `stackr gui` (Ctrl+5). List + Start / Stop via the CLI.
+- **Web UI:** Services section on the home page; API routes under `/api/services`.
+
 ## Status
 
 Command-type host services work in the current scaffold. Docker/compose/systemd backends
-and a full webui dashboard are later (SPEC §12b / ROADMAP).
+and a richer dashboard are later (SPEC §12b / ROADMAP).

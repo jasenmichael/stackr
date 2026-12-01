@@ -753,6 +753,8 @@ pub fn confirm_blurb(args: &[String]) -> String {
     let cmd = args.join(" ");
     if args.len() >= 2 && args[0] == "app" && args[1] == "pin" {
         format!("This edits the pin line. This runs `stackr {cmd}`.")
+    } else if args.first().map(String::as_str) == Some("services") {
+        format!("Starts or stops a host service. This runs `stackr {cmd}`.")
     } else {
         format!("No file changes. This runs `stackr {cmd}`.")
     }

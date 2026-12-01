@@ -3,6 +3,7 @@
 mod kill;
 mod present;
 mod run;
+mod services;
 mod setup;
 mod stacks;
 
@@ -22,6 +23,7 @@ use present::{
     update_count, version_label, view_rows, wants_plan,
 };
 use run::{LineKind, Outcome, Run, elapsed_label};
+use services::{ServiceRow, parse_services};
 use stacks::{
     AddForm, Conflict, EnableChoice, StackFilter, StackRow, add_args, parse_stacks, stack_lines,
 };
@@ -34,8 +36,8 @@ use std::time::{Duration, Instant};
 /// Shown on Settings. Keep in step with `on_key`.
 const KEYS: &[(&str, &str)] = &[
     (
-        "Ctrl+1 … 6",
-        "Dashboard, Apps, Setup, Stacks, Doctor, Settings",
+        "Ctrl+1 … 7",
+        "Dashboard, Apps, Setup, Stacks, Services, Doctor, Settings",
     ),
     ("Ctrl+F", "search apps"),
     ("Ctrl+R", "reload the app list"),
@@ -71,6 +73,7 @@ enum Page {
     Apps,
     Setup,
     Stacks,
+    Services,
     Doctor,
     Settings,
 }
@@ -100,6 +103,7 @@ enum Msg {
     Preview(u64, Result<String, String>),
     Dir(String),
     Stacks(u64, Result<String, String>),
+    Services(u64, Result<String, String>),
 }
 
 struct StackrWindow {
@@ -165,6 +169,10 @@ struct StackrWindow {
     stacks_gen: u64,
     add_form: AddForm,
     add_error: Option<&'static str>,
+    services: Vec<ServiceRow>,
+    services_loading: bool,
+    services_error: Option<String>,
+    services_gen: u64,
     /// Setup: the apps that should end up enabled.
     setup_sel: BTreeSet<String>,
     setup_purge: BTreeSet<String>,
@@ -230,6 +238,10 @@ impl StackrWindow {
             stacks_gen: 0,
             add_form: AddForm::default(),
             add_error: None,
+            services: Vec::new(),
+            services_loading: false,
+            services_error: None,
+            services_gen: 0,
             setup_sel: BTreeSet::new(),
             setup_purge: BTreeSet::new(),
             setup_dirty: false,
@@ -237,6 +249,7 @@ impl StackrWindow {
         win.refresh(cx);
         win.load_dir();
         win.load_stacks();
+        win.load_services();
         win.arm(cx);
         win
     }
@@ -285,6 +298,8 @@ impl StackrWindow {
         self.has_purge.clear();
         self.start_list_load();
         self.load_doctor();
+        self.load_stacks();
+        self.load_services();
         cx.notify();
     }
 
@@ -407,6 +422,7 @@ impl StackrWindow {
                     self.start_list_load();
                     self.load_doctor();
                     self.load_stacks();
+                    self.load_services();
                 }
                 Msg::Doctor(ticket, body) => {
                     if ticket == self.doctor_gen {
@@ -434,6 +450,20 @@ impl StackrWindow {
                                 self.stacks_error = None;
                             }
                             Err(e) => self.stacks_error = Some(e),
+                        }
+                    }
+                }
+                Msg::Services(ticket, body) => {
+                    if ticket == self.services_gen {
+                        self.services_loading = false;
+                        match body
+                            .and_then(|text| parse_services(&text).map_err(|e| format!("{e:#}")))
+                        {
+                            Ok(rows) => {
+                                self.services = rows;
+                                self.services_error = None;
+                            }
+                            Err(e) => self.services_error = Some(e),
                         }
                     }
                 }
@@ -495,6 +525,21 @@ impl StackrWindow {
             let msg = match run_collect(&dir, &["stack", "list", "--json"]) {
                 Ok(out) => Msg::Stacks(ticket, Ok(out)),
                 Err(e) => Msg::Stacks(ticket, Err(format!("{e:#}"))),
+            };
+            let _ = tx.send(msg);
+        });
+    }
+
+    fn load_services(&mut self) {
+        self.services_gen = self.services_gen.wrapping_add(1);
+        let ticket = self.services_gen;
+        self.services_loading = true;
+        let dir = self.dir.clone();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let msg = match run_collect(&dir, &["services", "list"]) {
+                Ok(out) => Msg::Services(ticket, Ok(out)),
+                Err(e) => Msg::Services(ticket, Err(format!("{e:#}"))),
             };
             let _ = tx.send(msg);
         });
@@ -739,6 +784,9 @@ impl StackrWindow {
         if matches!(page, Page::Stacks) {
             self.load_stacks();
         }
+        if matches!(page, Page::Services) {
+            self.load_services();
+        }
         if self.sudo_for.is_some() {
             self.field = Field::Password;
         } else if matches!(page, Page::Stacks) {
@@ -800,7 +848,7 @@ impl StackrWindow {
                 Field::StackName,
             ],
             Page::Settings => vec![Field::Editor],
-            Page::Dashboard | Page::Setup | Page::Doctor => Vec::new(),
+            Page::Dashboard | Page::Setup | Page::Services | Page::Doctor => Vec::new(),
         }
     }
 
@@ -816,15 +864,16 @@ impl StackrWindow {
             return;
         }
         let busy = self.confirm.is_some() || self.running.is_some();
-        // Window shortcuts: Ctrl+1..6 pages, Ctrl+F search, Ctrl+R reload.
+        // Window shortcuts: Ctrl+1..7 pages, Ctrl+F search, Ctrl+R reload.
         if mods.control && !mods.alt && !mods.platform && !busy {
             let page = match key {
                 "1" => Some(Page::Dashboard),
                 "2" => Some(Page::Apps),
                 "3" => Some(Page::Setup),
                 "4" => Some(Page::Stacks),
-                "5" => Some(Page::Doctor),
-                "6" => Some(Page::Settings),
+                "5" => Some(Page::Services),
+                "6" => Some(Page::Doctor),
+                "7" => Some(Page::Settings),
                 _ => None,
             };
             if let Some(page) = page {
@@ -1046,6 +1095,17 @@ impl StackrWindow {
                 |_, _| {},
             ))
             .child(nav_btn(
+                "Services",
+                matches!(self.page, Page::Services),
+                Some(self.services.iter().filter(|s| s.running()).count()).filter(|n| *n > 0),
+                cx,
+                |this, cx| {
+                    this.go(Page::Services);
+                    cx.notify();
+                },
+                |_, _| {},
+            ))
+            .child(nav_btn(
                 "Doctor",
                 matches!(self.page, Page::Doctor),
                 Some(self.issues.len()).filter(|n| *n > 0),
@@ -1102,6 +1162,7 @@ impl StackrWindow {
                 Page::Apps => "Apps",
                 Page::Setup => "Setup",
                 Page::Stacks => "Stacks",
+                Page::Services => "Services",
                 Page::Doctor => "Doctor",
                 Page::Settings => "Settings",
             }
@@ -1133,6 +1194,10 @@ impl StackrWindow {
                 }
                 Page::Stacks => {
                     "App collections from a directory or git repo, copied into apps/ disabled."
+                        .to_string()
+                }
+                Page::Services => {
+                    "Host services under $STACKR_DIR/services. Start and stop via the CLI."
                         .to_string()
                 }
                 Page::Doctor => "Problems only. One fix at a time.".to_string(),
@@ -1325,6 +1390,7 @@ impl StackrWindow {
             Page::Apps => self.apps(cx).into_any_element(),
             Page::Setup => self.setup_page(cx).into_any_element(),
             Page::Stacks => self.stacks_page(cx).into_any_element(),
+            Page::Services => self.services_page(cx).into_any_element(),
             Page::Doctor => self.doctor_page(cx).into_any_element(),
             Page::Settings => self.settings_page(cx).into_any_element(),
         }
@@ -2637,6 +2703,124 @@ impl StackrWindow {
             .child(badge(row))
     }
 
+    fn services_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
+        let mut col = div()
+            .id("services")
+            .absolute()
+            .inset_0()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .px(px(32.))
+            .gap(px(12.))
+            .pb(px(16.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(rgb(MUTED))
+                            .child("Host services in $STACKR_DIR/services/<id>/service.yml. Stopping the manager does not stop them."),
+                    )
+                    .child(outline_btn("Refresh", cx, |this, cx| {
+                        this.load_services();
+                        cx.notify();
+                    })),
+            );
+        if let Some(err) = &self.services_error {
+            col = col.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(16.))
+                    .bg(rgb(RED_BG))
+                    .border_1()
+                    .border_color(rgb(RED))
+                    .rounded(px(10.))
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(rgb(RED))
+                            .child("Could not list services"),
+                    )
+                    .child(div().text_xs().child(err.clone()))
+                    .child(div().flex().child(primary_btn("Retry", cx, |this, cx| {
+                        this.load_services();
+                        cx.notify();
+                    }))),
+            );
+        } else if self.services.is_empty() {
+            col = col.child(
+                div()
+                    .text_sm()
+                    .text_color(rgb(MUTED))
+                    .child(if self.services_loading {
+                        "Loading services…"
+                    } else {
+                        "No host services yet. Add $STACKR_DIR/services/<id>/service.yml, then Refresh."
+                    }),
+            );
+        }
+        for row in &self.services {
+            col = col.child(self.service_card(row, cx));
+        }
+        col
+    }
+
+    fn service_card(&self, row: &ServiceRow, cx: &mut Cx<Self>) -> impl IntoElement {
+        let id = row.id.clone();
+        let running = row.running();
+        let mut actions = div().flex().gap(px(8.));
+        if running {
+            let stop_id = id.clone();
+            actions = actions.child(danger_btn("Stop", cx, move |this, cx| {
+                this.ask(vec!["services".into(), "stop".into(), stop_id.clone()]);
+                cx.notify();
+            }));
+        } else {
+            let start_id = id.clone();
+            actions = actions.child(primary_btn("Start", cx, move |this, cx| {
+                this.ask(vec!["services".into(), "start".into(), start_id.clone()]);
+                cx.notify();
+            }));
+        }
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(12.))
+            .p(px(16.))
+            .bg(rgb(CARD))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded(px(10.))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(rgb(TEXT))
+                            .child(row.id.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(if running { GREEN } else { MUTED }))
+                            .child(row.status.clone()),
+                    ),
+            )
+            .child(actions)
+    }
+
     fn stacks_page(&self, cx: &mut Cx<Self>) -> impl IntoElement {
         let mut col = div()
             .id("stacks")
@@ -3066,6 +3250,9 @@ impl StackrWindow {
                 Page::Setup => "Nothing changes until you run the plan.",
                 Page::Stacks => {
                     "Enter in the Add form shows the plan. Nothing is copied until Run."
+                }
+                Page::Services => {
+                    "Start and Stop ask first, then run stackr services. Refresh reloads the list."
                 }
             };
             bar = bar.child(div().text_sm().text_color(rgb(MUTED)).child(hint));
