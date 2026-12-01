@@ -29,7 +29,7 @@ const { data: health } = await useFetch('/api/health')
 
     <h2>First run</h2>
     <p>
-      Companions should match the CLI version. Install
+      Packages should match the CLI version. Install
       <code>stackr-mcp</code>, <code>stackr-mcp-server</code>, and
       <code>stackr-services</code> from the same release, or build this workspace.
     </p>

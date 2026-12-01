@@ -363,9 +363,9 @@ stackr/
 │   ├── stackr-core/           # lib — ALL logic, no terminal I/O, no prompts
 │   ├── stackr/                # bin package stackr-cli — clap, prompts, tables
 │   ├── stackr-gui/            # Linux window (gpui); runs CLI, no stackr-core
-│   ├── stackr-mcp/            # stdio MCP companion
-│   ├── stackr-mcp-server/     # HTTP MCP companion
-│   ├── stackr-services/       # service manager companion
+│   ├── stackr-mcp/            # stdio MCP package
+│   ├── stackr-mcp-server/     # HTTP MCP package
+│   ├── stackr-services/       # service manager package
 │   ├── webui/                 # Nuxt stackr-webui
 │   ├── website/               # docs site (Docus)
 │   └── npm/                   # @jasenmichael/stackr
@@ -389,7 +389,7 @@ stackr/
 `clap` (derive), `serde`, `serde-saphyr` (YAML), `schemars`, `semver`, `regex`, `ureq` (rustls),
 `which`, `inquire`, `comfy-table`, `include_dir`, `dirs`, `std::fs` file lock (no `fs4`),
 `similar`, `anyhow` + `thiserror`, `termimad`, `strsim`, `minisign` / `minisign-verify`,
-`assert_cmd` + `tempfile` + `wiremock` (tests). GUI: `gpui` 0.2.2. Companions: clap/serde only
+`assert_cmd` + `tempfile` + `wiremock` (tests). GUI: `gpui` 0.2.2. Packages: clap/serde only
 stubs where noted. Frontmatter `enabled`/`pin` edits are hand-written (no YAML rewrite).
 
 ### 10.4 Testing
@@ -463,24 +463,24 @@ what's missing. docs/docker.md has the recommended mounts and an example.
 
 ---
 
-## 12b. Companions and services (in progress)
+## 12b. Packages and services (in progress)
 
 See change `0008-companions-webui-mcp-services` and ADR 0004. Summary:
 
 - App md may declare `services:` (`type`: webui|api|openapi|mcp, `start`, optional `port`/`url`/`cwd`). Md is source of truth.
 - `$STACKR_DIR/config/apps/<id>.yml` holds user overrides (`cwd`, `service_env`, per-service port/url).
-- Companions: `stackr-webui`, `stackr-mcp` (stdio), `stackr-mcp-server` (HTTP), `stackr-services`. No `stackr-api` binary. Mutate via CLI wrappers.
+- Packages: `stackr-webui`, `stackr-mcp` (stdio), `stackr-mcp-server` (HTTP), `stackr-services`. No `stackr-api` binary. Mutate via CLI wrappers.
 - Flat configs: `webui.yml`, `mcp-server.yml` beside `stackr.yml`. Runtime under `run/`.
 - Reserved ids also include `mcp`, `mcp-server`, `services`.
 - Release: same GitHub Release / `VERSION` as the CLI. Archives are
   `<bin>-<arch>-unknown-linux-gnu.tar.gz` for gui, mcp, mcp-server, services, and webui.
   `stackr webui|mcp|mcp-server|services` install like `stackr gui` (signed download into
   `~/.local/bin`). Webui host path: installed release binary → bun → pnpm (prompt
-  `stackr install pnpm`). Users never need Cargo for companions.
+  `stackr install pnpm`). Users never need Cargo for packages.
 
-## 13. Front ends and companions (shipping)
+## 13. Front ends and packages (shipping)
 
-Canonical rules for services + companions: **§12b** and ADR 0004. This section is the
+Canonical rules for services + packages: **§12b** and ADR 0004. This section is the
 user-facing install/run story.
 
 ### 13.1 Web UI (`stackr webui`)
@@ -490,19 +490,19 @@ not link `stackr-core` for install/update/uninstall. Same sudo-via-CLI pattern a
 `stackr install pnpm`). Dev: `STACKR_WEBUI_DIR` or a checkout's `src/webui`.
 
 **Historical:** an earlier §13.1 draft was one `stackr serve` axum+HTMX binary linking core, or
-Bun+Elysia over a Rust API. That is **superseded** by §12b (split companions, no `stackr-api`).
+Bun+Elysia over a Rust API. That is **superseded** by §12b (split packages, no `stackr-api`).
 
 ### 13.2 Desktop GUI (`stackr gui`)
 `stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io,
 not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run
 `sudo` itself. The release builds `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` next to the musl
-CLI archives (job `build-companions`). When missing, `stackr gui` downloads that archive for the
+CLI archives (job `build-packages`). When missing, `stackr gui` downloads that archive for the
 running CLI version, verifies the release signature, installs to `~/.local/bin`, and opens it. A
 cargo-installed CLI instead runs `cargo install stackr-gui --locked --force --version <CLI
 version>`. `--dry-run` prints the URL or that command. `scripts/install-gui.sh` builds a git
 checkout only (docs/development.md). Window behavior: [spec-gui.md](.agents/docs/spec-gui.md).
 
-### 13.3 Other companions (`mcp`, `mcp-server`, `services`)
+### 13.3 Other packages (`mcp`, `mcp-server`, `services`)
 `stackr mcp`, `stackr mcp-server`, and `stackr services` install like `stackr gui` (signed
 release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `webui`, `gui`,
 `mcp`, `mcp-server`, `services` (and `stackr`).
@@ -518,7 +518,7 @@ release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `
 | **M2** | Version extraction, check shorthands, cache, `check`, `update`, pins. **M2b:** `github-release` source | Version table tests pass. Mocked registries. Pin skip/override tested. |
 | **M3** | `setup` wizard, `doctor` (+ `--fix`) | Every doctor issue in §7.2 has a test. Setup plan computation is unit-tested (prompt layer thin). |
 | **M4** | Self-update, changed-core prompt + `app diff/reset`, `skills install`, dist pipeline, docs, Docker E2E | Core sync replace/keep paths tested with `enabled`/`pin` preserved. Release installs via shell installer, cargo and npm on Linux + macOS. E2E container run green. |
-| M5+ | Companions (gui/webui/mcp/mcp-server/services), services on md | §12b / §13 / ADR 0004. GUI shipped; other companions scaffold + release packaging. |
+| M5+ | Packages (gui/webui/mcp/mcp-server/services), services on md | §12b / §13 / ADR 0004. GUI shipped; other packages scaffold + release packaging. |
 
 ---
 

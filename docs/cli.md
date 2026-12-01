@@ -1,7 +1,7 @@
 # CLI reference
 
 The `stackr` binary (crate name `stackr-cli` on crates.io) is the only program that
-mutates installs. Companions shell out to it. Library behavior lives in `stackr-core`;
+mutates installs. Packages shell out to it. Library behavior lives in `stackr-core`;
 you do not link that from UI or MCP for install/update/uninstall.
 
 ## Global flags
@@ -92,7 +92,7 @@ stackr skills install --dir ~/.cursor/skills
 
 See [skills.md](skills.md).
 
-### Companions
+### Packages
 
 ```sh
 stackr gui                          # Linux window
@@ -104,7 +104,7 @@ stackr services [-- …]              # service manager (needs --dir / STACKR_DI
 
 Missing binaries download from the matching release (same as CLI version). Overrides:
 `STACKR_GUI`, `STACKR_WEBUI`, `STACKR_MCP`, `STACKR_MCP_SERVER`, `STACKR_SERVICES`,
-`STACKR_INSTALL_DIR`. See [companions.md](companions.md).
+`STACKR_INSTALL_DIR`. See [packages.md](packages.md).
 
 ### Release helpers (maintainers)
 

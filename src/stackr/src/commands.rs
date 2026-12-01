@@ -92,13 +92,13 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         Command::Gui => return launch_gui(g.dir.as_deref(), g.dry_run),
         Command::Webui => return launch_webui(g.dir.as_deref(), g.dry_run),
         Command::Mcp { args } => {
-            return launch_companion_bin("stackr-mcp", g.dir.as_deref(), args, g.dry_run);
+            return launch_package_bin("stackr-mcp", g.dir.as_deref(), args, g.dry_run);
         }
         Command::McpServer { args } => {
-            return launch_companion_bin("stackr-mcp-server", g.dir.as_deref(), args, g.dry_run);
+            return launch_package_bin("stackr-mcp-server", g.dir.as_deref(), args, g.dry_run);
         }
         Command::Services { args } => {
-            return launch_companion_bin("stackr-services", g.dir.as_deref(), args, g.dry_run);
+            return launch_package_bin("stackr-services", g.dir.as_deref(), args, g.dry_run);
         }
         Command::Release { write } => return release_version(*write, g.dry_run),
         _ => {}
@@ -213,13 +213,13 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     }
 }
 
-const COMPANION_VERSION: &str = env!("CARGO_PKG_VERSION");
+const PACKAGE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-fn companion_install_dir() -> PathBuf {
+fn package_install_dir() -> PathBuf {
     gui_install_dir()
 }
 
-fn find_installed_companion(bin: &str) -> Option<PathBuf> {
+fn find_installed_package(bin: &str) -> Option<PathBuf> {
     let env_key = match bin {
         "stackr-mcp" => "STACKR_MCP",
         "stackr-mcp-server" => "STACKR_MCP_SERVER",
@@ -241,7 +241,7 @@ fn find_installed_companion(bin: &str) -> Option<PathBuf> {
     {
         return Some(p.clone());
     }
-    let installed = companion_install_dir().join(bin);
+    let installed = package_install_dir().join(bin);
     if installed.is_file() {
         return Some(installed);
     }
@@ -254,51 +254,43 @@ fn find_installed_companion(bin: &str) -> Option<PathBuf> {
     None
 }
 
-fn install_companion_now(bin: &str) -> Result<PathBuf> {
-    let install_dir = companion_install_dir();
+fn install_package_now(bin: &str) -> Result<PathBuf> {
+    let install_dir = package_install_dir();
     std::fs::create_dir_all(&install_dir)
         .with_context(|| format!("creating {}", install_dir.display()))?;
     let client = stackr_core::check::HttpRegistry::from_env("GITHUB_TOKEN");
-    stackr_core::selfupdate::install_companion_release(
+    stackr_core::selfupdate::install_package_release(
         &client,
         bin,
         &install_dir,
-        COMPANION_VERSION,
+        PACKAGE_VERSION,
         &mut |l| eprintln!("{l}"),
     )
     .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 /// Install from the matching release if needed, then exec. Same idea as `stackr gui`.
-fn launch_companion_bin(
-    bin: &str,
-    dir: Option<&str>,
-    args: &[String],
-    dry_run: bool,
-) -> Result<i32> {
+fn launch_package_bin(bin: &str, dir: Option<&str>, args: &[String], dry_run: bool) -> Result<i32> {
     if dry_run {
-        if let Some(p) = find_installed_companion(bin) {
+        if let Some(p) = find_installed_package(bin) {
             println!("{}", p.display());
         } else {
-            let target = stackr_core::selfupdate::companion_target_for_host()
+            let target = stackr_core::selfupdate::package_target_for_host()
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
-            let name = stackr_core::selfupdate::companion_archive_name(
-                bin,
-                std::env::consts::ARCH,
-                target,
-            )
-            .map_err(|e| anyhow::anyhow!("{e}"))?;
+            let name =
+                stackr_core::selfupdate::package_archive_name(bin, std::env::consts::ARCH, target)
+                    .map_err(|e| anyhow::anyhow!("{e}"))?;
             println!(
-                "would download https://github.com/jasenmichael/stackr/releases/download/v{COMPANION_VERSION}/{name}"
+                "would download https://github.com/jasenmichael/stackr/releases/download/v{PACKAGE_VERSION}/{name}"
             );
         }
         return Ok(0);
     }
-    let path = if let Some(p) = find_installed_companion(bin) {
+    let path = if let Some(p) = find_installed_package(bin) {
         p
     } else {
         eprintln!("{bin} is not installed; downloading the matching release");
-        install_companion_now(bin)?
+        install_package_now(bin)?
     };
     let mut cmd = std::process::Command::new(&path);
     if let Some(d) = dir {
@@ -314,7 +306,7 @@ fn launch_companion_bin(
 /// Fastest host path: release binary → bun → pnpm (prompt to install pnpm core-app).
 fn launch_webui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
     if dry_run {
-        if find_installed_companion("stackr-webui").is_some() {
+        if find_installed_package("stackr-webui").is_some() {
             println!("would run installed stackr-webui");
         } else if which_bin("bun").is_some() {
             println!("would run via bun (stackr-webui not installed yet)");
@@ -325,11 +317,11 @@ fn launch_webui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
         }
         return Ok(0);
     }
-    if let Some(bin) = find_installed_companion("stackr-webui") {
+    if let Some(bin) = find_installed_package("stackr-webui") {
         return exec_webui_bin(&bin, dir);
     }
     // Prefer downloading the release binary (no Node).
-    match install_companion_now("stackr-webui") {
+    match install_package_now("stackr-webui") {
         Ok(bin) => return exec_webui_bin(&bin, dir),
         Err(e) => {
             eprintln!("release stackr-webui unavailable ({e}); trying bun/pnpm");

@@ -174,11 +174,11 @@ pub fn update_release_binary_with_key(
 /// The CLI archives are musl. The window links the desktop libraries, so it ships
 /// as a glibc build beside them.
 pub fn gui_archive_name(arch: &str) -> Result<String> {
-    companion_archive_name("stackr-gui", arch, CompanionTarget::LinuxGnu)
+    package_archive_name("stackr-gui", arch, PackageTarget::LinuxGnu)
 }
 
-/// Companion bins shipped beside the GUI in the same release (no Cargo for users).
-pub const COMPANION_BINS: &[&str] = &[
+/// Package bins shipped beside the GUI in the same release (no Cargo for users).
+pub const PACKAGE_BINS: &[&str] = &[
     "stackr-gui",
     "stackr-mcp",
     "stackr-mcp-server",
@@ -186,35 +186,35 @@ pub const COMPANION_BINS: &[&str] = &[
     "stackr-webui",
 ];
 
-/// Target triple family for a companion archive name.
+/// Target triple family for a package archive name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CompanionTarget {
-    /// `-<arch>-unknown-linux-gnu` (GUI, companions on Linux).
+pub enum PackageTarget {
+    /// `-<arch>-unknown-linux-gnu` (GUI, packages on Linux).
     LinuxGnu,
     /// `-<arch>-apple-darwin`.
     AppleDarwin,
 }
 
 /// Archive name: `<bin>-<arch>-unknown-linux-gnu.tar.gz` or apple-darwin.
-pub fn companion_archive_name(bin: &str, arch: &str, target: CompanionTarget) -> Result<String> {
+pub fn package_archive_name(bin: &str, arch: &str, target: PackageTarget) -> Result<String> {
     let arch = match arch {
         "x86_64" | "aarch64" => arch,
         other => return Err(Error::Other(format!("{bin} has no build for arch {other}"))),
     };
     let triple = match target {
-        CompanionTarget::LinuxGnu => format!("{arch}-unknown-linux-gnu"),
-        CompanionTarget::AppleDarwin => format!("{arch}-apple-darwin"),
+        PackageTarget::LinuxGnu => format!("{arch}-unknown-linux-gnu"),
+        PackageTarget::AppleDarwin => format!("{arch}-apple-darwin"),
     };
     Ok(format!("{bin}-{triple}.tar.gz"))
 }
 
-/// Host OS → companion archive target.
-pub fn companion_target_for_host() -> Result<CompanionTarget> {
+/// Host OS → package archive target.
+pub fn package_target_for_host() -> Result<PackageTarget> {
     match std::env::consts::OS {
-        "linux" => Ok(CompanionTarget::LinuxGnu),
-        "macos" => Ok(CompanionTarget::AppleDarwin),
+        "linux" => Ok(PackageTarget::LinuxGnu),
+        "macos" => Ok(PackageTarget::AppleDarwin),
         other => Err(Error::Other(format!(
-            "companions have no release build for {other}"
+            "packages have no release build for {other}"
         ))),
     }
 }
@@ -232,48 +232,48 @@ pub fn install_gui_release(
             "stackr-gui is a Linux window. This machine is not Linux.".into(),
         ));
     }
-    install_companion_release(client, "stackr-gui", dest_dir, version, out)
+    install_package_release(client, "stackr-gui", dest_dir, version, out)
 }
 
 /// Download `<bin>-<triple>.tar.gz` for `version`, verify the release signature, install
 /// `dest_dir/<bin>`. Used for gui, mcp, mcp-server, services, and webui.
-pub fn install_companion_release(
+pub fn install_package_release(
     client: &dyn RegistryClient,
     bin: &str,
     dest_dir: &Path,
     version: &str,
     out: &mut dyn FnMut(&str),
 ) -> Result<PathBuf> {
-    install_companion_release_for_arch(
+    install_package_release_for_arch(
         RELEASE_PUBLIC_KEY,
         bin,
         version,
         client,
         std::env::consts::ARCH,
-        companion_target_for_host()?,
+        package_target_for_host()?,
         dest_dir,
         out,
     )
 }
 
-/// [`install_companion_release`] with an explicit key, arch, and target (tests).
+/// [`install_package_release`] with an explicit key, arch, and target (tests).
 #[allow(clippy::too_many_arguments)]
-pub fn install_companion_release_for_arch(
+pub fn install_package_release_for_arch(
     public_key: &str,
     bin: &str,
     version: &str,
     client: &dyn RegistryClient,
     arch: &str,
-    target: CompanionTarget,
+    target: PackageTarget,
     dest_dir: &Path,
     out: &mut dyn FnMut(&str),
 ) -> Result<PathBuf> {
-    if bin == "stackr-gui" && !matches!(target, CompanionTarget::LinuxGnu) {
+    if bin == "stackr-gui" && !matches!(target, PackageTarget::LinuxGnu) {
         return Err(Error::Other(
             "stackr-gui is a Linux window. This machine is not Linux.".into(),
         ));
     }
-    let archive_name = companion_archive_name(bin, arch, target)?;
+    let archive_name = package_archive_name(bin, arch, target)?;
     let tag = if version.starts_with('v') {
         version.to_string()
     } else {
@@ -377,13 +377,13 @@ pub fn install_gui_release_for_arch(
     dest_dir: &Path,
     out: &mut dyn FnMut(&str),
 ) -> Result<PathBuf> {
-    install_companion_release_for_arch(
+    install_package_release_for_arch(
         public_key,
         "stackr-gui",
         version,
         client,
         arch,
-        CompanionTarget::LinuxGnu,
+        PackageTarget::LinuxGnu,
         dest_dir,
         out,
     )
@@ -671,21 +671,21 @@ mod tests {
     }
 
     #[test]
-    fn companion_archive_names_match_release_layout() {
+    fn package_archive_names_match_release_layout() {
         assert_eq!(
             gui_archive_name("x86_64").unwrap(),
             "stackr-gui-x86_64-unknown-linux-gnu.tar.gz"
         );
         assert!(gui_archive_name("ppc64").is_err());
         assert_eq!(
-            companion_archive_name("stackr-mcp", "aarch64", CompanionTarget::LinuxGnu).unwrap(),
+            package_archive_name("stackr-mcp", "aarch64", PackageTarget::LinuxGnu).unwrap(),
             "stackr-mcp-aarch64-unknown-linux-gnu.tar.gz"
         );
         assert_eq!(
-            companion_archive_name("stackr-webui", "x86_64", CompanionTarget::AppleDarwin).unwrap(),
+            package_archive_name("stackr-webui", "x86_64", PackageTarget::AppleDarwin).unwrap(),
             "stackr-webui-x86_64-apple-darwin.tar.gz"
         );
-        assert!(COMPANION_BINS.contains(&"stackr-services"));
+        assert!(PACKAGE_BINS.contains(&"stackr-services"));
     }
 
     #[test]

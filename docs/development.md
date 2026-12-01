@@ -30,7 +30,7 @@ src/stackr-gui/      Linux window
 src/stackr-mcp/      stdio MCP
 src/stackr-mcp-server/
 src/stackr-services/
-src/webui/           Nuxt companion UI
+src/webui/           Nuxt package UI
 src/website/         this docs site (Docus)
 src/npm/             @jasenmichael/stackr
 docker/              all Dockerfiles + compose
@@ -157,8 +157,8 @@ tests/e2e/core-apps/run.sh debian:bookworm
 
 ## Mock release artifacts
 
-See earlier sections in git history / release docs for `dist build` and companion packs.
-Companion pack script: `scripts/pack-webui-release.sh`. Signing: [release.md](release.md).
+See earlier sections in git history / release docs for `dist build` and package packs.
+Package pack script: `scripts/pack-webui-release.sh`. Signing: [release.md](release.md).
 
 ## Contribute
 

@@ -1,4 +1,4 @@
-# Companions: webui, MCP, services, per-app user config
+# Packages: webui, MCP, services, per-app user config
 
 Status: Accepted into SPEC §12b / ADR 0004 / change 0008 (2026-11-30). Runtime still WIP; release packaging on PR #10.
 
@@ -8,11 +8,11 @@ How might we give stackr a local web UI, agent MCP (stdio + HTTP), and a servdec
 
 ## Recommended Direction
 
-Split companions under `src/` (mirroring crates/npm/website). **No `stackr-api` binary.** Nuxt server inside `stackr-webui` owns websockets and UI live updates. Mutations and probes go through CLI wrappers (shell out to `stackr`). Services lifecycle is `stackr-services` (port of servdeck ideas). MCP splits into two packages from one concern area:
+Split packages under `src/` (mirroring crates/npm/website). **No `stackr-api` binary.** Nuxt server inside `stackr-webui` owns websockets and UI live updates. Mutations and probes go through CLI wrappers (shell out to `stackr`). Services lifecycle is `stackr-services` (port of servdeck ideas). MCP splits into two packages from one concern area:
 
 | Package | Role |
 | --- | --- |
-| `stackr-cli` | Existing. Adds commands/flags to start companions and combos. |
+| `stackr-cli` | Existing. Adds commands/flags to start packages and combos. |
 | `stackr-webui` | Nuxt server + coupled client. Looks like GUI. First-run dep check; self-update; start/stop/monitor services including mcp-server. |
 | `stackr-mcp` | **stdio MCP CLI only** — agents spawn it; no long-lived server. |
 | `stackr-mcp-server` | **HTTP MCP** — own process; start/stop independently or from webui; webui only monitors + can control. |
@@ -95,7 +95,7 @@ Port the servdeck model that matters; leave Nuxt UI to webui where possible.
 
 On first run (and on demand):
 1. Resolve `$STACKR_DIR`.
-2. Probe companions: cli, mcp, mcp-server, services, self.
+2. Probe packages: cli, mcp, mcp-server, services, self.
 3. Missing → install **matching `VERSION`**.
 4. Present but skew → **prompt** before update (don’t surprise).
 5. Webui can check updates and update itself (same signed/cargo/npm path family as stackr self-update).
@@ -108,10 +108,10 @@ On first run (and on demand):
 
 ### SPEC impact
 
-- Replace §13.1 “one binary axum+HTMX linking core” with this companion model.
+- Replace §13.1 “one binary axum+HTMX linking core” with this package model.
 - Expand reserved ids: `webui`, `gui`, `mcp`, `mcp-server`, `services` (exact list in spec).
-- New sections: user app config merge, services schema, companion configs.
-- ADR: CLI-only mutate for frontends; companions under `$STACKR_DIR`.
+- New sections: user app config merge, services schema, package configs.
+- ADR: CLI-only mutate for frontends; packages under `$STACKR_DIR`.
 
 ## Borrowed patterns
 
@@ -135,7 +135,7 @@ On first run (and on demand):
 **P0 — Foundations**
 - `services:` (and related) fields on app md schema; validate in core-apps; sync into `$STACKR_DIR/apps`.
 - User `config/apps/<id>.yml` path + merge rules; CLI reads merged view; schema/`app validate`.
-- Reserved companion ids; flat `webui.yml` / `mcp-server.yml` stubs.
+- Reserved package ids; flat `webui.yml` / `mcp-server.yml` stubs.
 
 **P1 — MCP**
 - `stackr-mcp` stdio CLI (tools ≈ list/info/install/… via CLI wrappers).
@@ -155,8 +155,8 @@ On first run (and on demand):
 
 - **`stackr-api` binary** — Nuxt covers UI transport; avoid process sprawl.
 - **Embedding MCP inside webui** — one MCP-server package; webui only controls/monitors.
-- **One shared YAML for all companions** — merge conflicts; different writers.
-- **Frontends linking `stackr-core` for install/update** — keep GUI/webui/mcp on CLI (SPEC companion rule).
+- **One shared YAML for all packages** — merge conflicts; different writers.
+- **Frontends linking `stackr-core` for install/update** — keep GUI/webui/mcp on CLI (SPEC package rule).
 - **Full servdeck UI clone on day one** — port lifecycle/engine first; webui is the UI.
 - **Replacing docs site MCP** — docs stay static (`llms.txt` / raw); already disabled.
 
@@ -167,11 +167,11 @@ On first run (and on demand):
 3. May user settings add a *new* service id, or only override ids declared in the md?
 4. Default ports for webui / mcp-server?
 5. Should `stackr-mcp` stdio and `stackr-mcp-server` share one Rust crate with two bins, or two crates?
-6. When webui updates companions, use cargo / release / npm detection like `stackr update stackr`?
+6. When webui updates packages, use cargo / release / npm detection like `stackr update stackr`?
 
 ## Release packaging (locked intent, 2026-11-30)
 
-All companions ship **in the same GitHub Release** as the CLI/GUI (same tag / `VERSION`). End users never need Cargo.
+All packages ship **in the same GitHub Release** as the CLI/GUI (same tag / `VERSION`). End users never need Cargo.
 
 | Artifact | How users get it |
 | --- | --- |
@@ -180,7 +180,7 @@ All companions ship **in the same GitHub Release** as the CLI/GUI (same tag / `V
 | `stackr-services` | Same |
 | `stackr-webui` | Release always ships a **standalone binary** when CI can build one (Bun `--compile` spike). At run time, `stackr webui` picks the **fastest path the host already has** (see below). |
 
-`stackr webui|mcp|mcp-server|services` download the matching version when missing (and on `stackr update stackr`), like `stackr gui`. Curl/npm/cargo install of stackr alone is enough to *reach* companions; companions then self-fetch from the release.
+`stackr webui|mcp|mcp-server|services` download the matching version when missing (and on `stackr update stackr`), like `stackr gui`. Curl/npm/cargo install of stackr alone is enough to *reach* packages; packages then self-fetch from the release.
 
 ### `stackr webui` host path selection
 
@@ -195,6 +195,6 @@ Dev checkouts may still use `pnpm`/`bun` against `src/webui` when `STACKR_WEBUI`
 
 ## Next
 
-1. Land PR #10 (signing + companion release packaging) → tag ships all companions together.
-2. Darwin companion archives (optional follow-on; Linux gnu ships first).
+1. Land PR #10 (signing + package release packaging) → tag ships all packages together.
+2. Darwin package archives (optional follow-on; Linux gnu ships first).
 3. Harden Nuxt bun `--compile` so webui rarely needs the launcher+`.d` fallback.

@@ -17,9 +17,9 @@ src/stackr-core/              library: ALL behavior (+ embedded core-apps/, skil
 src/stackr/                   `stackr` binary (package `stackr-cli`); clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
 src/stackr-gui/               Linux window (gpui); runs CLI; no stackr-core
-src/stackr-mcp/               stdio MCP companion
-src/stackr-mcp-server/        HTTP MCP companion
-src/stackr-services/          service manager companion
+src/stackr-mcp/               stdio MCP package
+src/stackr-mcp-server/        HTTP MCP package
+src/stackr-services/          service manager package
 src/webui/                    Nuxt stackr-webui
 src/website/                  docs site (Docus)
 src/npm/                      @jasenmichael/stackr
@@ -33,7 +33,7 @@ ROADMAP.md / .agents/docs/    roadmap; decisions; ADRs; changes/; templates/
 scripts/                      install, sign-release, pack-webui, workspace tools
 mise.toml                     tool pins and tasks
 tests/e2e/                    Docker E2E (real core apps, needs network)
-build/                        git-ignored; mirrors src/ (stackr, website, webui, companions)
+build/                        git-ignored; mirrors src/ (stackr, website, webui, packages)
 ```
 
 ## Rules

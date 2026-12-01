@@ -9,19 +9,19 @@ Milestones M0–M4 from SPEC §14: app files and core sync, the runner with PATH
 plans and locking, version checks and pins, `github-release`, `doctor` and `setup`, external
 stacks, self-update, skills, the release pipeline, and the Docker E2E. Also: the `devbox`
 source, 44 core apps that persist with `/nix` + `$HOME`, a real minisign public key, the
-Linux `stackr-gui` window, docs site on GitHub Pages, and companions scaffold
+Linux `stackr-gui` window, docs site on GitHub Pages, and packages scaffold
 (`stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `src/webui`) with `services:` on app
 md and user `config/apps/<id>.yml` (change 0008 / ADR 0004 / SPEC §12b). Tags through
 `v0.2.0` exist; signing on the host must use Rust (no apt `minisign`) — see PR #10 / docs/release.md.
 
 ## Next
 
-- **Land `v0.2.1`.** Signing without apt minisign; companion archives on the same GitHub
+- **Land `v0.2.1`.** Signing without apt minisign; package archives on the same GitHub
   Release; `stackr webui|mcp|mcp-server|services` install like `stackr gui`; flattened
   `src/<pkg>/` and matching `build/` folders. Steps: [docs/release.md](docs/release.md).
-- **Harden companions.** Real MCP tools, services lifecycle beyond stub, Nuxt webui beyond
+- **Harden packages.** Real MCP tools, services lifecycle beyond stub, Nuxt webui beyond
   scaffold; Bun `--compile` for webui when it sticks.
-- **macOS in CI.** Linux is the tested path today. Companion/darwin archives later.
+- **macOS in CI.** Linux is the tested path today. Package/darwin archives later.
 - **fish support for `env.sh`.** Only POSIX shells (bash, zsh, sh) source it today.
 - **Shadowing in `doctor`.** Warn when an app's command is shadowed earlier on PATH.
 - **More `check` coverage** for script apps that have no shorthand (docker, ollama,

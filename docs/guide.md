@@ -1,7 +1,7 @@
 # Getting started
 
 stackr installs, updates, and removes the tools on your machine from a folder of
-Markdown files. One CLI. Companions for a Linux window, a local web UI, MCP for
+Markdown files. One CLI. Packages for a Linux window, a local web UI, MCP for
 agents, and a service manager — all version-matched on the same release.
 
 ## Install
@@ -42,8 +42,8 @@ That is enough to use stackr day to day. Everything else is optional.
 | Stacks | `stackr stack …` | [stacks.md](stacks.md) |
 | Agent skills | `stackr skills install` | [skills.md](skills.md) |
 
-Companions download from the **same GitHub Release** as the CLI when missing.
-Overview: [companions.md](companions.md).
+Packages download from the **same GitHub Release** as the CLI when missing.
+Overview: [packages.md](packages.md).
 
 ## Drive stackr with an agent
 
@@ -78,6 +78,6 @@ PATH**. stackr does not trust `state.json` for that.
 
 - [CLI reference](cli.md) — every command and flag  
 - [App files](apps.md) — write or edit a recipe  
-- [Companions](companions.md) — gui, webui, mcp, services  
+- [Packages](packages.md) — gui, webui, mcp, services  
 - [Docker](docker.md) — images and persistent `/nix` + `$HOME`  
 - [Development](development.md) — run from source and contribute  

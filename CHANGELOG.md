@@ -14,15 +14,15 @@ the commits. Signing is in [docs/release.md](docs/release.md).
 
 ### Added
 
-- **Companions on the release.** Same tag as the CLI ships `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `stackr-webui` archives (`*-unknown-linux-gnu.tar.gz`). `stackr webui|mcp|mcp-server|services` download and install like `stackr gui`. Webui picks release binary, then bun, then pnpm.
-- **Companions (WIP runtime).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` Nuxt scaffold.
+- **Packages on the release.** Same tag as the CLI ships `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `stackr-webui` archives (`*-unknown-linux-gnu.tar.gz`). `stackr webui|mcp|mcp-server|services` download and install like `stackr gui`. Webui picks release binary, then bun, then pnpm.
+- **Packages (WIP runtime).** `stackr-mcp` (stdio MCP), `stackr-mcp-server` (HTTP MCP on loopback), `stackr-services` (command services; manager exit does not kill them), and `src/webui` Nuxt scaffold.
 - **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
 
 ### Changed
 
-- **Layout.** Packages live under `src/<name>/` (no `src/crates/`). Build outputs mirror that: `build/stackr`, `build/website`, `build/webui`, and `build/<companion>` for release companion builds.
-- **Docs site.** Landing page with install one-liner and screenshots; guide pages for CLI, apps, companions, agents/MCP, services, webui, stacks, and from-source development.
-- **Docs alignment.** SPEC §10.1 / §13, ROADMAP, AGENTS.md, decisions, and docker docs match companions + flat `src/`.
+- **Layout.** Packages live under `src/<name>/` (no `src/crates/`). Build outputs mirror that: `build/stackr`, `build/website`, `build/webui`, and `build/<package>` for release package builds.
+- **Docs site.** Landing page with install one-liner and screenshots; guide pages for CLI, apps, packages, agents/MCP, services, webui, stacks, and from-source development.
+- **Docs alignment.** SPEC §10.1 / §13, ROADMAP, AGENTS.md, decisions, and docker docs match packages + flat `src/`.
 - **Docker layout.** All Dockerfiles and compose files live under `docker/` (E2E scripts/data stay in `tests/e2e/`).
 
 ### Fixed
@@ -257,7 +257,7 @@ Full tag history: [commits on `v0.0.1`](https://github.com/jasenmichael/stackr/c
   - Runtimes: node, bun, deno, go, python, uv, mise, pnpm, rustup, cargo, plus nix and devbox
 - **`scripts/install.sh`**, our own POSIX installer, also published as the `install.sh`
   release asset. GitHub artifact attestations for every release artifact.
-- Reserved app ids `webui` and `gui` for the planned companions.
+- Reserved app ids `webui` and `gui` for the planned packages.
 - `STACKR_NODE_VERSION` picks the Node.js version (`nodejs@<v>`, default the LTS major 26);
   a pin still wins.
 - A real core-apps Docker Compose E2E on Debian and Ubuntu. The image is only the base

@@ -146,7 +146,7 @@ impl Layout {
             .join("apps")
             .join(format!("{id}.yml"))
     }
-    /// Directory for companion runtime files (pids, status).
+    /// Directory for package runtime files (pids, status).
     pub fn run(&self) -> PathBuf {
         self.root.join("run")
     }

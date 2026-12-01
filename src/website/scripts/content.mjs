@@ -16,7 +16,7 @@ const guide = [
   ['docs/cli.md', 'cli', 'i-lucide-terminal'],
   ['docs/apps.md', 'apps', 'i-lucide-file-code'],
   ['docs/stacks.md', 'stacks', 'i-lucide-layers'],
-  ['docs/companions.md', 'companions', 'i-lucide-boxes'],
+  ['docs/packages.md', 'packages', 'i-lucide-boxes'],
   ['docs/desktop.md', 'desktop', 'i-lucide-app-window'],
   ['docs/webui.md', 'webui', 'i-lucide-globe'],
   ['docs/agents.md', 'agents', 'i-lucide-bot'],

@@ -1,7 +1,7 @@
-# Companions
+# Packages
 
-Companions are separate binaries that ship on the **same GitHub Release** as the CLI
-(same `VERSION` / tag). Users never need Cargo. `stackr <companion>` installs the matching
+Packages are separate binaries that ship on the **same GitHub Release** as the CLI
+(same `VERSION` / tag). Users never need Cargo. `stackr <package>` installs the matching
 signed archive into `~/.local/bin` when the binary is missing (same idea as `stackr gui`).
 
 ## Matrix
@@ -18,7 +18,7 @@ signed archive into `~/.local/bin` when the binary is missing (same idea as `sta
 | npm | `@jasenmichael/stackr` | `src/npm` | Installs CLI from release |
 | — | docs site | `src/website` | This documentation |
 
-Release archives (Linux gnu companions): `<bin>-<arch>-unknown-linux-gnu.tar.gz`.
+Release archives (Linux gnu packages): `<bin>-<arch>-unknown-linux-gnu.tar.gz`.
 CLI archives stay musl: `stackr-cli-<arch>-unknown-linux-musl.tar.gz`.
 
 Reserved app ids: `stackr`, `gui`, `webui`, `mcp`, `mcp-server`, `services`.
@@ -36,14 +36,14 @@ export STACKR_INSTALL_DIR=~/.local/bin   # download install location
 
 `--dry-run` prints the installed path or the release URL.
 
-## Per companion
+## Per package
 
 - Desktop: [desktop.md](desktop.md)  
 - Web UI: [webui.md](webui.md)  
 - Agents / MCP: [agents.md](agents.md)  
 - Services: [services.md](services.md)  
 
-Rule: companions **call the CLI**; they do not link `stackr-core` for install/update/uninstall
+Rule: packages **call the CLI**; they do not link `stackr-core` for install/update/uninstall
 (ADR 0004 / SPEC §12b).
 
 ## npm package
@@ -53,4 +53,4 @@ npm i -g @jasenmichael/stackr
 ```
 
 Downloads the GitHub release CLI for the package version (and on Linux, can install gui).
-Does not replace companions; run `stackr webui|mcp|…` afterward so those archives install too.
+Does not replace packages; run `stackr webui|mcp|…` afterward so those archives install too.

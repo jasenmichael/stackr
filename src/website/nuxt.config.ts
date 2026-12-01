@@ -19,7 +19,7 @@ export default defineNuxtConfig({
     domain: 'https://jasenmichael.github.io/stackr',
     title: 'stackr',
     description:
-      'Install, update, and remove your tools from Markdown files. CLI, companions, and MCP for agents.',
+      'Install, update, and remove your tools from Markdown files. CLI, packages, and MCP for agents.',
   },
   hooks: {
     // Docus fills `github` from the git remote and builds "Edit this page" links from it.

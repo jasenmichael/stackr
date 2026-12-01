@@ -1,4 +1,4 @@
-// Companion web UI for stackr. Local only: it binds to 127.0.0.1 (see the dev script;
+// Package web UI for stackr. Local only: it binds to 127.0.0.1 (see the dev script;
 // the production host/port is set when the server lands).
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',

@@ -66,7 +66,7 @@ Details: `spec-gui.md`.
     installer script. It picks the Linux musl or macOS archive, verifies its sha256,
     installs into `~/.local/bin` (`STACKR_INSTALL_DIR`), honors `STACKR_VERSION`, uses curl or
     wget, and never uses sudo. `STACKR_INSTALL_BASE_URL` overrides the base URL for tests.
-- **Reserved ids:** `stackr`, `webui`, `gui`, `mcp`, `mcp-server`, `services`. Companions
+- **Reserved ids:** `stackr`, `webui`, `gui`, `mcp`, `mcp-server`, `services`. Packages
   ship as separate packages (SPEC §12b / §13); `app validate` rejects those ids in user apps.
 - **HTTP:** `ureq` (blocking, rustls) instead of `reqwest` + `tokio`. stackr's checks are a few
   small JSON GETs run on a thread pool, so an async runtime adds weight without benefit.
@@ -75,7 +75,7 @@ Details: `spec-gui.md`.
 - **Layout:** packages under `src/<name>/` (no `src/crates/`). Cargo workspace + lockfile stay
   at the repo root. `.cargo/config.toml` sets `target-dir = build/stackr`. `dist-workspace.toml`
   configures cargo-dist. Build outputs mirror src: `build/stackr`, `build/website`,
-  `build/webui`, and `build/<companion>` for release companion builds.
+  `build/webui`, and `build/<package>` for release package builds.
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
 - **Embedded assets live in the core crate** (`src/stackr-core/{core-apps,skills}`), so
   `cargo publish` can include them. The root-level `core-apps/` and `skills/` from §10.1

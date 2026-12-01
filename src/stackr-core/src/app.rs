@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 pub const SCHEMA_VERSION: u32 = 1;
 /// The reserved id for stackr itself.
 pub const RESERVED_ID: &str = "stackr";
-/// Ids no app may use: stackr itself and its future companions
+/// Ids no app may use: stackr itself and its future packages
 /// (`stackr install webui` / `gui`, see SPEC §13.3).
 pub const RESERVED_IDS: &[&str] = &[RESERVED_ID, "webui", "gui", "mcp", "mcp-server", "services"];
 

@@ -1,4 +1,4 @@
-//! Invoke the `stackr` CLI from companions (no prompts; prefer `--json` / `--yes`).
+//! Invoke the `stackr` CLI from packages (no prompts; prefer `--json` / `--yes`).
 
 use crate::error::{Error, Result};
 use serde_json::Value;

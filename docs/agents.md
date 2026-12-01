@@ -44,7 +44,7 @@ Good standing instructions for an agent:
 
 ## 3. stdio MCP (`stackr mcp`)
 
-Agents that spawn an MCP server process should use the stdio companion:
+Agents that spawn an MCP server process should use the stdio package:
 
 ```sh
 stackr mcp
@@ -130,6 +130,6 @@ human is watching. [webui.md](webui.md).
 4. Teach the agent to use `--json` / `--yes` / `--dry-run`  
 5. For long-running app processes, use `stackr services`  
 
-Packages and binaries overview: [companions.md](companions.md). Library crate for
+Packages and binaries overview: [packages.md](packages.md). Library crate for
 embedding logic in Rust tools: `stackr-core` (CLI already depends on it; UIs should not
 link it for mutate).

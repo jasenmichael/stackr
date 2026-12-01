@@ -48,6 +48,6 @@ and live websockets are in progress (SPEC §12b).
 
 ## Related
 
-- [companions.md](companions.md) — release install  
+- [packages.md](packages.md) — release install  
 - [agents.md](agents.md) — MCP next to webui  
 - [development.md](development.md) — package layout  

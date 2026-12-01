@@ -2,7 +2,7 @@
 
 **Install, update, and remove the tools on your machine from a folder of Markdown files.**
 
-One CLI. Companions: Linux window, local web UI, MCP for agents, service manager. Same release tag.
+One CLI. Packages: Linux window, local web UI, MCP for agents, service manager. Same release tag.
 
 Docs: **[jasenmichael.github.io/stackr](https://jasenmichael.github.io/stackr/)**
 
@@ -39,7 +39,7 @@ stackr mcp                 # stdio MCP for agents
 | [Getting started](docs/guide.md) | Install and first commands |
 | [CLI](docs/cli.md) | Every command |
 | [Agents & MCP](docs/agents.md) | Skills, stdio MCP, HTTP MCP, services |
-| [Companions](docs/companions.md) | gui, webui, mcp, services |
+| [Packages](docs/packages.md) | gui, webui, mcp, services |
 | [Development](docs/development.md) | From source and contributing |
 | [Changelog](CHANGELOG.md) | |
 

@@ -9,7 +9,7 @@ seo:
 stackr
 
 #description
-Install, update, and remove the tools on your machine from a folder of Markdown files. One CLI. Companions for a window, a local web UI, and agents over MCP.
+Install, update, and remove the tools on your machine from a folder of Markdown files. One CLI. Packages for a window, a local web UI, and agents over MCP.
 
 #links
   :::u-button
@@ -188,10 +188,10 @@ Docs by topic
   :::
   :::u-button
   ---
-  to: /docs/guide/companions
+  to: /docs/guide/packages
   variant: soft
   ---
-  Companions
+  Packages
   :::
   :::u-button
   ---
