@@ -10,7 +10,14 @@ const refresh = inject('stackrRefresh') as () => Promise<void>
 const hasUpdate = inject('hasUpdate') as (a: Record<string, unknown>) => boolean
 const { data: stacksData } = await useFetch('/api/stacks')
 
-const q = ref('')
+const route = useRoute()
+const q = ref(typeof route.query.q === 'string' ? route.query.q : '')
+watch(
+  () => route.query.q,
+  (v) => {
+    if (typeof v === 'string') q.value = v
+  },
+)
 const filter = ref<'all' | 'installed' | 'enabled' | 'off' | 'updates' | 'pinned'>('all')
 const sort = ref<'name' | 'status' | 'version'>('name')
 const category = ref<string | null>(null)
@@ -704,25 +711,6 @@ const emptyMsg = computed(() => {
 }
 .stack-gap {
   width: 1rem;
-}
-.chip {
-  appearance: none;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
-  border-radius: 999px;
-  padding: 0.25rem 0.65rem;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-.chip.active {
-  border-color: var(--text);
-  background: var(--card);
-}
-@media (hover: hover) {
-  .chip:hover {
-    background: var(--card-hover);
-  }
 }
 .app-card {
   background: var(--card);
