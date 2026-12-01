@@ -16,7 +16,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
-- [`470fba8`](https://github.com/jasenmichael/stackr/commit/470fba8) chore: move Cargo workspace to src/; dockerignore under docker/; Linux-only PR CI
+- [](https://github.com/jasenmichael/stackr/commit/f2ca0bf) chore: move Cargo workspace to src/; dockerignore under docker/; Linux-only PR CI
 - [`c10f42e`](https://github.com/jasenmichael/stackr/commit/c10f42e) docs: list Settings-only seal commit; mark 0009 CI green
 - [`6ec8346`](https://github.com/jasenmichael/stackr/commit/6ec8346) docs: seal MCP Settings-only for v0.4.0 release
 - [`45d5938`](https://github.com/jasenmichael/stackr/commit/45d5938) style(gui): rustfmt after guidelines copy edits
