@@ -9,16 +9,16 @@
 #    must still be there without reinstalling (e2e.sh persist).
 #
 # /home/dev and /nix are host dirs under tests/e2e/.data/<base>/ and are kept between runs, so
-# a rerun only installs what's missing. --fresh wipes them first. E2E_FULL=1 (releases)
-# runs every sudo-free core app, starts fresh, and uninstalls everything at the end.
+# a rerun only installs what's missing (Nix/devbox/mise stays warm). --fresh wipes them first.
+# E2E_FULL=1 installs every sudo-free core app (still reuses .data unless --fresh).
+# E2E_UNINSTALL=1 adds the purge phase after persist (optional; default off so cache survives).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
 compose="$repo/docker/core-apps/compose.yml"
 fresh=0
 if [ "${1:-}" = --fresh ]; then fresh=1; shift; fi
-[ "${E2E_FULL:-0}" = 1 ] && fresh=1
-export E2E_FULL="${E2E_FULL:-0}" E2E_UNINSTALL="${E2E_UNINSTALL:-${E2E_FULL:-0}}"
+export E2E_FULL="${E2E_FULL:-0}" E2E_UNINSTALL="${E2E_UNINSTALL:-0}"
 export BASE="${1:-debian:bookworm}"
 TAG=$(echo "$BASE" | tr ':/.' '---')
 data_root="${E2E_DATA:-$(dirname "$here")/.data}"

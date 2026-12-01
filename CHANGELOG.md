@@ -86,7 +86,9 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 - **Repo layout.** Cargo workspace + lock + `.cargo` live under `src/` (git root is not a
   Cargo project). `docker/.dockerignore` + `--ignorefile` replace root `.dockerignore`.
   PR CI `cargo test` runs on one Linux + one macOS host; release still builds every
-  cargo-dist arch (both musl + both apple-darwin).
+  cargo-dist arch (both musl + both apple-darwin). Docker core-apps / stack-example E2E
+  is local-only (not Actions). Stage quick then `E2E_FULL=1`; `.data` reused;
+  `E2E_FULL` no longer auto-`--fresh` or auto-uninstall.
 - **Package dirs match Cargo names.** `src/webui` → `src/stackr-webui`, `src/website` →
   `src/stackr-website`; Nitro outputs under `build/stackr-webui` / `build/stackr-website`.
   Pages, pack, CLI checkout detection, workspace.json, and docs retargeted.

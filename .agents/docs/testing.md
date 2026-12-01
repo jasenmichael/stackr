@@ -9,10 +9,9 @@ There are three tiers. Only the first runs on every `cargo test`.
 | Real core-apps E2E | `tests/e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (`/home/dev` and `/nix` under `tests/e2e/.data/`) |
 
 A pull request runs `cargo test` on **one Linux + one macOS** host (plus fmt/clippy/MSRV
-on Linux). Pushes to other branches do not start CI. Both Docker tiers run only when
-that pull request is merged into `main`. The merge runs the **quick** core-app set
-(`E2E_FULL=0`), not every app. Full every-app E2E is manual only. Day to day, do not run
-the Docker jobs. They rebuild stackr in Docker or download Nix.
+on Linux). Pushes to other branches do not start CI. **Docker E2E is local only** (not
+in Actions). Stage quick then full before a release so a cheap failure stops you before
+the long run; `.data` mounts reuse Nix/devbox between runs.
 
 ## 1. `cargo test` (unit + integration)
 
@@ -78,21 +77,19 @@ It's a `docker compose` setup (`docker/core-apps/compose.yml`) with two services
 The data directories are kept between runs, so a rerun only reinstalls stackr (cheap) and
 whatever is missing. `--fresh` wipes them first.
 
-Two sizes:
-- **Quick (default):** `nix`, `devbox`, `jq`, `node` and `claude-code`. That covers a plain
-  devbox app, `post_install` + `env.sh`, npm on Nix's node, the PATH refresh and persistence.
-  The lock and step-timeout checks run too (fixture apps, a few seconds).
-- **Full (`E2E_FULL=1`, 20–40 minutes from empty):** every sudo-free core app. It starts
-  fresh and ends with `uninstall --purge` of everything (nothing installed, nothing on PATH,
-  `doctor` clean). **CI never starts this** — not on PR, not on merge to `main`, not in the
-  release workflow. Run by hand before a first/risky release:
-  `E2E_FULL=1 tests/e2e/core-apps/run.sh`. `E2E_UNINSTALL=1` adds the uninstall phase to a
-  quick run.
+Two sizes (stage them: quick first, then full — same `.data` unless `--fresh`):
+- **Quick (default):** `nix`, `devbox`, `jq`, `node` and `claude-code`. Covers a plain
+  devbox app, `post_install` + `env.sh`, npm on Nix's node, PATH refresh and persistence.
+  Lock + step-timeout fixture checks too.
+- **Full (`E2E_FULL=1`):** every sudo-free core app. Reuses `.data` (skips already-installed
+  apps). From empty: ~20–40 min; after a successful quick run: mostly the remaining apps.
+  **CI never starts this.** Optional `E2E_UNINSTALL=1` adds purge after persist.
+  Optional `--fresh` wipes `.data` first (clean-room).
 
 ```sh
-tests/e2e/core-apps/run.sh                         # quick, reuses tests/e2e/.data/debian-bookworm
-tests/e2e/core-apps/run.sh --fresh ubuntu:24.04    # quick, from empty dirs
-E2E_FULL=1 tests/e2e/core-apps/run.sh              # full (releases)
+tests/e2e/core-apps/run.sh                                      # 1) quick; keeps .data
+E2E_FULL=1 tests/e2e/core-apps/run.sh                           # 2) full; reuses .data
+E2E_FULL=1 E2E_UNINSTALL=1 tests/e2e/core-apps/run.sh --fresh   # optional clean-room + purge
 ```
 
 Needs:

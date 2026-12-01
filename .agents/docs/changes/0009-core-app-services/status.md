@@ -5,14 +5,14 @@ Branch: development
 PR: #11 https://github.com/jasenmichael/stackr/pull/11
 
 ## Now
-- Product + layout + rename + ports + Mac PR test wired
-- **Human merge gate:** run `E2E_FULL=1 tests/e2e/core-apps/run.sh` locally, check the PR box
-- Then merge #11 → version workflow tags **v0.4.0** (only after CI green + that box)
+- Docker E2E removed from CI; staged **local** gate on the PR (quick → full)
+- Human: run the two copy-paste commands, check boxes; then merge when CI green
+- Next: CI green on HEAD → local E2E → merge → tag **v0.4.0**
 
 ## Do not redo
 - Do not rename PR off `release v0.4.0`
 - Do not put `Cargo.toml` / `.dockerignore` back at the git root
-- Do not add `E2E_FULL=1` to CI/release workflows yet
-- Do not add a weekly Mac workflow or second Mac arch on every PR
+- Do not re-add post-merge Docker E2E to Actions
+- Do not make `E2E_FULL` auto-wipe `.data` again (use `--fresh` / `E2E_UNINSTALL=1` explicitly)
 
 <!-- Agents: rewrite this file at every handoff. See workspace-continue. -->

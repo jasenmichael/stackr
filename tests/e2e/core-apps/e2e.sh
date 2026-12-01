@@ -2,7 +2,7 @@
 # Real core-apps E2E. Runs inside the compose `stackr` container as `dev` (see run.sh).
 #   e2e.sh install   install stackr (scripts/install.sh) and the app set; skips what's there
 #   e2e.sh persist   new container, same /home/dev + /nix: all still there?
-#                    E2E_UNINSTALL=1: then uninstall everything
+#                    E2E_UNINSTALL=1: then uninstall everything (optional; default off)
 # Every phase is checked; the script prints a summary and exits non-zero if any
 # required phase failed. Informational phases (`0`) only warn.
 set -uo pipefail
@@ -38,7 +38,7 @@ doctor_clean() {
 
 # Quick set (default, a few minutes): one app per path that matters. jq = plain devbox app,
 # node = devbox + post_install + env.sh, claude-code = npm on Nix's node.
-# E2E_FULL=1 (releases): the full sudo-free set.
+# E2E_FULL=1: the full sudo-free set (reuses host .data unless run.sh --fresh).
 if [ "${E2E_FULL:-0}" = 1 ]; then
   DEVBOX_APPS=(node jq yq ripgrep fd fzf just gh age sops direnv lazygit tmux neovim go uv python bun deno mise herdr cloudflared rustup cursor)
   NPM_APPS=(claude-code codex gemini-cli opencode pnpm pi)

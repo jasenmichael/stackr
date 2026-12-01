@@ -174,11 +174,11 @@ cargo test --manifest-path src/Cargo.toml
 
 Host needs for tests: [.agents/docs/testing.md](../.agents/docs/testing.md).
 
-Docker E2E (slow; after merge to `main`, not while iterating):
+Docker E2E is local-only (not CI). Stage before a release — [release.md](release.md):
 
 ```sh
-docker build -f docker/stack-example/Dockerfile --ignorefile docker/.dockerignore -t stackr-stack-example .
-tests/e2e/core-apps/run.sh debian:bookworm
+tests/e2e/core-apps/run.sh
+E2E_FULL=1 tests/e2e/core-apps/run.sh
 ```
 
 ## Mock release artifacts

@@ -14,16 +14,28 @@ and `src/npm/package.json`, commits
 
 ### Before the first (or any high-risk) release
 
-PR CI never runs the **full** core-apps install E2E (`E2E_FULL=1`). On merge, CI only
-runs the **quick** Docker set. For a first public tag, run the full set **locally**,
-then check the matching box on the release PR before you merge:
+Docker core-apps E2E is **local only** (not in CI). Stage it so a cheap failure stops
+you before the long run. Host dirs under `tests/e2e/.data/` stay mounted between runs,
+so Nix/devbox/mise and already-installed apps are reused (unless you pass `--fresh`).
+
+From the repo root (Docker + Compose v2; needs network). Copy-paste in order:
 
 ```sh
-# Docker + Compose v2; ~20–40 min from empty; needs network (see .agents/docs/testing.md)
+tests/e2e/core-apps/run.sh
+```
+
+```sh
 E2E_FULL=1 tests/e2e/core-apps/run.sh
 ```
 
-Merge only when: PR CI is green **and** that local full E2E box is checked.
+Optional clean-room + uninstall proof (wipes `.data`, slow again):
+
+```sh
+E2E_FULL=1 E2E_UNINSTALL=1 tests/e2e/core-apps/run.sh --fresh
+```
+
+Details: [.agents/docs/testing.md](../.agents/docs/testing.md). Merge only when PR CI is
+green **and** the staged local E2E boxes on the release PR are checked.
 
 | Commit subject | From `0.0.1` |
 | --- | --- |

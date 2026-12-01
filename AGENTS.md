@@ -78,15 +78,12 @@ Day-to-day loop is `mise run test` (or cargo with `--manifest-path src/Cargo.tom
 From the git root set `CARGO_TARGET_DIR=build/stackr` (mise does this) so output does
 not land in `src/target/`. It uses fixture apps and does not touch the network.
 Do not run `tests/e2e/core-apps/run.sh` or the `tests/e2e/stack-example` Docker build while iterating.
-Those download Nix or rebuild stackr inside Docker (many minutes). Run the quick
-core-apps set only when install or persistence behavior changes, and reuse `tests/e2e/.data`
-(no `--fresh`). `E2E_FULL=1` is **never** started by CI (not PR, not merge, not release) —
-run by hand before a first/risky release. PR `cargo test` runs on `ubuntu-latest` and
-`macos-latest` (one arch each); lint/msrv stay Linux-only.
+Those download Nix or rebuild stackr inside Docker (many minutes). Before a release,
+stage local E2E: quick then `E2E_FULL=1` (reuse `tests/e2e/.data`; no `--fresh` unless
+you want a clean-room). Docker E2E is **not** in CI. PR `cargo test` runs on
+`ubuntu-latest` and `macos-latest` (one arch each); lint/msrv stay Linux-only.
 Work on the `development` branch and open a pull request into `main`. Do not push
-feature work to `main`. A pull request runs fmt, clippy, and `cargo test`. Docker
-E2E runs only when that pull request is merged into `main`, and that run is the
-quick set, not every app.
+feature work to `main`. A pull request runs fmt, clippy, and `cargo test`.
 
 ## Definition of done
 
