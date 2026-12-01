@@ -1,6 +1,6 @@
 {
   "name": "@jasenmichael/stackr",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Declarative user-level tool manager",
   "bin": {
     "stackr": "bin/stackr.js"
