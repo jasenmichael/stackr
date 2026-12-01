@@ -534,7 +534,14 @@ fn status_of(layout: &stackr_core::dirs::Layout, r: &ServiceRef) -> Result<Strin
 }
 
 fn alive(pid: u32) -> bool {
-    Path::new(&format!("/proc/{pid}")).exists()
+    // /proc exists only on Linux. kill(pid, 0) works on Linux and macOS.
+    Command::new("kill")
+        .args(["-0", &pid.to_string()])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }
 
 fn shellexpand(p: &str) -> PathBuf {
