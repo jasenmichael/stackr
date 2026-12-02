@@ -44,8 +44,9 @@ override form + Save; gui also Open recipe + Open in editor).
 1. **Versions** card — copy + **Refresh versions** + **Update all** + **Reload**
 2. **Metric tiles** (clickable): **Apps**, **Enabled**, **Installed**, **Missing**,
    **Updates**, **Doctor**, **Services up**
-3. Attention line (+ **Install missing** when Missing > 0)
-4. Attention rows (invalid / enabled-missing) with Open / Install
+3. Attention line (+ **Install missing** when Missing > 0). **Needs attention** means
+   enabled but not installed, or a broken (invalid) app file — not CLI jargon.
+4. Attention rows (invalid / enabled-but-not-installed) with Open / Install
 
 Counts come from `list --json`, `doctor --json`, and `services list`. PATH probes use
 the fresh-shell baseline so both UIs agree on installed / doctor totals.

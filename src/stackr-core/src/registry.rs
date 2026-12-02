@@ -759,7 +759,7 @@ mod tests {
 
     #[test]
     fn repo_strings_validated() {
-        for ok in ["o/r", "jetify-com/devbox", "a_b/c.d"] {
+        for ok in ["o/r", "owner-name/repo.name", "a_b/c.d"] {
             assert!(valid_repo(ok), "{ok}");
         }
         for bad in ["o", "o/r/x", "../r", "o/..", "o/r?x=1", "o r/x", "/r", "o/"] {

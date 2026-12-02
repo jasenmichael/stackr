@@ -35,7 +35,7 @@ Doctor → Settings.
 
 | Page | Notes |
 | --- | --- |
-| **Dashboard** | Same tiles and Versions controls as desktop |
+| **Dashboard** | Same tiles and Versions controls as desktop; attention = enabled but not installed, or a broken app file |
 | **Apps** | Same as desktop: search/Refresh; status chips; Refresh versions / Update all; Category; Sort; Stack; always-visible card actions; expand for info / Validate / Enable+install / Diff/Reset / pin / user-config form |
 | **Services** | Add service (form → Save); standalone Config form; Start/Stop; app → User config. MCP on Settings only |
 | **Settings** | Edit/save `stackr.yml`; MCP host/port save + **Start/Stop mcp-server**; skills install; path inventory (`webui.yml` reserved/unused); appearance note (theme toggle in sidebar). Same contract as desktop (gui also offers Open in editor) |

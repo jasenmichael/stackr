@@ -38,6 +38,11 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 - **Remove Devbox:** `source: nix` (`nix profile install nixpkgs#…`) replaces `source: devbox`; core app `devbox` deleted; implicit depend is `nix` only; docs/SPEC/E2E/skills updated. Existing Devbox profiles are not auto-migrated — reinstall / adopt.
 - Core apps: PATH `exposes` use structured `{ kind: cli|gui, name }` (service links unchanged). `cargo` catalogs toolchain CLIs; installed probe requires PATH **and** successful `version` when a version probe exists (rejects rustup proxy-only).
+- Docs/SPEC/apps/desktop/webui + agent UI specs prefer structured `exposes`
+  (`{ kind: cli|gui, name }`) and show service `health:`; bare-string shorthand still
+  documented. Gui dashboard footer (and specs) explain “needs attention” in plain
+  language. Docs site `content.mjs` formats structured `exposes` on core-app pages
+  (no `[object Object]` in Commands).
 - Docs/SPEC: `exposes` documented as the typed **catalog** (PATH + service-kind links); glossary in SPEC §1.1; human docs + skills aligned.
 - Docs: `check` field (shorthand **or** shell) documented in `docs/apps.md` / CLI / skills — distinct from installed `version` probe.
 - Core app `cursor`: official desktop + agent CLI install (AppImage/`.deb` via download cache; not nixpkgs `cursor-cli`); structured `gui`/`cli` exposes.
@@ -262,6 +267,9 @@ Full tag history: [commits on `v0.0.1`](https://github.com/jasenmichael/stackr/c
 - **CLI core.** Declarative app files, core sync, plans, PATH probe, doctor, setup, stacks,
   self-update foundations.
 
-[Unreleased]: https://github.com/jasenmichael/stackr/compare/v0.3.0...development
+[Unreleased]: https://github.com/jasenmichael/stackr/compare/v0.4.2...development
+[0.4.2]: https://github.com/jasenmichael/stackr/releases/tag/v0.4.2
+[0.4.1]: https://github.com/jasenmichael/stackr/releases/tag/v0.4.1
+[0.4.0]: https://github.com/jasenmichael/stackr/releases/tag/v0.4.0
 [0.3.0]: https://github.com/jasenmichael/stackr/releases/tag/v0.3.0
 [0.0.1]: https://github.com/jasenmichael/stackr/tree/71bfb0b

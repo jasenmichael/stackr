@@ -6,6 +6,6 @@ Installs the `stackr` release binary for this package's version.
 npm i -g @jasenmichael/stackr
 ```
 
-The package version and the GitHub release tag are the same number. Version `0.1.0` downloads `v0.1.0`. Linux and macOS only.
+Package version matches the GitHub release tag (`0.x.y` → download `v0.x.y`). Linux and macOS only.
 
 The source of this package is the `src/npm/` directory of [jasenmichael/stackr](https://github.com/jasenmichael/stackr).

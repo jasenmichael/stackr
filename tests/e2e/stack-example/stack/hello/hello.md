@@ -3,7 +3,8 @@ schema: 1
 label: hello
 enabled: false
 description: Fixture tool that installs into ~/.local/bin
-exposes: [hello-stackr]
+exposes:
+  - { kind: cli, name: hello-stackr }
 source: { type: script }
 version: hello-stackr --version
 install: ./install.sh

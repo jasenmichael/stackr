@@ -12,18 +12,22 @@ schema: 1
 label: jq
 enabled: false
 description: Command-line JSON processor
-exposes: [jq]
+exposes:
+  - { kind: cli, name: jq }
 source: { type: nix, package: jq }
 ---
 # jq
 Notes for humans…
 ```
 
-CLI + webui example (service defined under `services:`, linked from `exposes`):
+Bare `exposes: [jq]` still parses (shorthand for `{ kind: cli, name: jq }`). Prefer
+structured entries in new recipes.
+
+CLI + webui example (process under `services:`, linked from `exposes`):
 
 ```yaml
 exposes:
-  - myapp
+  - { kind: cli, name: myapp }
   - { kind: webui, service: default }
 services:
   - id: default
@@ -31,6 +35,7 @@ services:
     start: myapp ui --port 4096
     port: 4096
     url: http://127.0.0.1:4096/
+    health: http://127.0.0.1:4096/health
 ```
 
 Desktop + CLI (structured PATH kinds):
@@ -133,7 +138,8 @@ source:
 depends: [node]
 setup: |
   cd "$STACKR_DIR/repos/$STACKR_APP_ID" && npm install && npm link
-exposes: [demo]
+exposes:
+  - { kind: cli, name: demo }
 ```
 
 ## User overrides

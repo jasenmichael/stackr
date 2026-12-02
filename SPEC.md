@@ -201,12 +201,16 @@ description: Anthropic's agentic coding CLI
 category: ai
 repo: https://github.com/anthropics/claude-code
 depends: [node]
-exposes: [claude]
+exposes:
+  - { kind: cli, name: claude }
 source: { type: npm, package: "@anthropic-ai/claude-code" }
 ---
 # Claude Code
 Usage notes, links, tips…
 ```
+
+Bare `exposes: [claude]` still parses as `{ kind: cli, name: claude }`. Prefer structured
+entries in new recipes (core apps use structured PATH kinds).
 
 ### 4.5 Example: a repo app with setup
 
@@ -218,7 +222,8 @@ enabled: false
 description: Example tool built from a git checkout
 repo: https://github.com/acme/demo
 depends: [node]
-exposes: [demo]
+exposes:
+  - { kind: cli, name: demo }
 source:
   type: repo
   ref: main

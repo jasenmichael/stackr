@@ -70,5 +70,6 @@ Rule: packages **call the CLI**; they do not link `stackr-core` for install/upda
 npm i -g @jasenmichael/stackr
 ```
 
-Downloads the GitHub release CLI for the package version (and on Linux, can install gui).
-Does not replace packages; run `stackr webui|mcp|…` afterward so those archives install too.
+Package version matches the GitHub release tag (`0.x.y` → download `v0.x.y`). On Linux
+the installer can also fetch gui. Does not replace other packages; run
+`stackr webui|mcp|…` afterward so those archives install too.
