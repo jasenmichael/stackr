@@ -192,6 +192,22 @@ A merge to `main` creates the next tag from the commits. Signing is in
   mode, Settings-only MCP, Apps chrome, structured user-config + standalone service forms,
   draft-then-save Add service, and app services.
 
+## [0.4.2] - 2026-12-02
+
+Patch on the 0.4 line (signing / release packaging). Details:
+[v0.4.2](https://github.com/jasenmichael/stackr/releases/tag/v0.4.2).
+
+## [0.4.1] - 2026-12-02
+
+Patch on the 0.4 line. Details:
+[v0.4.1](https://github.com/jasenmichael/stackr/releases/tag/v0.4.1).
+
+## [0.4.0] - 2026-12-01
+
+gui ≡ webui, Services UI, brand theme, packages on the same tag. Behavior since v0.3.0
+is listed under [Unreleased] until the next main cut seals it. Details:
+[v0.4.0](https://github.com/jasenmichael/stackr/releases/tag/v0.4.0).
+
 ## [0.3.0] - 2026-12-01
 
 Tag [`v0.3.0`](https://github.com/jasenmichael/stackr/releases/tag/v0.3.0). Compare

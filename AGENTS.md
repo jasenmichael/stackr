@@ -133,7 +133,7 @@ The plan already lists them per task (`skills:` and `review:`); this table is ho
 
 ### Other installed skills
 
-`stackr-app-improve`, `stackr-new-app`
+`stackr-app-improve`, `stackr-new-app`, `stackr-troubleshoot`, `workspace-continue`
 
 ### Precedence
 

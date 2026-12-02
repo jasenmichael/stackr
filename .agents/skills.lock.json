@@ -34,6 +34,7 @@
       "skills": [
         "workspace-adopt",
         "workspace-changes",
+        "workspace-continue",
         "workspace-git",
         "workspace-init",
         "workspace-release",
