@@ -2,88 +2,85 @@
 schema: 1
 label: Cursor
 enabled: false
-description: Cursor desktop editor plus the terminal agent CLI (cursor-agent / grok)
+description: Cursor desktop (cursor) and terminal agent CLI (agent)
 category: ai
 tags: [agents, editor]
 website: https://cursor.com
-docs:
-  [
-    https://cursor.com/download,
-    https://cursor.com/docs/cli/overview,
-    https://x.ai/cli/unified/install.sh,
-  ]
+docs: [https://cursor.com/download, https://cursor.com/docs/cli/overview]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [cursor, cursor-agent, agent, grok]
+exposes:
+  - { name: cursor, kind: gui }
+  - { name: agent, kind: cli }
 source: { type: script }
 version: cursor --version
 version_regex: (?m)^([0-9]+\.[0-9]+\.[0-9]+)
 install: |
   set -euo pipefail
-  bin="${STACKR_BIN:-stackr}"
-  chan="${STACKR_PIN:-latest}"
   mkdir -p "$HOME/.local/bin"
-  case "$STACKR_ARCH" in aarch64) arch=arm64 ;; *) arch=x64 ;; esac
+  pin="${STACKR_PIN:-latest}"
+  case "$STACKR_ARCH" in aarch64) a=arm64 ;; *) a=x64 ;; esac
+  # Desktop → `cursor` on PATH (cached next to this .md via stackr download).
   case "$STACKR_OS" in
     linux)
-      ai="$("$bin" download "https://api2.cursor.sh/updates/download/golden/linux-${arch}/cursor/${chan}")"
-      "$bin" download "https://api2.cursor.sh/updates/download/golden/linux-${arch}-deb/cursor/${chan}" >/dev/null
-      chmod 755 "$ai" && ln -sfn "$ai" "$HOME/.local/bin/cursor"
+      app="$("$STACKR_BIN" download "https://api2.cursor.sh/updates/download/golden/linux-${a}/cursor/${pin}")"
+      chmod 755 "$app" && ln -sfn "$app" "$HOME/.local/bin/cursor"
       ;;
     macos)
-      dmg="$("$bin" download "https://api2.cursor.sh/updates/download/golden/darwin-${arch}/cursor/${chan}")"
-      attach="$(hdiutil attach -nobrowse -readonly "$dmg" | awk 'END{print $NF}')"
-      app="$(find "$attach" -maxdepth 1 -name '*.app' -print -quit)"
+      dmg="$("$STACKR_BIN" download "https://api2.cursor.sh/updates/download/golden/darwin-${a}/cursor/${pin}")"
+      vol="$(hdiutil attach -nobrowse -readonly "$dmg" | awk 'END{print $NF}')"
+      app="$(find "$vol" -maxdepth 1 -name '*.app' -print -quit)"
       mkdir -p "$HOME/Applications"
       dest="$HOME/Applications/$(basename "$app")"
       rm -rf "$dest" && cp -R "$app" "$dest"
-      hdiutil detach "$attach" >/dev/null
-      cli="$(find "$dest/Contents" -type f \( -name cursor -o -name grok \) | head -1)"
-      ln -sfn "$cli" "$HOME/.local/bin/cursor"
+      hdiutil detach "$vol" >/dev/null
+      ln -sfn "$(find "$dest/Contents" -type f -name cursor | head -1)" "$HOME/.local/bin/cursor"
       ;;
     *) echo "unsupported OS: $STACKR_OS" >&2; exit 1 ;;
   esac
+  # Agent CLI → `agent` on PATH (official installer).
   curl -fsSL https://x.ai/cli/unified/install.sh | bash
-  [ -e "$HOME/.local/bin/agent-host" ] || [ -L "$HOME/.local/bin/agent-host" ] && ln -sfn agent-host "$HOME/.local/bin/cursor-agent"
 update: |
   set -euo pipefail
-  bin="${STACKR_BIN:-stackr}"
-  chan="${STACKR_PIN:-latest}"
   mkdir -p "$HOME/.local/bin"
-  case "$STACKR_ARCH" in aarch64) arch=arm64 ;; *) arch=x64 ;; esac
+  pin="${STACKR_PIN:-latest}"
+  case "$STACKR_ARCH" in aarch64) a=arm64 ;; *) a=x64 ;; esac
   case "$STACKR_OS" in
     linux)
-      ai="$("$bin" download --force "https://api2.cursor.sh/updates/download/golden/linux-${arch}/cursor/${chan}")"
-      "$bin" download --force "https://api2.cursor.sh/updates/download/golden/linux-${arch}-deb/cursor/${chan}" >/dev/null
-      chmod 755 "$ai" && ln -sfn "$ai" "$HOME/.local/bin/cursor"
+      app="$("$STACKR_BIN" download --force "https://api2.cursor.sh/updates/download/golden/linux-${a}/cursor/${pin}")"
+      chmod 755 "$app" && ln -sfn "$app" "$HOME/.local/bin/cursor"
       ;;
     macos)
-      dmg="$("$bin" download --force "https://api2.cursor.sh/updates/download/golden/darwin-${arch}/cursor/${chan}")"
-      attach="$(hdiutil attach -nobrowse -readonly "$dmg" | awk 'END{print $NF}')"
-      app="$(find "$attach" -maxdepth 1 -name '*.app' -print -quit)"
+      dmg="$("$STACKR_BIN" download --force "https://api2.cursor.sh/updates/download/golden/darwin-${a}/cursor/${pin}")"
+      vol="$(hdiutil attach -nobrowse -readonly "$dmg" | awk 'END{print $NF}')"
+      app="$(find "$vol" -maxdepth 1 -name '*.app' -print -quit)"
       mkdir -p "$HOME/Applications"
       dest="$HOME/Applications/$(basename "$app")"
       rm -rf "$dest" && cp -R "$app" "$dest"
-      hdiutil detach "$attach" >/dev/null
-      cli="$(find "$dest/Contents" -type f \( -name cursor -o -name grok \) | head -1)"
-      ln -sfn "$cli" "$HOME/.local/bin/cursor"
+      hdiutil detach "$vol" >/dev/null
+      ln -sfn "$(find "$dest/Contents" -type f -name cursor | head -1)" "$HOME/.local/bin/cursor"
       ;;
   esac
-  if command -v grok >/dev/null 2>&1; then grok update; else curl -fsSL https://x.ai/cli/unified/install.sh | bash; fi
-  [ -e "$HOME/.local/bin/agent-host" ] || [ -L "$HOME/.local/bin/agent-host" ] && ln -sfn agent-host "$HOME/.local/bin/cursor-agent"
+  if command -v agent >/dev/null 2>&1; then
+    # unified build answers `agent`; `grok update` refreshes the same feed when present
+    command -v grok >/dev/null 2>&1 && grok update || curl -fsSL https://x.ai/cli/unified/install.sh | bash
+  else
+    curl -fsSL https://x.ai/cli/unified/install.sh | bash
+  fi
 uninstall: |
   set -euo pipefail
-  rm -f "$HOME/.local/bin/cursor" "$HOME/.local/bin/cursor-agent" "$HOME/.local/bin/agent" "$HOME/.local/bin/agent-host" "$HOME/.local/bin/grok"
+  rm -f "$HOME/.local/bin/cursor" "$HOME/.local/bin/agent" "$HOME/.local/bin/agent-host" "$HOME/.local/bin/grok"
   rm -rf "$HOME/.grok/bin" "$HOME/.grok/downloads"
   rm -rf "$HOME/Applications/Cursor.app" "$HOME/Applications/Grok Build.app"
 purge: |
   set -euo pipefail
   rm -rf "$HOME/.cursor" "$HOME/.config/Cursor" "$HOME/.local/share/cursor-agent" "$HOME/.grok"
-  # Drop cached desktop builds next to this app file (keep the .md).
-  find "${STACKR_APP_DIR:?}" -maxdepth 1 -type f \( -name 'Cursor-*.AppImage' -o -name 'cursor_*.deb' -o -name 'GrokBuild-*.dmg' -o -name 'Cursor-*.dmg' \) -delete
+  find "${STACKR_APP_DIR:?}" -maxdepth 1 -type f \( -name 'Cursor-*.AppImage' -o -name 'GrokBuild-*.dmg' -o -name 'Cursor-*.dmg' \) -delete
 ---
 # Cursor
 
-Desktop (AppImage + cached `.deb` on Linux, `.dmg` on macOS) and the agent CLI.
-`stackr download` keeps files next to this markdown; install reuses them until the
-pin/channel resolves a new name. Update uses `--force`. Agent:
-`https://x.ai/cli/unified/install.sh`.
+- **Desktop** → command `cursor` (AppImage on Linux, `.app` on macOS). Cached beside this
+  file with `stackr download`; skipped when that filename already exists.
+- **Agent CLI** → command `agent` (official `https://x.ai/cli/unified/install.sh`).
+
+`STACKR_OS` / `STACKR_ARCH` / `STACKR_PIN` / `STACKR_BIN` are injected by stackr for every
+app recipe (see SPEC §6.2). Pin picks the desktop channel (`latest`, `3.32`, …).

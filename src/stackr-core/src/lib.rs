@@ -492,7 +492,7 @@ description: TODO one-line description
 # docs: []                      # URLs, or paths relative to this directory
 # platforms: []                 # e.g. [linux-x86_64, macos-aarch64]; omit for any
 # depends: []                   # other stackr app ids needed first
-exposes: [{id}]                 # commands that must be on PATH once installed
+exposes: [{id}]                 # PATH names; or {{ kind: gui, name: … }} / {{ kind: webui, service: default }}
 # pin: "1.2.3"                  # quoted
 source: {{ type: script }}       # script | npm | cargo | github-release | devbox | repo
 version: {id} --version          # prints the installed version

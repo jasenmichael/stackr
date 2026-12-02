@@ -71,6 +71,9 @@ pub struct Validation {
     pub file: PathBuf,
     pub valid: bool,
     pub errors: Vec<String>,
+    /// Non-fatal (e.g. synthesized expose links). Empty when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
 /// All apps found in `apps/`.
@@ -174,12 +177,13 @@ impl Registry {
                 file: b.file.clone(),
                 valid: false,
                 errors: b.errors.clone(),
+                warnings: vec![],
             })
             .collect();
         let g = self.graph();
         let cycle = graph::find_cycle(&g);
         for app in self.apps.values() {
-            let mut errors = validate_app(app, self);
+            let (mut errors, warnings) = validate_app(app, self);
             if let Some(c) = &cycle
                 && c.contains(&app.id)
             {
@@ -190,6 +194,7 @@ impl Registry {
                 file: app.file.clone(),
                 valid: errors.is_empty(),
                 errors,
+                warnings,
             });
         }
         out.sort_by(|a, b| a.id.cmp(&b.id));
@@ -210,10 +215,11 @@ fn is_url(s: &str) -> bool {
     s.starts_with("http://") || s.starts_with("https://")
 }
 
-/// Semantic checks for one parsed app.
-pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
+/// Semantic checks for one parsed app. Returns `(errors, warnings)`.
+pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
     let d = &app.def;
     let mut e = Vec::new();
+    let mut w = Vec::new();
     if !valid_id(&app.id) {
         e.push(format!("id '{}' must match ^[a-z0-9][a-z0-9-]*$", app.id));
     }
@@ -320,11 +326,74 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
     if d.exposes.is_empty() && r.version.is_none() {
         e.push("either exposes or version is required".into());
     }
-    if d.exposes
-        .iter()
-        .any(|x| x.trim().is_empty() || x.contains('/'))
-    {
-        e.push("exposes entries must be bare command names".into());
+    for (i, exp) in d.exposes.iter().enumerate() {
+        match exp {
+            crate::app::Expose::Name(name) => {
+                if name.trim().is_empty() || name.contains('/') {
+                    e.push(format!(
+                        "exposes[{i}]: bare entries must be bare command names"
+                    ));
+                }
+            }
+            crate::app::Expose::Item(item) => {
+                if item.kind.is_path() {
+                    if item.service.is_some() {
+                        e.push(format!(
+                            "exposes[{i}]: kind '{}' must not set service: (PATH kinds use name:)",
+                            item.kind.as_str()
+                        ));
+                    }
+                    match item.name.as_deref() {
+                        None | Some("") => e.push(format!(
+                            "exposes[{i}]: kind '{}' needs a name (PATH command)",
+                            item.kind.as_str()
+                        )),
+                        Some(name) if name.contains('/') => {
+                            e.push(format!("exposes[{i}]: name must be a bare command name"))
+                        }
+                        _ => {}
+                    }
+                } else {
+                    let Some(want) = item.kind.as_service_type() else {
+                        continue;
+                    };
+                    if item.name.is_some() {
+                        e.push(format!(
+                            "exposes[{i}]: kind '{}' must not set name: (use service: to link services:)",
+                            item.kind.as_str()
+                        ));
+                    }
+                    match item.service.as_deref() {
+                        None | Some("") => e.push(format!(
+                            "exposes[{i}]: kind '{}' must set service: to link a services: entry",
+                            item.kind.as_str()
+                        )),
+                        Some(id) => match d.services.iter().find(|s| s.id == id) {
+                            None => e.push(format!(
+                                "exposes[{i}]: service '{id}' not found in services:"
+                            )),
+                            Some(svc) if svc.kind != want => e.push(format!(
+                                "exposes[{i}]: service '{id}' has type {}, expected {}",
+                                svc.kind.as_str(),
+                                want.as_str()
+                            )),
+                            Some(svc) if svc.start.trim().is_empty() => e.push(format!(
+                                "exposes[{i}]: linked service '{id}' has empty start"
+                            )),
+                            _ => {}
+                        },
+                    }
+                    if item.synthesized {
+                        w.push(format!(
+                            "services '{}' isn't declared in exposes; add `{{ kind: {}, service: {} }}`",
+                            item.service.as_deref().unwrap_or("?"),
+                            item.kind.as_str(),
+                            item.service.as_deref().unwrap_or("?"),
+                        ));
+                    }
+                }
+            }
+        }
     }
     {
         let mut seen = std::collections::BTreeSet::new();
@@ -340,6 +409,17 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
             }
             if svc.start.trim().is_empty() {
                 e.push(format!("services '{}' start must not be empty", svc.id));
+            }
+            let linked = d.exposes.iter().any(|exp| match exp {
+                crate::app::Expose::Item(item) => item.service.as_deref() == Some(svc.id.as_str()),
+                crate::app::Expose::Name(_) => false,
+            });
+            if !linked {
+                e.push(format!(
+                    "services '{}' must be linked from exposes (kind matching type {})",
+                    svc.id,
+                    svc.kind.as_str()
+                ));
             }
         }
     }
@@ -395,7 +475,7 @@ pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
             e.push(format!("{k} must be an http(s) URL"));
         }
     }
-    e
+    (e, w)
 }
 
 #[cfg(test)]
@@ -553,7 +633,7 @@ mod tests {
         write_app(
             t.path(),
             "n",
-            "schema: 1\nlabel: N\nenabled: false\ndescription: d\nexposes: [n]\nsource: { type: npm, package: \"--prefix=/tmp\" }\npin: \"-x\"\n",
+            "schema: 1\nlabel: N\nenabled: false\ndescription: d\nexposes: [\"n\"]\nsource: { type: npm, package: \"--prefix=/tmp\" }\npin: \"-x\"\n",
         );
         let errs = Registry::load(t.path()).unwrap().errors_for("n");
         assert!(

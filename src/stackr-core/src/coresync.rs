@@ -471,6 +471,40 @@ mod tests {
     }
 
     #[test]
+    fn core_apps_declare_service_exposes_without_synthesize() {
+        // Core recipes must link services explicitly; the synthesize shim is for
+        // user/stack apps only (Flint review).
+        let apps = core_apps();
+        assert!(!apps.is_empty());
+        for a in &apps {
+            let (def, _) = crate::app::parse_app_text_opts(&a.md, false)
+                .unwrap_or_else(|e| panic!("{}: {e}", a.id));
+            assert!(
+                def.synthesized_service_links().is_empty(),
+                "{}: unexpected synthesized links",
+                a.id
+            );
+            for svc in &def.services {
+                let linked = def.exposes.iter().any(|exp| match exp {
+                    crate::app::Expose::Item(item) => {
+                        item.service.as_deref() == Some(svc.id.as_str())
+                            && item.kind.as_service_type() == Some(svc.kind)
+                            && !item.synthesized
+                    }
+                    crate::app::Expose::Name(_) => false,
+                });
+                assert!(
+                    linked,
+                    "{}: services '{}' ({}) missing explicit exposes link",
+                    a.id,
+                    svc.id,
+                    svc.kind.as_str()
+                );
+            }
+        }
+    }
+
+    #[test]
     fn core_version_file_roundtrip() {
         let f = CoreVersionFile {
             version: Some("1.0.0".into()),

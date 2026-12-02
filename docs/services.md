@@ -50,18 +50,23 @@ post_stop: echo cleaned     # after kill — preferred name for “after stop”
 
 ### 3. App services (markdown SoT)
 
-**Do not put webuis in `exposes`.** `exposes` is only PATH command names (CLI /
-desktop binaries) for the installed check. Web UIs and HTTP APIs belong here,
-under `services:`, which `stackr-services` lists as `app/svc`.
+`exposes` and `services` are linked. PATH kinds (`cli` / `gui`, or a bare
+string) are the installed check. Service kinds (`webui` / `api` / `openapi` /
+`mcp`) are **link-only** — they must set `service:` to a `services:` id.
+Define the process (`start`, port, hooks) only under `services:`.
+`stackr-services` lists them as `app/svc` and can start/stop them.
 
 An app may declare **multiple** services (ports / processes):
 
 ```yaml
-exposes: [myapp]           # CLI on PATH — installed check
+exposes:
+  - myapp                              # shorthand: kind cli
+  - { kind: webui, service: default }  # start/stop via stackr-services
+  - { kind: api, service: api }
 services:
   - id: default
     label: My App Web UI   # optional; UIs show this
-    type: webui            # webui | api | openapi | mcp (cli/desktop later)
+    type: webui            # webui | api | openapi | mcp
     start: myapp ui --port 4096
     port: 4096
     url: http://127.0.0.1:4096/
@@ -76,6 +81,9 @@ services:
     pre_stop: …
     post_stop: …
 ```
+
+If a recipe only declares `services:`, load synthesizes matching `exposes`
+links and `stackr app validate` warns. Core apps declare both sides explicitly.
 
 List ids: `app/svc` (example: `pi-pocket/default`, `opencode/default`). User
 overrides (port, cwd, `service_env`): `$STACKR_DIR/config/apps/<id>.yml` — see

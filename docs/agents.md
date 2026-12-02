@@ -114,9 +114,9 @@ stackr services --dir ~/.stackr stop <id>
 ```
 
 Stopping the **manager** does not stop managed processes; they re-attach on the next
-`start` / status. Recipe-declared services use app md + optional
-`config/apps/<id>.yml`. Host-only services live under `$STACKR_DIR/services/<id>/`.
-See [services.md](services.md).
+`start` / status. Recipe-declared services use app md (`services:` + matching service-kind `exposes`
+links) + optional `config/apps/<id>.yml`. Host-only services live under
+`$STACKR_DIR/services/<id>/`. See [services.md](services.md).
 
 ## 6. Web UI + agents
 

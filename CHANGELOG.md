@@ -14,10 +14,13 @@ A merge to `main` creates the next tag from the commits. Signing is in
 ### Added
 
 - `stackr download <url>`: cache a URL next to the app markdown (`$STACKR_APP_DIR/<basename>`), skip when present, `--force` to refresh. Install recipes get `STACKR_BIN` so they can call it without taking the lock.
+- Structured `exposes`: PATH kinds (`cli`/`gui` or bare name) plus service-kind links (`webui`/`api`/`openapi`/`mcp` → `services:`). Core apps with services declare both sides.
 
 ### Changed
 
-- Core app `cursor`: official desktop + agent CLI install (AppImage/`.deb` via download cache; not nixpkgs `cursor-cli`).
+- Core app `cursor`: official desktop + agent CLI install (AppImage/`.deb` via download cache; not nixpkgs `cursor-cli`); structured `gui`/`cli` exposes.
+- `services:` is the only place a long-running process is defined; service-kind exposes are link-only. Orphan `services:` get a synthesized expose with a validate warning (migration shim).
+- Bare YAML-boolish/`number` `exposes` entries are parse errors (quote names like `"n"`).
 
 ### Commits
 

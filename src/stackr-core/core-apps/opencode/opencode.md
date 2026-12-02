@@ -10,7 +10,9 @@ website: https://opencode.ai
 docs: [https://opencode.ai/docs/]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 depends: [node]
-exposes: [opencode]
+exposes:
+  - opencode
+  - { kind: webui, service: default }
 source: { type: npm, package: opencode-ai }
 purge: rm -rf "$HOME/.local/share/opencode" "$HOME/.cache/opencode"
 services:

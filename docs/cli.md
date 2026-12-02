@@ -76,7 +76,7 @@ pin/channel that resolves to a new basename downloads once; later installs reuse
 
 ```sh
 stackr app new <id>
-stackr app validate [<id>…]
+stackr app validate [<id>…]         # errors fail; warnings (e.g. synthesized service links) print but stay ok
 stackr app path <id>
 stackr app edit <id>
 stackr app diff <id>                # vs embedded core (ignores enabled/pin)

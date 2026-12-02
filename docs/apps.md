@@ -19,6 +19,28 @@ source: { type: devbox, package: jq }
 Notes for humans…
 ```
 
+CLI + webui example (service defined under `services:`, linked from `exposes`):
+
+```yaml
+exposes:
+  - myapp
+  - { kind: webui, service: default }
+services:
+  - id: default
+    type: webui
+    start: myapp ui --port 4096
+    port: 4096
+    url: http://127.0.0.1:4096/
+```
+
+Desktop + CLI (structured PATH kinds):
+
+```yaml
+exposes:
+  - { name: cursor, kind: gui }
+  - { name: agent, kind: cli }
+```
+
 Validate:
 
 ```sh
@@ -35,13 +57,13 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 | `id` | Directory and file name; kebab-case. Reserved: `stackr`, `gui`, `webui`, `mcp`, `mcp-server`, `services`. |
 | `enabled` | Intent: should this app be installed when you `install` / `setup` |
 | `pin` | Optional version pin; `update` skips unless `--ignore-pin` |
-| `exposes` | **CLI / desktop binary names** that must appear on PATH for “installed”. Strings only — not ports or UI types. |
+| `exposes` | What the app offers: bare PATH names (quote YAML-ambiguous ones), or `{ kind: cli\|gui, name }` for install check, or `{ kind: webui\|api\|openapi\|mcp, service }` linking `services:` (link-only; start/stop via `stackr-services`). |
 | `source` | How to install: `devbox`, `npm`, `cargo`, `github-release`, `repo`, `script` |
 | `depends` | Other app ids enabled/installed first |
 | `pre_install` | Optional shell before `install` (Install only) |
 | `setup` | Optional shell after install/update (e.g. `npm install` in a clone) |
 | `post_install` | Optional shell after PATH refresh on Install |
-| `services` | **Long-running interfaces** for `stackr-services` (`webui` / `api` / `openapi` / `mcp`): `id`, optional `label`, `type`, `start`, optional `port` / `url` / hooks / `cwd`. Not the PATH check — see [services.md](services.md) |
+| `services` | **Long-running processes** for `stackr-services` (`webui` / `api` / `openapi` / `mcp`): `id`, `type`, `start`, optional `label` / `port` / `url` / hooks / `cwd`. Link from a matching service-kind `exposes` entry (required in core apps; load synthesizes + validate warns for old recipes). See [services.md](services.md) |
 | `sudo` | Needs root for install (rare; core apps that do) |
 | `env` | Lines appended for shell rc via `env.sh` (not process env for services) |
 

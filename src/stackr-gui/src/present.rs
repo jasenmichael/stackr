@@ -350,7 +350,7 @@ pub fn parse_info(json: &str) -> Result<AppInfo> {
         file: v["file"].as_str().unwrap_or("").to_string(),
         source: source_label(&fm["source"]),
         depends: join_strings(&fm["depends"]),
-        exposes: join_strings(&fm["exposes"]),
+        exposes: format_exposes_json(&fm["exposes"]),
         services: format_services(&service_list),
         service_list,
         sudo: fm["sudo"].as_bool().unwrap_or(false),
@@ -671,6 +671,40 @@ fn join_strings(v: &serde_json::Value) -> String {
         })
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "—".into())
+}
+
+fn format_exposes_json(v: &serde_json::Value) -> String {
+    let Some(a) = v.as_array() else {
+        return "—".into();
+    };
+    let parts: Vec<String> = a
+        .iter()
+        .filter_map(|x| {
+            if let Some(s) = x.as_str() {
+                return Some(s.to_string());
+            }
+            let kind = x.get("kind")?.as_str()?;
+            if kind == "cli" || kind == "gui" {
+                let name = x.get("name").and_then(|n| n.as_str()).unwrap_or("?");
+                return Some(if kind == "gui" {
+                    format!("{name} (gui)")
+                } else {
+                    name.to_string()
+                });
+            }
+            let svc = x
+                .get("service")
+                .and_then(|s| s.as_str())
+                .or_else(|| x.get("id").and_then(|s| s.as_str()))
+                .unwrap_or("?");
+            Some(format!("{kind}:{svc}"))
+        })
+        .collect();
+    if parts.is_empty() {
+        "—".into()
+    } else {
+        parts.join(", ")
+    }
 }
 
 fn cmd_text(v: &serde_json::Value) -> Option<String> {

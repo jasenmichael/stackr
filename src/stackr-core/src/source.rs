@@ -300,7 +300,7 @@ pub fn resolve(def: &AppDef) -> Resolved {
             r.uninstall = Some(Cmd::shell(format!(
                 "devbox global rm {p}\n{DEVBOX_RECOMPUTE}"
             )));
-            if let Some(b) = def.exposes.first() {
+            if let Some(b) = def.path_commands().first() {
                 r.version = Some(VersionProbe::Shell {
                     script: format!("{} --version", sh_quote(b)),
                 });

@@ -10,7 +10,9 @@ website: https://openclaw.ai
 docs: [https://docs.openclaw.ai/install/index.html]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 depends: [node]
-exposes: [openclaw]
+exposes:
+  - openclaw
+  - { kind: webui, service: gateway }
 source: { type: npm, package: "openclaw" }
 purge: rm -rf "$HOME/.openclaw"
 services:

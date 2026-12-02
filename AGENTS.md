@@ -48,7 +48,7 @@ build/                        git-ignored; mirrors src/ (stackr, stackr-website,
   `frontmatter::set_field`. It never re-serializes YAML.
 - The CLI never auto-writes `stackr.yml`. Gui and webui Settings may Save intentional
   user edits (same file). Do not claim “stackr never edits config” in UI copy.
-- "Installed" is always probed (`exposes` on the fresh-shell PATH), never read from `state.json`.
+- "Installed" is always probed (PATH `exposes` / `cli`/`gui` on the fresh-shell PATH), never read from `state.json`.
 - Never hard-code binary locations. The one exception: `github-release` places bins in `~/.local/bin`.
 - Core apps stay user-level: no `sudo` in any core app recipe.
 - Tests never touch the network or run real installers. They use fixture apps in a temp HOME.

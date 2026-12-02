@@ -24,12 +24,12 @@ pub fn which_in(cmd: &str, path: &str) -> Option<PathBuf> {
     which::which_in(cmd, Some(path), cwd).ok()
 }
 
-/// (command, resolved path) for every `exposes` entry.
+/// (command, resolved path) for every PATH `exposes` entry (`cli`/`gui` / bare name).
 pub fn locate_exposes(app: &App, path: &str) -> Vec<(String, Option<PathBuf>)> {
     app.def
-        .exposes
-        .iter()
-        .map(|c| (c.clone(), which_in(c, path)))
+        .path_commands()
+        .into_iter()
+        .map(|c| (c.to_string(), which_in(c, path)))
         .collect()
 }
 
@@ -139,10 +139,10 @@ pub fn parse_cargo_list(out: &str, package: &str) -> Option<String> {
         })
 }
 
-/// Installed check: all `exposes` resolve; apps without `exposes` need a
+/// Installed check: all PATH `exposes` resolve; apps without PATH exposes need a
 /// successful version command that prints a version.
 pub fn is_installed(app: &App, resolved: &Resolved, ctx: &ProbeCtx) -> bool {
-    if app.def.exposes.is_empty() {
+    if app.def.path_commands().is_empty() {
         let v = probe_version(app, resolved, ctx);
         return v.ok && v.version.is_some();
     }

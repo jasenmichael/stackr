@@ -235,7 +235,7 @@ because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
   them. Defaults: `devbox global add <package>[@pin]`, update `devbox global update <package>` (`add <package>@<pin>` when pinned),
   uninstall `devbox global rm <package>`. `check` defaults to `nixhub:<package>`: the
   latest nixpkgs version from `search.devbox.sh` (`STACKR_NIXHUB_API` overrides it).
-  Version defaults to the first `exposes` command with `--version`.
+  Version defaults to the first PATH `exposes` command with `--version`.
 - **Recompute after every change.** In Devbox 0.23, `global add`/`update`/`rm` only edit the
   global `devbox.json` (and fetch into the store); the profile on PATH is rebuilt when the
   environment is recomputed. The plain `shellenv` in rc files uses cached state and never
@@ -260,6 +260,11 @@ because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
 - **`pre_install` / `setup` / `post_install`:** Install order is pre → install → setup →
   PATH/`env.sh` → post. Update runs update → setup → PATH (no pre/post). `setup` is for
   checkout builds (`npm install`); `post_install` sees refreshed PATH.
+- **`exposes` ↔ `services`:** `services:` is the only place a service is defined.
+  Service-kind exposes are link-only (`{ kind: webui|api|openapi|mcp, service: id }`).
+  PATH kinds stay bare names or `{ kind: cli|gui, name }`. Orphan `services:` get a
+  synthesized expose (validate warning) for user/stack migration; core apps declare
+  both sides. Bare YAML-boolish/`number` expose names are parse errors (quote them).
 - **Service hooks:** `pre_start` / `post_start` / `pre_stop` / `post_stop` on app
   `services:` and host `service.yml`. `post_stop` is the after-stop hook (not `post_start`).
 - **Core services:** `stackr services` always lists built-ins (`mcp-server` first) so

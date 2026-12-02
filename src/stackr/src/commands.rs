@@ -1910,7 +1910,6 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
     }
     for (k, v) in [
         ("depends", &d.depends),
-        ("exposes", &d.exposes),
         ("platforms", &d.platforms),
         ("docs", &d.docs),
         ("tags", &d.tags),
@@ -1918,6 +1917,9 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
         if !v.is_empty() {
             kv.push((k, v.join(", ")));
         }
+    }
+    if !d.exposes.is_empty() {
+        kv.push(("exposes", d.format_exposes()));
     }
     if d.sudo {
         kv.push(("sudo", "yes (commands call sudo)".into()));
@@ -2005,6 +2007,9 @@ fn app_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: AppCmd) -> Result<i32> {
                         for e in &x.errors {
                             println!("  - {e}");
                         }
+                    }
+                    for warn in &x.warnings {
+                        println!("  {} {warn}", ui.yellow("warning:"));
                     }
                 }
             }

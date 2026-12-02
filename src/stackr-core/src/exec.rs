@@ -271,7 +271,8 @@ impl Stackr {
                     }
                     Action::Uninstall if ok => {
                         let rec = self.state.forget(&step.app);
-                        if !app.def.exposes.is_empty() && probe::is_installed(&app, &resolved, &ctx)
+                        if !app.def.path_commands().is_empty()
+                            && probe::is_installed(&app, &resolved, &ctx)
                         {
                             if let Some(rec) = rec {
                                 self.state.apps.insert(step.app.clone(), rec);
@@ -279,12 +280,12 @@ impl Stackr {
                             status = StepStatus::Failed;
                             let still = app
                                 .def
-                                .exposes
-                                .iter()
+                                .path_commands()
+                                .into_iter()
                                 .find(|c| probe::which_in(c, self.path()).is_some());
                             msg = Some(format!(
                                 "uninstall command succeeded, but '{}' is still on PATH",
-                                still.cloned().unwrap_or_default()
+                                still.unwrap_or_default()
                             ));
                         }
                     }

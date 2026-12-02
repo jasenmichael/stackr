@@ -79,8 +79,10 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
   cache/  logs/  .lock
 ```
 
-“Installed” always means the app’s `exposes` commands are on a **fresh login-shell
-PATH**. stackr does not trust `state.json` for that.
+“Installed” always means the app’s **PATH** `exposes` (`cli` / `gui`, or a bare
+name) resolve on a **fresh login-shell PATH**. Service-kind exposes (`webui` /
+`api` / …) are not part of that probe. stackr does not trust `state.json` for
+“installed”.
 
 **Settings in the UIs:** `stackr gui` and `stackr webui` match — same pages; both
 edit/save `stackr.yml` and `mcp-server.yml`; MCP Start/Stop on Settings; Apps chrome

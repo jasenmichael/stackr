@@ -32,8 +32,8 @@ validate it until it's clean.
 4. **Scaffold:** `stackr app new <id>`. The id is lowercase kebab-case; `stackr`, `webui` and `gui` are reserved.
 5. **Fill in the frontmatter:**
    - `label`, `description` (one line), `category`, `repo`, `website`, `docs`
-   - `exposes`: the **exact** CLI/desktop command names that end up on PATH. This is the installed check — not ports.
-   - `services:`: if the tool has a local webui/api, add entries (`id`, optional `label`, `type`, `start`, `port`, `url`) for `stackr-services`.
+   - `exposes`: PATH names (bare string or `{ kind: cli|gui, name }`) for the installed check — not ports. If the tool has a local webui/api, also add `{ kind: webui|api|…, service: <id> }` links.
+   - `services:`: if the tool has a local webui/api, **define** entries here (`id`, optional `label`, `type`, `start`, `port`, `url`) for `stackr-services`. Exposes only link; do not put `start` on exposes.
    - `version` if the source doesn't supply one, and `version_regex` if the output is unusual
    - `check`: `github:owner/repo`, `npm:pkg`, `crates:pkg` or `nixhub:pkg` when the source doesn't supply one
    - `install`, `uninstall` (**always** for `script`; source defaults otherwise), and `purge` if the tool leaves data behind

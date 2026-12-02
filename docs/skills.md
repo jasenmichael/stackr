@@ -49,7 +49,7 @@ The agent:
 1. Runs `stackr list --json` and stops if the tool is already there.
 2. Reads the tool's official docs or repository for the install method.
 3. Picks the simplest source: `npm`, `devbox` (anything in nixpkgs), `github-release`, `cargo`, `repo` (git clone + optional `setup:`), and only then a custom `script`.
-4. Runs `stackr app new <id>` and fills in the file: label, description, `exposes`, `uninstall`, `check`, and the rest. The app stays `enabled: false`.
+4. Runs `stackr app new <id>` and fills in the file: label, description, `exposes` (PATH + service links when needed), `services:` when the tool has a local webui/api, `uninstall`, `check`, and the rest. The app stays `enabled: false`.
 5. Runs `stackr app validate <id>` until it reports `ok`, then checks `stackr info <id>`.
 6. Tells you the file path and the command `stackr install <id>`. It installs only if you asked it to.
 

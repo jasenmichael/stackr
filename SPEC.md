@@ -13,7 +13,7 @@ stackr ships with **core apps**, which are optional and disabled by default. The
 
 **Design principles**
 1. **One file per app.** Everything about an app, including whether it's enabled and pinned, lives in `apps/<id>/<id>.md`. stackr reads only `apps/`.
-2. **"Installed" is probed, never stored.** An app is installed when its `exposes` commands can be found on the PATH a fresh terminal would have (§6.3). stackr never hard-codes binary locations. Making the command reachable is the job of the app's install command (or the user).
+2. **"Installed" is probed, never stored.** An app is installed when its PATH `exposes` (`cli`/`gui`) can be found on the PATH a fresh terminal would have (§6.3). stackr never hard-codes binary locations. Making the command reachable is the job of the app's install command (or the user).
 3. **Core logic is a library.** All install/update/doctor behavior lives in `stackr-core`. The CLI is a thin frontend. `stackr-gui` and `stackr-webui` run the CLI (they do not link `stackr-core`). Core never prompts. It returns *plans*, and frontends decide how to confirm them.
 4. **Small app files.** The common cases (npm, cargo) need no shell commands at all. A typed `source` provides the defaults.
 5. **Every prompt has a flag.** Everything works non-interactively (`--yes`, `--json`) so it can be scripted, run in CI and driven by agents.
@@ -98,7 +98,7 @@ path_refresh_timeout: 10s      # §6.3
 | `docs` | (url \| path)[] | no | Docs for humans and agents. Paths are relative to the app dir. |
 | `platforms` | string[] | no | e.g. `linux-x86_64`, `linux-aarch64`, `macos-aarch64`. Omit for "any". stackr refuses to install on other platforms. |
 | `depends` | id[] | no | Other stackr apps needed first (e.g. `node` for npm apps). |
-| `exposes` | string[] | cond. | Bare CLI/desktop command names that must be on PATH once installed. **This is the installed check** (§6.4) — not ports or UI kinds. Required unless the app has no commands (fonts, shell plugins), in which case `version` must succeed instead. Long-running webuis/APIs use `services:` (§12b). |
+| `exposes` | (string \| object)[] | cond. | What the app offers. Bare string = PATH `cli` name (quote YAML-ambiguous names). Object: `{ kind: cli\|gui, name }` for the installed check (§6.4), or `{ kind: webui\|api\|openapi\|mcp, service }` linking a `services:` entry (§12b). Service kinds are link-only — define `start`/port/hooks under `services:`. Required unless the app has no PATH commands and no services (fonts, shell plugins), in which case `version` must succeed instead. |
 | `source` | object | yes | See §4.3. Determines default commands. |
 | `version` | shell | cond. | Prints the installed version. Required unless `source` supplies it. |
 | `version_regex` | regex | no | Overrides version extraction (§8.1). Must contain one capture group. |
@@ -262,7 +262,7 @@ the install just put on PATH.
 `PATH changed — open a new terminal or run: exec $SHELL`
 
 ### 6.4 Installed check
-An app is **installed** when every command in `exposes` resolves on the refreshed PATH (via a `which`-style lookup in Rust, no shell needed). Apps with no `exposes` are installed when their `version` command exits 0 and prints a version.
+An app is **installed** when every **PATH** `exposes` entry (`cli`/`gui`, or a bare string) resolves on the refreshed PATH (via a `which`-style lookup in Rust, no shell needed). Service-kind exposes (`webui`/`api`/…) are not part of this probe. Apps with no PATH exposes are installed when their `version` command exits 0 and prints a version.
 
 After an install or update step, stackr refreshes PATH (§6.3) and runs the installed check. If the command exited 0 but the check fails, the step is reported as:
 `rust: install command succeeded, but 'cargo' is not on PATH in a new shell — the installer didn't add it to your shell config.`
@@ -301,7 +301,7 @@ Global flags: `--dir <path>`, `-y/--yes`, `--dry-run`, `--json` (machine output 
 | `stackr doctor [--fix]` | Read-only diagnosis by default. `--fix` prompts per issue, `--fix --yes` applies the default fix for each (§7.2). |
 | `stackr core sync [--replace-all\|--keep-all]` | Run core sync manually (§9.2). |
 | `stackr app new <id>` | Scaffolds `apps/<id>/<id>.md` with every field commented and `enabled: false`. |
-| `stackr app validate [<id>...]` | Schema + semantic checks (id/dir match, required-or-defaulted commands, `exposes` or `version` present, regex compiles, deps exist, no cycles). Gives agents a feedback loop. `--json` output. |
+| `stackr app validate [<id>...]` | Schema + semantic checks (id/dir match, required-or-defaulted commands, `exposes` or `version` present, regex compiles, deps exist, no cycles). Warns when a `services:` entry had its expose link synthesized. Gives agents a feedback loop. `--json` output (includes `warnings`). |
 | `stackr app diff <id>` | Diff the user's file against the embedded core version, ignoring `enabled` and `pin`. Core apps only. |
 | `stackr app reset <id>` | Replace the file with the embedded core version, keeping `enabled` and `pin` and writing a `.bak`. Asks for confirmation. |
 | `stackr app edit <id>` / `app path <id>` | Open in `$EDITOR` / print the path. |
@@ -521,9 +521,12 @@ what's missing. docs/docker.md has the recommended mounts and an example.
 See change `0008-companions-webui-mcp-services`, change `0009-core-app-services`, and ADR 0004. Summary:
 
 - App md may declare `services:` (one or many): optional `label`, `type`
-  webui|api|openapi|mcp (CLI/desktop kinds later), `start`, optional `port`/`url`/`cwd`,
+  webui|api|openapi|mcp, `start`, optional `port`/`url`/`cwd`,
   optional hooks `pre_start` / `post_start` / `pre_stop` / `post_stop`. Md is source of
-  truth. List id `app/svc`. Distinct from `exposes` (PATH install probe).
+  truth for the process. List id `app/svc`. Every service must be linked from a
+  matching service-kind `exposes` entry (link-only). Load synthesizes a link when
+  only `services:` is declared (validate warns; core apps declare both sides).
+  PATH kinds stay the install probe; service kinds are what `stackr-services` starts/stops.
 - `$STACKR_DIR/config/apps/<id>.yml` holds user overrides (`cwd`, `service_env`, per-service port/url).
 - **Core service** `mcp-server`: `stackr services` still lists and Start/Stops it (CLI /
   agents). Config `mcp-server.yml`, status `run/mcp-server.yml`. **Both UIs expose MCP
@@ -594,7 +597,7 @@ release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `
 ## 15. Decisions in this spec
 1. `enabled` and `pin` live in the app file. stackr edits only those two lines, without re-serializing.
 2. Core apps are embedded in the binary and copied into `apps/` as disabled. stackr reads only `apps/`. Changed core apps prompt for replacement, keep `enabled`/`pin`, and write a `.bak`. Replacement doesn't reinstall unless the install method changed and the user agrees.
-3. Installed = `exposes` commands found on the PATH of a fresh login shell. No binary-location config anywhere.
+3. Installed = PATH `exposes` (`cli`/`gui` / bare names) found on the PATH of a fresh login shell. No binary-location config anywhere.
 4. `state.json` only records which apps stackr installed.
 5. Purge is the `--purge` flag (plus a per-app toggle in `setup`). The `id::purge` syntax was dropped.
 6. `stackr.yml` holds global settings only. The CLI never auto-writes it; UIs may save user edits.

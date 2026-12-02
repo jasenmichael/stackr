@@ -127,7 +127,7 @@ mod tests {
             docs: vec![],
             platforms: vec![],
             depends: vec![],
-            exposes: vec!["opencode".into()],
+            exposes: vec![crate::app::Expose::Name("opencode".into())],
             source: Source::Npm {
                 package: "@opencode/cli".into(),
             },
