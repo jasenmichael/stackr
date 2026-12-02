@@ -122,6 +122,8 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Fixed
 
+- **crates.io publish path.** Release `registries` job uses
+  `--manifest-path src/Cargo.toml` (workspace is under `src/`).
 - **Actions Node 24.** `setup-node@v6`, `deploy-pages@v5`, pin `rust-cache@v2.9.3`;
   macOS capacity retry only requeues when GitHub says the runner was never acquired
   (no retry on intentional cancels).

@@ -202,7 +202,7 @@ There is no Integrations page for this.
 Once, from a normal `npm login` (browser, 2FA). Do not create a token.
 
 ```sh
-cd npm
+cd src/npm
 npm publish
 ```
 
