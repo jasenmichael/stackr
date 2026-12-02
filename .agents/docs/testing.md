@@ -8,10 +8,11 @@ There are three tiers. Only the first runs on every `cargo test`.
 | Fixture-stack Docker E2E | `docker build -f docker/stack-example/Dockerfile --ignorefile docker/.dockerignore -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
 | Real core-apps E2E | `tests/e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (`/home/dev` and `/nix` under `tests/e2e/.data/`) |
 
-A pull request runs `cargo test` on **one Linux + one macOS** host (plus fmt/clippy/MSRV
-on Linux). Pushes to other branches do not start CI. **Docker E2E is local only** (not
-in Actions). Stage quick then full before a release so a cheap failure stops you before
-the long run; `.data` mounts reuse Nix between runs.
+A **non-draft** pull request into `main` runs `cargo test` on **one Linux + one macOS**
+host (plus fmt/clippy/MSRV on Linux). Pushes to `development` / other branches do not
+start CI. Draft PRs into `main` skip CI until marked ready. **Docker E2E is local only**
+(not in Actions). Stage quick then full before a release so a cheap failure stops you
+before the long run; `.data` mounts reuse Nix between runs.
 
 ## 1. `cargo test` (unit + integration)
 

@@ -82,8 +82,10 @@ Those download Nix or rebuild stackr inside Docker (many minutes). Before a rele
 stage local E2E: quick then `E2E_FULL=1` (reuse `tests/e2e/.data`; no `--fresh` unless
 you want a clean-room). Docker E2E is **not** in CI. PR `cargo test` runs on
 `ubuntu-latest` and `macos-latest` (one arch each); lint/msrv stay Linux-only.
-Work on the `development` branch and open a pull request into `main`. Do not push
-feature work to `main`. A pull request runs fmt, clippy, and `cargo test`.
+Work on the `development` branch. Do not push feature work to `main`. Do **not** open
+a PR into `main` until you want the long CI run. Pushes to `development` do not start
+CI. Non-draft PRs into `main` (and pushes to `main`) run fmt, clippy, and `cargo test`
+(Linux + macOS). Draft PRs skip CI until marked ready.
 
 ## Definition of done
 

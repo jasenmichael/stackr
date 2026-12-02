@@ -30,7 +30,10 @@ Optional (contributors only): root [`mise.toml`](../mise.toml) pins Rust/Node an
 `doctor` / `lint` / `test` / website tasks. **Users never need mise to run stackr** —
 releases are curl / cargo / npm, and mise is also an optional core app.
 
-Work on branch `development`. Open PRs into `main`. Do not push feature work to `main`.
+Work on branch `development`. Do not push feature work to `main`. Keep iterating on
+`development` without a PR — that does **not** start CI. When you are ready for the
+long check, open a **non-draft** PR into `main` (or mark a draft ready). Draft PRs
+into `main` skip CI.
 
 ## Repository map
 
@@ -192,7 +195,7 @@ Package pack script: `scripts/pack-webui-release.sh`. Signing: [release.md](rele
 2. Keep changes small; match existing style (`rustfmt`, clippy `-D warnings`).  
 3. Add/adjust tests with behavior changes. No network in unit/integration tests.  
 4. Update `docs/` when user-facing behavior changes (this site reads those files).  
-5. Open a PR into `main`. CI: fmt, clippy, `cargo test`.  
+5. When ready, open a non-draft PR into `main`. That one-time CI: fmt, clippy, `cargo test`.  
 6. Squash-merge is the workspace default; version bumps come from conventional commits
    via `.github/workflows/version.yml` on merge to `main`.
 
