@@ -96,6 +96,14 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
+    /// Claim ownership of apps already on PATH (or --reinstall with stackr)
+    Adopt {
+        #[arg(required = true)]
+        ids: Vec<String>,
+        /// Uninstall foreign/existing layout and install with stackr
+        #[arg(long)]
+        reinstall: bool,
+    },
     /// Uninstall apps and disable them
     Uninstall {
         #[arg(required = true)]

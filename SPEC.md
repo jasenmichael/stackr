@@ -295,6 +295,7 @@ Global flags: `--dir <path>`, `-y/--yes`, `--dry-run`, `--json` (machine output 
 | `stackr disable <id>... [--uninstall] [--purge] [--cascade]` | Sets `enabled: false`. Optionally uninstalls/purges immediately. |
 | `stackr setup` | Interactive wizard (§7.1). |
 | `stackr install [<id>...] [--force]` | No args: install every enabled app that isn't installed. With ids: enable them (+deps) and install. Already-installed apps are skipped unless `--force`. |
+| `stackr adopt <id>... [--reinstall]` | Claim a PATH install into `state.json` when provenance matches the recipe (or is unknown). `--reinstall` force-uninstalls then installs with stackr. |
 | `stackr uninstall <id>... [--purge] [--cascade]` | Runs `uninstall` (then `purge` if `--purge`) and sets `enabled: false`. Purge is per command. For mixed purge/no-purge, run two commands. |
 | `stackr check [<id>...] [--refresh] [--exit-code]` | Latest vs. current for enabled+installed apps (or the given ids). Skips apps where current == pin. Uses the cache unless `--refresh`. `stackr check stackr` checks stackr itself. |
 | `stackr update [<id>...] [--ignore-pin]` | Runs check, shows apps with updates, multi-select prompt (default all; `--yes` takes all), then runs `update` (or `install` if `update` is empty) and re-probes. `stackr update stackr` self-updates, then runs core sync (§9). |
@@ -325,7 +326,8 @@ Use a prompt library (`inquire` or `dialoguer` multi-select) for v1, **not** a f
 |---|---|
 | Enabled, not installed | install |
 | Disabled, installed, `installed_by_stackr` | uninstall (no purge) |
-| Disabled, installed, not by stackr | report only. The prompt offers: enable / run uninstall anyway / leave |
+| Disabled, installed, not by stackr | adopt (claim) / reinstall with stackr / uninstall anyway / leave |
+| Enabled, installed, not by stackr | adopt / reinstall / leave |
 | Install recorded in state, but `exposes` not found | report "missing — reinstall?" → install if enabled |
 | Enabled app with a disabled dependency | enable dependency |
 | Invalid app definition | report with validation errors |

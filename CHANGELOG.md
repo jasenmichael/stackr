@@ -15,6 +15,7 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 - `stackr download <url>`: cache a URL next to the app markdown (`$STACKR_APP_DIR/<basename>`), skip when present, `--force` to refresh. Install recipes get `STACKR_BIN` so they can call it without taking the lock.
 - Structured `exposes`: PATH kinds (`cli`/`gui` or bare name) plus service-kind links (`webui`/`api`/`openapi`/`mcp` → `services:`). Core apps with services declare both sides.
+- `stackr adopt <id>… [--reinstall]`: claim a PATH install into `state.json` when provenance matches the recipe (or unknown), or remove+reinstall with stackr; doctor offers adopt/reinstall for external installs.
 
 ### Changed
 

@@ -84,6 +84,11 @@ name) resolve on a **fresh login-shell PATH**. Service-kind exposes (`webui` /
 `api` / …) are not part of that probe. stackr does not trust `state.json` for
 “installed”.
 
+If a tool is already on PATH from the same kind of install the recipe uses,
+`stackr adopt <id>` claims it (writes `state.json`, enables, refreshes `env.sh`).
+Foreign layouts need `stackr adopt <id> --reinstall`. `stackr info <id> --json`
+shows `provenance` and `installed_by_stackr` for audits.
+
 **Settings in the UIs:** `stackr gui` and `stackr webui` match — same pages; both
 edit/save `stackr.yml` and `mcp-server.yml`; MCP Start/Stop on Settings; Apps chrome
 identical; brand pink/turquoise/ginger with dark default + light option. Contract:

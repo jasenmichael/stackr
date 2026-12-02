@@ -16,6 +16,8 @@ pub enum IssueKind {
     DisabledInstalledByStackr,
     /// Disabled, installed, not by stackr.
     DisabledInstalledExternal,
+    /// Enabled, installed on PATH, but not recorded in state.json.
+    EnabledInstalledExternal,
     /// state.json says stackr installed it, but `exposes` aren't found.
     RecordedButMissing { enabled: bool },
     /// Enabled app whose dependency is disabled.
@@ -56,6 +58,8 @@ pub enum FixChoice {
     UninstallAnyway,
     Enable,
     EnableDependency,
+    /// Claim ownership without reinstall (`stackr adopt`).
+    Adopt,
     ForgetRecord,
     CoreSync,
     Leave,
@@ -70,6 +74,7 @@ impl FixChoice {
             FixChoice::UninstallAnyway => "run uninstall anyway",
             FixChoice::Enable => "enable it",
             FixChoice::EnableDependency => "enable the dependency",
+            FixChoice::Adopt => "adopt (claim without reinstall)",
             FixChoice::ForgetRecord => "forget stackr's install record",
             FixChoice::CoreSync => "run core sync",
             FixChoice::Leave => "leave it",
@@ -84,6 +89,7 @@ pub enum Fix {
     Plan { plan: Plan },
     CoreSync,
     ForgetRecord { app: String },
+    Adopt { app: String },
     Nothing,
 }
 
@@ -175,12 +181,21 @@ impl Stackr {
                 (false, true, false) => v.push(Issue {
                     app: Some(id.clone()),
                     kind: IssueKind::DisabledInstalledExternal,
-                    message: format!("{id}: disabled, installed outside stackr (report only)"),
+                    message: format!("{id}: disabled, installed outside stackr"),
                     choices: vec![
-                        FixChoice::Leave,
-                        FixChoice::Enable,
+                        FixChoice::Adopt,
+                        FixChoice::Reinstall,
                         FixChoice::UninstallAnyway,
+                        FixChoice::Leave,
                     ],
+                }),
+                (true, true, false) => v.push(Issue {
+                    app: Some(id.clone()),
+                    kind: IssueKind::EnabledInstalledExternal,
+                    message: format!(
+                        "{id}: enabled and on PATH, but not recorded as installed by stackr"
+                    ),
+                    choices: vec![FixChoice::Adopt, FixChoice::Reinstall, FixChoice::Leave],
                 }),
                 _ => {}
             }
@@ -234,9 +249,25 @@ impl Stackr {
             FixChoice::Install => Fix::Plan {
                 plan: self.plan_install(one, &InstallOpts::default())?,
             },
-            FixChoice::Reinstall => Fix::Plan {
-                plan: self.plan_install(one, &InstallOpts { force: true })?,
-            },
+            FixChoice::Reinstall => {
+                let mut plan = match &issue.kind {
+                    IssueKind::EnabledInstalledExternal | IssueKind::DisabledInstalledExternal => {
+                        self.plan_uninstall(
+                            one,
+                            &UninstallOpts {
+                                force: true,
+                                ..Default::default()
+                            },
+                        )?
+                    }
+                    _ => Plan::default(),
+                };
+                let install = self.plan_install(one, &InstallOpts { force: true })?;
+                plan.steps.extend(install.steps);
+                plan.notes.extend(install.notes);
+                plan.sudo_apps.extend(install.sudo_apps);
+                Fix::Plan { plan }
+            }
             FixChoice::Uninstall => Fix::Plan {
                 plan: self.plan_uninstall(one, &UninstallOpts::default())?,
             },
@@ -258,9 +289,37 @@ impl Stackr {
                 },
                 _ => Fix::Nothing,
             },
+            FixChoice::Adopt => {
+                // Claim runs outside a Step plan; doctor --fix applies via apply_adopt.
+                Fix::Adopt { app: id }
+            }
             FixChoice::ForgetRecord => Fix::ForgetRecord { app: id },
             FixChoice::CoreSync => Fix::CoreSync,
         })
+    }
+
+    /// Apply adopt claim for doctor `--fix`.
+    pub fn apply_adopt(&mut self, id: &str) -> Result<()> {
+        let results = self.adopt(&[id.to_string()], false)?;
+        let r = results.into_iter().next().ok_or_else(|| {
+            crate::error::Error::Other(format!("adopt produced no result for {id}"))
+        })?;
+        match r.action {
+            crate::adopt::AdoptAction::Claimed { .. }
+            | crate::adopt::AdoptAction::AlreadyManaged { .. } => Ok(()),
+            crate::adopt::AdoptAction::RefusedForeign { provenance } => {
+                Err(crate::error::Error::Other(format!(
+                    "{id}: foreign install ({}); use adopt --reinstall",
+                    provenance.reason
+                )))
+            }
+            crate::adopt::AdoptAction::NotInstalled => {
+                Err(crate::error::Error::Other(format!("{id}: not installed")))
+            }
+            crate::adopt::AdoptAction::Reinstall { .. } => Err(crate::error::Error::Other(
+                format!("{id}: unexpected reinstall plan from claim-only adopt"),
+            )),
+        }
     }
 
     /// Drop an app's install record from state.json.
@@ -376,13 +435,15 @@ mod tests {
             f => panic!("{f:?}"),
         }
         let ext = find("disabled-ext", &|_| true);
-        assert_eq!(fix(&ext), Fix::Nothing, "report only by default");
+        assert_eq!(
+            fix(&ext),
+            Fix::Adopt {
+                app: "disabled-ext".into()
+            },
+            "default fix is adopt"
+        );
         match sx.fix_plan(&ext, Some(FixChoice::UninstallAnyway)).unwrap() {
             Fix::Plan { plan } => assert_eq!(plan.steps[0].action, crate::plan::Action::Uninstall),
-            f => panic!("{f:?}"),
-        }
-        match sx.fix_plan(&ext, Some(FixChoice::Enable)).unwrap() {
-            Fix::Plan { plan } => assert_eq!(plan.enable, vec!["disabled-ext"]),
             f => panic!("{f:?}"),
         }
         assert_eq!(

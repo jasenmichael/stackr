@@ -194,6 +194,10 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             let plan = sx.plan_install(&ids, &InstallOpts { force })?;
             run_plan(&mut sx, &ui, &g, plan, "install")
         }
+        Command::Adopt { ids, reinstall } => {
+            refresh_path(&mut sx, &ui);
+            adopt_cmd(&mut sx, &ui, &g, &ids, reinstall)
+        }
         Command::Uninstall {
             ids,
             purge,
@@ -1238,6 +1242,41 @@ fn stack_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: StackCmd) -> Result<i32>
     }
 }
 
+fn adopt_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, ids: &[String], reinstall: bool) -> Result<i32> {
+    let _lock = sx.lock_checked()?;
+    let results = sx.adopt(ids, reinstall)?;
+    if ui.json {
+        println!("{}", serde_json::to_string_pretty(&results)?);
+    }
+    let mut code = 0;
+    for r in &results {
+        use stackr_core::adopt::AdoptAction;
+        match &r.action {
+            AdoptAction::Claimed { .. } | AdoptAction::AlreadyManaged { .. } => {
+                if !ui.json {
+                    ui.info(&r.message);
+                }
+            }
+            AdoptAction::NotInstalled | AdoptAction::RefusedForeign { .. } => {
+                if !ui.json {
+                    ui.warn(&r.message);
+                }
+                code = 1;
+            }
+            AdoptAction::Reinstall { plan, .. } => {
+                if !ui.json {
+                    ui.info(&r.message);
+                }
+                let rc = run_plan(sx, ui, g, plan.clone(), "adopt-reinstall")?;
+                if rc != 0 {
+                    code = rc;
+                }
+            }
+        }
+    }
+    Ok(code)
+}
+
 fn doctor(sx: &mut Stackr, ui: &Ui, g: &Global, fix: bool) -> Result<i32> {
     let (issues, warn) = sx.doctor();
     if let Some(w) = warn {
@@ -1300,6 +1339,16 @@ fn doctor(sx: &mut Stackr, ui: &Ui, g: &Global, fix: bool) -> Result<i32> {
                 } else {
                     sx.forget_record(&app)?;
                     ui.info(&format!("{app}: forgot stackr's install record"));
+                }
+            }
+            Fix::Adopt { app } => {
+                if g.dry_run {
+                    ui.info(&format!("would adopt '{app}'"));
+                } else if let Err(e) = sx.apply_adopt(&app) {
+                    ui.warn(&format!("{app}: adopt failed: {e}"));
+                    failed = true;
+                } else {
+                    ui.info(&format!("{app}: adopted"));
                 }
             }
             Fix::CoreSync => {

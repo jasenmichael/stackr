@@ -36,11 +36,17 @@ stackr schema                       # JSON Schema for app frontmatter
 stackr enable <id>… [--install]
 stackr disable <id>… [--uninstall] [--purge] [--cascade] [--force]
 stackr install [<id>…] [--force]    # no ids → install enabled-but-missing
+stackr adopt <id>… [--reinstall]    # claim PATH install into state.json (or remove+reinstall)
 stackr uninstall <id>… [--purge] [--cascade] [--force]
 ```
 
 `install <id>` also **enables** the app (and dependencies). `--force` on uninstall
 allows removing something stackr did not record as its install.
+
+`adopt` claims an already-on-PATH tool when provenance looks compatible (or unknown
+for script sources). Foreign layouts refuse unless `--reinstall` (uninstall `--force`
+then install with stackr). Use during app audits: `stackr info <id> --json` shows
+`provenance` + `installed_by_stackr`.
 
 ### Versions
 
