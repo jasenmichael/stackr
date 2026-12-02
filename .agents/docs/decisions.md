@@ -131,6 +131,10 @@ Details: `spec-gui.md`.
   `skills install` alone it means the skills destination, as §7 specifies.
   `skills install` never touches the stackr dir. With no `--dir`, install writes both
   `~/.claude/skills` and `~/.agents/skills` (Cursor / agents home, same as `npx skills`).
+- **Bundled user skills (agents using stackr):** `stackr-new-app`, `stackr-app-improve`,
+  `stackr-troubleshoot`, `stackr-migrate-apps` (post-upgrade `core sync` repair),
+  `stackr-create-issue` (consent + repro + code-level proposed fix on
+  `jasenmichael/stackr`). Migrate before filing when the failure is schema/version drift.
 - **Non-interactive confirmations:** a plan that needs confirmation and runs without a TTY or
   `--yes` exits 2 with "re-run with --yes". Multi-selects take their documented defaults.
 - **Extra command:** `stackr app pin <id> <version>|--clear` exposes `set_pin` (§10.2) on the CLI.

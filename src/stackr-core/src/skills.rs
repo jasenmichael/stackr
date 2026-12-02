@@ -70,13 +70,17 @@ mod tests {
             super::names(),
             vec![
                 "stackr-app-improve",
+                "stackr-create-issue",
+                "stackr-migrate-apps",
                 "stackr-new-app",
                 "stackr-troubleshoot"
             ]
         );
         assert!(t.path().join("stackr-new-app/SKILL.md").exists());
+        assert!(t.path().join("stackr-create-issue/SKILL.md").exists());
+        assert!(t.path().join("stackr-migrate-apps/SKILL.md").exists());
         assert!(t.path().join("stackr-troubleshoot/SKILL.md").exists());
-        assert!(files.len() >= 3);
+        assert!(files.len() >= 5);
         let s = std::fs::read_to_string(t.path().join("stackr-new-app/SKILL.md")).unwrap();
         assert!(s.starts_with("---\nname: stackr-new-app\n"));
     }
@@ -95,6 +99,6 @@ mod tests {
                 .join(".agents/skills/stackr-troubleshoot/SKILL.md")
                 .exists()
         );
-        assert!(files.len() >= 6);
+        assert!(files.len() >= 10);
     }
 }

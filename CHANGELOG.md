@@ -13,6 +13,10 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Added
 
+- Bundled skills **`stackr-create-issue`** (agent-escalated GitHub bugs with consent +
+  code-level proposed fix) and **`stackr-migrate-apps`** (repair `$STACKR_DIR` after
+  upgrade via `core sync`). Documented in `docs/skills.md`, SPEC §11.2, agents guide,
+  CONTRIBUTING.
 - Typed sources `flatpak` (`--user` + `~/.local/bin` shim) and `apt` (`sudo: true` system
   packages only). Core app `flatpak` (CLI via nix).
 - Bundled skill `stackr-troubleshoot`: `doctor --json` + `$STACKR_DIR/logs` diagnosis loop.

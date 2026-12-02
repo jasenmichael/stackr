@@ -18,9 +18,11 @@ same tag; Services UI; webui dark shell; shared brand theme; gui ≡ webui (0.4.
 fish `env.fish`; doctor PATH shadow warnings; typed `appimage` / `deb` sources; MCP
 `doctor`/`check`/`status` tools; core app `brew` (Linux home `--path` without root); webui
 sudo password handshake (`STACKR_SUDO_PASSWORD_STDIN`, same as gui; MCP read-only);
-`stackr-troubleshoot` skill; `appimage`/`deb` optional `checksum`; service `health:`;
+`stackr-troubleshoot` skill; `stackr-migrate-apps` + `stackr-create-issue` skills;
+`appimage`/`deb` optional `checksum`; service `health:`;
 webui release requires Bun `--compile` in CI; webui live run log (WebSocket `/ws/run` + SSE fallback); typed `flatpak` / `apt` sources +
-core app `flatpak`. Tags through `v0.4.2` exist.
+core app `flatpak`. Tags through `v0.4.2` exist. Day-to-day staging on `development`;
+release via draft PR → `main`.
 
 ## Next
 

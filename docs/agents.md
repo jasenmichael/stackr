@@ -11,7 +11,7 @@ Agent  ──skills──►  writes/edits app md, runs stackr …
        ──CLI────►  stackr services …     (lifecycle)
 ```
 
-## 1. Skills (app authoring)
+## 1. Skills (agents using stackr)
 
 ```sh
 stackr skills install                 # ~/.claude/skills + ~/.agents/skills
@@ -19,8 +19,15 @@ stackr skills install                 # ~/.claude/skills + ~/.agents/skills
 stackr skills install --dir ~/.cursor/skills
 ```
 
-Ask in plain language (“add ripgrep to stackr”, “improve the jq app”). Skills run
-`stackr app new|validate|…` for you. Details: [skills.md](skills.md).
+Ask in plain language (“add ripgrep to stackr”, “improve the jq app”, “apps broke
+after update”, “file an upstream issue for this error”). Bundled skills cover
+authoring (**new-app** / **app-improve**), diagnosis (**troubleshoot**), upgrade
+repair (**migrate-apps**), and consented GitHub escalation (**create-issue**).
+Details: [skills.md](skills.md).
+
+When MCP or CLI returns a hard error: investigate → tell the session → offer
+ignore / local fix / migrate / create issue. Do **not** open GitHub issues or
+rewrite `$STACKR_DIR` without consent.
 
 ## 2. Plain CLI (any agent with a shell)
 
