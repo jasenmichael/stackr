@@ -10,7 +10,8 @@ website: https://pnpm.io
 docs: [https://pnpm.io/installation#using-npm]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 depends: [node]
-exposes: [pnpm]
+exposes:
+  - { kind: cli, name: pnpm }
 source: { type: npm, package: "pnpm" }
 purge: rm -rf "$HOME/.local/share/pnpm" "$HOME/.cache/pnpm"
 ---

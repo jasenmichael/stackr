@@ -32,10 +32,10 @@ validate it until it's clean.
 4. **Scaffold:** `stackr app new <id>`. The id is lowercase kebab-case; `stackr`, `webui` and `gui` are reserved.
 5. **Fill in the frontmatter:**
    - `label`, `description` (one line), `category`, `repo`, `website`, `docs`
-   - `exposes`: PATH names (bare string or `{ kind: cli|gui, name }`) for the installed check — not ports. If the tool has a local webui/api, also add `{ kind: webui|api|…, service: <id> }` links.
+   - `exposes`: **catalog** of what the app offers (often several). Prefer `{ kind: cli|gui, name }` for PATH binaries (bare string still = cli). Service kinds: `{ kind: webui|api|…, service: <id> }` links only (not ports/`start`). Installed probe = PATH names plus successful `version` when a version probe exists.
    - `services:`: if the tool has a local webui/api, **define** entries here (`id`, optional `label`, `type`, `start`, `port`, `url`) for `stackr-services`. Exposes only link; do not put `start` on exposes.
    - `version` if the source doesn't supply one, and `version_regex` if the output is unusual
-   - `check`: `github:owner/repo`, `npm:pkg`, `crates:pkg` or `nixhub:pkg` when the source doesn't supply one
+   - `check`: latest-version lookup — shorthand `github:owner/repo` / `npm:pkg` / `crates:pkg` / `nixhub:pkg`, **or a shell command** that prints a version. Required when `source` does not supply a default (`script` never does). Not the installed probe (`version` / PATH exposes).
    - `install`, `uninstall` (**always** for `script`; source defaults otherwise), and `purge` if the tool leaves data behind
    - optional `pre_install`, `setup`, `post_install` lifecycle hooks
    - `platforms` if it only supports some OS/arch pairs

@@ -9,7 +9,9 @@ repo: https://github.com/FFmpeg/FFmpeg
 website: https://ffmpeg.org
 docs: [https://ffmpeg.org/documentation.html, https://www.nixhub.io/packages/ffmpeg]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [ffmpeg, ffprobe]
+exposes:
+  - { kind: cli, name: ffmpeg }
+  - { kind: cli, name: ffprobe }
 source: { type: devbox, package: ffmpeg }
 version: ffmpeg -version
 version_regex: 'ffmpeg version n?(\d+\.\d+(?:\.\d+)?)'

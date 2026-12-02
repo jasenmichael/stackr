@@ -43,6 +43,10 @@ stackr uninstall <id>… [--purge] [--cascade] [--force]
 `install <id>` also **enables** the app (and dependencies). `--force` on uninstall
 allows removing something stackr did not record as its install.
 
+`--installed` on `list` uses the probe: no PATH exposes → `version`; with PATH
+exposes → names on a fresh-shell PATH and `version` when present. `state.json`
+is ownership only.
+
 `adopt` claims an already-on-PATH tool when provenance looks compatible (or unknown
 for script sources). Foreign layouts refuse unless `--reinstall` (uninstall `--force`
 then install with stackr). Use during app audits: `stackr info <id> --json` shows
@@ -56,6 +60,10 @@ stackr update [<id>…] [--ignore-pin] [--refresh]
 stackr check stackr                 # self
 stackr update stackr                # self-update (signed release or cargo)
 ```
+
+`stackr check` compares the probed **installed** version to **latest** from each
+app’s `check:` field (registry shorthand or a shell command). Recipe details:
+[apps.md](apps.md#check-latest-version). Cache applies unless `--refresh`.
 
 ### Maintain
 

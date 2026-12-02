@@ -9,7 +9,8 @@ repo: https://github.com/NousResearch/hermes-agent
 website: https://hermes-agent.nousresearch.com
 docs: [https://hermes-agent.nousresearch.com/docs/getting-started/installation, https://hermes-agent.nousresearch.com/docs]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [hermes]
+exposes:
+  - { kind: cli, name: hermes }
 source: { type: script }
 version: hermes --version
 check: github:NousResearch/hermes-agent

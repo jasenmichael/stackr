@@ -11,7 +11,7 @@ docs: [https://github.com/TannerMidd/pi-pocket#readme]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 depends: [node]
 exposes:
-  - pi-pocket
+  - { kind: cli, name: pi-pocket }
   - { kind: webui, service: default }
 source: { type: npm, package: "pi-pocket" }
 purge: rm -rf "$HOME/.pi-pocket"

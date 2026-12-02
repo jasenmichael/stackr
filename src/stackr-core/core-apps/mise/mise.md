@@ -9,7 +9,8 @@ repo: https://github.com/jdx/mise
 website: https://mise.jdx.dev
 docs: [https://mise.jdx.dev/getting-started.html, https://www.nixhub.io/packages/mise]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [mise]
+exposes:
+  - { kind: cli, name: mise }
 source: { type: devbox, package: mise }
 purge: rm -rf "$HOME/.local/share/mise" "$HOME/.local/state/mise" "$HOME/.cache/mise"
 ---

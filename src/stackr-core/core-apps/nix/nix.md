@@ -9,7 +9,8 @@ repo: https://github.com/NixOS/nix
 website: https://nixos.org
 docs: [https://nix.dev/manual/nix/latest/installation/installing-binary, https://nix.dev/manual/nix/latest/installation/uninstall]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [nix]
+exposes:
+  - { kind: cli, name: nix }
 source: { type: script }
 version: nix --version
 check: github:NixOS/nix

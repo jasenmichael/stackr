@@ -9,7 +9,8 @@ repo: https://github.com/junegunn/fzf
 website: https://junegunn.github.io/fzf/
 docs: [https://junegunn.github.io/fzf/, https://www.nixhub.io/packages/fzf]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [fzf]
+exposes:
+  - { kind: cli, name: fzf }
 source: { type: devbox, package: fzf }
 ---
 # fzf

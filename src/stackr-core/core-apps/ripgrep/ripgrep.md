@@ -9,7 +9,8 @@ repo: https://github.com/BurntSushi/ripgrep
 website: https://github.com/BurntSushi/ripgrep
 docs: [https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md, https://www.nixhub.io/packages/ripgrep]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [rg]
+exposes:
+  - { kind: cli, name: rg }
 source: { type: devbox, package: ripgrep }
 ---
 # ripgrep

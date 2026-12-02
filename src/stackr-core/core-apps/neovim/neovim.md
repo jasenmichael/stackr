@@ -9,7 +9,8 @@ repo: https://github.com/neovim/neovim
 website: https://neovim.io
 docs: [https://neovim.io/doc/, https://www.nixhub.io/packages/neovim]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [nvim]
+exposes:
+  - { kind: cli, name: nvim }
 source: { type: devbox, package: neovim }
 version_regex: 'NVIM v(\d+\.\d+\.\d+)'
 ---

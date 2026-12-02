@@ -79,15 +79,21 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
   cache/  logs/  .lock
 ```
 
-“Installed” always means the app’s **PATH** `exposes` (`cli` / `gui`, or a bare
-name) resolve on a **fresh login-shell PATH**. Service-kind exposes (`webui` /
-`api` / …) are not part of that probe. stackr does not trust `state.json` for
-“installed”.
+**`exposes`** is the catalog of what an app offers (PATH CLIs/GUIs and/or links to
+long-running services). **“Installed”** is always **probed**, never taken from
+`state.json`:
+
+- If it has **no** PATH exposes, a successful `version` command counts as installed.
+- If it lists PATH `exposes` (`cli` / `gui`, or a bare name), each must resolve on
+  a **fresh login-shell PATH**, and `version` must also succeed when a version
+  probe exists (so rustup’s `cargo` proxy alone is not “installed”).
+- Service-kind exposes (`webui` / `api` / …) are not part of that probe; they
+  select what `stackr-services` starts/stops.
 
 If a tool is already on PATH from the same kind of install the recipe uses,
 `stackr adopt <id>` claims it (writes `state.json`, enables, refreshes `env.sh`).
 Foreign layouts need `stackr adopt <id> --reinstall`. `stackr info <id> --json`
-shows `provenance` and `installed_by_stackr` for audits.
+shows `provenance` and `installed_by_stackr` for audits. Terms: [apps.md](apps.md).
 
 **Settings in the UIs:** `stackr gui` and `stackr webui` match — same pages; both
 edit/save `stackr.yml` and `mcp-server.yml`; MCP Start/Stop on Settings; Apps chrome

@@ -9,7 +9,9 @@ repo: https://github.com/astral-sh/uv
 website: https://docs.astral.sh/uv/
 docs: [https://docs.astral.sh/uv/getting-started/installation/, https://www.nixhub.io/packages/uv]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [uv, uvx]
+exposes:
+  - { kind: cli, name: uv }
+  - { kind: cli, name: uvx }
 source: { type: devbox, package: uv }
 purge: rm -rf "$HOME/.cache/uv" "$HOME/.local/share/uv"
 ---

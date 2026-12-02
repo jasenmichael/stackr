@@ -9,7 +9,8 @@ repo: https://github.com/moby/moby
 website: https://www.docker.com
 docs: [https://docs.docker.com/engine/install/, https://docs.docker.com/engine/install/linux-postinstall/]
 platforms: [linux-x86_64, linux-aarch64]
-exposes: [docker]
+exposes:
+  - { kind: cli, name: docker }
 source: { type: script }
 version: docker --version
 check: github:moby/moby

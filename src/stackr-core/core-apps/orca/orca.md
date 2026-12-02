@@ -9,7 +9,8 @@ repo: https://github.com/stablyai/orca
 website: https://orca.dev
 docs: [https://orca.dev/download, https://github.com/stablyai/orca#install]
 platforms: [linux-x86_64, linux-aarch64]
-exposes: [orca-ide]
+exposes:
+  - { kind: gui, name: orca-ide }
 source: { type: script }
 version: orca-ide --version
 check: github:stablyai/orca

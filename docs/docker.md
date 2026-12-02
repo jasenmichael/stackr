@@ -1,7 +1,7 @@
 # stackr in Docker images
 
 stackr installs user-level tools, which works well in containers. Because
-"installed" is probed, never stored, a cached image layer or a persisted
+"installed" is probed (PATH `exposes` or `version`), never stored in `state.json`; a cached image layer or a persisted
 `$HOME` is enough for stackr to see the tools on the next run. Only what's
 missing gets installed.
 

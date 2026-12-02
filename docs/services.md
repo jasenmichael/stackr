@@ -50,11 +50,15 @@ post_stop: echo cleaned     # after kill — preferred name for “after stop”
 
 ### 3. App services (markdown SoT)
 
-`exposes` and `services` are linked. PATH kinds (`cli` / `gui`, or a bare
-string) are the installed check. Service kinds (`webui` / `api` / `openapi` /
-`mcp`) are **link-only** — they must set `service:` to a `services:` id.
-Define the process (`start`, port, hooks) only under `services:`.
-`stackr-services` lists them as `app/svc` and can start/stop them.
+`exposes` is the **catalog**; `services:` holds the **process**. They are linked.
+
+- PATH kinds (`cli` / `gui`, or a bare string) name binaries for humans/agents and
+  for the installed probe. They do not start/stop anything.
+- Service kinds (`webui` / `api` / `openapi` / `mcp`) are **link-only** — they must
+  set `service:` to a `services:` id. Those links are what `stackr-services` uses
+  to know which app processes exist and can be started/stopped on a port.
+- Define the process (`start`, port, hooks, optional `label`) only under `services:`.
+  List ids look like `app/svc`.
 
 An app may declare **multiple** services (ports / processes):
 

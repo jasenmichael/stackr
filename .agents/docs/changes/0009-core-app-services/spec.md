@@ -10,9 +10,13 @@ created: 2026-12-01
 
 # Core app services for webuis
 
+> **Historical change spec.** Shipped. Current product SoT is root `SPEC.md`
+> (§1.1 glossary, §4.2.1 `exposes` catalog, §6.4 installed probe, §12b). Do not
+> treat this file as overriding SPEC.
+
 ## Summary
 
-Keep `exposes` as CLI/desktop PATH commands (installed check). Declare long-running webuis/APIs under `services:` for `stackr-services`. Fill missing core-app `services:` (starting with pi-pocket :8787), optional service `label`, and clarify docs/UI so agents do not confuse the two fields.
+Keep PATH `exposes` for CLI/desktop (and installed probe). Declare long-running webuis/APIs under `services:` for `stackr-services`, linked from service-kind `exposes`. Fill missing core-app `services:` (starting with pi-pocket :8787), optional service `label`, and clarify docs/UI so agents do not confuse the two fields.
 
 ## Problem
 

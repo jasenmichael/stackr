@@ -139,16 +139,27 @@ pub fn parse_cargo_list(out: &str, package: &str) -> Option<String> {
         })
 }
 
-/// Installed check: all PATH `exposes` resolve; apps without PATH exposes need a
-/// successful version command that prints a version.
+/// Installed check (§6.4):
+/// - No PATH `exposes`: `version` must exit 0 and print a version.
+/// - With PATH `exposes`: every name must resolve on PATH. When a version probe
+///   exists, it must also succeed — so a shim on PATH (e.g. rustup's `cargo`
+///   proxy before a toolchain) does not count as installed.
 pub fn is_installed(app: &App, resolved: &Resolved, ctx: &ProbeCtx) -> bool {
     if app.def.path_commands().is_empty() {
         let v = probe_version(app, resolved, ctx);
         return v.ok && v.version.is_some();
     }
-    locate_exposes(app, &ctx.path)
+    let paths_ok = locate_exposes(app, &ctx.path)
         .iter()
-        .all(|(_, p)| p.is_some())
+        .all(|(_, p)| p.is_some());
+    if !paths_ok {
+        return false;
+    }
+    if resolved.version.is_none() {
+        return true;
+    }
+    let v = probe_version(app, resolved, ctx);
+    v.ok && v.version.is_some()
 }
 
 /// First missing `exposes` command, if any.

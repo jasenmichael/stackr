@@ -114,9 +114,11 @@ stackr services --dir ~/.stackr stop <id>
 ```
 
 Stopping the **manager** does not stop managed processes; they re-attach on the next
-`start` / status. Recipe-declared services use app md (`services:` + matching service-kind `exposes`
-links) + optional `config/apps/<id>.yml`. Host-only services live under
-`$STACKR_DIR/services/<id>/`. See [services.md](services.md).
+`start` / status. Read each app’s **`exposes`** catalog for CLIs/GUIs and which
+service kinds exist; start/stop details live under `services:` (linked by
+`{ kind: webui|…, service: <id> }`) plus optional `config/apps/<id>.yml`. Host-only
+services live under `$STACKR_DIR/services/<id>/`. See [services.md](services.md) and
+[apps.md](apps.md).
 
 ## 6. Web UI + agents
 
@@ -131,6 +133,7 @@ unattended agent loops; use webui when a human is watching. [webui.md](webui.md)
 3. Add `stackr mcp` to the agent’s MCP config **or** run `stackr mcp-server` for HTTP  
 4. Teach the agent to use `--json` / `--yes` / `--dry-run`  
 5. For long-running app processes, use `stackr services`  
+6. Recipe `check:` = latest version (shorthand or shell); `version` / PATH = installed — [apps.md](apps.md#check-latest-version)
 
 Packages and binaries overview: [packages.md](packages.md). Library crate for
 embedding logic in Rust tools: `stackr-core` (CLI already depends on it; UIs should not

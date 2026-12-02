@@ -13,10 +13,23 @@ stackr ships with **core apps**, which are optional and disabled by default. The
 
 **Design principles**
 1. **One file per app.** Everything about an app, including whether it's enabled and pinned, lives in `apps/<id>/<id>.md`. stackr reads only `apps/`.
-2. **"Installed" is probed, never stored.** An app is installed when its PATH `exposes` (`cli`/`gui`) can be found on the PATH a fresh terminal would have (§6.3). stackr never hard-codes binary locations. Making the command reachable is the job of the app's install command (or the user).
+2. **`exposes` is the catalog; "installed" is probed.** `exposes` lists what the app offers (PATH commands and/or links to long-running services). "Installed" is never stored in `state.json`: it is probed (§6.4) — PATH names when present, plus successful `version` when a version probe exists; or `version` alone when there are no PATH exposes. stackr never hard-codes binary locations. Making a command reachable is the job of the app's install (or the user).
 3. **Core logic is a library.** All install/update/doctor behavior lives in `stackr-core`. The CLI is a thin frontend. `stackr-gui` and `stackr-webui` run the CLI (they do not link `stackr-core`). Core never prompts. It returns *plans*, and frontends decide how to confirm them.
-4. **Small app files.** The common cases (npm, cargo) need no shell commands at all. A typed `source` provides the defaults.
+4. **Small app files.** The common cases (npm, cargo crate installs) need no shell commands at all. A typed `source` provides the defaults.
 5. **Every prompt has a flag.** Everything works non-interactively (`--yes`, `--json`) so it can be scripted, run in CI and driven by agents.
+
+### 1.1 Glossary (terms used in this spec)
+
+| Term | Meaning |
+|---|---|
+| **App** | One Markdown recipe (`apps/<id>/<id>.md`) stackr can enable, install, update, uninstall. |
+| **`exposes`** | Catalog of what the app offers: zero or more entries. Used by humans, agents, MCP/skills, UIs, and (for PATH kinds) the installed probe. An app often exposes several things. |
+| **PATH expose** | `exposes` entry with `kind: cli` or `kind: gui` (or a bare string = `cli`). Names a binary expected on a fresh-shell PATH. |
+| **Service-kind expose** | `exposes` entry with `kind: webui\|api\|openapi\|mcp` and `service: <id>`. Link-only: points at a `services:` row; does not define start/port. |
+| **`services:`** | Process definitions for `stackr-services` (`start`, optional `port`/`url`/hooks/`cwd`/`label`). Only place a long-running process is defined. List id `app/svc`. |
+| **Installed** | Probe result (§6.4): no PATH exposes → `version`; with PATH exposes → names resolve **and** `version` succeeds when a version probe exists. Not read from `state.json`. |
+| **Enabled** | User intent in the recipe (`enabled: true`). Should be installed when you `install` / `setup`. |
+| **`state.json` / provenance** | Ownership only: which apps stackr itself installed (and heuristics for `adopt` / doctor). Never the installed probe. |
 
 ---
 
@@ -98,9 +111,10 @@ path_refresh_timeout: 10s      # §6.3
 | `docs` | (url \| path)[] | no | Docs for humans and agents. Paths are relative to the app dir. |
 | `platforms` | string[] | no | e.g. `linux-x86_64`, `linux-aarch64`, `macos-aarch64`. Omit for "any". stackr refuses to install on other platforms. |
 | `depends` | id[] | no | Other stackr apps needed first (e.g. `node` for npm apps). |
-| `exposes` | (string \| object)[] | cond. | What the app offers. Bare string = PATH `cli` name (quote YAML-ambiguous names). Object: `{ kind: cli\|gui, name }` for the installed check (§6.4), or `{ kind: webui\|api\|openapi\|mcp, service }` linking a `services:` entry (§12b). Service kinds are link-only — define `start`/port/hooks under `services:`. Required unless the app has no PATH commands and no services (fonts, shell plugins), in which case `version` must succeed instead. |
+| `exposes` | (string \| object)[] | cond. | Catalog of what the app offers (§4.2.1). Bare string or `{ kind: cli\|gui, name }` = PATH command; `{ kind: webui\|api\|openapi\|mcp, service }` = link to `services:` (§12b). Required unless the app has nothing to catalog and uses `version` for the installed probe (rare; e.g. toolchain apps where a PATH name would false-positive). |
+| `services` | object[] | no | Long-running processes for `stackr-services` (§12b). Each needs a matching service-kind `exposes` link (core apps declare both; load may synthesize + validate warns). |
 | `source` | object | yes | See §4.3. Determines default commands. |
-| `version` | shell | cond. | Prints the installed version. Required unless `source` supplies it. |
+| `version` | shell | cond. | Prints the installed version. Required unless `source` supplies it. Also the installed probe when there are no PATH exposes (§6.4). |
 | `version_regex` | regex | no | Overrides version extraction (§8.1). Must contain one capture group. |
 | `check` | shell \| shorthand | cond. | Gets the latest version. Shorthands: `github:owner/repo`, `npm:pkg`, `crates:pkg`, `nixhub:pkg`. |
 | `install` | shell | cond. | e.g. `curl -fsSL https://get.jetify.com/devbox \| bash` |
@@ -114,6 +128,49 @@ path_refresh_timeout: 10s      # §6.3
 | `sudo` | bool | no | Declares that commands call `sudo`. stackr warns up front and never runs as root itself. |
 
 "cond." = required unless `source` provides a default (or as noted). `stackr app validate` enforces this.
+
+### 4.2.1 `exposes` (catalog)
+
+`exposes` is the **typed catalog** of what an app offers. Apps often expose more than one entry (several CLIs, or CLI + webui, etc.). Agents, skills, MCP, and UIs should read this list to know what the app provides.
+
+| Form | Meaning |
+|---|---|
+| `"jq"` (bare string) | Shorthand for `{ kind: cli, name: jq }`. Quote YAML-ambiguous names (`"n"`, `"y"`, `"on"`, `"off"`, bare numbers) — unquoted boolish/numeric entries are **parse errors**. |
+| `{ kind: cli, name: <cmd> }` | PATH CLI binary. Counts toward the installed probe (§6.4). |
+| `{ kind: gui, name: <cmd> }` | PATH desktop/GUI binary. Same probe rules as `cli`. |
+| `{ kind: webui\|api\|openapi\|mcp, service: <id> }` | Link to `services[].id`. **Link-only** — does not carry `start`/port. `stackr-services` starts/stops the linked process. Not part of the PATH installed probe. |
+
+Object field names in recipes today are **`kind`** and **`name`** (PATH) or **`service`** (service kinds). Optional human `label` lives on `services:` rows, not on PATH expose objects.
+
+Example (CLI + two services):
+
+```yaml
+exposes:
+  - myapp
+  - { kind: webui, service: default }
+  - { kind: api, service: api }
+services:
+  - id: default
+    type: webui
+    start: myapp ui --port 4096
+    port: 4096
+  - id: api
+    type: api
+    start: myapp api --port 4097
+    port: 4097
+```
+
+Desktop + CLI:
+
+```yaml
+exposes:
+  - { kind: gui, name: cursor }
+  - { kind: cli, name: agent }
+```
+
+If a recipe declares only `services:` and omits matching service-kind exposes, load **synthesizes** the links and `stackr app validate` **warns**. Core apps must declare both sides explicitly.
+
+Core `cargo` declares `{ kind: cli, name: cargo }` for the catalog; installed still requires `cargo --version` as well as PATH (§6.4), so rustup’s proxy alone does not count.
 
 ### 4.3 `source` types
 
@@ -262,11 +319,16 @@ the install just put on PATH.
 `PATH changed — open a new terminal or run: exec $SHELL`
 
 ### 6.4 Installed check
-An app is **installed** when every **PATH** `exposes` entry (`cli`/`gui`, or a bare string) resolves on the refreshed PATH (via a `which`-style lookup in Rust, no shell needed). Service-kind exposes (`webui`/`api`/…) are not part of this probe. Apps with no PATH exposes are installed when their `version` command exits 0 and prints a version.
+"Installed" is always **probed**, never read from `state.json`.
 
-After an install or update step, stackr refreshes PATH (§6.3) and runs the installed check. If the command exited 0 but the check fails, the step is reported as:
+1. If the app has **no** PATH `exposes`: it is installed when its `version` command exits 0 and prints a version (after PATH refresh).
+2. If the app has one or more **PATH** `exposes` (`cli` / `gui`, or bare strings): **every** name must resolve on the refreshed PATH (`which`-style, no shell). When a version probe exists, it must **also** succeed and print a version — so a shim on PATH (e.g. rustup’s `cargo` proxy before a toolchain) does not count as installed. Service-kind exposes (`webui` / `api` / `openapi` / `mcp`) are **not** part of this probe; they select what `stackr-services` may start/stop.
+
+After an install or update step, stackr refreshes PATH (§6.3) and runs the installed check. If the install command exited 0 but the check fails, the step is reported as (example):
 `rust: install command succeeded, but 'cargo' is not on PATH in a new shell — the installer didn't add it to your shell config.`
 That counts as a failure, so dependents are skipped (§6.5).
+
+stackr does **not** edit the launching terminal's PATH. It rewrites `$STACKR_DIR/env.sh` and ensures shell rc sources that file (§6.3). A name already on PATH from another app or a foreign install can still satisfy the PATH half of the probe — doctor / `adopt` / provenance cover ownership (§5, §7.2).
 
 ### 6.5 Plans and dependencies
 - Every mutating command builds a `Plan` in core first: an ordered list of `Step { app, action: Install|Update|Uninstall|Purge, command, reason }`. The CLI prints it, confirms it (unless `--yes`), then executes it. `--dry-run` prints the plan and exits 0.
@@ -328,7 +390,7 @@ Use a prompt library (`inquire` or `dialoguer` multi-select) for v1, **not** a f
 | Disabled, installed, `installed_by_stackr` | uninstall (no purge) |
 | Disabled, installed, not by stackr | adopt (claim) / reinstall with stackr / uninstall anyway / leave |
 | Enabled, installed, not by stackr | adopt / reinstall / leave |
-| Install recorded in state, but `exposes` not found | report "missing — reinstall?" → install if enabled |
+| Install recorded in state, but PATH exposes / version probe fails | report "missing — reinstall?" → install if enabled |
 | Enabled app with a disabled dependency | enable dependency |
 | Invalid app definition | report with validation errors |
 | Platform mismatch for an enabled app | report |
@@ -491,8 +553,8 @@ Covers the crate layout, the "core has no I/O" rule, how to run tests, the app-f
 ### 11.2 Bundled skills (for agents USING stackr on a user's machine)
 Skills ship in the binary and are installed with `stackr skills install`, because end users adding apps don't have the repo. Default install writes both `~/.claude/skills` and `~/.agents/skills` (same agents home `npx skills` / Cursor use). They're mirrored in the repo at `.agents/skills/` (plus a `.claude/skills` symlink).
 
-- **`stackr-new-app`** — Input: an app name, plus optional docs URL or instructions. Steps: run `stackr list --json` to avoid duplicates → research the official install method → pick the simplest `source` type (prefer npm/cargo/github-release over script) → `stackr app new <id>` → fill in the frontmatter (including the exact `exposes` commands) and a concise body → loop `stackr app validate <id>` until it's clean → `stackr info <id>` → tell the user the file path and the command (`stackr install <id>`), or install it if the user asked. Rules: never use `curl | bash` from unofficial sources, use the official installer URL only, and always fill in `uninstall`.
-- **`stackr-app-improve`** — Input: an id. Reads the app file and its `docs`/`repo`/`website`, fills in missing fields (`check`, `purge`, `exposes`, `docs`, `platforms`), tightens the version regex by actually running `version`, and validates. Never changes `enabled` or `pin`.
+- **`stackr-new-app`** — Input: an app name, plus optional docs URL or instructions. Steps: run `stackr list --json` to avoid duplicates → research the official install method → pick the simplest `source` type (prefer npm/cargo/github-release over script) → `stackr app new <id>` → fill in the frontmatter (full `exposes` catalog: PATH names and service-kind links; `services:` when needed) and a concise body → loop `stackr app validate <id>` until it's clean → `stackr info <id>` → tell the user the file path and the command (`stackr install <id>`), or install it if the user asked. Rules: never use `curl | bash` from unofficial sources, use the official installer URL only, and always fill in `uninstall`.
+- **`stackr-app-improve`** — Input: an id. Reads the app file and its `docs`/`repo`/`website`, fills in missing fields (`check`, `purge`, `exposes` catalog, `docs`, `platforms`), tightens the version regex by actually running `version`, and validates. Never changes `enabled` or `pin`.
 - Later: `stackr-troubleshoot` (reads `doctor --json` plus logs).
 
 ---
@@ -520,19 +582,13 @@ what's missing. docs/docker.md has the recommended mounts and an example.
 
 ## 12b. Packages and services
 
-See change `0008-companions-webui-mcp-services`, change `0009-core-app-services`, and ADR 0004. Summary:
+See change `0008-companions-webui-mcp-services`, change `0009-core-app-services`, and ADR 0004. Implemented summary:
 
-- App md may declare `services:` (one or many): optional `label`, `type`
-  webui|api|openapi|mcp, `start`, optional `port`/`url`/`cwd`,
-  optional hooks `pre_start` / `post_start` / `pre_stop` / `post_stop`. Md is source of
-  truth for the process. List id `app/svc`. Every service must be linked from a
-  matching service-kind `exposes` entry (link-only). Load synthesizes a link when
-  only `services:` is declared (validate warns; core apps declare both sides).
-  PATH kinds stay the install probe; service kinds are what `stackr-services` starts/stops.
+- **`exposes`** (§4.2.1) is the catalog. Service-kind entries (`webui` / `api` / `openapi` / `mcp`) tell agents and `stackr-services` **which** processes exist; each must set `service:` to a `services:` id.
+- **`services:`** is the only place a long-running process is defined: optional `label`, `type` webui|api|openapi|mcp, `start`, optional `port`/`url`/`cwd`, optional hooks `pre_start` / `post_start` / `pre_stop` / `post_stop`. Md is source of truth. List id `app/svc`. An app may declare several. Load synthesizes a matching expose when only `services:` is present (validate warns; core apps declare both sides).
+- PATH kinds on `exposes` are unrelated to start/stop; they feed the installed probe (§6.4) and the catalog for CLIs/GUIs.
 - `$STACKR_DIR/config/apps/<id>.yml` holds user overrides (`cwd`, `service_env`, per-service port/url).
-- **Core service** `mcp-server`: `stackr services` still lists and Start/Stops it (CLI /
-  agents). Config `mcp-server.yml`, status `run/mcp-server.yml`. **Both UIs expose MCP
-  only on Settings** (edit/save + Start/Stop + URL) — not on the Services page.
+- **Core service** `mcp-server`: `stackr services` lists and Start/Stops it (CLI / agents). Config `mcp-server.yml`, status `run/mcp-server.yml`. **Both UIs put MCP only on Settings** (edit/save + Start/Stop + URL) — not on the Services page.
 - Standalone services: `$STACKR_DIR/services/<id>/service.yml` (same optional hooks; not a stackr app).
 - Packages: `stackr-webui`, `stackr-mcp` (stdio), `stackr-mcp-server` (HTTP), `stackr-services`. No `stackr-api` binary. Mutate via CLI wrappers.
 - Flat configs beside `stackr.yml`: `mcp-server.yml` (HTTP MCP bind; both UIs edit/save);
@@ -599,13 +655,15 @@ release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `
 ## 15. Decisions in this spec
 1. `enabled` and `pin` live in the app file. stackr edits only those two lines, without re-serializing.
 2. Core apps are embedded in the binary and copied into `apps/` as disabled. stackr reads only `apps/`. Changed core apps prompt for replacement, keep `enabled`/`pin`, and write a `.bak`. Replacement doesn't reinstall unless the install method changed and the user agrees.
-3. Installed = PATH `exposes` (`cli`/`gui` / bare names) found on the PATH of a fresh login shell. No binary-location config anywhere.
-4. `state.json` only records which apps stackr installed.
+3. **`exposes` is the catalog** of what an app offers (PATH commands and/or service links). **Installed** is probed: no PATH exposes → `version`; with PATH exposes → all names on a fresh login-shell PATH **and** `version` succeeds when a version probe exists. No binary-location config. Service-kind exposes do not participate in the PATH probe; they select start/stop targets via `services:`.
+4. `state.json` only records which apps stackr installed (ownership). `adopt` / provenance classify foreign PATH hits; they do not redefine "installed".
 5. Purge is the `--purge` flag (plus a per-app toggle in `setup`). The `id::purge` syntax was dropped.
 6. `stackr.yml` holds global settings only. The CLI never auto-writes it; UIs may save user edits.
 7. `install <id>` also enables the app.
+8. `services:` is the only process definition; service-kind `exposes` are link-only (`kind` + `service`).
+9. Linux and macOS are both in scope (`platforms` on recipes; CI runs `cargo test` on both).
 
 ## 16. Open questions
-- macOS in v1, or Linux-only first?
-- Should `uninstall` of an app not installed by stackr be allowed without `--force`?
-- Should `stackr` refuse to run as root, or only warn?
+- Should `uninstall` of an app not installed by stackr be allowed without `--force`? (doctor already offers uninstall-anyway / adopt / reinstall / leave.)
+- Should `stackr` refuse to run as root, or only warn? (today: warns on `sudo: true` apps; does not refuse the whole CLI.)
+- Should PATH expose objects gain an optional human `label` (separate from `name`), or keep `label` only on `services:`?

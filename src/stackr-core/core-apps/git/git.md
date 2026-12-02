@@ -9,7 +9,8 @@ repo: https://github.com/git/git
 website: https://git-scm.com
 docs: [https://git-scm.com/doc, https://www.nixhub.io/packages/git]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [git]
+exposes:
+  - { kind: cli, name: git }
 source: { type: devbox, package: git }
 ---
 # Git

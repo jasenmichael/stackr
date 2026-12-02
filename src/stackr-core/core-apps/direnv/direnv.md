@@ -9,7 +9,8 @@ repo: https://github.com/direnv/direnv
 website: https://direnv.net
 docs: [https://direnv.net/docs/hook.html, https://www.nixhub.io/packages/direnv]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [direnv]
+exposes:
+  - { kind: cli, name: direnv }
 source: { type: devbox, package: direnv }
 version: direnv version
 ---

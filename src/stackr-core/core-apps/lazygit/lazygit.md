@@ -9,7 +9,8 @@ repo: https://github.com/jesseduffield/lazygit
 website: https://github.com/jesseduffield/lazygit
 docs: [https://github.com/jesseduffield/lazygit/tree/master/docs, https://www.nixhub.io/packages/lazygit]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [lazygit]
+exposes:
+  - { kind: cli, name: lazygit }
 source: { type: devbox, package: lazygit }
 version_regex: 'version=(\d+\.\d+\.\d+)'
 ---

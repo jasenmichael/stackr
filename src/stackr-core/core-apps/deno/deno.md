@@ -9,7 +9,8 @@ repo: https://github.com/denoland/deno
 website: https://deno.com
 docs: [https://docs.deno.com/runtime/getting_started/installation/, https://www.nixhub.io/packages/deno]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [deno]
+exposes:
+  - { kind: cli, name: deno }
 source: { type: devbox, package: deno }
 purge: rm -rf "$HOME/.cache/deno" "$HOME/.deno"
 ---

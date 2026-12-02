@@ -9,7 +9,9 @@ repo: https://github.com/golang/go
 website: https://go.dev
 docs: [https://go.dev/doc/install, https://www.nixhub.io/packages/go]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [go, gofmt]
+exposes:
+  - { kind: cli, name: go }
+  - { kind: cli, name: gofmt }
 source: { type: devbox, package: go }
 version: go version
 purge: if [ -d "$HOME/go/pkg/mod" ]; then chmod -R u+w "$HOME/go/pkg/mod"; rm -rf "$HOME/go/pkg/mod"; fi; rm -rf "$HOME/.cache/go-build"

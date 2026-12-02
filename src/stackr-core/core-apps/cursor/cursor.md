@@ -9,8 +9,8 @@ website: https://cursor.com
 docs: [https://cursor.com/download, https://cursor.com/docs/cli/overview]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 exposes:
-  - { name: cursor, kind: gui }
-  - { name: agent, kind: cli }
+  - { kind: gui, name: cursor }
+  - { kind: cli, name: agent }
 source: { type: script }
 version: cursor --version
 version_regex: (?m)^([0-9]+\.[0-9]+\.[0-9]+)

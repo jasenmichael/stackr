@@ -260,11 +260,14 @@ because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
 - **`pre_install` / `setup` / `post_install`:** Install order is pre → install → setup →
   PATH/`env.sh` → post. Update runs update → setup → PATH (no pre/post). `setup` is for
   checkout builds (`npm install`); `post_install` sees refreshed PATH.
-- **`exposes` ↔ `services`:** `services:` is the only place a service is defined.
-  Service-kind exposes are link-only (`{ kind: webui|api|openapi|mcp, service: id }`).
-  PATH kinds stay bare names or `{ kind: cli|gui, name }`. Orphan `services:` get a
+- **`exposes` ↔ `services`:** `exposes` is the typed **catalog** (often many entries).
+  `services:` is the only place a long-running process is defined. Service-kind
+  exposes are link-only (`{ kind: webui|api|openapi|mcp, service: id }`) and select
+  what `stackr-services` starts/stops. PATH kinds are bare names or
+  `{ kind: cli|gui, name }` (installed probe when present). Orphan `services:` get a
   synthesized expose (validate warning) for user/stack migration; core apps declare
   both sides. Bare YAML-boolish/`number` expose names are parse errors (quote them).
+  See SPEC §1.1 / §4.2.1 / §6.4.
 - **Service hooks:** `pre_start` / `post_start` / `pre_stop` / `post_stop` on app
   `services:` and host `service.yml`. `post_stop` is the after-stop hook (not `post_start`).
 - **Core services:** `stackr services` always lists built-ins (`mcp-server` first) so
@@ -284,8 +287,9 @@ because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
   their commands in `~/.npm-global/bin`, which node's `env:` line puts on PATH.
 - **rust → rustup + cargo:** `rustup` is a devbox app (the rustup binary and its proxies);
   `cargo` is a script app depending on `rustup` that installs the stable toolchain. `cargo`
-  has no `exposes` because rustup's proxy is on PATH even without a toolchain; installed =
-  `cargo --version` succeeds. `ripgrep` is now a plain devbox app and needs neither.
+  catalogs `{ kind: cli, name: cargo }`. Installed requires PATH **and** successful
+  `version` (SPEC §6.4), so rustup’s proxy without a toolchain does not count.
+  `ripgrep` is a plain devbox app and needs neither.
 - **`RUSTUP_HOME` is `~/.rustup`.** nixpkgs' rustup ships a Devbox plugin that sets
   `RUSTUP_HOME` to Devbox's virtenv, but only in shells (`devbox global shellenv`). stackr's
   steps see only the fresh shell's PATH, so `cargo` installed the toolchain into `~/.rustup`

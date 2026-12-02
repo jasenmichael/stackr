@@ -9,9 +9,8 @@ repo: https://github.com/jetify-com/devbox
 website: https://www.jetify.com/devbox
 docs: [https://www.jetify.com/docs/devbox/installing-devbox/]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [devbox]
-# User-level install, no sudo: the official release binary goes into ~/.local/bin.
-# (The get.jetify.com script hard-codes /usr/local/bin and calls sudo internally.)
+exposes:
+  - { kind: cli, name: devbox }
 source:
   type: github-release
   repo: jetify-com/devbox

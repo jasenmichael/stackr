@@ -9,7 +9,8 @@ repo: https://github.com/rust-lang/rustup
 website: https://rustup.rs
 docs: [https://rust-lang.github.io/rustup/, https://www.nixhub.io/packages/rustup]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [rustup]
+exposes:
+  - { kind: cli, name: rustup }
 source: { type: devbox, package: rustup }
 version: rustup --version
 version_regex: 'rustup (\d+\.\d+\.\d+)'

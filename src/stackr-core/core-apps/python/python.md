@@ -9,7 +9,9 @@ repo: https://github.com/python/cpython
 website: https://www.python.org
 docs: [https://docs.python.org/3/, https://www.nixhub.io/packages/python313]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [python3, python]
+exposes:
+  - { kind: cli, name: python3 }
+  - { kind: cli, name: python }
 source: { type: devbox, package: python313 }
 version: python3 --version
 ---

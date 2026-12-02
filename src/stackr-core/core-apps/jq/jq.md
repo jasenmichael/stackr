@@ -9,7 +9,8 @@ repo: https://github.com/jqlang/jq
 website: https://jqlang.org
 docs: [https://jqlang.org/manual/, https://www.nixhub.io/packages/jq]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [jq]
+exposes:
+  - { kind: cli, name: jq }
 source: { type: devbox, package: jq }
 ---
 # jq

@@ -9,7 +9,8 @@ repo: https://github.com/cloudflare/cloudflared
 website: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
 docs: [https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/, https://www.nixhub.io/packages/cloudflared]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [cloudflared]
+exposes:
+  - { kind: cli, name: cloudflared }
 source: { type: devbox, package: cloudflared }
 purge: rm -rf "$HOME/.cloudflared"
 ---

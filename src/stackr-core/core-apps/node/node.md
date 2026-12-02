@@ -9,7 +9,9 @@ repo: https://github.com/nodejs/node
 website: https://nodejs.org
 docs: [https://www.jetify.com/docs/devbox/devbox-global/, https://nodejs.org/en/about/previous-releases, https://docs.npmjs.com/cli/configuring-npm/folders]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [node, npm]
+exposes:
+  - { kind: cli, name: node }
+  - { kind: cli, name: npm }
 source: { type: devbox, package: nodejs }
 version: node --version
 # A pin (`stackr app pin node 24`) wins over STACKR_NODE_VERSION. The default is the

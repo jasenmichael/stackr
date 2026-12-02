@@ -19,6 +19,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Changed
 
+- Core apps: PATH `exposes` use structured `{ kind: cli|gui, name }` (service links unchanged). `cargo` catalogs `cargo`; installed probe requires PATH **and** successful `version` when a version probe exists (rejects rustup proxy-only).
+- Docs/SPEC: `exposes` documented as the typed **catalog** (PATH + service-kind links); glossary in SPEC §1.1; human docs + skills aligned.
+- Docs: `check` field (shorthand **or** shell) documented in `docs/apps.md` / CLI / skills — distinct from installed `version` probe.
 - Core app `cursor`: official desktop + agent CLI install (AppImage/`.deb` via download cache; not nixpkgs `cursor-cli`); structured `gui`/`cli` exposes.
 - `services:` is the only place a long-running process is defined; service-kind exposes are link-only. Orphan `services:` get a synthesized expose with a validate warning (migration shim).
 - Bare YAML-boolish/`number` `exposes` entries are parse errors (quote names like `"n"`).
