@@ -52,9 +52,11 @@ Details: `spec-gui.md`.
   - The binary crate is `stackr-cli` (`src/stackr`), because crates.io already has a
     different crate named `stackr`. Its binary is `stackr`: `cargo install stackr-cli`.
     The owner chose this on 2026-11-30. GitHub release CLI archives are named
-    `stackr-<target>.tar.gz` (`src/stackr/dist.toml` overrides dist’s package name;
-    crates.io stays `stackr-cli`). `stackr-core`, `stackr-cli`, and `stackr-gui` are
-    published at the same version. The workspace pins `stackr-core` with `=X.Y.Z`.
+    `stackr-cli-<arch>-linux.tar.gz` / `stackr-cli-<arch>-darwin.tar.gz` (Linux is still
+    musl under the hood; `scripts/rename-cli-archives.sh` shortens cargo-dist triples
+    before signing). crates.io stays `stackr-cli`. `stackr-core`, `stackr-cli`, and
+    `stackr-gui` are published at the same version. The workspace pins `stackr-core`
+    with `=X.Y.Z`.
   - Versions stay matched per install path (owner, 2026-11-30). A cargo install gets
     `stackr-cli` and, on Linux, `stackr-gui` from crates.io at exactly the release
     version (`cargo install <crate> --locked --force --version X.Y.Z`). The shell
@@ -66,7 +68,7 @@ Details: `spec-gui.md`.
     a second npm tarball into the release.
   - Shell installs use our own POSIX `scripts/install.sh`, published as the `install.sh`
     release asset (dist `extra-artifacts`). It replaces dist's generated
-    installer script. It picks the Linux musl or macOS archive, verifies its sha256,
+    installer script. It picks the Linux (`…-linux`) or macOS (`…-darwin`) archive, verifies its sha256,
     installs into `~/.local/bin` (`STACKR_INSTALL_DIR`), honors `STACKR_VERSION`, uses curl or
     wget, and never uses sudo. `STACKR_INSTALL_BASE_URL` overrides the base URL for tests.
 - **Reserved ids:** `stackr`, `webui`, `gui`, `mcp`, `mcp-server`, `services`. Packages

@@ -75,8 +75,10 @@ crate for the `stackr` command, because `stackr` on crates.io is a different
 crate. `stackr-cli` depends on exactly `=X.Y.Z` of `stackr-core`. The job installs
 the desktop headers first, because `cargo publish` compiles `stackr-gui`. The `npm` job publishes
 `@jasenmichael/stackr` from `src/npm/` with GitHub OIDC. There is no `NPM_TOKEN`.
-The npm package downloads `stackr-<target>.tar.gz` for its own version (same asset
-name as `install.sh` / self-update; Cargo package on crates.io is still `stackr-cli`).
+The npm package downloads `stackr-cli-<arch>-linux|darwin.tar.gz` for its own version
+(same asset name as `install.sh` / self-update; Cargo package on crates.io is still
+`stackr-cli`). Linux builds remain musl; `scripts/rename-cli-archives.sh` shortens the
+cargo-dist triple before signing.
 A missing `CARGO_REGISTRY_TOKEN`
 fails the crates job. A trusted publisher that does not match `release.yml`
 fails the npm job. The GitHub Release is already created either way.

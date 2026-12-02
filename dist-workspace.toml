@@ -31,7 +31,8 @@ github-attestations = true
 # Re-add it after any `dist generate`.
 allow-dirty = ["ci"]
 # Build only the packages dist ships (Cargo package stackr-cli) with -p, not --workspace.
-# Archive assets are named `stackr-<target>.tar.gz` via src/stackr/dist.toml (not stackr-cli-*).
+# CLI archives start as stackr-cli-<rust-triple>.tar.gz; scripts/rename-cli-archives.sh
+# shortens them to stackr-cli-<arch>-linux|darwin.tar.gz before signing.
 # A workspace build also compiles stackr-gui (gpui, freetype-sys), which has no musl C++
 # toolchain on the runners; the window is built by the release workflow's build-gui jobs.
 precise-builds = true

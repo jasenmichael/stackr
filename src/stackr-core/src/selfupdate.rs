@@ -30,10 +30,10 @@ pub fn cargo_command(krate: &str, tag: &str) -> Result<String> {
         "cargo install {krate} --locked --force --version {version}"
     ))
 }
-/// Release archives are `<ARCHIVE_PREFIX>-<target>.tar.gz`. The Cargo package is
-/// `stackr-cli` (crates.io); dist overrides the archive name to `stackr` via
-/// `src/stackr/dist.toml`. The binary inside is `stackr`.
-pub const ARCHIVE_PREFIX: &str = "stackr";
+/// Release archives are `<ARCHIVE_PREFIX>-<arch>-linux|darwin.tar.gz` (short names;
+/// Linux builds are still musl). The Cargo package is `stackr-cli`. The binary inside
+/// is `stackr`. See `scripts/rename-cli-archives.sh`.
+pub const ARCHIVE_PREFIX: &str = "stackr-cli";
 /// Release asset listing the sha256 of every archive (`<hex>  <name>` lines).
 pub const CHECKSUMS_ASSET: &str = "SHA256SUMS";
 /// Minisign signature over [`CHECKSUMS_ASSET`].
@@ -791,7 +791,7 @@ mod tests {
     fn setup() -> (tempfile::TempDir, Vec<u8>) {
         let t = tempfile::tempdir().unwrap();
         std::fs::write(t.path().join("stackr"), b"old").unwrap();
-        let archive = tar_gz(&[("stackr-x86_64-unknown-linux-musl/stackr", b"new-binary")]);
+        let archive = tar_gz(&[("stackr-cli-x86_64-linux/stackr", b"new-binary")]);
         (t, archive)
     }
 

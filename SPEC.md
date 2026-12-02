@@ -523,7 +523,9 @@ stubs where noted. Frontmatter `enabled`/`pin` edits are hand-written (no YAML r
   npm package that downloads per-platform binaries. The release workflow adds a minisign-signed
   `SHA256SUMS` (docs/release.md). Host signing uses Rust (`sign_release` / `verify_release`); no
   apt `minisign` on the runner.
-- CLI targets: `x86_64`/`aarch64` Linux **musl** and `x86_64`/`aarch64` macOS.
+- CLI targets: `x86_64`/`aarch64` Linux **musl** and `x86_64`/`aarch64` macOS. Published
+  asset names are short: `stackr-cli-<arch>-linux.tar.gz` /
+  `stackr-cli-<arch>-darwin.tar.gz` (rename after cargo-dist; see docs/release.md).
 - Package archives (job `build-packages`): `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`,
   `stackr-services`, `stackr-webui` as `<bin>-<arch>-unknown-linux-gnu.tar.gz` on the **same tag**.
   `stackr gui|webui|mcp|mcp-server|services` install like self-update when the binary is missing.
@@ -645,7 +647,7 @@ mechanics: [spec-gui.md](.agents/docs/spec-gui.md). Brand icon: pink/turquoise/g
 `assets/icon/stackr.png` (`assets/icon/README.md`), shared with webui favicon/`icon.png`
 and the in-window mark; prod install writes
 `stackr-gui.desktop` + hicolor icons under `~/.local/share`. The release builds
-`stackr-gui-<arch>-unknown-linux-gnu.tar.gz` next to the musl CLI archives (job `build-packages`).
+`stackr-gui-<arch>-unknown-linux-gnu.tar.gz` next to the short-named CLI archives (job `build-packages`).
 When missing, `stackr gui` downloads that archive for the running CLI version, verifies the
 release signature, installs to `~/.local/bin`, and opens it. A cargo-installed CLI instead runs
 `cargo install stackr-gui --locked --force --version <CLI version>`. `--dry-run` prints the URL

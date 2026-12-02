@@ -37,8 +37,8 @@ for CLI, services, MCP). Contract: [.agents/docs/spec-ui.md](../.agents/docs/spe
 Guides: [desktop.md](desktop.md), [webui.md](webui.md).
 
 Release archives (Linux gnu packages): `<bin>-<arch>-unknown-linux-gnu.tar.gz`.
-CLI archives stay musl: `stackr-<arch>-unknown-linux-musl.tar.gz` (crates.io package
-remains `stackr-cli`).
+CLI archives (musl on Linux): `stackr-cli-<arch>-linux.tar.gz` /
+`stackr-cli-<arch>-darwin.tar.gz` (crates.io package remains `stackr-cli`).
 
 Reserved app ids: `stackr`, `gui`, `webui`, `mcp`, `mcp-server`, `services`.
 
