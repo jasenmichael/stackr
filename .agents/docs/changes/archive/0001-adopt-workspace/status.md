@@ -5,7 +5,7 @@ Branch: archived
 PR: #1 (merged)
 
 ## Now
-- Open task: all tasks ticked; change archived
+- Open task: none — all tasks ticked; change archived / Shipped
 - Shipped with workspace layout adopt
 
 ## Next agent

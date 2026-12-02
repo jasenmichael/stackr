@@ -12,6 +12,10 @@ the version into the root `VERSION` file, copies it into `src/Cargo.toml`, `src/
 and `src/npm/package.json`, commits
 `chore: release vX.Y.Z`, pushes that tag, and starts `.github/workflows/release.yml`.
 
+That push must still contain conventional `feat:` / `fix:` / `perf:` subjects in
+`git log <last-v-tag>..HEAD` (a **merge commit**, like release PR #11, or a squash that
+keeps those subject lines). A title-only `release vX.Y.Z` squash does **not** publish.
+
 ### Before the first (or any high-risk) release
 
 Docker core-apps E2E is **local only** (not in CI). Stage it so a cheap failure stops

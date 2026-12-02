@@ -97,7 +97,7 @@ Needs:
 - Docker with Compose v2, and up to 10 GB of free disk for the full set.
 - Outbound HTTPS to: `github.com`, `api.github.com`, `objects.githubusercontent.com` ((nixhub API host)
   release), `nixos.org`, `releases.nixos.org`, `cache.nixos.org` (Nix and nixpkgs),
-  `search.devbox.sh` (nixhub), `nodejs.org`, `registry.npmjs.org`, `static.rust-lang.org`,
+  `search.devbox.sh` (Nixhub API host for `source: nix` version lookup; not a Devbox install), `nodejs.org`, `registry.npmjs.org`, `static.rust-lang.org`,
   `downloads.cursor.com` / `api2.cursor.sh` (Cursor desktop builds; `stackr download` caches them).
 - Optional: `GITHUB_TOKEN`. Without it, `stackr check --refresh` can hit GitHub's unauthenticated
   rate limit. That phase is informational only.

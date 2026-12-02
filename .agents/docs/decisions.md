@@ -123,8 +123,9 @@ Details: `spec-gui.md`.
 - **Release cut PR title/body (agents on `development`).** The `development` → `main` PR
   stays draft until the owner wants CI. Title is always `release vX.Y.Z` (planned tag).
   Body always has Summary, Merge when, local E2E copy-paste + checkboxes, Changelog.
-  Lives in `AGENTS.md`, not `docs/release.md` (that file is how artifacts ship). Owner,
-  2026-12-02.
+  Lives in `AGENTS.md`, not `docs/release.md` (that file is how artifacts ship). **Merge:**
+  merge commit (like #11) or squash that retains `feat:`/`fix:`/`perf:` subjects so
+  `version.yml` publishes; title alone is not enough. Owner, 2026-12-02.
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
 - **Embedded assets live in the core crate** (`src/stackr-core/{core-apps,skills}`), so
   `cargo publish` can include them. The root-level `core-apps/` and `skills/` from §10.1

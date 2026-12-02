@@ -5,8 +5,8 @@ Branch: archived
 PR: #11 (merged; v0.4.0)
 
 ## Now
-- Open task: all tasks ticked; change archived
-- Prior handoff about “merge → tag v0.4.0” is historical — release shipped
+- Open task: none — all tasks ticked; change archived / Shipped
+- Shipped with v0.4.0
 
 ## Next agent
 - none

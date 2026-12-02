@@ -34,23 +34,19 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
 
 ## Core apps (§4.6, §10.6)
 
-- **Devbox install script** (`get.jetify.com/devbox`, read 2026-11-28): it hard-codes
-  `INSTALL_DIR="/usr/local/bin"`, moves the binary there with `$(command -v sudo) bash -c "mv …"`,
-  and asks for confirmation on `/dev/tty` unless `FORCE=1`. That's why the core app uses the
-  **`github-release` source** instead (assets `devbox_<v>_{linux,darwin}_{amd64,arm64}.tar.gz` +
-  `checksums.txt`). I downloaded and listed v0.23.0's linux_amd64 tarball, without executing
-  anything: it contains a single `devbox` binary at the root, and its sha256 matches `checksums.txt`.
-- **Devbox → Nix:** `devbox setup nix` (hidden subcommand in `internal/boxcli/setup.go`) calls the
-  Nix installer directly. `EnsureNixInstalled` only waits for Enter when stdout is a TTY. stackr
-  pipes stdout, so it doesn't prompt. As root, Devbox picks multi-user mode. That's how I answered
-  the spec's "which command reliably triggers it".
-- **Nix needs sudo** to create `/nix`. `sudo: true` is set on the `nix` app (owner-approved);
-  non-interactive runs preflight `sudo -n true`.
-- **Nix uninstall paths:** single-user removal follows the Nix manual's uninstall page
+- **Devbox removed (2026-12):** no core app `devbox`, no `source: devbox`. Packages use
+  `source: nix` (`nix profile install nixpkgs#…`). Existing Devbox profiles are not
+  auto-migrated — reinstall / adopt. Bullets below that mention Devbox are **historical
+  research** from before that removal.
+- **Historical — Devbox install script** (`get.jetify.com/devbox`, read 2026-11-28): hard-coded
+  `INSTALL_DIR="/usr/local/bin"` and tty confirm unless `FORCE=1`. Old core app used
+  `github-release` assets instead. Obsolete for product behavior.
+- **Historical — Devbox → Nix:** `devbox setup nix` once bootstrapped Nix; stackr no longer
+  routes through Devbox. Nix install remains `sudo: true` on the `nix` app; non-interactive
+  runs preflight `sudo -n true`.
+- **Nix uninstall paths:** single-user removal follows the Nix manual
   (`~/.nix-profile`, `~/.nix-defexpr`, `~/.nix-channels`, `~/.local/state/nix`, `~/.cache/nix`,
-  `/nix`). **Not executed.**
-- **Devbox data dirs** for `purge` (`~/.cache/devbox`, `~/.local/share/devbox`): from the spec,
-  **not confirmed** against Devbox's source.
+  `/nix`). **Not executed** in that research pass.
 - **fnm installer** (`fnm.vercel.app/install`): supports `--install-dir`, needs `unzip`, and
   appends an `FNM_PATH` + `fnm env` block to the shell rc. `fnm default <version>` is a
   documented command.
@@ -58,7 +54,10 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
   `@anthropic-ai/claude-code`).
 - **crates.io API** needs a User-Agent; `crate.max_stable_version` is the field used.
 
-## Real core-apps E2E (Docker), 2026-11-28
+## Real core-apps E2E (Docker), 2026-11-28 — historical snapshot
+
+**Historical.** This run still installed Devbox. Current product/E2E uses `source: nix`
+and has no Devbox core app. Re-stage with `tests/e2e/core-apps/run.sh` before a release.
 
 `tests/e2e/core-apps/run.sh` on **debian:bookworm** and **ubuntu:24.04**, at commit `4e8e946`
 (static musl stackr build): **17/17 phases green on both**.
@@ -103,15 +102,8 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
   run asserts the flag is passed and that `claude`, which its install script creates, exists.
 
 
-## `devbox global shellenv` at shell start (checked 2026-11-29, devbox 0.18.0)
+## Historical — `devbox global shellenv` (checked 2026-11-29, Devbox 0.18.0)
 
-- Startup cost of the `env.sh` line `eval "$(devbox global shellenv)"`: **about 0.04 s per
-  new shell** (3 runs of `bash -c 'eval "$(devbox global shellenv)"'`, each 0.04 s). Sourcing a
-  pre-generated file of the same output took under 0.01 s.
-- **Caching it is not safe as is, so stackr doesn't (deferred).** The output isn't just devbox's
-  additions: here it was 95 `export` lines that include the caller's whole environment (tokens or
-  agent variables set in that shell, `DEVBOX_WD`, `XDG_RUNTIME_DIR`), and an absolute `PATH`.
-  A file written at install time would copy stackr's step environment into every future shell
-  and pin `PATH` to the install-time value. A safe cache would have to keep only the variables
-  devbox adds or changes and turn `PATH` into a prepend of the profile dirs, re-derived after
-  each `devbox global add`/`rm`. 0.04 s doesn't justify that yet.
+**Obsolete.** `env.sh` no longer evals Devbox shellenv. Kept as research: eval cost was
+~0.04 s/shell; caching the raw output was unsafe (copied caller env + pinned PATH).
+Current PATH refresh is nix profile / app `env:` / fish `env.fish` — see SPEC + decisions.

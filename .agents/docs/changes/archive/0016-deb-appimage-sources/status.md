@@ -2,9 +2,14 @@
 
 Updated: 2026-12-02
 Branch: archived
+PR: landed on development; in draft release PR #23
 
 ## Now
-- Open task: all tasks ticked; change archived / Shipped
+- Open task: none — all tasks ticked; change archived / Shipped
+- Shipped / archived
 
 ## Next agent
+- none
+
+## Blockers
 - none

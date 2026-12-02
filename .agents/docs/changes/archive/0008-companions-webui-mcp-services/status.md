@@ -2,10 +2,10 @@
 
 Updated: 2026-12-02
 Branch: archived
-PR: historical (packages / ADR 0004)
+PR: historical (packages / ADR 0004; landed via later main cuts)
 
 ## Now
-- Open task: all tasks ticked; change archived
+- Open task: none — all tasks ticked; change archived / Shipped
 - Shipped: webui, mcp, mcp-server, services, user config
 
 ## Next agent

@@ -2,10 +2,10 @@
 
 Updated: 2026-12-02
 Branch: archived
-PR: none (landed on development)
+PR: landed on development; in draft release PR #23
 
 ## Now
-- Open task: all tasks ticked (T5 closed as already merged into SPEC)
+- Open task: none — all tasks ticked; change archived / Shipped
 - Shipped / archived
 
 ## Next agent

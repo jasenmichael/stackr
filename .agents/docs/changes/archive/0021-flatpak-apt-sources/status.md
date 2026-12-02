@@ -1,15 +1,15 @@
 # Status
 
 Updated: 2026-12-02
-Branch: feat/0021-flatpak-apt-sources
-PR: pending
+Branch: archived
+PR: landed on development (#21/#22 closed); in draft release PR #23
 
 ## Now
-- Open task: all ticked; archived
-- Shipped Source::Flatpak + Source::Apt + core app flatpak
+- Open task: none — all tasks ticked; change archived / Shipped
+- Shipped Source::Flatpak + Source::Apt + core app flatpak; archived
 
 ## Next agent
-- Draft PR
+- none
 
 ## Blockers
 - none

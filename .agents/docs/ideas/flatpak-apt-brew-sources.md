@@ -1,7 +1,7 @@
-# Idea: Flatpak / apt / brew sources
+# Research archive (SHIPPED): Flatpak / apt / brew sources
 
-**Shipped** in change `0021-flatpak-apt-sources` (typed `flatpak` + `apt`, core app
-`flatpak`). Kept as research notes. No typed brew (by design).
+**SHIPPED** — typed `flatpak` + `apt` + core app `flatpak` (change `0021`); core app
+`brew` already covers Homebrew. This file is research notes only. No open work.
 
 ## Executive verdict
 
