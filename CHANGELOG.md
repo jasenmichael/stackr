@@ -16,7 +16,8 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
-- docs: final v0.4.0 Unreleased and release-doc sync (tip; SHA on PR commit list / `git log -1`)
+- docs: final v0.4.0 status + Unreleased tip completeness (tip; SHA on PR commit list / `git log -1`)
+- [`71434e5e`](https://github.com/jasenmichael/stackr/commit/71434e5e) docs: final v0.4.0 Unreleased and release-doc sync
 - [`e0de1663`](https://github.com/jasenmichael/stackr/commit/e0de1663) docs: list fe1ca441 in Unreleased commits
 - [`fe1ca441`](https://github.com/jasenmichael/stackr/commit/fe1ca441) docs: correct Unreleased top commit SHA before merge
 - [`56bf5cb0`](https://github.com/jasenmichael/stackr/commit/56bf5cb0) docs: repair Unreleased commit link markup
