@@ -122,6 +122,9 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Fixed
 
+- **Release lockfile.** `stackr release --write` updates all workspace packages in
+  `Cargo.lock` (`stackr-mcp`, `stackr-mcp-server`, `stackr-services` too), so
+  `cargo build --locked` on package jobs matches `VERSION`.
 - **Local install / E2E.** `install.sh` warns and continues when a local/file mirror has no
   `stackr-gui` archive (CLI-only). npm installs use `--include=optional --foreground-scripts`
   so packages like Claude Code get their native binary. Core-apps E2E runs `stackr core sync

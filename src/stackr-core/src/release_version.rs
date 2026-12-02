@@ -183,10 +183,17 @@ pub fn rewrite_package_version(json: &str, new_version: &str) -> Result<String> 
     Ok(out)
 }
 
-/// Set the `stackr-cli`, `stackr-core`, and `stackr-gui` package versions in `Cargo.lock`.
+/// Set every workspace package version in `Cargo.lock` (matches `[workspace.package]`).
 pub fn rewrite_lock_versions(lock: &str, new_version: &str) -> Result<String> {
-    const NAMES: [&str; 3] = ["stackr-cli", "stackr-core", "stackr-gui"];
-    let mut saw = [false; 3];
+    const NAMES: [&str; 6] = [
+        "stackr-cli",
+        "stackr-core",
+        "stackr-gui",
+        "stackr-mcp",
+        "stackr-mcp-server",
+        "stackr-services",
+    ];
+    let mut saw = [false; 6];
     let lines: Vec<&str> = lock.split_inclusive('\n').collect();
     let mut out = String::new();
     let mut i = 0;
@@ -405,6 +412,9 @@ mod tests {
         assert!(lock.contains("name = \"stackr-cli\"\nversion = \"9.9.9\"\n"));
         assert!(lock.contains("name = \"stackr-core\"\nversion = \"9.9.9\"\n"));
         assert!(lock.contains("name = \"stackr-gui\"\nversion = \"9.9.9\"\n"));
+        assert!(lock.contains("name = \"stackr-mcp\"\nversion = \"9.9.9\"\n"));
+        assert!(lock.contains("name = \"stackr-mcp-server\"\nversion = \"9.9.9\"\n"));
+        assert!(lock.contains("name = \"stackr-services\"\nversion = \"9.9.9\"\n"));
         assert!(lock.contains("name = \"stacksafe\"\nversion = \"0.1.4\"\n"));
     }
 
