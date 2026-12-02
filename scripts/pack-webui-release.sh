@@ -31,13 +31,29 @@ if [ ! -f "$server_entry" ]; then
   exit 1
 fi
 
+# Always ship a thin launcher so HOST/PORT defaults apply even when bun --compile
+# succeeds (compiled Nitro otherwise binds [::] and prints a useless URL).
 compiled=0
-if bun build --compile "$server_entry" --outfile "$stage/stackr-webui" 2>"$stage/compile.err"; then
+if bun build --compile "$server_entry" --outfile "$stage/stackr-webui.bin" 2>"$stage/compile.err"; then
   compiled=1
   echo "bun --compile succeeded" >&2
+  cat >"$stage/stackr-webui" <<'EOF'
+#!/bin/sh
+set -eu
+ROOT="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
+export HOST="${HOST:-${NITRO_HOST:-127.0.0.1}}"
+export NITRO_HOST="$HOST"
+# Same default as src/stackr-webui (dev + prod). Not 3000; not pi-pocket 8787.
+export PORT="${PORT:-${NITRO_PORT:-7437}}"
+export NITRO_PORT="$PORT"
+echo "stackr-webui at http://${HOST}:${PORT}" >&2
+exec "$ROOT/stackr-webui.bin" "$@"
+EOF
+  chmod 755 "$stage/stackr-webui" "$stage/stackr-webui.bin"
 else
   echo "bun --compile unavailable; shipping launcher + Nitro output" >&2
   cat "$stage/compile.err" >&2 || true
+  rm -f "$stage/stackr-webui.bin"
   mkdir -p "$stage/stackr-webui.d"
   cp -a "$nitro_out/." "$stage/stackr-webui.d/"
   cat >"$stage/stackr-webui" <<'EOF'
@@ -45,10 +61,12 @@ else
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
 DATA="$ROOT/stackr-webui.d/server/index.mjs"
-export HOST="${HOST:-127.0.0.1}"
+export HOST="${HOST:-${NITRO_HOST:-127.0.0.1}}"
+export NITRO_HOST="$HOST"
 # Same default as src/stackr-webui (dev + prod). Not 3000; not pi-pocket 8787.
 export PORT="${PORT:-${NITRO_PORT:-7437}}"
 export NITRO_PORT="$PORT"
+echo "stackr-webui at http://${HOST}:${PORT}" >&2
 if [ ! -f "$DATA" ]; then
   echo "stackr-webui: missing $DATA" >&2
   exit 1
@@ -68,6 +86,8 @@ fi
 name="stackr-webui-${triple}.tar.gz"
 if [ -d "$stage/stackr-webui.d" ]; then
   tar -C "$stage" -czf "$out_dir/$name" stackr-webui stackr-webui.d
+elif [ -f "$stage/stackr-webui.bin" ]; then
+  tar -C "$stage" -czf "$out_dir/$name" stackr-webui stackr-webui.bin
 else
   tar -C "$stage" -czf "$out_dir/$name" stackr-webui
 fi
