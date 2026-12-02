@@ -58,31 +58,7 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Commits
 
-Newest first. Authoritative linked list lives on draft PR #23; compare [v0.4.2...development](https://github.com/jasenmichael/stackr/compare/v0.4.2...development).
-
-- `830b4b3b docs(changelog): include tip sha on Unreleased commit list`
-- `85178125 docs(changelog): sync Unreleased commit list to tip`
-- `aa87f7c9 docs(release): close every doc/agent accuracy gap for the v0.5.0 cut`
-- `cac5cbff docs(changelog): include tip commit on Unreleased list for v0.5.0`
-- `d006b654 docs(release): refresh Unreleased commits and roadmap for v0.5.0 cut`
-- `1121b7f7 docs(agents): standardize release cut PR title/body for development agents`
-- `a118f411 docs(release): drop PR title convention from release guide`
-- `a5f24f05 docs(release): standardize development→main PR title as release vX.Y.Z`
-- `a9228c77 fix(release): name CLI GitHub archives stackr-<target>, not stackr-cli-*`
-- `00f6bf49 feat(skills): add create-issue and migrate-apps for agents using stackr`
-- `3cf3b52a docs: structured exposes everywhere; plain attention copy; site Commands fix`
-- `e3da600b chore(workspace): skills hygiene — continue, assets allow, changelog 0.4.x`
-- `feb1ff25 ci: run long CI only for non-draft PRs into main`
-- `0fd855c6 feat: typed flatpak and apt sources; core app flatpak`
-- `c705a389 feat: roadmap later batch — troubleshoot, checksum, health, webui live log`
-- `2e8d047d feat: brew, typed sources, fish/doctor/mcp, secure webui sudo`
-- `a4aef652 refactor: replace Devbox with source:nix (nix profile)`
-- `95c73d75 feat(apps): structured exposes catalog; PATH+version installed probe`
-- `f550ad20 feat: adopt PATH installs with provenance checks`
-- `b1152335 feat(apps): link exposes to services; download-aware docs`
-- `d8d6d027 feat: add stackr download cache; modernize cursor core app`
-- `1a8bec1a fix(webui): bind localhost and print a usable URL`
-- `docs(changelog): point Unreleased commits at PR #23 / compare` (this commit)
+All commits since `v0.4.2` are on `development`, linked on [draft PR #23](https://github.com/jasenmichael/stackr/pull/23) (always refreshed to tip). Compare: [v0.4.2...development](https://github.com/jasenmichael/stackr/compare/v0.4.2...development).
 
 ## [0.4.2] - 2026-12-02
 
