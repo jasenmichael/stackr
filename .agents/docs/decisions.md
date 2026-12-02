@@ -51,8 +51,9 @@ Details: `spec-gui.md`.
   2023 crate) and npm (an unrelated old module). So:
   - The binary crate is `stackr-cli` (`src/stackr`), because crates.io already has a
     different crate named `stackr`. Its binary is `stackr`: `cargo install stackr-cli`.
-    The owner chose this on 2026-11-30. Release archives follow the crate name
-    (`stackr-cli-<target>.tar.gz`). `stackr-core`, `stackr-cli`, and `stackr-gui` are
+    The owner chose this on 2026-11-30. GitHub release CLI archives are named
+    `stackr-<target>.tar.gz` (`src/stackr/dist.toml` overrides dist’s package name;
+    crates.io stays `stackr-cli`). `stackr-core`, `stackr-cli`, and `stackr-gui` are
     published at the same version. The workspace pins `stackr-core` with `=X.Y.Z`.
   - Versions stay matched per install path (owner, 2026-11-30). A cargo install gets
     `stackr-cli` and, on Linux, `stackr-gui` from crates.io at exactly the release

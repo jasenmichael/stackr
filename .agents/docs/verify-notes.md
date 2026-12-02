@@ -23,8 +23,8 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
 - **dist (formerly cargo-dist):** maintained. v0.34.0 was released 2026-11-02 and the repo isn't
   archived. `dist init`/`dist generate` produced `dist-workspace.toml` and
   `.github/workflows/release.yml` with dist 0.34.0, built from crates.io into a scratch dir.
-  Release archives are `stackr-cli-<target>.tar.gz` (dist uses the package name; `dist plan`
-  confirmed it). The shell installer is `scripts/install.sh`.
+  Release CLI archives are `stackr-<target>.tar.gz` (`src/stackr/dist.toml` overrides the
+  Cargo package name for dist only). The shell installer is `scripts/install.sh`.
 - **Names:** `stackr` is **taken** on crates.io (an unrelated crate, v0.1.10) and on npm (an
   unrelated package). The CLI crate is `stackr-cli` with binary `stackr`, published after
   `stackr-core`. npm is `@jasenmichael/stackr`.

@@ -1,0 +1,5 @@
+# Overrides Cargo package name (`stackr-cli`) for cargo-dist only.
+# Archives / GitHub assets become `stackr-<target>.tar.gz`; crates.io stays `stackr-cli`.
+[package]
+name = "stackr"
+binaries = ["stackr"]
