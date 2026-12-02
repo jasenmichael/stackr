@@ -16,71 +16,72 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
-- [](https://github.com/jasenmichael/stackr/commit/75baa676) docs: sync Unreleased commits and release status for v0.4.0
-- [](https://github.com/jasenmichael/stackr/commit/aca4d0c3) docs: fix Unreleased link for macOS capacity-retry commit
-- [](https://github.com/jasenmichael/stackr/commit/513e1ce1) ci: auto-rerun macOS PR job cancelled for runner capacity
-- [](https://github.com/jasenmichael/stackr/commit/24422eb3) fix(e2e): CLI-only local install, npm optional deps, core sync in harness
-- [](https://github.com/jasenmichael/stackr/commit/33e4484f) ci: retrigger PR checks after cancelling queued runs
-- [](https://github.com/jasenmichael/stackr/commit/e234ee56) docs: clean broken Unreleased E2E commit links
-- [](https://github.com/jasenmichael/stackr/commit/aa689f25) docs: fix Unreleased links for local E2E staging commits
-- [](https://github.com/jasenmichael/stackr/commit/69760a54) docs: list local-only E2E CI change in Unreleased
-- [](https://github.com/jasenmichael/stackr/commit/6598bc57) ci: drop Docker E2E from Actions; stage local quick then full
-- [](https://github.com/jasenmichael/stackr/commit/9eb91f76) docs: gate first release on local E2E_FULL checklist
-- [](https://github.com/jasenmichael/stackr/commit/6b402f1b) docs: list port and macOS CI commits in Unreleased
-- [](https://github.com/jasenmichael/stackr/commit/dca4fb4d) ci: restore macOS cargo test on one host arch
-- [](https://github.com/jasenmichael/stackr/commit/cf98a69a) fix(web): default webui/website off port 3000; clarify mise is contributor-only
-- [](https://github.com/jasenmichael/stackr/commit/e14726a2) docs: include rename repair commit; refresh 0009 status
-- [](https://github.com/jasenmichael/stackr/commit/ba4bf8a0) docs: repair Unreleased commit links after rename
-- [](https://github.com/jasenmichael/stackr/commit/fa31c0da) docs: list stackr-webui/website rename in Unreleased
-- [](https://github.com/jasenmichael/stackr/commit/7739451a) chore: rename webui/website dirs to stackr-webui/stackr-website
-- [](https://github.com/jasenmichael/stackr/commit/ddb59470) fix: release --write for src/ workspace path; pin CARGO_TARGET_DIR
-- [](https://github.com/jasenmichael/stackr/commit/fc73cd15) docs: fix Unreleased layout commit links
-- [](https://github.com/jasenmichael/stackr/commit/43015c55) docs: list layout move commit in Unreleased
-- [](https://github.com/jasenmichael/stackr/commit/f2ca0bf6) chore: move Cargo workspace to src/; dockerignore under docker/
-- [](https://github.com/jasenmichael/stackr/commit/c10f42e6) docs: list Settings-only seal commit; mark 0009 CI green
-- [](https://github.com/jasenmichael/stackr/commit/6ec83467) docs: seal MCP Settings-only for v0.4.0 release
-- [](https://github.com/jasenmichael/stackr/commit/45d5938d) style(gui): rustfmt after guidelines copy edits
-- [](https://github.com/jasenmichael/stackr/commit/2743fed5) fix(ui): align webui and gui with Web Interface Guidelines
-- [](https://github.com/jasenmichael/stackr/commit/2191bc64) fix(ui): drop host stub wording for service vocabulary
-- [](https://github.com/jasenmichael/stackr/commit/d217f669) fix(ui): draft-then-save Add service with delete
-- [](https://github.com/jasenmichael/stackr/commit/65645fef) docs: point 0009 status at current merge-ready HEAD
-- [](https://github.com/jasenmichael/stackr/commit/a72862ab) docs: mark 0009 merge-ready on green CI
-- [](https://github.com/jasenmichael/stackr/commit/ad6103bc) docs: list e31edae in Unreleased commits
-- [](https://github.com/jasenmichael/stackr/commit/e31edaed) docs: finish v0.4.0 agent specs and inventory copy for forms
-- [](https://github.com/jasenmichael/stackr/commit/cfa37570) docs: sync v0.4.0 guides and PR facts for structured editors
-- [](https://github.com/jasenmichael/stackr/commit/3307d4e8) feat(ui): structured host service editor in gui and webui
-- [](https://github.com/jasenmichael/stackr/commit/26a90fcd) feat(ui): structured user config editor in gui and webui
-- [](https://github.com/jasenmichael/stackr/commit/b2ce854c) docs: refresh v0.4.0 changelog and 0009 status for merge gate
-- [](https://github.com/jasenmichael/stackr/commit/dd992401) test(lock): retry re-acquire after drop for macOS CI flake
-- [](https://github.com/jasenmichael/stackr/commit/ab734dcd) fix(webui): pin sidebar foot; scroll only main content
-- [](https://github.com/jasenmichael/stackr/commit/d5bafb8d) fix(gui): stack Services toolbar so blurb does not stretch a dead gap
-- [](https://github.com/jasenmichael/stackr/commit/fb8c6c02) fix(webui): match Doctor layout to GUI; close nav badge gap
-- [](https://github.com/jasenmichael/stackr/commit/e3e150c5) fix(services): always pass --dir to package bins; align webui Services
-- [](https://github.com/jasenmichael/stackr/commit/fd13c79c) fix(webui): open Apps from stack chips via ?q=
-- [](https://github.com/jasenmichael/stackr/commit/07f23b9e) fix(webui): match Stacks page layout to desktop GUI
-- [](https://github.com/jasenmichael/stackr/commit/1f5974dd) fix(webui): match Setup page layout to desktop GUI
-- [](https://github.com/jasenmichael/stackr/commit/1950c9cc) fix(gui): ship clean brand mark without pale sidebar rim
-- [](https://github.com/jasenmichael/stackr/commit/ff0c1719) docs: bump icon cache note to v=10
-- [](https://github.com/jasenmichael/stackr/commit/380213c8) fix(brand): kill icon edge halo; transparent corners
-- [](https://github.com/jasenmichael/stackr/commit/8005976f) docs: note solid brand mark fix in changelog
-- [](https://github.com/jasenmichael/stackr/commit/9724c8bb) fix(brand): solid stack slabs from user icon
-- [](https://github.com/jasenmichael/stackr/commit/0acb050d) docs: mark 0009 release-ready on PR #11
-- [](https://github.com/jasenmichael/stackr/commit/725b9fa9) docs: list as_chunks fix in changelog
-- [](https://github.com/jasenmichael/stackr/commit/888a3712) fix(gui): use as_chunks in brand mark test
-- [](https://github.com/jasenmichael/stackr/commit/229087ea) docs: fix Unreleased commit link formatting
-- [](https://github.com/jasenmichael/stackr/commit/9984c0f9) docs: list brand test fix in changelog
-- [](https://github.com/jasenmichael/stackr/commit/d8af00dd) fix(gui): accept 3-tone brand in mark pixel test
-- [](https://github.com/jasenmichael/stackr/commit/47b9e202) docs: list turquoise brand commit in changelog
-- [](https://github.com/jasenmichael/stackr/commit/22e5c397) feat(ui): turquoise alerts, 3-tone brand, app services
-- [](https://github.com/jasenmichael/stackr/commit/00189c3d) docs: list brand commit in changelog
-- [](https://github.com/jasenmichael/stackr/commit/e169841b) feat(ui): ginger/pink brand + light mode
-- [](https://github.com/jasenmichael/stackr/commit/6b8de316) docs: include 930f05b in Unreleased commits
-- [](https://github.com/jasenmichael/stackr/commit/930f05b1) docs: list the docs cut commit in the changelog
-- [](https://github.com/jasenmichael/stackr/commit/290bae6b) docs: cut CHANGELOG/ROADMAP for release v0.4.0
-- [](https://github.com/jasenmichael/stackr/commit/ae4c7272) fix(ci): sync Cargo.lock workspace versions after main merge
-- [](https://github.com/jasenmichael/stackr/commit/75cfcc30) merge main: sync release v0.3.0 into development
-- [](https://github.com/jasenmichael/stackr/commit/0e42a915) feat(ui): save stackr.yml and mcp config in both UIs
-- [](https://github.com/jasenmichael/stackr/commit/3b8091b5) fix(ui): align gui≡webui Apps, brand mark, and sidebar chrome
+- [`bf59421e`](https://github.com/jasenmichael/stackr/commit/bf59421e) docs: repair Unreleased commit link markup
+- [`27ad6a6f`](https://github.com/jasenmichael/stackr/commit/27ad6a6f) docs: sync Unreleased commits and release status for v0.4.0
+- [`aca4d0c3`](https://github.com/jasenmichael/stackr/commit/aca4d0c3) docs: fix Unreleased link for macOS capacity-retry commit
+- [`513e1ce1`](https://github.com/jasenmichael/stackr/commit/513e1ce1) ci: auto-rerun macOS PR job cancelled for runner capacity
+- [`24422eb3`](https://github.com/jasenmichael/stackr/commit/24422eb3) fix(e2e): CLI-only local install, npm optional deps, core sync in harness
+- [`33e4484f`](https://github.com/jasenmichael/stackr/commit/33e4484f) ci: retrigger PR checks after cancelling queued runs
+- [`e234ee56`](https://github.com/jasenmichael/stackr/commit/e234ee56) docs: clean broken Unreleased E2E commit links
+- [`aa689f25`](https://github.com/jasenmichael/stackr/commit/aa689f25) docs: fix Unreleased links for local E2E staging commits
+- [`69760a54`](https://github.com/jasenmichael/stackr/commit/69760a54) docs: list local-only E2E CI change in Unreleased
+- [`6598bc57`](https://github.com/jasenmichael/stackr/commit/6598bc57) ci: drop Docker E2E from Actions; stage local quick then full
+- [`9eb91f76`](https://github.com/jasenmichael/stackr/commit/9eb91f76) docs: gate first release on local E2E_FULL checklist
+- [`6b402f1b`](https://github.com/jasenmichael/stackr/commit/6b402f1b) docs: list port and macOS CI commits in Unreleased
+- [`dca4fb4d`](https://github.com/jasenmichael/stackr/commit/dca4fb4d) ci: restore macOS cargo test on one host arch
+- [`cf98a69a`](https://github.com/jasenmichael/stackr/commit/cf98a69a) fix(web): default webui/website off port 3000; clarify mise is contributor-only
+- [`e14726a2`](https://github.com/jasenmichael/stackr/commit/e14726a2) docs: include rename repair commit; refresh 0009 status
+- [`ba4bf8a0`](https://github.com/jasenmichael/stackr/commit/ba4bf8a0) docs: repair Unreleased commit links after rename
+- [`fa31c0da`](https://github.com/jasenmichael/stackr/commit/fa31c0da) docs: list stackr-webui/website rename in Unreleased
+- [`7739451a`](https://github.com/jasenmichael/stackr/commit/7739451a) chore: rename webui/website dirs to stackr-webui/stackr-website
+- [`ddb59470`](https://github.com/jasenmichael/stackr/commit/ddb59470) fix: release --write for src/ workspace path; pin CARGO_TARGET_DIR
+- [`fc73cd15`](https://github.com/jasenmichael/stackr/commit/fc73cd15) docs: fix Unreleased layout commit links
+- [`43015c55`](https://github.com/jasenmichael/stackr/commit/43015c55) docs: list layout move commit in Unreleased
+- [`f2ca0bf6`](https://github.com/jasenmichael/stackr/commit/f2ca0bf6) chore: move Cargo workspace to src/; dockerignore under docker/
+- [`c10f42e6`](https://github.com/jasenmichael/stackr/commit/c10f42e6) docs: list Settings-only seal commit; mark 0009 CI green
+- [`6ec83467`](https://github.com/jasenmichael/stackr/commit/6ec83467) docs: seal MCP Settings-only for v0.4.0 release
+- [`45d5938d`](https://github.com/jasenmichael/stackr/commit/45d5938d) style(gui): rustfmt after guidelines copy edits
+- [`2743fed5`](https://github.com/jasenmichael/stackr/commit/2743fed5) fix(ui): align webui and gui with Web Interface Guidelines
+- [`2191bc64`](https://github.com/jasenmichael/stackr/commit/2191bc64) fix(ui): drop host stub wording for service vocabulary
+- [`d217f669`](https://github.com/jasenmichael/stackr/commit/d217f669) fix(ui): draft-then-save Add service with delete
+- [`65645fef`](https://github.com/jasenmichael/stackr/commit/65645fef) docs: point 0009 status at current merge-ready HEAD
+- [`a72862ab`](https://github.com/jasenmichael/stackr/commit/a72862ab) docs: mark 0009 merge-ready on green CI
+- [`ad6103bc`](https://github.com/jasenmichael/stackr/commit/ad6103bc) docs: list e31edae in Unreleased commits
+- [`e31edaed`](https://github.com/jasenmichael/stackr/commit/e31edaed) docs: finish v0.4.0 agent specs and inventory copy for forms
+- [`cfa37570`](https://github.com/jasenmichael/stackr/commit/cfa37570) docs: sync v0.4.0 guides and PR facts for structured editors
+- [`3307d4e8`](https://github.com/jasenmichael/stackr/commit/3307d4e8) feat(ui): structured host service editor in gui and webui
+- [`26a90fcd`](https://github.com/jasenmichael/stackr/commit/26a90fcd) feat(ui): structured user config editor in gui and webui
+- [`b2ce854c`](https://github.com/jasenmichael/stackr/commit/b2ce854c) docs: refresh v0.4.0 changelog and 0009 status for merge gate
+- [`dd992401`](https://github.com/jasenmichael/stackr/commit/dd992401) test(lock): retry re-acquire after drop for macOS CI flake
+- [`ab734dcd`](https://github.com/jasenmichael/stackr/commit/ab734dcd) fix(webui): pin sidebar foot; scroll only main content
+- [`d5bafb8d`](https://github.com/jasenmichael/stackr/commit/d5bafb8d) fix(gui): stack Services toolbar so blurb does not stretch a dead gap
+- [`fb8c6c02`](https://github.com/jasenmichael/stackr/commit/fb8c6c02) fix(webui): match Doctor layout to GUI; close nav badge gap
+- [`e3e150c5`](https://github.com/jasenmichael/stackr/commit/e3e150c5) fix(services): always pass --dir to package bins; align webui Services
+- [`fd13c79c`](https://github.com/jasenmichael/stackr/commit/fd13c79c) fix(webui): open Apps from stack chips via ?q=
+- [`07f23b9e`](https://github.com/jasenmichael/stackr/commit/07f23b9e) fix(webui): match Stacks page layout to desktop GUI
+- [`1f5974dd`](https://github.com/jasenmichael/stackr/commit/1f5974dd) fix(webui): match Setup page layout to desktop GUI
+- [`1950c9cc`](https://github.com/jasenmichael/stackr/commit/1950c9cc) fix(gui): ship clean brand mark without pale sidebar rim
+- [`ff0c1719`](https://github.com/jasenmichael/stackr/commit/ff0c1719) docs: bump icon cache note to v=10
+- [`380213c8`](https://github.com/jasenmichael/stackr/commit/380213c8) fix(brand): kill icon edge halo; transparent corners
+- [`8005976f`](https://github.com/jasenmichael/stackr/commit/8005976f) docs: note solid brand mark fix in changelog
+- [`9724c8bb`](https://github.com/jasenmichael/stackr/commit/9724c8bb) fix(brand): solid stack slabs from user icon
+- [`0acb050d`](https://github.com/jasenmichael/stackr/commit/0acb050d) docs: mark 0009 release-ready on PR #11
+- [`725b9fa9`](https://github.com/jasenmichael/stackr/commit/725b9fa9) docs: list as_chunks fix in changelog
+- [`888a3712`](https://github.com/jasenmichael/stackr/commit/888a3712) fix(gui): use as_chunks in brand mark test
+- [`229087ea`](https://github.com/jasenmichael/stackr/commit/229087ea) docs: fix Unreleased commit link formatting
+- [`9984c0f9`](https://github.com/jasenmichael/stackr/commit/9984c0f9) docs: list brand test fix in changelog
+- [`d8af00dd`](https://github.com/jasenmichael/stackr/commit/d8af00dd) fix(gui): accept 3-tone brand in mark pixel test
+- [`47b9e202`](https://github.com/jasenmichael/stackr/commit/47b9e202) docs: list turquoise brand commit in changelog
+- [`22e5c397`](https://github.com/jasenmichael/stackr/commit/22e5c397) feat(ui): turquoise alerts, 3-tone brand, app services
+- [`00189c3d`](https://github.com/jasenmichael/stackr/commit/00189c3d) docs: list brand commit in changelog
+- [`e169841b`](https://github.com/jasenmichael/stackr/commit/e169841b) feat(ui): ginger/pink brand + light mode
+- [`6b8de316`](https://github.com/jasenmichael/stackr/commit/6b8de316) docs: include 930f05b in Unreleased commits
+- [`930f05b1`](https://github.com/jasenmichael/stackr/commit/930f05b1) docs: list the docs cut commit in the changelog
+- [`290bae6b`](https://github.com/jasenmichael/stackr/commit/290bae6b) docs: cut CHANGELOG/ROADMAP for release v0.4.0
+- [`ae4c7272`](https://github.com/jasenmichael/stackr/commit/ae4c7272) fix(ci): sync Cargo.lock workspace versions after main merge
+- [`75cfcc30`](https://github.com/jasenmichael/stackr/commit/75cfcc30) merge main: sync release v0.3.0 into development
+- [`0e42a915`](https://github.com/jasenmichael/stackr/commit/0e42a915) feat(ui): save stackr.yml and mcp config in both UIs
+- [`3b8091b5`](https://github.com/jasenmichael/stackr/commit/3b8091b5) fix(ui): align gui≡webui Apps, brand mark, and sidebar chrome
 
 ### Added
 
