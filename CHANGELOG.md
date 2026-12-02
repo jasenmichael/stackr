@@ -16,6 +16,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- [`fe1ca441`](https://github.com/jasenmichael/stackr/commit/fe1ca441) docs: correct Unreleased top commit SHA before merge
 - [`56bf5cb0`](https://github.com/jasenmichael/stackr/commit/56bf5cb0) docs: repair Unreleased commit link markup
 - [`27ad6a6f`](https://github.com/jasenmichael/stackr/commit/27ad6a6f) docs: sync Unreleased commits and release status for v0.4.0
 - [`aca4d0c3`](https://github.com/jasenmichael/stackr/commit/aca4d0c3) docs: fix Unreleased link for macOS capacity-retry commit

@@ -6,8 +6,10 @@ PR: #11 https://github.com/jasenmichael/stackr/pull/11
 
 ## Now
 - Local E2E quick + full: human verified (boxes checked)
-- Changelog commit list matches `origin/main..development` tip `56bf5cb0`
-- Next: CI green on this push's HEAD → merge → version workflow tags **v0.4.0**
+- Unreleased commit list includes `fe1ca441`; a git commit cannot embed its own SHA, so the
+  tip docs commit that adds that line is listed in the PR body after push (API), not as a
+  self-hash inside its own tree
+- Next: CI green on this HEAD → merge → version workflow tags **v0.4.0**
 
 ## Do not redo
 - Do not rename PR off `release v0.4.0`
