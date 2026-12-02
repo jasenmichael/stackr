@@ -71,7 +71,7 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 | `version` | Shell that prints the **installed** version (used by list/check/update and the installed probe) |
 | `version_regex` | Optional regex with one capture group when default version extraction picks the wrong number |
 | `check` | How to learn the **latest** version for `stackr check` / update — shorthand or shell (see below). Not the installed probe. |
-| `source` | How to install: `nix`, `npm`, `cargo`, `github-release`, `appimage`, `deb`, `repo`, `script` |
+| `source` | How to install: `nix`, `npm`, `cargo`, `github-release`, `appimage`, `deb`, `flatpak`, `apt`, `repo`, `script` |
 | `depends` | Other app ids enabled/installed first |
 | `pre_install` | Optional shell before `install` (Install only) |
 | `setup` | Optional shell after install/update (e.g. `npm install` in a clone) |
@@ -90,6 +90,8 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 | `github-release` | Release asset into `~/.local/bin` (checksum when published) |
 | `appimage` | AppImage URL → cache beside the app md, link `bin` in `~/.local/bin`; optional `checksum` |
 | `deb` | `.deb` URL → `dpkg-deb -x` into the app dir (no sudo / no `dpkg -i`), link `bin`; optional `checksum` |
+| `flatpak` | Flathub/`--user` install + `~/.local/bin` shim (`depends: [flatpak]`) |
+| `apt` | `apt-get` system package — requires `sudo: true` (not for user-level; use `deb` extract) |
 | `repo` | `git clone` into `path` or `$STACKR_DIR/repos/<id>` (`url` or frontmatter `repo:`; optional `ref` / `pin`) |
 | `script` | Your `install` / `update` / `uninstall` / `version` / `check` (no defaults) |
 

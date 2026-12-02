@@ -184,6 +184,8 @@ Core `cargo` declares `{ kind: cli, name: cargo }` for the catalog; installed st
 | `repo` | `url` (optional if frontmatter `repo:` set), `ref`, `path` | `git clone` into `path` or `$STACKR_DIR/repos/$STACKR_APP_ID` / fetch+checkout+pull / `rm -rf` dest. `ref` defaults to `pin` when set. | `git -C <dest> describe --tags --always` | `github:owner/repo` when URL is GitHub |
 | `appimage` | `url` (string or per-platform map), `bin`, optional `checksum` | download into app dir cache, verify digest when set, `chmod +x`, link `bin` in `~/.local/bin` / same with force / remove links | `{bin} --version` | none (set `check:` yourself) |
 | `deb` | `url` (string or per-platform map), `bin`, optional `checksum` | download `.deb`, verify digest when set, `dpkg-deb -x` into `$STACKR_APP_DIR/root` (no `dpkg -i` / no sudo), link bins / force refresh / remove links + extract tree | `{bin} --version` | none |
+| `flatpak` | `id`, optional `remote` (default `flathub`), `branch`, `bin` | ensure remote; `flatpak install -y --user`; PATH shim(s) in `~/.local/bin` / `flatpak update --user` / uninstall + remove shims | `flatpak info --user` Version | none |
+| `apt` | `package` | `sudo apt-get install -y` / `--only-upgrade` / `remove -y` (recipe **must** set `sudo: true`) | `dpkg-query -W` | none |
 
 **Install lifecycle (Install action):** optional `pre_install` → `install` (or source default) → optional `setup` → `env.sh` + PATH refresh → optional `post_install` → PATH refresh again. **Update:** `update`/`install` → optional `setup` → `env.sh` + PATH refresh (no `pre_install` / `post_install`).
 
@@ -532,7 +534,8 @@ global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
 
 - **Bootstrap:** `nix` (official installer, single-user, `sudo: true`); `brew`
   (Homebrew official installer; Linux falls back to `$HOME/…` `--path` without root;
-  default `/home/linuxbrew` / macOS prefixes may still use sudo inside the installer).
+  default `/home/linuxbrew` / macOS prefixes may still use sudo inside the installer);
+  `flatpak` (CLI via `source: nix`; apps use typed `source: flatpak` with `--user`).
 - **Runtimes and toolchains (`source: nix`):** `node`, `bun`, `deno`, `go`, `python`, `uv`, `mise`,
   `rustup`; plus `cargo` (script: stable toolchain via rustup).
 - **CLI tools (`source: nix`):** `git`, `gh`, `ripgrep`, `fd`, `fzf`, `jq`, `yq`, `just`, `direnv`,

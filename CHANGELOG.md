@@ -13,6 +13,8 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Added
 
+- Typed sources `flatpak` (`--user` + `~/.local/bin` shim) and `apt` (`sudo: true` system
+  packages only). Core app `flatpak` (CLI via nix).
 - Bundled skill `stackr-troubleshoot`: `doctor --json` + `$STACKR_DIR/logs` diagnosis loop.
 - Optional `checksum` on typed `appimage` / `deb` (`sha256:` / `sha512:` / bare hex); honors
   `require_checksum`.

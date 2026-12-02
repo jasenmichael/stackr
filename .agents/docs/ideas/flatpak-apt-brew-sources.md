@@ -1,7 +1,7 @@
 # Idea: Flatpak / apt / brew sources
 
-Research notes for backlog (2026-12-02). Not a change folder — open a GitHub issue
-and `change.mjs new` before coding.
+**Shipped** in change `0021-flatpak-apt-sources` (typed `flatpak` + `apt`, core app
+`flatpak`). Kept as research notes. No typed brew (by design).
 
 ## Executive verdict
 

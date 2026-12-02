@@ -49,7 +49,10 @@ pub fn managed_prefixes(source: &Source, home: &Path) -> Vec<PathBuf> {
     match source {
         Source::Npm { .. } => vec![home.join(".npm-global/bin")],
         Source::Cargo { .. } => vec![home.join(".cargo/bin")],
-        Source::GithubRelease { .. } | Source::Appimage { .. } | Source::Deb { .. } => {
+        Source::GithubRelease { .. }
+        | Source::Appimage { .. }
+        | Source::Deb { .. }
+        | Source::Flatpak { .. } => {
             vec![home.join(".local/bin")]
         }
         Source::Nix { .. } => vec![
@@ -57,7 +60,7 @@ pub fn managed_prefixes(source: &Source, home: &Path) -> Vec<PathBuf> {
             home.join(".nix-profile"),
             home.join(".nix-profile/bin"),
         ],
-        Source::Script | Source::Repo { .. } => Vec::new(),
+        Source::Script | Source::Repo { .. } | Source::Apt { .. } => Vec::new(),
     }
 }
 
@@ -99,8 +102,11 @@ pub fn classify(app: &App, path: &str) -> Provenance {
             classify_prefix(&locations, home.as_deref(), ".local/bin", "appimage")
         }
         Source::Deb { .. } => classify_prefix(&locations, home.as_deref(), ".local/bin", "deb"),
+        Source::Flatpak { .. } => {
+            classify_prefix(&locations, home.as_deref(), ".local/bin", "flatpak")
+        }
         Source::Nix { .. } => classify_nix_profile(&locations, home.as_deref()),
-        Source::Script | Source::Repo { .. } => (
+        Source::Script | Source::Repo { .. } | Source::Apt { .. } => (
             Kind::Unknown,
             format!(
                 "source type '{}' has no fixed bin dir; claim allowed, prefer --reinstall for a clean layout",

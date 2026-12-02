@@ -28,6 +28,13 @@ static NIX_ATTR_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[A-Za-z0-9_][A-Za-z0-9_+'-]*(\.[A-Za-z0-9_][A-Za-z0-9_+'-]*)*$")
         .expect("valid regex")
 });
+// Flatpak reverse-DNS id, e.g. org.gimp.GIMP
+static FLATPAK_ID_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[A-Za-z0-9_][A-Za-z0-9_-]*(\.[A-Za-z0-9_][A-Za-z0-9_-]*)+$").expect("valid regex")
+});
+// Debian package name
+static APT_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9+.-]*$").expect("valid regex"));
 
 /// Whether `package` is a valid name for this source type (None = not a package source).
 pub fn valid_package(source: &Source, package: &str) -> bool {
@@ -35,8 +42,17 @@ pub fn valid_package(source: &Source, package: &str) -> bool {
         Source::Npm { .. } => NPM_RE.is_match(package),
         Source::Cargo { .. } => CARGO_RE.is_match(package),
         Source::Nix { .. } => NIX_ATTR_RE.is_match(package),
+        Source::Apt { .. } => APT_RE.is_match(package),
         _ => true,
     }
+}
+
+pub fn valid_flatpak_id(id: &str) -> bool {
+    FLATPAK_ID_RE.is_match(id)
+}
+
+pub fn valid_apt_package(package: &str) -> bool {
+    APT_RE.is_match(package)
 }
 
 /// Whether `pin` can be passed to an installer: non-empty, no leading `-`, no whitespace.
@@ -318,6 +334,52 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
                         "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.'), and not sudo/su/doas"
                     ));
                 }
+            }
+        }
+        Source::Flatpak {
+            id,
+            remote,
+            branch,
+            bin,
+        } => {
+            if !valid_flatpak_id(id) {
+                e.push(format!(
+                    "source.id '{id}' must look like a Flatpak id (e.g. org.gimp.GIMP)"
+                ));
+            }
+            if let Some(r) = remote
+                && r.trim().is_empty()
+            {
+                e.push("source.remote must not be empty when set".into());
+            }
+            if let Some(b) = branch
+                && b.trim().is_empty()
+            {
+                e.push("source.branch must not be empty when set".into());
+            }
+            let bins = match bin {
+                Some(b) => b.names(),
+                None => vec![crate::source::flatpak_default_bin(id)],
+            };
+            if bins.is_empty() {
+                e.push("source.bin must name at least one binary when set".into());
+            }
+            for b in bins {
+                if !crate::github::valid_bin_name(&b) {
+                    e.push(format!(
+                        "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.'), and not sudo/su/doas"
+                    ));
+                }
+            }
+        }
+        Source::Apt { package } => {
+            if package.trim().is_empty() || !valid_apt_package(package) {
+                e.push(format!(
+                    "source.package '{package}' is not a valid apt package name"
+                ));
+            }
+            if !d.sudo {
+                e.push("source type 'apt' requires sudo: true (system package)".into());
             }
         }
         Source::Repo { url, path, .. } => {

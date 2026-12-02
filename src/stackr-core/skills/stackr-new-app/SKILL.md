@@ -28,6 +28,10 @@ validate it until it's clean.
      the md, link into `~/.local/bin`. Set `check:` yourself (e.g. `github:owner/repo`).
    - `deb` (`url`, `bin`) for `.deb` downloads extracted with `dpkg-deb -x` (no sudo / no
      `dpkg -i`). Simple binary debs only.
+   - `flatpak` (`id`, optional `remote`/`branch`/`bin`) for Flathub GUI/desktop apps
+     (`--user` only). Needs `depends: [flatpak]`. Default shim = last id segment lowercased.
+   - `apt` (`package`) **only** for true system packages with `sudo: true`. Prefer `deb` /
+     `flatpak` / `nix` when user-level works.
    - `cargo` (`package`) for crates.io binaries. Needs `depends: [cargo]`.
    - `repo` (`url` or frontmatter `repo:`, optional `ref`/`path`) when the project is used from
      a git checkout. Default clone dir: `$STACKR_DIR/repos/<id>`. Use `setup:` for

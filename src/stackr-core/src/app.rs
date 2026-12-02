@@ -461,6 +461,25 @@ pub enum Source {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         path: Option<String>,
     },
+    /// Flatpak app (`flatpak install --user`). Optional PATH shims in `~/.local/bin`.
+    Flatpak {
+        /// Flatpak application id (e.g. `org.gimp.GIMP`).
+        id: String,
+        /// Remote name (default `flathub`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        remote: Option<String>,
+        /// Optional branch (e.g. `stable`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        branch: Option<String>,
+        /// PATH shim name(s). Default: last id segment lowercased.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bin: Option<BinSpec>,
+    },
+    /// Debian/Ubuntu apt package (`apt-get`). Requires recipe `sudo: true`.
+    Apt {
+        /// Package name (e.g. `docker.io`).
+        package: String,
+    },
 }
 
 fn default_true() -> bool {
@@ -479,6 +498,8 @@ impl Source {
             Source::Appimage { .. } => "appimage",
             Source::Deb { .. } => "deb",
             Source::Repo { .. } => "repo",
+            Source::Flatpak { .. } => "flatpak",
+            Source::Apt { .. } => "apt",
         }
     }
 }

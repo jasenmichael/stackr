@@ -19,8 +19,8 @@ fish `env.fish`; doctor PATH shadow warnings; typed `appimage` / `deb` sources; 
 `doctor`/`check`/`status` tools; core app `brew` (Linux home `--path` without root); webui
 sudo password handshake (`STACKR_SUDO_PASSWORD_STDIN`, same as gui; MCP read-only);
 `stackr-troubleshoot` skill; `appimage`/`deb` optional `checksum`; service `health:`;
-webui release requires Bun `--compile` in CI; webui live run log (WebSocket `/ws/run` + SSE
-fallback). Tags through `v0.4.2` exist.
+webui release requires Bun `--compile` in CI; webui live run log (WebSocket `/ws/run` + SSE fallback); typed `flatpak` / `apt` sources +
+core app `flatpak`. Tags through `v0.4.2` exist.
 
 ## Next
 
@@ -28,7 +28,7 @@ _(empty — pick from Later)_
 
 ## Later
 
-- `source: flatpak` (+ later apt); see [.agents/docs/ideas/flatpak-apt-brew-sources.md](.agents/docs/ideas/flatpak-apt-brew-sources.md).
+_(empty — pick from backlog / SPEC open questions)_
 
 ## Open questions (SPEC §16)
 
