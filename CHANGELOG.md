@@ -16,6 +16,8 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Commits
 
+- docs: final v0.4.0 Unreleased and release-doc sync (tip; SHA on PR commit list / `git log -1`)
+- [`e0de1663`](https://github.com/jasenmichael/stackr/commit/e0de1663) docs: list fe1ca441 in Unreleased commits
 - [`fe1ca441`](https://github.com/jasenmichael/stackr/commit/fe1ca441) docs: correct Unreleased top commit SHA before merge
 - [`56bf5cb0`](https://github.com/jasenmichael/stackr/commit/56bf5cb0) docs: repair Unreleased commit link markup
 - [`27ad6a6f`](https://github.com/jasenmichael/stackr/commit/27ad6a6f) docs: sync Unreleased commits and release status for v0.4.0
@@ -145,6 +147,7 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Docs
 
+- **Release gate docs.** Unreleased commit list matches `main..development` (every commit linked except the tip line, which cannot embed its own git SHA). PR body commit list includes the tip SHA. Local E2E is the human gate; PR CI is Linux+macOS `cargo test` only.
 - SPEC / decisions / spec-ui / spec-gui / desktop / webui / apps / services / agents /
   development / ROADMAP / CHANGELOG / icon README match pink/turquoise/ginger brand, light
   mode, Settings-only MCP, Apps chrome, structured user-config + standalone service forms,
