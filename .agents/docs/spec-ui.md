@@ -20,11 +20,24 @@ on the shared page. Docs (`docs/desktop.md`, `docs/webui.md`) must mirror this m
 Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings
 
 Sidebar lists Dashboard → Apps → Setup → Stacks → Services → Doctor in the main
-nav. **Settings** (cog) and **GitHub** (repo link) sit in the footer. The sidebar is
-**resizable** (drag the edge; keyboard arrows on the web resizer) and **collapsible**
-to an icon rail (narrow width / Collapse control). Icon-only mode keeps accessible
-names (`aria-label` / tooltips). App mark is the orange/purple/blue stack icon (not
-the green UI accent); favicon and desktop icon must match that mark.
+nav. **Settings** (cog) and **GitHub** (repo link) sit in the footer with the
+resolved `$STACKR_DIR` and `N apps · enabled · installed`. Brand mark sits at the
+top with a **panel-layout toggle** (icon only — no “Collapse” label). The sidebar is
+**resizable** (thin drag strip after the rail; keyboard arrows on the web resizer)
+and **collapsible** to an icon rail when width ≤ 148px (centered icons; badges on
+the icon). Drag release snaps ≤148 → 56px rail, or 148–180 → default open width, so
+labels never wrap into a vertical column. Icon-only mode keeps accessible names
+(`aria-label` / tooltips). App mark is pink `#F3C6B6` / turquoise `#2EC4B6` / ginger
+`#D9621C` stack on navy (alerts use turquoise, not amber); favicon, tray, and in-window
+brand must match that mark (`assets/icon/README.md`). Dark theme is default; both UIs
+and the docs site offer light mode.
+
+**Apps page chrome (both UIs, same order):** header blurb *Each card acts…*; search +
+**Refresh**; status chips All/Installed/Enabled/Off/Updates/Pinned; **Refresh versions**
++ **Update all** + *N shown*; Category row; Sort + Stack row; cards with primary
+actions always visible (Config / Enable / Install / …); expand for config / Validate /
+Enable+install / Diff/Reset / pin / user config (both: structured cwd/env/service
+override form + Save; gui also Open recipe + Open in editor).
 
 ## Dashboard (required elements, same order)
 
@@ -54,7 +67,7 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 | | Enable+install | `enable <id> --install` | required |
 | | Pin current / Unpin / Pin typed version | `app pin` | required |
 | | Open / show recipe path | `app path` | required (gui: editor; web: path + copy) |
-| | User config read/write | `config/apps/<id>.yml` | required (gui: editor; web: form) |
+| | User config read/write | `config/apps/<id>.yml` | required (both: structured form for cwd / env / per-service overrides; gui also Open in editor) |
 | | Validate | `app validate <id>` | required |
 | | Diff / Reset vs core | `app diff` / `app reset` | required |
 | **Setup** | Category groups, All/None, purge chips, Review plan | `setup --apps … [--purge …]` | required |
@@ -62,19 +75,17 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 | | Add (source, ref, subdir, name, enable, install, conflict) | `stack add …` | required |
 | | Sync / Sync replace / Remove / Remove+purge-files | `stack sync` / `remove` | required |
 | | Sync all external | `stack sync` (no name) | required |
-| **Services** | List **core** + host + app services; Start / Stop / Status | `services list\|start\|stop\|status` | required |
-| | Core `mcp-server` start/stop + edit `mcp-server.yml` | `stackr-mcp-server` + `mcp-server.yml` | required |
-| | View + edit host `service.yml` (start, cwd, port, name, hooks) | `$STACKR_DIR/services/<id>/service.yml` | required |
-| | App services (multiple ports OK); overrides | recipe `services:` + `config/apps/<id>.yml` | required |
-| | Create host service | write `services/<id>/service.yml` | required (web: form; gui: same files via editor / path) |
-| | MCP status URL | `run/mcp-server.yml` | required |
+| **Services** | List **app** + **standalone** services; Start / Stop / Status (hide `mcp-server`) | `services list\|start\|stop\|status` | required |
+| | View + edit standalone `service.yml` (start, cwd, port, name, hooks) | `$STACKR_DIR/services/<id>/service.yml` | required (both: structured form; Add service draft→Save; Cancel; Delete; gui also Open in editor) |
+| | App services (multiple ports OK); overrides | recipe `services:` + `config/apps/<id>.yml` | required (both: User config → Apps structured form) |
+| | Create standalone service | write `services/<id>/service.yml` | required (both: Add service → form → Save; nothing on disk until Save) |
 | **Doctor** | List issues; one-click fixes with plan | `doctor --json` + fix argv | required |
 | **Settings** | Stack directory; CLI binary | `dir`, process env | required |
-| | Effective global settings; edit `stackr.yml` | `$STACKR_DIR/stackr.yml` (CLI never auto-writes; UI may save user edits) | required |
-| | Config path inventory | layout paths | required |
+| | Effective global settings; edit/save `stackr.yml` | `$STACKR_DIR/stackr.yml` (CLI never auto-writes; both UIs Save intentional edits; gui also Open in editor) | required |
+| | Config path inventory | layout paths (present/missing + open/copy; `webui.yml` reserved unused) | required |
 | | Check / Update stackr | `check stackr` / `update stackr` | required |
-| | MCP HTTP: host/port config | `mcp-server.yml` | required |
-| | MCP HTTP: start / stop / show URL | `stackr mcp-server` + `run/mcp-server.yml` | required |
+| | MCP HTTP: host/port config | `mcp-server.yml` (both UIs Save) | required |
+| | MCP HTTP: start / stop / show URL | `services start\|stop mcp-server` + `run/mcp-server.yml` (**Settings only** both UIs) | required |
 | | Skills install | `skills install` (+ optional `--dir`) | required |
 | | Prod vs dev note | — | required |
 
@@ -89,7 +100,7 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 
 | Item | Why |
 | --- | --- |
-| Preferred editor + Open recipe/user-config/service.yml/stackr.yml in that editor | Native process launch |
+| Preferred editor + Open recipe/user-config/service.yml/stackr.yml/mcp-server.yml in that editor | Native process launch (forms still primary Save in-window) |
 | Keyboard: Ctrl+1–7, Ctrl+F, Ctrl+R, Tab fields, Ctrl+V/W/U | Window focus model |
 | In-window sudo password (`STACKR_SUDO_PASSWORD_STDIN`) | FIFO to child |
 | Full-screen run log / Stop process tree | gpui run view |

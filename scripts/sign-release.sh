@@ -38,13 +38,13 @@ printf 'SHA256SUMS:\n'
 cat SHA256SUMS
 
 # The key and password reach the example through the environment, never argv.
-(cd "$repo" && cargo run -q --locked -p stackr-core --example sign_release -- \
+(cd "$repo" && cargo run -q --locked --manifest-path src/Cargo.toml -p stackr-core --example sign_release -- \
   "$out/SHA256SUMS" "$out/SHA256SUMS.minisig" "$tag") ||
   die "signing failed (see above)"
 # Same verifier and rules as the clients (minisign-verify, no legacy signatures,
 # trusted comment = "stackr-release <tag>"), and the committed public key: a
 # STACKR_SIGNING_KEY that doesn't match minisign.pub fails here.
-(cd "$repo" && cargo run -q --locked -p stackr-core --example verify_release -- \
+(cd "$repo" && cargo run -q --locked --manifest-path src/Cargo.toml -p stackr-core --example verify_release -- \
   "$pub" "$out/SHA256SUMS" "$out/SHA256SUMS.minisig" "$tag") ||
   die "the signature doesn't verify with src/stackr-core/minisign.pub (see above): does STACKR_SIGNING_KEY match it?"
 printf 'signed SHA256SUMS for %s\n' "$tag"

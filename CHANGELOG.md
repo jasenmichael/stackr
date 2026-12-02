@@ -2,157 +2,189 @@
 
 All notable changes to stackr. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/). Unreleased lists each commit,
-newest first, then the behavior those commits leave in place. A tagged version
+[Semantic Versioning](https://semver.org/). Unreleased lists each commit since the last
+tag, newest first, then the behavior those commits leave in place. A tagged version
 links to that tag's commit history.
 
-`v0.0.1` is tag [`71bfb0b`](https://github.com/jasenmichael/stackr/commit/71bfb0b).
-GitHub has no Release for that tag. A merge to `main` creates the next tag from
-the commits. Signing is in [docs/release.md](docs/release.md).
+A merge to `main` creates the next tag from the commits. Signing is in
+[docs/release.md](docs/release.md).
 
 ## [Unreleased]
 
-### Added
-
-- **Core services + hooks.** `stackr services` lists kind `core`|`host`|`app`. Core `mcp-server` Start/Stop from both UIs. App/host optional `pre_start` / `post_start` / `pre_stop` / `post_stop`. Apps may declare multiple `services:` (ports).
-- **`source: repo` + install hooks.** Git clone source; optional `pre_install` / `setup` / `post_install` lifecycle on apps.
-- **GUI ↔ web UI parity.** Single contract [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md): same pages and config for apps, services, MCP, stackr.yml, skills. Web: human `info` labels, filters/stack ownership, validate/diff/reset, MCP start/stop + mcp-server.yml, service create/edit, stackr.yml save. Gui: Open user config / service.yml / mcp-server.yml, Install skills.
-- **Services UI.** `stackr-gui` Services page (Ctrl+5): list / start / stop via `stackr services`.
-- **Web UI shell.** Dark shell mirroring the desktop; finds CLI via `STACKR_BIN` / build output; mutate through `POST /api/run`.
-- **Brand theme.** Docs site forced dark with the same zinc/green/IBM Plex tokens as gui and webui (`src/website/app.css`). Landing “See it” SVGs (`gui.svg`, `agents.svg`, `cli.svg`) use those surfaces — not the old mint mockups.
-- **Packages on the release.** Same tag as the CLI ships `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `stackr-webui` archives (`*-unknown-linux-gnu.tar.gz`). Prod `stackr webui|mcp|mcp-server|services|gui` download onto `PATH` like the CLI installers (curl / cargo / npm).
-- **Packages (runtime).** `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, and `src/webui` Nuxt UI.
-- **App services + user config.** App markdown may declare `services:` (webui/api/openapi/mcp). Optional `$STACKR_DIR/config/apps/<id>.yml` overrides port/url/cwd and sets `service_env` without rewriting the recipe.
-- **App icon.** Brand mark is the orange/purple/blue stack (`assets/icon/`) → Linux `.desktop` + hicolor + webui favicon/ico. Prod `stackr gui` installs the desktop entry and prefers `gio`/`gtk-launch`; dev / `--dir` exec the binary.
-- **Sidebar chrome (gui ≡ webui).** Brand icon + SVG nav icons; drag-resize; collapse to icon rail; Settings cog + GitHub in the footer; stack path in the footer.
-- **`skills install`.** Default target is both `~/.claude/skills` and `~/.agents/skills` (Cursor / agents). `--dir` still writes one place only.
-
-### Changed
-
-- **License.** Single [GNU GPL v3](LICENSE) (`GPL-3.0-only`). Removed dual `MIT OR Apache-2.0` / `LICENSE-MIT` / `LICENSE-APACHE`. Crates + npm match.
-- **Naming.** “Companions” → **packages** (libs + independent binaries). Docs path `docs/packages.md`; release job `build-packages`.
-- **Layout.** Packages live under `src/<name>/` (no `src/crates/`). Build outputs mirror that: `build/stackr`, `build/website`, `build/webui`, and `build/<package>` for release package builds. Cargo / dist / `.dockerignore` stay at repo root (tooling).
-- **Docs site.** Landing page with install one-liner, screenshots, GPL note; guide pages for CLI, apps, packages, agents/MCP, services, webui, stacks, docker, development, release, changelog.
-- **Docs alignment.** SPEC §10.1 / §10.5 / §13, ROADMAP, AGENTS.md, decisions, README, and docker docs match packages + flat `src/` + GPL-3.
-- **Docker layout.** All Dockerfiles and compose files live under `docker/` (E2E scripts/data stay in `tests/e2e/`).
-- **Prod vs dev.** Prod installers put bins on `PATH`. Dev checkout runs packages from the project (`cargo` / `src/webui`) and never installs those package bins onto `PATH`.
-
-### Fixed
-
-- **Dashboard parity.** Gui Dashboard matches webui: Versions (Refresh versions / Update all / Reload) then tiles Apps, Enabled, Installed, Missing, Updates, Doctor, Services up. Sidebar Settings sits in the same nav order. Fresh-shell PATH baseline so doctor / installed counts agree across gui, webui, and CLI.
-- **Dev packages.** From a checkout, `stackr gui|services|mcp|mcp-server|webui` use workspace builds / `src/webui` (never a prod `~/.local/bin` or missing GitHub Release).
-- **Webui JSON.** Apps/doctor/stacks parse the first JSON value when CLI notices share stdout.
-- **Webui pnpm.** `allowBuilds.esbuild: true` so pnpm 11 install/dev works (`ERR_PNPM_IGNORED_BUILDS`).
-- **Cargo metadata.** Workspace `homepage` is the docs site, so it is not the same URL as `repository` (silences `redundant_homepage` in CI).
-- **Release signing.** Host job installs Rust and signs with the `sign_release` example (no apt `minisign`). Fixes the v0.1.0/v0.1.1 host failure (`Unable to locate package minisign`).
+Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION` stays
+`0.3.0` until the version workflow writes it on merge.
 
 ### Commits
 
-- [`577a14a`](https://github.com/jasenmichael/stackr/commit/577a14a) style(website): match gui/webui dark zinc brand
-- [`acd2901`](https://github.com/jasenmichael/stackr/commit/acd2901) feat(webui): real dark shell mirroring the desktop GUI
-- [`037a7e1`](https://github.com/jasenmichael/stackr/commit/037a7e1) fix(webui): allow esbuild builds for pnpm 11
-- [`7c8e906`](https://github.com/jasenmichael/stackr/commit/7c8e906) feat(ui): Services section in stackr-gui and webui
-- [`207bd91`](https://github.com/jasenmichael/stackr/commit/207bd91) docs: sync SPEC, guide, changelog, and site with GPL + packages
-- [`e166ae4`](https://github.com/jasenmichael/stackr/commit/e166ae4) chore: relicense to GPL-3.0-only
-- [`62ae5e5`](https://github.com/jasenmichael/stackr/commit/62ae5e5) refactor: rename companions to packages
-- [`4f82dc1`](https://github.com/jasenmichael/stackr/commit/4f82dc1) docs: note why Cargo, dist, and .dockerignore stay at root
-- [`3382ac9`](https://github.com/jasenmichael/stackr/commit/3382ac9) docs: full site — landing, agents/MCP, every package
-- [`c6064d5`](https://github.com/jasenmichael/stackr/commit/c6064d5) refactor: keep all Dockerfiles under docker/
-- [`cea9e78`](https://github.com/jasenmichael/stackr/commit/cea9e78) refactor: flatten src packages and mirror under build/
-- [`20b3d6b`](https://github.com/jasenmichael/stackr/commit/20b3d6b) feat(release): ship all companions on the same tag
-- [`d4ea320`](https://github.com/jasenmichael/stackr/commit/d4ea320) fix(cargo): set homepage to the docs site
-- [`b9f99ab`](https://github.com/jasenmichael/stackr/commit/b9f99ab) fix(release): install Rust on host before signing checksums
-- [`6499a6a`](https://github.com/jasenmichael/stackr/commit/6499a6a) fix(release): sign in Rust instead of installing minisign with apt
-- [`056891f`](https://github.com/jasenmichael/stackr/commit/056891f) feat: publish the CLI to crates.io as stackr-cli
-- [`3d19d37`](https://github.com/jasenmichael/stackr/commit/3d19d37) docs: add the agent skills page
-- [`42e8e34`](https://github.com/jasenmichael/stackr/commit/42e8e34) docs: document local develop, test, and release
-- [`bdb326a`](https://github.com/jasenmichael/stackr/commit/bdb326a) feat: install the Linux window with stackr
-- [`7907e5c`](https://github.com/jasenmichael/stackr/commit/7907e5c) docs: serve install.sh from the docs site and shorten the cargo command
-- [`14e1581`](https://github.com/jasenmichael/stackr/commit/14e1581) docs: set npm trust on the package after the first publish
-- [`e88ddb5`](https://github.com/jasenmichael/stackr/commit/e88ddb5) ci: publish npm with OIDC and no GitHub environment
-- [`dc8f222`](https://github.com/jasenmichael/stackr/commit/dc8f222) fix: keep the CLI crate named stackr
-- [`9d409e3`](https://github.com/jasenmichael/stackr/commit/9d409e3) ci: publish npm with GitHub OIDC
-- [`4ebf766`](https://github.com/jasenmichael/stackr/commit/4ebf766) docs: keep the roadmap at the repo root
-- [`88c8cc2`](https://github.com/jasenmichael/stackr/commit/88c8cc2) docs: list the docs site commit in the changelog
-- [`46c4e08`](https://github.com/jasenmichael/stackr/commit/46c4e08) docs: list the publish commits in the changelog
-- [`d48e499`](https://github.com/jasenmichael/stackr/commit/d48e499) docs: add the docs site and keep agent notes out of docs/
-- [`dd3a97d`](https://github.com/jasenmichael/stackr/commit/dd3a97d) feat: publish stackr-cli and the matching npm package
-- [`3f8a7ef`](https://github.com/jasenmichael/stackr/commit/3f8a7ef) feat: publish the next version from commit messages
-- [`e562026`](https://github.com/jasenmichael/stackr/commit/e562026) docs: record d2d9356 in the unreleased list
-- [`d2d9356`](https://github.com/jasenmichael/stackr/commit/d2d9356) docs: record the changelog commit in the unreleased list
-- [`d5b247f`](https://github.com/jasenmichael/stackr/commit/d5b247f) docs: list each unreleased commit in the changelog
-- [`0e03549`](https://github.com/jasenmichael/stackr/commit/0e03549) feat: install the desktop window from the GitHub release
-- [`43bb5b4`](https://github.com/jasenmichael/stackr/commit/43bb5b4) ci: run short tests on the pull request, Docker E2E on merge
-- [`2fe3366`](https://github.com/jasenmichael/stackr/commit/2fe3366) ci: do not start the release build from a pull request
-- [`18381a2`](https://github.com/jasenmichael/stackr/commit/18381a2) ci: run only when a pull request merges to main
+- docs: final v0.4.0 status + Unreleased tip completeness (tip; SHA on PR commit list / `git log -1`)
+- [`71434e5e`](https://github.com/jasenmichael/stackr/commit/71434e5e) docs: final v0.4.0 Unreleased and release-doc sync
+- [`e0de1663`](https://github.com/jasenmichael/stackr/commit/e0de1663) docs: list fe1ca441 in Unreleased commits
+- [`fe1ca441`](https://github.com/jasenmichael/stackr/commit/fe1ca441) docs: correct Unreleased top commit SHA before merge
+- [`56bf5cb0`](https://github.com/jasenmichael/stackr/commit/56bf5cb0) docs: repair Unreleased commit link markup
+- [`27ad6a6f`](https://github.com/jasenmichael/stackr/commit/27ad6a6f) docs: sync Unreleased commits and release status for v0.4.0
+- [`aca4d0c3`](https://github.com/jasenmichael/stackr/commit/aca4d0c3) docs: fix Unreleased link for macOS capacity-retry commit
+- [`513e1ce1`](https://github.com/jasenmichael/stackr/commit/513e1ce1) ci: auto-rerun macOS PR job cancelled for runner capacity
+- [`24422eb3`](https://github.com/jasenmichael/stackr/commit/24422eb3) fix(e2e): CLI-only local install, npm optional deps, core sync in harness
+- [`33e4484f`](https://github.com/jasenmichael/stackr/commit/33e4484f) ci: retrigger PR checks after cancelling queued runs
+- [`e234ee56`](https://github.com/jasenmichael/stackr/commit/e234ee56) docs: clean broken Unreleased E2E commit links
+- [`aa689f25`](https://github.com/jasenmichael/stackr/commit/aa689f25) docs: fix Unreleased links for local E2E staging commits
+- [`69760a54`](https://github.com/jasenmichael/stackr/commit/69760a54) docs: list local-only E2E CI change in Unreleased
+- [`6598bc57`](https://github.com/jasenmichael/stackr/commit/6598bc57) ci: drop Docker E2E from Actions; stage local quick then full
+- [`9eb91f76`](https://github.com/jasenmichael/stackr/commit/9eb91f76) docs: gate first release on local E2E_FULL checklist
+- [`6b402f1b`](https://github.com/jasenmichael/stackr/commit/6b402f1b) docs: list port and macOS CI commits in Unreleased
+- [`dca4fb4d`](https://github.com/jasenmichael/stackr/commit/dca4fb4d) ci: restore macOS cargo test on one host arch
+- [`cf98a69a`](https://github.com/jasenmichael/stackr/commit/cf98a69a) fix(web): default webui/website off port 3000; clarify mise is contributor-only
+- [`e14726a2`](https://github.com/jasenmichael/stackr/commit/e14726a2) docs: include rename repair commit; refresh 0009 status
+- [`ba4bf8a0`](https://github.com/jasenmichael/stackr/commit/ba4bf8a0) docs: repair Unreleased commit links after rename
+- [`fa31c0da`](https://github.com/jasenmichael/stackr/commit/fa31c0da) docs: list stackr-webui/website rename in Unreleased
+- [`7739451a`](https://github.com/jasenmichael/stackr/commit/7739451a) chore: rename webui/website dirs to stackr-webui/stackr-website
+- [`ddb59470`](https://github.com/jasenmichael/stackr/commit/ddb59470) fix: release --write for src/ workspace path; pin CARGO_TARGET_DIR
+- [`fc73cd15`](https://github.com/jasenmichael/stackr/commit/fc73cd15) docs: fix Unreleased layout commit links
+- [`43015c55`](https://github.com/jasenmichael/stackr/commit/43015c55) docs: list layout move commit in Unreleased
+- [`f2ca0bf6`](https://github.com/jasenmichael/stackr/commit/f2ca0bf6) chore: move Cargo workspace to src/; dockerignore under docker/
+- [`c10f42e6`](https://github.com/jasenmichael/stackr/commit/c10f42e6) docs: list Settings-only seal commit; mark 0009 CI green
+- [`6ec83467`](https://github.com/jasenmichael/stackr/commit/6ec83467) docs: seal MCP Settings-only for v0.4.0 release
+- [`45d5938d`](https://github.com/jasenmichael/stackr/commit/45d5938d) style(gui): rustfmt after guidelines copy edits
+- [`2743fed5`](https://github.com/jasenmichael/stackr/commit/2743fed5) fix(ui): align webui and gui with Web Interface Guidelines
+- [`2191bc64`](https://github.com/jasenmichael/stackr/commit/2191bc64) fix(ui): drop host stub wording for service vocabulary
+- [`d217f669`](https://github.com/jasenmichael/stackr/commit/d217f669) fix(ui): draft-then-save Add service with delete
+- [`65645fef`](https://github.com/jasenmichael/stackr/commit/65645fef) docs: point 0009 status at current merge-ready HEAD
+- [`a72862ab`](https://github.com/jasenmichael/stackr/commit/a72862ab) docs: mark 0009 merge-ready on green CI
+- [`ad6103bc`](https://github.com/jasenmichael/stackr/commit/ad6103bc) docs: list e31edae in Unreleased commits
+- [`e31edaed`](https://github.com/jasenmichael/stackr/commit/e31edaed) docs: finish v0.4.0 agent specs and inventory copy for forms
+- [`cfa37570`](https://github.com/jasenmichael/stackr/commit/cfa37570) docs: sync v0.4.0 guides and PR facts for structured editors
+- [`3307d4e8`](https://github.com/jasenmichael/stackr/commit/3307d4e8) feat(ui): structured host service editor in gui and webui
+- [`26a90fcd`](https://github.com/jasenmichael/stackr/commit/26a90fcd) feat(ui): structured user config editor in gui and webui
+- [`b2ce854c`](https://github.com/jasenmichael/stackr/commit/b2ce854c) docs: refresh v0.4.0 changelog and 0009 status for merge gate
+- [`dd992401`](https://github.com/jasenmichael/stackr/commit/dd992401) test(lock): retry re-acquire after drop for macOS CI flake
+- [`ab734dcd`](https://github.com/jasenmichael/stackr/commit/ab734dcd) fix(webui): pin sidebar foot; scroll only main content
+- [`d5bafb8d`](https://github.com/jasenmichael/stackr/commit/d5bafb8d) fix(gui): stack Services toolbar so blurb does not stretch a dead gap
+- [`fb8c6c02`](https://github.com/jasenmichael/stackr/commit/fb8c6c02) fix(webui): match Doctor layout to GUI; close nav badge gap
+- [`e3e150c5`](https://github.com/jasenmichael/stackr/commit/e3e150c5) fix(services): always pass --dir to package bins; align webui Services
+- [`fd13c79c`](https://github.com/jasenmichael/stackr/commit/fd13c79c) fix(webui): open Apps from stack chips via ?q=
+- [`07f23b9e`](https://github.com/jasenmichael/stackr/commit/07f23b9e) fix(webui): match Stacks page layout to desktop GUI
+- [`1f5974dd`](https://github.com/jasenmichael/stackr/commit/1f5974dd) fix(webui): match Setup page layout to desktop GUI
+- [`1950c9cc`](https://github.com/jasenmichael/stackr/commit/1950c9cc) fix(gui): ship clean brand mark without pale sidebar rim
+- [`ff0c1719`](https://github.com/jasenmichael/stackr/commit/ff0c1719) docs: bump icon cache note to v=10
+- [`380213c8`](https://github.com/jasenmichael/stackr/commit/380213c8) fix(brand): kill icon edge halo; transparent corners
+- [`8005976f`](https://github.com/jasenmichael/stackr/commit/8005976f) docs: note solid brand mark fix in changelog
+- [`9724c8bb`](https://github.com/jasenmichael/stackr/commit/9724c8bb) fix(brand): solid stack slabs from user icon
+- [`0acb050d`](https://github.com/jasenmichael/stackr/commit/0acb050d) docs: mark 0009 release-ready on PR #11
+- [`725b9fa9`](https://github.com/jasenmichael/stackr/commit/725b9fa9) docs: list as_chunks fix in changelog
+- [`888a3712`](https://github.com/jasenmichael/stackr/commit/888a3712) fix(gui): use as_chunks in brand mark test
+- [`229087ea`](https://github.com/jasenmichael/stackr/commit/229087ea) docs: fix Unreleased commit link formatting
+- [`9984c0f9`](https://github.com/jasenmichael/stackr/commit/9984c0f9) docs: list brand test fix in changelog
+- [`d8af00dd`](https://github.com/jasenmichael/stackr/commit/d8af00dd) fix(gui): accept 3-tone brand in mark pixel test
+- [`47b9e202`](https://github.com/jasenmichael/stackr/commit/47b9e202) docs: list turquoise brand commit in changelog
+- [`22e5c397`](https://github.com/jasenmichael/stackr/commit/22e5c397) feat(ui): turquoise alerts, 3-tone brand, app services
+- [`00189c3d`](https://github.com/jasenmichael/stackr/commit/00189c3d) docs: list brand commit in changelog
+- [`e169841b`](https://github.com/jasenmichael/stackr/commit/e169841b) feat(ui): ginger/pink brand + light mode
+- [`6b8de316`](https://github.com/jasenmichael/stackr/commit/6b8de316) docs: include 930f05b in Unreleased commits
+- [`930f05b1`](https://github.com/jasenmichael/stackr/commit/930f05b1) docs: list the docs cut commit in the changelog
+- [`290bae6b`](https://github.com/jasenmichael/stackr/commit/290bae6b) docs: cut CHANGELOG/ROADMAP for release v0.4.0
+- [`ae4c7272`](https://github.com/jasenmichael/stackr/commit/ae4c7272) fix(ci): sync Cargo.lock workspace versions after main merge
+- [`75cfcc30`](https://github.com/jasenmichael/stackr/commit/75cfcc30) merge main: sync release v0.3.0 into development
+- [`0e42a915`](https://github.com/jasenmichael/stackr/commit/0e42a915) feat(ui): save stackr.yml and mcp config in both UIs
+- [`3b8091b5`](https://github.com/jasenmichael/stackr/commit/3b8091b5) fix(ui): align gui≡webui Apps, brand mark, and sidebar chrome
 
-`43bb5b4` replaces the merge-only rule in `18381a2`. A pull request runs the short
-tests. Docker E2E stays on the merge into `main`.
+### Added
+
+- **App `services:` for webuis.** Optional service `label`; `pi-pocket` declares webui on
+  `:8787` (`pi-pocket/default`). Existing opencode/openclaw/omniroute/paperclip/ollama
+  services get labels. `exposes` stays PATH CLI/desktop names; `stackr info` + both UIs
+  show services with type/port.
+- **Settings edit/save (both UIs).** Desktop and web Settings edit/save `stackr.yml` and
+  `mcp-server.yml`. Gui: form fields + Save + Open in editor; web: textarea/form Save.
+  MCP Start/Stop + URL on **Settings only** (Services page hides `mcp-server`; CLI still
+  lists it). Path inventory clarifies reserved `webui.yml` and CLI-owned `env.sh`. CLI
+  never auto-writes `stackr.yml`; UI Save is intentional.
+- **Light mode (dark default).** Gui Settings Appearance toggle; webui sidebar Light/Dark;
+  docs site color-mode toggle. Surfaces stay zinc; accent is brand ginger.
 
 ### Changed
 
-- **Layout.** The crates live in `src/crates/`, the npm package in `src/npm/`, and the
-  Docker E2E suites in `tests/e2e/`.
-- **`VERSION` file.** The root `VERSION` file holds the version. `stackr release --write`
-  writes it, then copies it into `Cargo.toml`, `Cargo.lock`, and `src/npm/package.json`.
-  A test fails when any of them does not match. It is one plain semver line.
-- **Workspace layout.** `.agents/workspace.json` describes the packages, agent skill profiles
-  and root allowlist; `node scripts/workspace/doctor.mjs` (`mise run doctor`) checks the repo
-  against it. `SPEC.md` is back at the root, `CLAUDE.md` imports `AGENTS.md`, AGENTS.md routes
-  each task to its skills, and `mise run setup` links the agent skills (including this repo's
-  own `skills/`) into `.agents/skills`. Changes get a spec and plan in
-  `.agents/docs/changes/<id>-<slug>/`; new decisions are ADRs in `.agents/docs/adrs/`.
-  `mise.toml` pins the tools and wraps the CI commands (`mise run ci`).
-- **License files.** [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE) for the
-  declared `MIT OR Apache-2.0`.
-- **Skills docs.** [docs/skills.md](docs/skills.md) explains the two bundled agent skills, how `stackr skills install` installs them, and how to ask an agent to use them.
-- **Local development.** [docs/development.md](docs/development.md) covers the day-to-day build, the short test commands, and a mock release in `target/distrib`. The mock does not tag or publish.
-- **A merge to `main` publishes the next version.** `fix:` and `perf:` raise the
-  patch. `feat:` raises the minor. A breaking commit raises the major, or the
-  minor while the version is `0.x`. `docs:`, `ci:`, `chore:`, `test:`, `style:`,
-  and `refactor:` do not publish. The workflow writes `VERSION`, `Cargo.toml`,
-  `Cargo.lock`, and `src/npm/package.json`, tags `vX.Y.Z`, and starts the release build.
-- **crates.io and npm.** The release publishes `stackr-core`, `stackr-cli`, and
-  `stackr-gui` to crates.io at the same version. `cargo install stackr-cli` installs
-  the `stackr` command, because `stackr` on crates.io is a different crate.
-  `stackr-cli` requires exactly that `stackr-core`. A cargo install gets the window
-  from `stackr-gui` at the same version, and `stackr update stackr` updates both from
-  crates.io. Release archives are `stackr-cli-<target>.tar.gz`.
-  `@jasenmichael/stackr` lives in `src/npm/` and downloads that archive and the window
-  from the same release. The release no longer carries an extra npm tarball made by
-  dist. The release job publishes the crates with `CARGO_REGISTRY_TOKEN` and
-  publishes npm with GitHub OIDC.
-- **Docs site.** The site is a [Docus](https://docus.dev) app in `src/website`. It
-  replaces the Python generator. Human pages stay in `docs/`, and the site builds its
-  Guide pages from them. A Core apps section has an overview and one page per core app,
-  built from the app files. The site is static (no MCP). The spec and decisions live in
-  `.agents/docs/`. A merge to `main` publishes the site.
-- **Build outputs.** Builds write to `build/`, which git ignores. Cargo uses
-  `build/stackr`, and the site builds into `build/website`.
-- **The window ships in the release.** `stackr gui` downloads
-  `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` for this CLI's version, checks the
-  release signature, installs it, and opens it. Other commands do not install it.
-  Users do not compile the window. This replaces the `0.0.1` behavior, where
-  `stackr gui` built the checkout and the window was left out of the release.
-- **CI.** A pull request runs fmt, clippy, and `cargo test`. Docker E2E runs only
-  when that pull request is merged into `main` (the quick set, not every app).
-  `actions/checkout` is v6, which runs on Node.js 24. The release workflow runs
-  on a version tag, not on a pull request. The release job also builds the Linux
-  window archives and adds them to the signed checksums.
+- **Repo layout.** Cargo workspace + lock + `.cargo` live under `src/` (git root is not a
+  Cargo project). `docker/.dockerignore` + `--ignorefile` replace root `.dockerignore`.
+  PR CI `cargo test` runs on one Linux + one macOS host; release still builds every
+  cargo-dist arch (both musl + both apple-darwin) on its own runners. Docker core-apps /
+  stack-example E2E is local-only (not Actions). Stage quick then `E2E_FULL=1`; `.data`
+  reused; `E2E_FULL` no longer auto-`--fresh` or auto-uninstall.
+- **Package dirs match Cargo names.** `src/webui` → `src/stackr-webui`, `src/website` →
+  `src/stackr-website`; Nitro outputs under `build/stackr-webui` / `build/stackr-website`.
+  Pages, pack, CLI checkout detection, workspace.json, and docs retargeted.
+- **Web package ports leave 3000 free.** `stackr-webui` defaults to **7437** (dev + prod);
+  local docs site **7438**. Override with `PORT` / `NITRO_PORT`. Pack launcher and CLI
+  launch set the same defaults. `mise.toml` documented as contributor-only (users never
+  need mise to run stackr).
+- **Brand: pink / turquoise / ginger.** App mark stack top→bottom `#F3C6B6` / `#2EC4B6` /
+  `#D9621C`. UI alerts (Updates, Doctor, warn pills) use turquoise instead of amber/yellow.
+  Website warning token + gui.svg match. Favicons / tray / `RenderImage` (`?v=11` on webui).
 
 ### Fixed
 
-- **Release signing.** Host job installs a Rust toolchain and signs with the `sign_release` example (no apt `minisign`). Fixes the v0.1.0/v0.1.1 host failure.
-- **Release build.** The v0.1.0 release run failed before publishing anything: dist built the
-  Linux musl CLI archives with `cargo build --workspace`, which also compiled `stackr-gui`
-  (`gpui`, `freetype-sys`) without a musl C++ compiler. `precise-builds = true` in
-  `dist-workspace.toml` builds only `stackr-cli` there. The window still comes from the
-  `build-gui` jobs. `v0.1.0` has no GitHub Release.
-- **Release signing.** The v0.1.1 release run failed before publishing anything: the signing
-  step installed the `minisign` program with `apt`, and the runner had no such package.
-  `scripts/sign-release.sh` now signs with the `sign_release` example (the `minisign` Rust
-  crate) and checks the result with `verify_release`. `v0.1.1` has no GitHub Release either;
-  0.1.2 is the first published version.
+- **Local install / E2E.** `install.sh` warns and continues when a local/file mirror has no
+  `stackr-gui` archive (CLI-only). npm installs use `--include=optional --foreground-scripts`
+  so packages like Claude Code get their native binary. Core-apps E2E runs `stackr core sync
+  --yes` and reinstalls Claude Code if a stub lands.
+- **macOS PR CI capacity cancel.** When GitHub cancels `test (macos-latest)` before a hosted
+  runner is acquired (empty job), `ci-macos-retry.yml` re-queues that job (capped). Release
+  apple-darwin builds stay independent of the PR macOS job.
+- **User config editor (gui ≡ webui).** Apps Config uses structured fields: working directory, env key/value rows, per-recipe service port/url/cwd overrides (no `KEY=value` / `id=… port=…` line protocol). Gui also keeps Open in editor.
+- **Standalone service editor (gui ≡ webui).** Services Config uses structured fields (name, start, cwd, port, hooks). Vocabulary is **service** / **standalone service** / **Add service** (not “host stub”). MCP → Settings only; app services → User config.
+- **Add service is draft-then-save.** Empty form first; disk write only on Save; Cancel discards; Delete removes `services/<id>/`.
+- **Brand mark.** Solid pink / turquoise / ginger slabs (not striped); transparent outside rounded navy card (`?v=11`). Gui no longer double-rounds the mark (pale rim).
+- **gui ≡ webui page chrome.** Setup / Stacks / Services / Doctor match desktop: header actions, row layout, badges/chips, Doctor `--yes` argv, sticky sidebar foot (main scrolls only).
+- **`stackr services` without `--dir`.** Package launch always passes the resolved `$STACKR_DIR` so gui Services list works when launched without an explicit dir.
+- **Apps page parity (gui ≡ webui).** Same header blurb, search/Refresh, status chips,
+  Refresh versions / Update all, Category / Sort / Stack, always-visible card actions,
+  expand extras (Validate / Enable+install / Diff / Reset / pin / user config).
+- **Brand mark crop + recolor.** Cropped past JPEG neon rim, then recolored pink /
+  turquoise / ginger on navy. Gui paints via sync `RenderImage`.
+- **Sidebar hit targets + icon rail.** Panel-layout toggle; mid-width no longer wraps labels
+  vertically; icons centered on the ≤148px rail; thin resizer; drag snaps ≤148 → 56 or
+  148–180 → default open width.
+- **CI lockfile on PR merge.** After syncing `main` (v0.3.0), `Cargo.lock` workspace package
+  versions match so `cargo test --locked` / MSRV check pass on the PR merge commit.
+
+### Docs
+
+- **Release gate docs.** Unreleased commit list matches `main..development` (every commit linked except the tip line, which cannot embed its own git SHA). PR body commit list includes the tip SHA. Local E2E is the human gate; PR CI is Linux+macOS `cargo test` only.
+- SPEC / decisions / spec-ui / spec-gui / desktop / webui / apps / services / agents /
+  development / ROADMAP / CHANGELOG / icon README match pink/turquoise/ginger brand, light
+  mode, Settings-only MCP, Apps chrome, structured user-config + standalone service forms,
+  draft-then-save Add service, and app services.
+
+## [0.3.0] - 2026-12-01
+
+Tag [`v0.3.0`](https://github.com/jasenmichael/stackr/releases/tag/v0.3.0). Compare
+[`v0.2.0...v0.3.0`](https://github.com/jasenmichael/stackr/compare/v0.2.0...v0.3.0).
+
+### Added
+
+- **Packages on the same tag.** `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`,
+  `stackr-services`, `stackr-webui` archives beside the CLI; prod `stackr gui|webui|mcp|…`
+  install like the CLI.
+- **GUI ↔ web UI contract.** [.agents/docs/spec-ui.md](.agents/docs/spec-ui.md): shared
+  pages (Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings).
+- **Services UI.** Core `mcp-server` + host + app services; Start/Stop; service.yml /
+  user-config edit paths.
+- **Web UI shell.** Dark Nuxt shell; `POST /api/run` allowlist; stackr.yml + mcp-server.yml
+  save APIs.
+- **App services + user config.** Recipe `services:`; `$STACKR_DIR/config/apps/<id>.yml`.
+- **`skills install`.** Default both `~/.claude/skills` and `~/.agents/skills`.
+
+### Changed
+
+- **License.** GNU GPL v3 (`GPL-3.0-only`).
+- **Layout.** Packages under `src/<name>/`; Docker under `docker/`; build outputs under
+  `build/`.
+- **Release signing.** Rust `sign_release` example (no apt `minisign`).
+- **Prod vs dev.** Checkout never installs package bins onto `PATH`.
+
+### Fixed
+
+- Portable process alive check (macOS); gui link deps on Ubuntu; stdin pipe detection;
+  CI re-enable.
 
 ## [0.0.1] - 2026-11-29
 
@@ -173,142 +205,9 @@ Full tag history: [commits on `v0.0.1`](https://github.com/jasenmichael/stackr/c
 - **Signed releases.** Each release has a `SHA256SUMS` signed with minisign.
   `stackr update stackr` verifies the signature with a key built into the binary and refuses
   to update on a missing or bad signature, a different key or a checksum mismatch.
-  `install.sh` verifies it too when `minisign` is installed. The GitHub environment
-  secrets are `STACKR_SIGNING_KEY` and `STACKR_SIGNING_PASSWORD`: stackr's own key,
-  read only by this repo's release job. See docs/release.md.
-- **`stackr-gui`**: a desktop window (gpui). It runs the `stackr` CLI and does not
-  link stackr-core. When a piped run needs sudo, the CLI prints `sudo needed: <id>`
-  and reads one password line from stdin (`sudo -S -v`), then the same install continues.
-  The CLI does this only when `STACKR_SUDO_PASSWORD_STDIN=1` is set, and prints the line on stderr.
-  The window sets that variable on the command it runs.
-  Dashboard is the overview. Apps is a filterable, sortable list (status and category);
-  a row expands to the `stackr info` config and can open that file in the editor saved
-  under Settings. A blank editor uses `$VISUAL`, `$EDITOR`, then a desktop editor on `PATH`.
-  When a command exits, the window reloads the app list.
-  Doctor lists each `stackr doctor --json` issue and runs the matching fix command.
-  Apps are cards with config, enable, disable, purge, check, and update.
-  Settings checks and updates the stackr CLI. The GUI binary is not part of that release.
-  Confirm shows the dry-run plan before enable, disable, install, uninstall, and update.
-  A running command replaces the page with its live output, then reloads the list.
-  That output stays scrolled to the latest line. App cards can uninstall without purging.
-  Each app card shows its description and only the actions that match its state.
-  A pending command replaces the page with its plan. Enter runs it. Escape cancels.
-  Doctor names each issue and shows the `stackr` command its button will run.
-  Dashboard counts apps with a cached update. Those counts open the matching Apps filter.
-  Refresh versions runs `stackr check --refresh` for every enabled app, then reloads that count.
-  Update all runs `stackr update --refresh` for those apps and shows the plan before it installs.
-  The sidebar counts cached updates and doctor issues. The focused field shows a caret.
-  Install missing runs `stackr install` for every enabled app that is not installed, after the plan.
-  A pin that matches the installed version is shown on the card and is not counted as an update.
-  Doctor issues that name an app can open that app's card.
-  Ctrl+V pastes one line into search, the editor, and the sudo password. Ctrl+W deletes a word. Ctrl+U clears the field.
-- **`stackr dir`**: prints the resolved stackr directory and does not create it. The desktop window shows that path.
-- The Apps sidebar count opens the Updates filter and clears search and category. The Updates metric does the same.
-- Each enabled app that is not installed has an Install button on the dashboard. An invalid file does not.
-- Apps can be filtered to those with a pin.
-- An installed app can pin its current version, or clear a pin, after confirm. Config can pin a typed version.
-- An invalid app shows its first validation error on the card and on the dashboard.
-- An app that is not for this OS shows "not this platform" on the card and on the dashboard.
-- The Apps list, dashboard, and doctor scroll inside the main pane. The header, sidebar, and filters stay put.
-- Check stackr and Update stackr are on Settings. They update the CLI, not `stackr-gui`.
-- An installed app can be reinstalled from its card. That runs `stackr install <id> --force` after the plan.
-- `scripts/install-gui.sh` builds this checkout and copies `stackr` and `stackr-gui` to `~/.local/bin`. It does not download a release. The GUI binary is still not in the release archives.
-- The run view stays up after a command exits. It shows the current step out of the
-  plan's steps with a progress bar and elapsed time, then Done or Failed with the
-  summary, the failed steps, and **Open log**. Done or Escape returns to the page, and
-  **Show output** reopens it. Output is monospace, with steps, warnings, and errors
-  marked. The sudo password field sits in that view.
-- **Setup page** in `stackr-gui`: the setup wizard (SPEC §7.1) as one page. Check apps by
-  category, see enable/disable/uninstall, choose purges, then review `stackr setup`'s plan
-  and run it. App config now lists the purge command.
-- **Stacks page** in `stackr-gui`: list, add (directory or git URL, ref, subdir, name,
-  enable default/all, install, on-conflict), sync, sync with replace, sync all, and
-  remove with or without the app files. Each shows the `--dry-run --json` preview first.
-  A stack's app ids open their cards. Opening a card from elsewhere searches for its id,
-  so a filter cannot hide it. A failed run's status line names the first error.
-- Keyboard: Ctrl+1 … 6 pages, Ctrl+F search, Ctrl+R reload, Tab between fields, Escape
-  clears search. Typing on a page without a field no longer filters Apps behind your back.
-  Narrow windows wrap the header and shrink the sidebar, search, and metrics; minimum
-  size 640 × 440.
-- Apps can be filtered by stack: core, each external stack, or Yours (no stack owns it).
-- Purge shows on a card only when the app has a purge command. Invalid or other-platform
-  apps no longer offer Enable, Install, Check, or Update.
-- **Stop** in the run view ends the running stackr and its whole process tree (steps run in
-  their own process groups), releases the lock, and shows the run as Stopped with the
-  interrupted step.
-- A plan whose dry run fails shows the CLI's error with only Back. Run (and Enter) wait
-  until the plan has loaded.
-- When `stackr list --json` fails (for example, no `stackr` on `PATH`), the dashboard and
-  Apps say so, name the binary the window runs, and offer Retry. Before the first list
-  they say "Loading apps…" instead of reporting zero apps.
-- **App files and core apps** (M0): workspace, `STACKR_DIR` resolution, embedded core
-  apps copied in disabled, core sync, `list`, `info`, `app new/validate/path/edit`, `schema`.
-- **Running things** (M1): the runner, the fresh-shell PATH refresh, plans with
-  dependencies, locking, logs, `enable`/`disable`/`install`/`uninstall` (`--purge`,
-  `--cascade`, `--dry-run`), and the `script`, `npm` and `cargo` sources.
-- **Versions** (M2): version extraction, `check` shorthands and cache, `check`, `update`, pins.
-- **`github-release` source** (M2b): checksum-verified release assets into `~/.local/bin`.
-- **`doctor`** (with `--fix`) and the **`setup`** wizard (M3).
-- **External stacks** (M3b) from directories and git repos: `stack add/list/sync/remove`.
-- **Self-update** (`check stackr` / `update stackr`), `app diff/reset`, bundled agent
-  skills (`skills install`), the dist release pipeline and the docs (M4).
-- **`devbox` source**: any nixpkgs package via `devbox global add`, `nixhub:` version checks,
-  and implicit `devbox` + `nix` dependencies.
-- **One rc edit for all of stackr:** apps declare shell setup in `env:`, stackr keeps it in
-  `$STACKR_DIR/env.sh`, and `~/.bashrc`/`~/.profile` get a single line that sources it.
-- **`post_install`**: a command run after install, once PATH is refreshed.
-- **44 core apps**, nearly all on `devbox global` or npm so they persist with `/nix` + `$HOME`:
-  - CLI tools: age, cloudflared, direnv, fd, ffmpeg, fzf, gh, git, herdr, jq, just,
-    lazygit, neovim, ripgrep, sops, tmux, yq
-  - AI agents: claude-code, codex, cursor (CLI), gemini-cli, hermes, omniroute, openclaw,
-    opencode, orca, paperclip, pi, pi-pocket
-  - System services (`sudo: true`): docker, ollama, tailscale
-  - Runtimes: node, bun, deno, go, python, uv, mise, pnpm, rustup, cargo, plus nix and devbox
-- **`scripts/install.sh`**, our own POSIX installer, also published as the `install.sh`
-  release asset. GitHub artifact attestations for every release artifact.
-- Reserved app ids `webui` and `gui` for the planned packages.
-- `STACKR_NODE_VERSION` picks the Node.js version (`nodejs@<v>`, default the LTS major 26);
-  a pin still wins.
-- A real core-apps Docker Compose E2E on Debian and Ubuntu. The image is only the base
-  OS; `/home/dev` and `/nix` are host directories. It installs stackr with `install.sh`,
-  rebuilds the image, and checks that stackr and the apps still work in the new container
-  without being reinstalled. A quick set by default; every sudo-free app with `E2E_FULL=1`
-  and on release tags.
-- CHANGELOG, ROADMAP and a new README.
+- **CLI core.** Declarative app files, core sync, plans, PATH probe, doctor, setup, stacks,
+  self-update foundations.
 
-### Changed
-
-- **The name is `stackr` everywhere:** the binary package is `stackr` (was `stackr-cli`),
-  npm is `@jasenmichael/stackr`, and cargo installs from git. Release archives are
-  `stackr-<target>.tar.gz`.
-- **Core apps moved to Nix and npm.** `rust` became `rustup` (devbox) + `cargo` (the stable
-  toolchain). `ripgrep` is a devbox app and no longer needs a Rust toolchain. `node`
-  comes from nixpkgs with npm's prefix in `~/.npm-global` (was fnm). `nix` installs single-user
-  with the official installer instead of through Devbox.
-- **CI no longer runs Docker on every push.** A push runs fmt, clippy, and `cargo test`
-  with a crate cache. The fixture-stack image and the real-installer E2E run on manual
-  dispatch or a `v*` tag. The full app set runs only on a tag, or a manual run with `full`.
-
-### Fixed
-
-- **Stacks:** refuse symlinks, confine `subdir` to the checkout, validate ids from
-  `stacks.json` before `--purge-files` deletes, and harden `git` fetches.
-- **`github-release`:** validate bin names, warn on PATH shadowing, confine uninstall to
-  `~/.local/bin`.
-- **GitHub API:** strict `owner/repo` validation; the token is only sent over https.
-- **Frontmatter:** refuse edits when a spaced or quoted key variant exists; escape C0 controls.
-- **Files:** unique `create_new` temp files and a directory fsync on atomic writes.
-- **Downloads:** stricter checksum rules, streaming with timeouts, unique temp paths.
-- **Runner:** per-step timeout, detection of stopped children, no hang on daemons.
-- **sudo:** explain the ticket scope, validate it up front, `sudo -k` afterwards.
-- **Lock:** `app pin` takes the lock, plans are re-checked after locking, and stack
-  fetches happen under the lock.
-- **Core sync:** a user's `pin` no longer counts as a recipe change.
-- **rustup/cargo:** terminals now find the toolchain stackr installed (`RUSTUP_HOME` is
-  `~/.rustup` everywhere), and `cargo install` binaries are on PATH.
-- **node:** the default is Node 26 (LTS); `nodejs@latest` resolved to a 27 alpha.
-- **npm:** installs pass `--allow-scripts=<package>`, so npm 11 runs the install script
-  that creates Claude Code's `claude` command.
-
-[Unreleased]: https://github.com/jasenmichael/stackr/compare/v0.0.1...development
+[Unreleased]: https://github.com/jasenmichael/stackr/compare/v0.3.0...development
+[0.3.0]: https://github.com/jasenmichael/stackr/releases/tag/v0.3.0
 [0.0.1]: https://github.com/jasenmichael/stackr/tree/71bfb0b

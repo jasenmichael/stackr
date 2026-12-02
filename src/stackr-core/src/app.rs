@@ -132,11 +132,16 @@ pub enum ServiceType {
 
 /// One service declared on an app recipe (`services:` in frontmatter).
 /// An app may declare several (different ports / processes).
+/// These are what `stackr-services` manages (webui/api/… today) — not PATH
+/// commands (`exposes`).
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ServiceDef {
-    /// Stable id within the app (e.g. `default`, `api`).
+    /// Stable id within the app (e.g. `default`, `api`). List id is `app/id`.
     pub id: String,
+    /// Human label for UIs (defaults to app label + id when omitted).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     /// Interface kind.
     #[serde(rename = "type")]
     pub kind: ServiceType,
@@ -387,13 +392,15 @@ mod tests {
 
     #[test]
     fn parses_services_on_app() {
-        let t = "---\nschema: 1\nlabel: OpenCode\nenabled: false\ndescription: d\nexposes: [opencode]\nsource: { type: npm, package: \"@opencode/cli\" }\nservices:\n  - id: default\n    type: webui\n    start: opencode serve --port 4096\n    port: 4096\n    url: http://127.0.0.1:4096/\n  - id: api\n    type: api\n    start: opencode serve --port 4097\n    pre_start: echo ready\n    post_start: curl -sf http://127.0.0.1:4097/health || true\n    pre_stop: echo stopping\n    post_stop: echo stopped\n    port: 4097\n---\n";
+        let t = "---\nschema: 1\nlabel: OpenCode\nenabled: false\ndescription: d\nexposes: [opencode]\nsource: { type: npm, package: \"@opencode/cli\" }\nservices:\n  - id: default\n    label: OpenCode Web UI\n    type: webui\n    start: opencode serve --port 4096\n    port: 4096\n    url: http://127.0.0.1:4096/\n  - id: api\n    type: api\n    start: opencode serve --port 4097\n    pre_start: echo ready\n    post_start: curl -sf http://127.0.0.1:4097/health || true\n    pre_stop: echo stopping\n    post_stop: echo stopped\n    port: 4097\n---\n";
         let (d, _) = parse_app_text(t).unwrap();
         assert_eq!(d.services.len(), 2);
         assert_eq!(d.services[0].id, "default");
+        assert_eq!(d.services[0].label.as_deref(), Some("OpenCode Web UI"));
         assert_eq!(d.services[0].kind, ServiceType::Webui);
         assert_eq!(d.services[0].port, Some(4096));
         assert_eq!(d.services[1].id, "api");
+        assert!(d.services[1].label.is_none());
         assert_eq!(d.services[1].pre_start.as_deref(), Some("echo ready"));
         assert_eq!(d.services[1].post_stop.as_deref(), Some("echo stopped"));
         assert!(parse_app_text(

@@ -7,8 +7,8 @@ set -euo pipefail
 triple="${1:?triple (e.g. x86_64-unknown-linux-gnu)}"
 out_dir="${2:?output directory}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
-webui="$root/src/webui"
-nitro_out="$root/build/webui"
+webui="$root/src/stackr-webui"
+nitro_out="$root/build/stackr-webui"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
@@ -46,7 +46,8 @@ set -eu
 ROOT="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
 DATA="$ROOT/stackr-webui.d/server/index.mjs"
 export HOST="${HOST:-127.0.0.1}"
-export PORT="${PORT:-${NITRO_PORT:-8787}}"
+# Same default as src/stackr-webui (dev + prod). Not 3000; not pi-pocket 8787.
+export PORT="${PORT:-${NITRO_PORT:-7437}}"
 export NITRO_PORT="$PORT"
 if [ ! -f "$DATA" ]; then
   echo "stackr-webui: missing $DATA" >&2

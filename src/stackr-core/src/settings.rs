@@ -1,4 +1,4 @@
-//! Global settings: `stackr.yml` (§3). stackr never writes this file.
+//! Global settings: `stackr.yml` (§3). The CLI never auto-writes this file; UIs may save user edits.
 
 use crate::error::{Error, Result};
 use serde::Deserialize;

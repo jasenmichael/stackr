@@ -1,6 +1,6 @@
 # Docker E2E example: a project ships its own stack and installs it at build time.
 # Build from the repo root:
-#   docker build -f docker/stack-example/Dockerfile -t stackr-stack-example .
+#   docker build -f docker/stack-example/Dockerfile --ignorefile docker/.dockerignore -t stackr-stack-example .
 #   docker run --rm stackr-stack-example
 #
 # Stage 1 builds stackr from this checkout. A real project would install a
@@ -10,7 +10,8 @@ WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/build/stackr \
-    cargo build --release --locked -p stackr-cli && cp build/stackr/release/stackr /stackr
+    cargo build --release --locked --manifest-path src/Cargo.toml -p stackr-cli \
+    && cp build/stackr/release/stackr /stackr
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git \

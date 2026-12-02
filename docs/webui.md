@@ -6,23 +6,27 @@ out to the `stackr` CLI — same commands as the desktop window.
 **UI contract (gui ≡ webui):** [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md).
 Same pages, same Dashboard elements (Versions + Apps/Enabled/Installed/Missing/Updates/Doctor/Services up), same actions. This page is the install/run guide.
 
-Browser tab icon: `/favicon.ico` + `/favicon.png` (same orange/purple/blue stack as
-desktop). Sidebar matches desktop: SVG nav icons, drag-resize, collapse to icon rail,
-Settings + GitHub footer.
+Browser tab icon: `/favicon.ico` + `/favicon.png` + `/icon.png` (pink/turquoise/ginger stack mark
+— bump `?v=` after regenerating). Sidebar matches desktop: brand + panel toggle at top;
+SVG nav icons; drag-resize; icon rail when narrow (≤148px, snap on release); **Light/Dark**
+toggle + Settings + GitHub footer; dir + app counts. Dark default; brand pink / turquoise
+`#2EC4B6` / ginger `#D9621C` (alerts use turquoise).
 
 ## Install / run
 
-**Production:** `stackr webui` (release binary on `PATH`).
+**Production:** `stackr webui` (release binary on `PATH`) →
+`http://127.0.0.1:7437` by default (`PORT` / `NITRO_PORT` override).
 
 **Development:**
 
 ```sh
 cargo run -p stackr-cli -- webui
-# or: cd src/webui && pnpm install && pnpm run dev
+# or: cd src/stackr-webui && pnpm install && pnpm run dev
 ```
 
-Checkout always runs `src/webui` (bun/pnpm); never a PATH release binary.
-`pnpm-workspace.yaml` allowlists `esbuild` builds.
+Same default port **7437** (not 3000). Checkout always runs `src/stackr-webui`
+(bun/pnpm); never a PATH release binary. `pnpm-workspace.yaml` allowlists `esbuild`
+builds.
 
 ## Pages
 
@@ -32,9 +36,9 @@ Doctor → Settings.
 | Page | Notes |
 | --- | --- |
 | **Dashboard** | Same tiles and Versions controls as desktop |
-| **Apps** | Filters + category + stack; human source labels; Validate / Diff / Reset; pin field prefills installed version; user-config form |
-| **Services** | Create host service; edit `service.yml` in place; Start/Stop (core + host + app) |
-| **Settings** | Edit/save `stackr.yml`; MCP host/port save; **Start/Stop mcp-server**; skills install; path inventory |
+| **Apps** | Same as desktop: search/Refresh; status chips; Refresh versions / Update all; Category; Sort; Stack; always-visible card actions; expand for info / Validate / Enable+install / Diff/Reset / pin / user-config form |
+| **Services** | Add service (form → Save); standalone Config form; Start/Stop; app → User config. MCP on Settings only |
+| **Settings** | Edit/save `stackr.yml`; MCP host/port save + **Start/Stop mcp-server**; skills install; path inventory (`webui.yml` reserved/unused); appearance note (theme toggle in sidebar). Same contract as desktop (gui also offers Open in editor) |
 
 ### APIs
 

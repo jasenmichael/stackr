@@ -1,6 +1,6 @@
 //! Manage long-running services. Stopping this process does not stop services.
 //!
-//! - **host:** `$STACKR_DIR/services/<id>/service.yml` — list id `<id>`, kind `host`
+//! - **standalone:** `$STACKR_DIR/services/<id>/service.yml` — list id `<id>`, kind `standalone`
 //! - **app:** recipe `services:` — list id `<app>/<svc>`, kind `app`
 //! - **core:** built-in packages (mvp: `mcp-server`) — list id `<id>`, kind `core`
 
@@ -15,7 +15,7 @@ use std::time::Duration;
 #[derive(Parser, Debug)]
 #[command(
     name = "stackr-services",
-    about = "Start/stop/status for stackr services (host, app, core)"
+    about = "Start/stop/status for stackr services (standalone, app, core)"
 )]
 struct Args {
     #[arg(long, env = "STACKR_DIR")]
@@ -26,9 +26,9 @@ struct Args {
 
 #[derive(Subcommand, Debug)]
 enum Cmd {
-    /// List known services (core + host folders + apps with services:)
+    /// List known services (core + standalone folders + apps with services:)
     List,
-    /// Start a service by id (`mcp-server`, `host-id`, or `app/svc`)
+    /// Start a service by id (`mcp-server`, standalone id, or `app/svc`)
     Start { id: String },
     /// Stop a service by id
     Stop { id: String },
@@ -111,7 +111,7 @@ impl ServiceRef {
     fn kind(&self) -> &'static str {
         match self {
             Self::Core(_) => "core",
-            Self::Host(_) => "host",
+            Self::Host(_) => "standalone",
             Self::App { .. } => "app",
         }
     }
@@ -132,7 +132,7 @@ fn main() -> Result<()> {
                     continue; // core wins over a host folder with the same name
                 }
                 let r = ServiceRef::Host(id.clone());
-                rows.push((id, status_of(&layout, &r)?, "host"));
+                rows.push((id, status_of(&layout, &r)?, "standalone"));
             }
             for (app, svc) in list_app_services(&layout)? {
                 let r = ServiceRef::App {
@@ -264,7 +264,7 @@ fn find_mcp_server_bin() -> Result<PathBuf> {
                     return Ok(p);
                 }
             }
-            if d.join("Cargo.toml").is_file() && d.join("src/stackr-mcp-server").is_dir() {
+            if d.join("src/Cargo.toml").is_file() && d.join("src/stackr-mcp-server").is_dir() {
                 for profile in ["debug", "release"] {
                     let p = d
                         .join("build/stackr")

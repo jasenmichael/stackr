@@ -77,10 +77,11 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
 - Commits after `4e8e946` (step timeout, sudo -v/-k, lock re-check) were re-run in the
   devbox/npm E2E below.
 
-## Later phases (§13)
+## Later phases (§13) — historical
 
-- The desktop window is in the repo. The toolkit is crates.io gpui 0.2.2. See `spec-gui.md`.
-- `stackr serve` and the web UI are not built. Tailwind Play CDN and shadcn alternatives were not investigated.
+- Desktop window and web UI **ship**: `stackr gui` / `stackr webui` (gpui 0.2.2; Nuxt under
+  `src/webui`). Contract: `spec-ui.md`. An earlier `stackr serve` axum draft was superseded
+  (SPEC §13.1).
 
 ## npm `--allow-scripts` (checked 2026-11-29, npm 11.19.0)
 

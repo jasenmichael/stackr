@@ -18,17 +18,19 @@ stackr services --dir ~/.stackr stop <id>
 
 ### 1. Core services
 
-Built into `stackr-services` (always listed). Ready to Start/Stop from both UIs.
+Built into `stackr-services` (always listed by the CLI for agents/scripts).
 
 | id | What |
 | --- | --- |
 | `mcp-server` | HTTP MCP (`stackr-mcp-server`). Config: `$STACKR_DIR/mcp-server.yml`. Status: `run/mcp-server.yml`. |
 
-More core packages can join this list later (same Start/Stop path).
+**UI:** Start/Stop and edit `mcp-server.yml` on **Settings only** (gui and webui). The
+Services page does not show `mcp-server`. More core packages can join the CLI list later
+(same Start/Stop path).
 
-### 2. Host services
+### 2. Standalone services
 
-Folder per id:
+Not a stackr app — only the process. Folder per id:
 
 ```text
 $STACKR_DIR/services/<id>/
@@ -48,16 +50,23 @@ post_stop: echo cleaned     # after kill — preferred name for “after stop”
 
 ### 3. App services (markdown SoT)
 
+**Do not put webuis in `exposes`.** `exposes` is only PATH command names (CLI /
+desktop binaries) for the installed check. Web UIs and HTTP APIs belong here,
+under `services:`, which `stackr-services` lists as `app/svc`.
+
 An app may declare **multiple** services (ports / processes):
 
 ```yaml
+exposes: [myapp]           # CLI on PATH — installed check
 services:
   - id: default
-    type: webui          # webui | api | openapi | mcp
+    label: My App Web UI   # optional; UIs show this
+    type: webui            # webui | api | openapi | mcp (cli/desktop later)
     start: myapp ui --port 4096
     port: 4096
     url: http://127.0.0.1:4096/
   - id: api
+    label: My App API
     type: api
     start: myapp api --port 4097
     port: 4097
@@ -68,8 +77,9 @@ services:
     post_stop: …
 ```
 
-List ids: `app/svc` (example: `opencode/default`). User overrides (port, cwd,
-`service_env`): `$STACKR_DIR/config/apps/<id>.yml` — see [apps.md](apps.md).
+List ids: `app/svc` (example: `pi-pocket/default`, `opencode/default`). User
+overrides (port, cwd, `service_env`): `$STACKR_DIR/config/apps/<id>.yml` — see
+[apps.md](apps.md).
 
 ### Lifecycle hooks
 
@@ -91,18 +101,19 @@ services may be added later; until then use CLI. [agents.md](agents.md).
 
 ## Front ends
 
-Both UIs share the Services page (contract: [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md)):
+Both UIs share the Services + Settings contract
+([.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md)):
 
 | Action | Desktop | Web UI |
 | --- | --- | --- |
-| List core / host / app | yes | yes |
-| Start / Stop (incl. `mcp-server`) | yes | yes |
-| View / edit host `service.yml` | Open in editor | expand + save |
-| View / edit `mcp-server.yml` | Open mcp-server.yml | expand + save |
-| Create host service | stub via editor | create form |
-| MCP status URL | Services + Settings | Services card + Settings |
+| List app + standalone (hide `mcp-server`) | yes | yes |
+| Start / Stop listed services | yes | yes |
+| View / edit standalone `service.yml` | Config form + Save / Cancel / Delete; Open in editor optional | Config form + Save / Cancel / Delete |
+| Create standalone service | Add service → form → Save (no disk until Save) | same |
+| App service overrides | User config on Apps | User config on Apps |
+| MCP (`mcp-server.yml` + Start/Stop + URL) | Settings only | Settings only |
 
 ## Status
 
-Command-type **core**, **host**, and **app** services work today. Docker/compose/systemd
-backends and richer dashboards are later (SPEC §12b / ROADMAP).
+Command-type **core** (CLI), **standalone**, and **app** services work today.
+Docker/compose/systemd backends and richer dashboards are later (SPEC §12b / ROADMAP).

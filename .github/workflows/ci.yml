@@ -1,8 +1,9 @@
 name: CI
 
-# A pull request runs lint, fmt, clippy, and cargo test.
-# A merge into main runs those, plus the Docker E2E jobs.
+# Pull request and push to main: lint, clippy, cargo test (one Linux + one macOS host),
+# MSRV. Docker core-apps / stack-example E2E is local-only (see docs/release.md) — not CI.
 # Pushes to other branches do not start CI.
+# Release still builds all cargo-dist arches (linux musl + both apple-darwin).
 on:
   pull_request:
   push:
@@ -11,6 +12,8 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # Workspace is src/; config under src/.cargo is not read when cwd is the git root.
+  CARGO_TARGET_DIR: build/stackr
 
 jobs:
   lint:
@@ -27,14 +30,17 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
+        with:
+          workspaces: src -> build/stackr
+      - run: cargo fmt --check --manifest-path src/Cargo.toml
+      - run: cargo clippy --manifest-path src/Cargo.toml --all-targets -- -D warnings
 
   test:
     if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     strategy:
       fail-fast: false
       matrix:
+        # One host arch each. Release still ships both linux musl + both apple-darwin.
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
@@ -47,11 +53,13 @@ jobs:
             libxkbcommon-x11-dev libxcb1-dev libvulkan-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --locked
+        with:
+          workspaces: src -> build/stackr
+      - run: cargo test --locked --manifest-path src/Cargo.toml
       - name: core apps validate and are disabled
         run: |
           d="$(mktemp -d)"
-          cargo run -q -p stackr-cli -- --dir "$d" app validate
+          cargo run -q --manifest-path src/Cargo.toml -p stackr-cli -- --dir "$d" app validate
           ! grep -rL '^enabled: false$' src/stackr-core/core-apps/*/*.md | grep .
 
   msrv:
@@ -66,27 +74,6 @@ jobs:
             libxkbcommon-x11-dev libxcb1-dev libvulkan-dev
       - uses: dtolnay/rust-toolchain@1.89
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check --locked --all-targets
-
-  # Docker E2E runs on a merge into main, not on pull request updates.
-  e2e-stack-example:
-    if: "github.event_name == 'push' && github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message || '', 'chore: release ')"
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - run: docker build -f docker/stack-example/Dockerfile -t stackr-stack-example .
-      - run: docker run --rm stackr-stack-example
-
-  # Real core apps from the network. Same trigger as e2e-stack-example.
-  # Quick set. The full app set is E2E_FULL=1, started by hand, not on every merge.
-  e2e-core-apps:
-    if: "github.event_name == 'push' && github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message || '', 'chore: release ')"
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        base: ["debian:bookworm", "ubuntu:24.04"]
-    steps:
-      - uses: actions/checkout@v6
-      - run: tests/e2e/core-apps/run.sh "${{ matrix.base }}"
-        env:
-          E2E_FULL: "0"
+        with:
+          workspaces: src -> build/stackr
+      - run: cargo check --locked --manifest-path src/Cargo.toml --all-targets

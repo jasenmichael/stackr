@@ -1,6 +1,6 @@
 # stackr — Specification v1.1
 
-> Build target for the implementing agent. Phase 1 is the CLI only. Later phases (API, web UI, GUI) appear here only so v1 doesn't block them.
+> Source of truth for product behavior today (CLI + packages: gui, webui, mcp, services).
 > Lines marked **[verify]** are assumptions to check against current docs or crates.io before relying on them.
 
 ---
@@ -14,7 +14,7 @@ stackr ships with **core apps**, which are optional and disabled by default. The
 **Design principles**
 1. **One file per app.** Everything about an app, including whether it's enabled and pinned, lives in `apps/<id>/<id>.md`. stackr reads only `apps/`.
 2. **"Installed" is probed, never stored.** An app is installed when its `exposes` commands can be found on the PATH a fresh terminal would have (§6.3). stackr never hard-codes binary locations. Making the command reachable is the job of the app's install command (or the user).
-3. **Core logic is a library.** All behavior lives in `stackr-core`. The CLI is a thin frontend. The future API and GUI call the same library. Core never prompts. It returns *plans*, and frontends decide how to confirm them.
+3. **Core logic is a library.** All install/update/doctor behavior lives in `stackr-core`. The CLI is a thin frontend. `stackr-gui` and `stackr-webui` run the CLI (they do not link `stackr-core`). Core never prompts. It returns *plans*, and frontends decide how to confirm them.
 4. **Small app files.** The common cases (npm, cargo) need no shell commands at all. A typed `source` provides the defaults.
 5. **Every prompt has a flag.** Everything works non-interactively (`--yes`, `--json`) so it can be scripted, run in CI and driven by agents.
 
@@ -24,12 +24,18 @@ stackr ships with **core apps**, which are optional and disabled by default. The
 
 ```
 $STACKR_DIR (default ~/.stackr)
-├── stackr.yml             # global settings only (no per-app data)
+├── stackr.yml             # global settings (CLI never auto-writes; UIs may save)
+├── mcp-server.yml         # optional HTTP MCP bind (both UIs edit/save)
+├── webui.yml              # reserved name (not consumed yet)
+├── env.sh                 # shell env lines (rewritten by installs)
 ├── apps/                  # ALL app definitions stackr uses (core copies + user apps)
 │   └── <id>/
 │       ├── <id>.md        #   definition + enabled/pin + docs
 │       ├── <id>.md.bak    #   backup made when a core update replaced a modified file
 │       └── …              #   helper scripts/files referenced by relative path
+├── config/apps/<id>.yml   # optional user overrides (cwd, service_env, ports)
+├── services/<id>/         # standalone services (service.yml; not a stackr app)
+├── run/                   # runtime status (pids; run/mcp-server.yml)
 ├── .core-version          # stackr version whose core apps were last synced into apps/
 ├── state.json             # which apps stackr itself installed (§5)
 ├── cache/                 # version-check results (TTL), downloads
@@ -54,7 +60,8 @@ stackr must expand `~` and `$HOME` itself, because `.env` files and quoted shell
 
 ## 3. Global settings: `stackr.yml`
 
-Optional. stackr never writes to it, so plain YAML is fine.
+Optional. The CLI never auto-writes this file (plain YAML is fine). The desktop and
+web UIs may create or save intentional user edits.
 
 ```yaml
 shell: bash                    # shell used to run app commands (default: bash)
@@ -91,7 +98,7 @@ path_refresh_timeout: 10s      # §6.3
 | `docs` | (url \| path)[] | no | Docs for humans and agents. Paths are relative to the app dir. |
 | `platforms` | string[] | no | e.g. `linux-x86_64`, `linux-aarch64`, `macos-aarch64`. Omit for "any". stackr refuses to install on other platforms. |
 | `depends` | id[] | no | Other stackr apps needed first (e.g. `node` for npm apps). |
-| `exposes` | string[] | cond. | Commands that must be on PATH once installed. **This is the installed check** (§6.4). Required unless the app has no commands (fonts, shell plugins), in which case `version` must succeed instead. |
+| `exposes` | string[] | cond. | Bare CLI/desktop command names that must be on PATH once installed. **This is the installed check** (§6.4) — not ports or UI kinds. Required unless the app has no commands (fonts, shell plugins), in which case `version` must succeed instead. Long-running webuis/APIs use `services:` (§12b). |
 | `source` | object | yes | See §4.3. Determines default commands. |
 | `version` | shell | cond. | Prints the installed version. Required unless `source` supplies it. |
 | `version_regex` | regex | no | Overrides version extraction (§8.1). Must contain one capture group. |
@@ -382,26 +389,25 @@ Finally, write `.core-version`.
 ```
 stackr/
 ├── LICENSE                    # GNU GPL v3 (GPL-3.0-only); name GitHub detects
-├── Cargo.toml                 # workspace (must stay at repo root)
-├── Cargo.lock
-├── .cargo/config.toml         # target-dir = build/stackr
-├── dist-workspace.toml        # cargo-dist: release archives / CI plan
-├── .dockerignore              # context = repo root for `docker build -f docker/… .`
+├── dist-workspace.toml        # cargo-dist at git root; members = cargo:src
 ├── VERSION                    # one semver line; CI writes it
 ├── src/
+│   ├── Cargo.toml             # Rust workspace (not at git root)
+│   ├── Cargo.lock
+│   ├── .cargo/config.toml     # target-dir = ../build/stackr
 │   ├── stackr-core/           # lib — ALL logic, no terminal I/O, no prompts
 │   ├── stackr/                # bin package stackr-cli — clap, prompts, tables
 │   ├── stackr-gui/            # Linux window (gpui); runs CLI, no stackr-core
 │   ├── stackr-mcp/            # stdio MCP package
 │   ├── stackr-mcp-server/     # HTTP MCP package
 │   ├── stackr-services/       # service manager package
-│   ├── webui/                 # Nuxt stackr-webui
-│   ├── website/               # docs site (Docus)
+│   ├── stackr-webui/          # Nuxt stackr-webui
+│   ├── stackr-website/        # docs site (Docus)
 │   └── npm/                   # @jasenmichael/stackr
-├── build/                     # git-ignored; mirrors src/ (stackr, website, webui, …)
+├── build/                     # git-ignored; mirrors src/ (stackr, stackr-website, stackr-webui, …)
 ├── core-apps -> src/stackr-core/core-apps
 ├── skills    -> src/stackr-core/skills
-├── docker/                    # all Dockerfiles + compose (see docs/docker.md)
+├── docker/                    # Dockerfiles + compose + .dockerignore (docs/docker.md)
 ├── docs/                      # human guide (website generates from these)
 ├── tests/e2e/                 # E2E scripts + fixture data (images in docker/)
 ├── AGENTS.md
@@ -410,8 +416,10 @@ stackr/
 
 **License:** `GPL-3.0-only` (single root `LICENSE`). Crates and `@jasenmichael/stackr` declare the same SPDX.
 
-**Brand:** dark zinc + green + IBM Plex — `stackr-gui`, `stackr-webui`, and the docs site
-(`src/website/app.css`) share the same tokens.
+**Brand:** dark zinc (default) + optional light mode; stack pink `#F3C6B6` + turquoise
+`#2EC4B6` + ginger `#D9621C` (alerts use turquoise, not amber/yellow);
+IBM Plex — `stackr-gui`, `stackr-webui`, and the docs site
+(`src/stackr-website/app.css`) share the same tokens.
 
 **Packages** (not “companions”): `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `stackr-webui` are workspace packages / release binaries that ship on the same tag as the CLI (§12b / §13).
 
@@ -422,7 +430,7 @@ stackr/
 - `stackr.execute(plan, sink: impl EventSink) -> RunReport`. Events: `StepStarted`, `Output{app, line, stream}`, `PathRefreshed{changed}`, `StepFinished{status, duration}`, `PlanFinished`. The CLI prints them. The future API streams them over SSE.
 - `stackr.set_enabled(ids, bool)` / `set_pin(id, Option<String>)` do the line-level frontmatter edits (§4.1).
 
-### 10.3 Crates in use (see `Cargo.toml`)
+### 10.3 Crates in use (see `src/Cargo.toml`)
 `clap` (derive), `serde`, `serde-saphyr` (YAML), `schemars`, `semver`, `regex`, `ureq` (rustls),
 `which`, `inquire`, `comfy-table`, `include_dir`, `dirs`, `std::fs` file lock (no `fs4`),
 `similar`, `anyhow` + `thiserror`, `termimad`, `strsim`, `minisign` / `minisign-verify`,
@@ -504,19 +512,22 @@ what's missing. docs/docker.md has the recommended mounts and an example.
 
 ---
 
-## 12b. Packages and services (in progress)
+## 12b. Packages and services
 
-See change `0008-companions-webui-mcp-services` and ADR 0004. Summary:
+See change `0008-companions-webui-mcp-services`, change `0009-core-app-services`, and ADR 0004. Summary:
 
-- App md may declare `services:` (one or many): `type` webui|api|openapi|mcp, `start`,
-  optional `port`/`url`/`cwd`, optional hooks `pre_start` / `post_start` / `pre_stop` /
-  `post_stop`. Md is source of truth. List id `app/svc`.
+- App md may declare `services:` (one or many): optional `label`, `type`
+  webui|api|openapi|mcp (CLI/desktop kinds later), `start`, optional `port`/`url`/`cwd`,
+  optional hooks `pre_start` / `post_start` / `pre_stop` / `post_stop`. Md is source of
+  truth. List id `app/svc`. Distinct from `exposes` (PATH install probe).
 - `$STACKR_DIR/config/apps/<id>.yml` holds user overrides (`cwd`, `service_env`, per-service port/url).
-- **Core services** (always listed by `stackr services`): `mcp-server` first — same Start/Stop
-  path as host/app; config `mcp-server.yml`, status `run/mcp-server.yml`.
-- Host services: `$STACKR_DIR/services/<id>/service.yml` (same optional hooks).
+- **Core service** `mcp-server`: `stackr services` still lists and Start/Stops it (CLI /
+  agents). Config `mcp-server.yml`, status `run/mcp-server.yml`. **Both UIs expose MCP
+  only on Settings** (edit/save + Start/Stop + URL) — not on the Services page.
+- Standalone services: `$STACKR_DIR/services/<id>/service.yml` (same optional hooks; not a stackr app).
 - Packages: `stackr-webui`, `stackr-mcp` (stdio), `stackr-mcp-server` (HTTP), `stackr-services`. No `stackr-api` binary. Mutate via CLI wrappers.
-- Flat configs: `webui.yml`, `mcp-server.yml` beside `stackr.yml`. Runtime under `run/`.
+- Flat configs beside `stackr.yml`: `mcp-server.yml` (HTTP MCP bind; both UIs edit/save);
+  `webui.yml` (reserved name, not consumed yet). Runtime under `run/`.
 - Reserved ids also include `mcp`, `mcp-server`, `services`.
 - Release: same GitHub Release / `VERSION` as the CLI. Archives are
   `<bin>-<arch>-unknown-linux-gnu.tar.gz` for gui, mcp, mcp-server, services, and webui.
@@ -530,10 +541,12 @@ Canonical rules for services + packages: **§12b** and ADR 0004. This section is
 user-facing install/run story.
 
 ### 13.1 Web UI (`stackr webui`)
-`stackr-webui` is a Nuxt app under `src/webui`. It runs the `stackr` CLI (wrappers); it does
+`stackr-webui` is a Nuxt app under `src/stackr-webui`. It runs the `stackr` CLI (wrappers); it does
 not link `stackr-core` for install/update/uninstall. Same sudo-via-CLI pattern as the GUI when
 `STACKR_SUDO_PASSWORD_STDIN=1` is set. Host path: release binary → bun → pnpm (prompt
-`stackr install pnpm`). Dev: `STACKR_WEBUI_DIR` or a checkout's `src/webui`.
+`stackr install pnpm`). Dev: `STACKR_WEBUI_DIR` or a checkout's `src/stackr-webui`.
+Default listen **`http://127.0.0.1:7437`** (dev and prod; override with `PORT` /
+`NITRO_PORT`). Not 3000. Local docs site (`src/stackr-website`) uses **7438**.
 **gui ≡ webui:** same pages and same UI elements (Dashboard Versions + metric tiles including
 Doctor and Services up). Contract: [spec-ui.md](.agents/docs/spec-ui.md).
 
@@ -544,9 +557,10 @@ Bun+Elysia over a Rust API. That is **superseded** by §12b (split packages, no 
 `stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io,
 not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run
 `sudo` itself. Same UI contract as webui ([spec-ui.md](.agents/docs/spec-ui.md)); window
-mechanics: [spec-gui.md](.agents/docs/spec-gui.md). Brand icon: `assets/icon/stackr.png`
-(shared with webui favicon); prod install writes `stackr-gui.desktop` + hicolor icons under
-`~/.local/share`. The release builds
+mechanics: [spec-gui.md](.agents/docs/spec-gui.md). Brand icon: pink/turquoise/ginger stack on navy
+`assets/icon/stackr.png` (`assets/icon/README.md`), shared with webui favicon/`icon.png`
+and the in-window mark; prod install writes
+`stackr-gui.desktop` + hicolor icons under `~/.local/share`. The release builds
 `stackr-gui-<arch>-unknown-linux-gnu.tar.gz` next to the musl CLI archives (job `build-packages`).
 When missing, `stackr gui` downloads that archive for the running CLI version, verifies the
 release signature, installs to `~/.local/bin`, and opens it. A cargo-installed CLI instead runs
@@ -579,7 +593,7 @@ release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `
 3. Installed = `exposes` commands found on the PATH of a fresh login shell. No binary-location config anywhere.
 4. `state.json` only records which apps stackr installed.
 5. Purge is the `--purge` flag (plus a per-app toggle in `setup`). The `id::purge` syntax was dropped.
-6. `stackr.yml` holds global settings only. stackr never writes it.
+6. `stackr.yml` holds global settings only. The CLI never auto-writes it; UIs may save user edits.
 7. `install <id>` also enables the app.
 
 ## 16. Open questions

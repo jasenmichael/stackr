@@ -16,8 +16,10 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 gpui = "=0.2.2"
+image = { version = "0.25", default-features = false, features = ["png"] }
 serde.workspace = true
 serde_json.workspace = true
+smallvec = "1"
 
 [package.metadata.dist]
 # The window is built by the release workflow's build-gui job, not by dist.

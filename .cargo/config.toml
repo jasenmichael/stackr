@@ -1,5 +1,0 @@
-# Build outputs live under build/, one folder per src/ package.
-# Rust workspace shares build/stackr (Cargo one target-dir). Release CI builds
-# packages with --target-dir build/<pkg>. Nuxt: build/website, build/webui.
-[build]
-target-dir = "build/stackr"

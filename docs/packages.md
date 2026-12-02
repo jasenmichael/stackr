@@ -15,7 +15,7 @@ signed archive into `~/.local/bin` when the binary is missing (same idea as `sta
 | --- | --- | --- |
 | Install | curl script, `cargo install stackr-cli`, or `npm i -g @jasenmichael/stackr` | git checkout |
 | CLI on `PATH` | Yes | No — `cargo run -p stackr-cli -- …` from the project dir |
-| `stackr gui\|webui\|mcp\|…` | Downloads matching release bin into `~/.local/bin` (on `PATH`) | Cargo-builds under `build/stackr/` or runs `src/webui` with bun/pnpm. Never installs those onto `PATH` |
+| `stackr gui\|webui\|mcp\|…` | Downloads matching release bin into `~/.local/bin` (on `PATH`) | Cargo-builds under `build/stackr/` or runs `src/stackr-webui` with bun/pnpm. Never installs those onto `PATH` |
 
 ## Matrix
 
@@ -24,12 +24,12 @@ signed archive into `~/.local/bin` when the binary is missing (same idea as `sta
 | `stackr` | `stackr` (`stackr-cli`) | `src/stackr` | CLI — all mutate |
 | — | `stackr-core` | `src/stackr-core` | Library (no prompts, no TTY) |
 | `stackr gui` | `stackr-gui` | `src/stackr-gui` | Linux desktop (gpui) |
-| `stackr webui` | `stackr-webui` | `src/webui` | Local Nuxt UI |
+| `stackr webui` | `stackr-webui` | `src/stackr-webui` | Local Nuxt UI (`:7437`) |
 | `stackr mcp` | `stackr-mcp` | `src/stackr-mcp` | stdio MCP |
 | `stackr mcp-server` | `stackr-mcp-server` | `src/stackr-mcp-server` | HTTP MCP (loopback) |
 | `stackr services` | `stackr-services` | `src/stackr-services` | Service manager |
 | npm | `@jasenmichael/stackr` | `src/npm` | Installs CLI from release |
-| — | docs site | `src/website` | This documentation |
+| — | docs site | `src/stackr-website` | This documentation |
 
 **GUI and web UI** must expose identical capabilities **and** the same UI elements on
 each shared page (Dashboard tiles, Versions controls, nav order, every config surface

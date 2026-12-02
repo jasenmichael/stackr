@@ -67,13 +67,13 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
 
 ```text
 ~/.stackr/
-  stackr.yml              # optional settings (stackr never writes this)
+  stackr.yml              # optional settings (CLI never auto-writes; UIs may save)
   state.json              # what stackr installed (not “is it on PATH”)
   apps/<id>/<id>.md       # recipes (core sync + your apps)
   config/apps/<id>.yml    # optional user overrides (cwd, service_env, ports)
-  services/<id>/          # host services (stackr-services)
+  services/<id>/          # standalone services (not a stackr app)
   mcp-server.yml          # optional HTTP MCP bind
-  webui.yml               # optional webui settings
+  webui.yml               # reserved (not consumed yet)
   run/                    # runtime status (pids)
   env.sh                  # PATH/env lines sourced from your shell rc
   cache/  logs/  .lock
@@ -82,9 +82,10 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
 “Installed” always means the app’s `exposes` commands are on a **fresh login-shell
 PATH**. stackr does not trust `state.json` for that.
 
-**Settings in the UIs:** `stackr gui` and `stackr webui` are required to match — same
-pages and config surfaces (stackr.yml, MCP, services, app overrides, skills). Single
-design source: [.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md). Guides:
+**Settings in the UIs:** `stackr gui` and `stackr webui` match — same pages; both
+edit/save `stackr.yml` and `mcp-server.yml`; MCP Start/Stop on Settings; Apps chrome
+identical; brand pink/turquoise/ginger with dark default + light option. Contract:
+[.agents/docs/spec-ui.md](../.agents/docs/spec-ui.md). Guides:
 [desktop.md](desktop.md), [webui.md](webui.md).
 
 ## License

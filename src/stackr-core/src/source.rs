@@ -249,15 +249,18 @@ pub fn resolve(def: &AppDef) -> Resolved {
             // by default unlisted install scripts still run with a warning, and with
             // `strict-allow-scripts` they fail the install. `--allow-scripts=<package>`
             // approves the named package's own scripts only, not its dependencies'.
-            // Claude Code's `claude` command is created by its install script, so name it.
-            // Older npm ignores the flag. See .agents/docs/verify-notes.md.
+            // Claude Code's native `claude` binary comes from an optionalDep + postinstall;
+            // `--include=optional --foreground-scripts` keeps that reliable (a plain
+            // `npm i -g` has been observed to land the stub only). Older npm ignores
+            // unknown flags. See .agents/docs/verify-notes.md.
             let allow = sh_quote(&format!("--allow-scripts={package}"));
+            let npm_i = format!("npm i -g --include=optional --foreground-scripts {allow}");
             r.install = Some(Cmd::shell(match pin {
-                Some(v) => format!("npm i -g {allow} {}", sh_quote(&format!("{package}@{v}"))),
-                None => format!("npm i -g {allow} {p}"),
+                Some(v) => format!("{npm_i} {}", sh_quote(&format!("{package}@{v}"))),
+                None => format!("{npm_i} {p}"),
             }));
             r.update = Some(Cmd::shell(format!(
-                "npm i -g {allow} {}",
+                "{npm_i} {}",
                 sh_quote(&format!("{package}@latest"))
             )));
             r.uninstall = Some(Cmd::shell(format!("npm rm -g {p}")));
@@ -390,11 +393,15 @@ mod tests {
         let r = resolve(&def("{ type: npm, package: \"@a/b\" }", ""));
         assert_eq!(
             r.install,
-            Some(Cmd::shell("npm i -g --allow-scripts=@a/b @a/b"))
+            Some(Cmd::shell(
+                "npm i -g --include=optional --foreground-scripts --allow-scripts=@a/b @a/b"
+            ))
         );
         assert_eq!(
             r.update,
-            Some(Cmd::shell("npm i -g --allow-scripts=@a/b @a/b@latest"))
+            Some(Cmd::shell(
+                "npm i -g --include=optional --foreground-scripts --allow-scripts=@a/b @a/b@latest"
+            ))
         );
         assert_eq!(r.uninstall, Some(Cmd::shell("npm rm -g @a/b")));
         assert_eq!(r.check, Some(CheckSpec::Npm("@a/b".into())));
@@ -407,7 +414,9 @@ mod tests {
         let r = resolve(&def("{ type: npm, package: \"@a/b\" }", "pin: \"1.2.3\"\n"));
         assert_eq!(
             r.install,
-            Some(Cmd::shell("npm i -g --allow-scripts=@a/b @a/b@1.2.3"))
+            Some(Cmd::shell(
+                "npm i -g --include=optional --foreground-scripts --allow-scripts=@a/b @a/b@1.2.3"
+            ))
         );
     }
 
@@ -444,7 +453,12 @@ mod tests {
         assert_eq!(r.check, Some(CheckSpec::Github("o/r".into())));
         let r = resolve(&def("{ type: npm, package: p }", "uninstall: custom\n"));
         assert_eq!(r.uninstall, Some(Cmd::shell("custom")));
-        assert_eq!(r.install, Some(Cmd::shell("npm i -g --allow-scripts=p p")));
+        assert_eq!(
+            r.install,
+            Some(Cmd::shell(
+                "npm i -g --include=optional --foreground-scripts --allow-scripts=p p"
+            ))
+        );
     }
 
     #[test]

@@ -63,8 +63,11 @@ pub fn parse_services(text: &str) -> Result<Vec<ServiceRow>> {
             } else if id == "mcp-server" {
                 "core".into()
             } else {
-                "host".into()
+                "standalone".into()
             }
+        } else if kind == "host" {
+            // Older stackr-services printed "host".
+            "standalone".into()
         } else {
             kind.to_string()
         };
@@ -92,20 +95,27 @@ mod tests {
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].id, "api");
         assert!(!rows[0].running());
-        assert_eq!(rows[0].kind, "host");
+        assert_eq!(rows[0].kind, "standalone");
         assert_eq!(rows[1].id, "demo");
         assert!(rows[1].running());
     }
 
     #[test]
     fn parse_kind_column() {
-        let rows = parse_services("demo\trunning\thost\nopencode/default\tstopped\tapp\n").unwrap();
+        let rows =
+            parse_services("demo\trunning\tstandalone\nopencode/default\tstopped\tapp\n").unwrap();
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].id, "demo");
-        assert_eq!(rows[0].kind, "host");
+        assert_eq!(rows[0].kind, "standalone");
         assert_eq!(rows[1].id, "opencode/default");
         assert!(rows[1].is_app());
         assert_eq!(rows[1].app_id(), Some("opencode"));
+    }
+
+    #[test]
+    fn parse_legacy_host_kind() {
+        let rows = parse_services("demo\trunning\thost\n").unwrap();
+        assert_eq!(rows[0].kind, "standalone");
     }
 
     #[test]

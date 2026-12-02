@@ -1,9 +1,15 @@
 /build
 /tests/e2e/.data
-/src/website/node_modules
-/src/website/.data
-/src/website/content/docs
-/src/website/.nuxt
-/src/website/dist
+/src/stackr-website/node_modules
+/src/stackr-website/.data
+/src/stackr-website/content/docs
+/src/stackr-website/.nuxt
+/src/stackr-website/dist
+/src/stackr-webui/node_modules
+/src/stackr-webui/.nuxt
+/src/stackr-webui/.output
 /target
 /data
+
+# Nested Cargo target if someone runs cargo inside src/ without config
+/src/target/

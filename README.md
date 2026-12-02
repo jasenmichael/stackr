@@ -3,6 +3,7 @@
 **Install, update, and remove the tools on your machine from a folder of Markdown files.**
 
 One CLI. Packages: Linux window, local web UI, MCP for agents, service manager. Same release tag.
+Gui ≡ webui (same pages; Settings edit/save `stackr.yml` + MCP).
 
 Docs: **[jasenmichael.github.io/stackr](https://jasenmichael.github.io/stackr/)**
 

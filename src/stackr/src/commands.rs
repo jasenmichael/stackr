@@ -266,12 +266,12 @@ fn find_installed_package(bin: &str) -> Option<PathBuf> {
     None
 }
 
-/// Repo root when this `stackr` was built from a checkout (`Cargo.toml` + `src/…`).
+/// Repo root when this `stackr` was built from a checkout (`src/Cargo.toml` + packages).
 fn workspace_root_from_exe() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let mut dir = exe.parent()?.to_path_buf();
     for _ in 0..8 {
-        if dir.join("Cargo.toml").is_file()
+        if dir.join("src/Cargo.toml").is_file()
             && (dir.join("src/stackr-services").is_dir() || dir.join("src/stackr").is_dir())
         {
             return Some(dir);
@@ -308,7 +308,14 @@ fn ensure_workspace_package(bin: &str) -> Result<PathBuf> {
     }
     eprintln!("building {bin} from workspace ({})", root.display());
     let status = std::process::Command::new("cargo")
-        .args(["build", "-p", bin, "--locked"])
+        .args([
+            "build",
+            "--manifest-path",
+            "src/Cargo.toml",
+            "-p",
+            bin,
+            "--locked",
+        ])
         .current_dir(&root)
         .status()
         .with_context(|| format!("cargo build -p {bin}"))?;
@@ -365,10 +372,10 @@ fn launch_package_bin(bin: &str, dir: Option<&str>, args: &[String], dry_run: bo
         eprintln!("{bin} is not installed; downloading the matching release");
         install_package_now(bin)?
     };
+    // Package bins (esp. stackr-services) require --dir; never omit the resolved root.
+    let resolved = resolve_stackr_dir(&DirInputs::from_env(dir.map(str::to_string)));
     let mut cmd = std::process::Command::new(&path);
-    if let Some(d) = dir {
-        cmd.arg("--dir").arg(d);
-    }
+    cmd.arg("--dir").arg(&resolved);
     cmd.args(args);
     let status = cmd
         .status()
@@ -376,12 +383,12 @@ fn launch_package_bin(bin: &str, dir: Option<&str>, args: &[String], dry_run: bo
     Ok(status.code().unwrap_or(1))
 }
 
-/// Prod: release binary on PATH. Dev checkout: Nuxt from `src/webui` (bun/pnpm).
+/// Prod: release binary on PATH. Dev checkout: Nuxt from `src/stackr-webui` (bun/pnpm).
 fn launch_webui(dir: Option<&str>, dry_run: bool) -> Result<i32> {
     let in_checkout = workspace_root_from_exe().is_some() && webui_source_dir().is_ok();
     if dry_run {
         if in_checkout {
-            println!("would run webui from src/webui (bun or pnpm)");
+            println!("would run webui from src/stackr-webui (bun or pnpm)");
         } else if find_installed_package("stackr-webui").is_some() {
             println!("would run installed stackr-webui");
         } else if which_bin("bun").is_some() {
@@ -442,11 +449,34 @@ fn which_bin(name: &str) -> Option<PathBuf> {
     None
 }
 
+/// Default listen port for stackr-webui (dev + release). Override with PORT / NITRO_PORT.
+const WEBUI_DEFAULT_PORT: &str = "7437";
+
+fn apply_webui_port_env(cmd: &mut std::process::Command) {
+    // Only fill defaults when the caller did not set them — keep overrideable.
+    let port = std::env::var("PORT").ok();
+    let nitro = std::env::var("NITRO_PORT").ok();
+    match (port.as_deref(), nitro.as_deref()) {
+        (None, None) => {
+            cmd.env("PORT", WEBUI_DEFAULT_PORT);
+            cmd.env("NITRO_PORT", WEBUI_DEFAULT_PORT);
+        }
+        (Some(p), None) => {
+            cmd.env("NITRO_PORT", p);
+        }
+        (None, Some(p)) => {
+            cmd.env("PORT", p);
+        }
+        (Some(_), Some(_)) => {}
+    }
+}
+
 fn exec_webui_bin(bin: &Path, dir: Option<&str>) -> Result<i32> {
     let mut cmd = std::process::Command::new(bin);
     if let Some(d) = dir {
         cmd.arg("--dir").arg(d);
     }
+    apply_webui_port_env(&mut cmd);
     Ok(cmd
         .status()
         .with_context(|| format!("running {}", bin.display()))?
@@ -456,7 +486,10 @@ fn exec_webui_bin(bin: &Path, dir: Option<&str>) -> Result<i32> {
 
 fn run_webui_with_runtime(runtime: &Path, kind: &str, dir: Option<&str>) -> Result<i32> {
     let root = webui_source_dir()?;
-    eprintln!("running webui with {kind} from {}", root.display());
+    eprintln!(
+        "running webui with {kind} from {} (http://127.0.0.1:{WEBUI_DEFAULT_PORT})",
+        root.display()
+    );
     let mut cmd = std::process::Command::new(runtime);
     if kind == "bun" {
         cmd.args(["run", "dev"]);
@@ -469,12 +502,16 @@ fn run_webui_with_runtime(runtime: &Path, kind: &str, dir: Option<&str>) -> Resu
     if let Ok(exe) = std::env::current_exe() {
         cmd.env("STACKR_BIN", exe);
     }
+    apply_webui_port_env(&mut cmd);
     Ok(cmd.status()?.code().unwrap_or(1))
 }
 
 fn run_webui_with_pnpm(dir: Option<&str>) -> Result<i32> {
     let root = webui_source_dir()?;
-    eprintln!("running webui with pnpm from {}", root.display());
+    eprintln!(
+        "running webui with pnpm from {} (http://127.0.0.1:{WEBUI_DEFAULT_PORT})",
+        root.display()
+    );
     let frozen = std::process::Command::new("pnpm")
         .args(["install", "--frozen-lockfile"])
         .current_dir(&root)
@@ -494,10 +531,11 @@ fn run_webui_with_pnpm(dir: Option<&str>) -> Result<i32> {
     if let Ok(exe) = std::env::current_exe() {
         cmd.env("STACKR_BIN", exe);
     }
+    apply_webui_port_env(&mut cmd);
     Ok(cmd.status()?.code().unwrap_or(1))
 }
 
-/// Dev checkout `src/webui`, or `STACKR_WEBUI_DIR`.
+/// Dev checkout `src/stackr-webui`, or `STACKR_WEBUI_DIR`.
 fn webui_source_dir() -> Result<PathBuf> {
     if let Some(p) = std::env::var_os("STACKR_WEBUI_DIR") {
         let p = PathBuf::from(p);
@@ -507,20 +545,20 @@ fn webui_source_dir() -> Result<PathBuf> {
         bail!("STACKR_WEBUI_DIR is not a directory: {}", p.display());
     }
     if let Ok(exe) = std::env::current_exe() {
-        // cargo run: .../build/stackr/debug/stackr → repo/src/webui
+        // cargo run: .../build/stackr/debug/stackr → repo/src/stackr-webui
         for up in [3usize, 4, 5, 6] {
             let mut c = exe.clone();
             for _ in 0..up {
                 c.pop();
             }
-            let webui = c.join("src/webui");
+            let webui = c.join("src/stackr-webui");
             if webui.join("package.json").is_file() {
                 return Ok(webui);
             }
         }
     }
     bail!(
-        "no stackr-webui binary and no src/webui checkout found; \
+        "no stackr-webui binary and no src/stackr-webui checkout found; \
          set STACKR_WEBUI_DIR or install the release binary"
     )
 }
@@ -560,10 +598,10 @@ fn release_version(write: bool, dry_run: bool) -> Result<i32> {
             rv::rewrite_version_file(t, &next)
         })?;
         let version = rv::version_file_value(&read_file(&root.join("VERSION"))?)?;
-        edit_file(&root.join("Cargo.toml"), |t| {
+        edit_file(&root.join("src/Cargo.toml"), |t| {
             rv::rewrite_workspace_version(t, &version)
         })?;
-        edit_file(&root.join("Cargo.lock"), |t| {
+        edit_file(&root.join("src/Cargo.lock"), |t| {
             rv::rewrite_lock_versions(t, &version)
         })?;
         edit_file(&root.join("src/npm/package.json"), |t| {
@@ -1829,6 +1867,27 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
     }
     if d.sudo {
         kv.push(("sudo", "yes (commands call sudo)".into()));
+    }
+    if !d.services.is_empty() {
+        let services = d
+            .services
+            .iter()
+            .map(|s| {
+                let label = s.label.as_deref().unwrap_or(s.id.as_str());
+                let kind = match s.kind {
+                    stackr_core::app::ServiceType::Webui => "webui",
+                    stackr_core::app::ServiceType::Api => "api",
+                    stackr_core::app::ServiceType::Openapi => "openapi",
+                    stackr_core::app::ServiceType::Mcp => "mcp",
+                };
+                match s.port {
+                    Some(p) => format!("{label} ({kind}, :{p})"),
+                    None => format!("{label} ({kind})"),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        kv.push(("services", services));
     }
     for (k, v) in kv {
         println!("  {:<10} {v}", format!("{k}:"));

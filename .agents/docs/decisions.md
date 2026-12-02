@@ -73,21 +73,50 @@ Details: `spec-gui.md`.
   Front ends (gui/webui/mcp) call the CLI; they do not link `stackr-core` for mutate. Tests use
   `wiremock` against the `RegistryClient` HTTP implementation.
 - **Brand / theme:** Dark zinc ink shared by `stackr-gui`, `stackr-webui`, and the docs
-  site (`src/website/app.css`): bg `#09090b`, panel `#0c0c0e`, card `#18181b`, border
-  `#27272a`, text `#fafafa` / muted `#a1a1aa`, accent green `#4ade80`, fonts IBM Plex
-  Sans + Mono. Docs force dark (`docus.colorMode: dark`). Owner, 2026-11-30.
+  site (`src/stackr-website/app.css`): bg `#09090b`, panel `#0c0c0e`, card `#18181b`, border
+  `#27272a`, text `#fafafa` / muted `#a1a1aa`, accent ginger `#D9621C`, soft pink
+  `#F3C6B6`, alert turquoise `#2EC4B6` (replaces amber/yellow), fonts IBM Plex; dark
+  default with optional light mode. Prior green `#4ade80` and amber `#fbbf24` retired.
+  Sans + Mono. Docs/site prefer dark but allow light toggle. Owner, 2026-11-30 / 2026-12-01.
+- **Brand mark:** Crop past JPEG matte/neon rim, then recolor stack top→bottom pink
+  `#F3C6B6`, turquoise `#2EC4B6`, ginger `#D9621C` (`assets/icon/README.md`).
+  Tray/favicon/gui brand must use those rasters. Gui paints via `ImageSource::Render`
+  (gpui URI trap on `img("icon.png")`). Owner, 2026-12-01.
+- **Sidebar chrome:** Panel-layout toggle at top (no “Collapse” text). Icon rail when
+  width ≤ 148px; drag release snaps ≤148 → 56 or 148–180 → default so labels never wrap
+  vertically; resizer must not overlap nav hits. Same thresholds in gui and webui.
+  Owner, 2026-12-01.
 - **License:** `GPL-3.0-only`. One root [`LICENSE`](../../LICENSE) (GNU GPL v3). Crates
   (`Cargo.toml` workspace `license`) and `@jasenmichael/stackr` match. Dual MIT/Apache and
   `LICENSE-MIT` / `LICENSE-APACHE` were removed (owner, 2026-11-30).
 - **Naming: packages, not companions.** Gui, mcp, mcp-server, services, and webui are
   workspace packages / independent release binaries (SPEC §12b / §13). Historical change
   folder `0008-companions-…` and ADR `0004-companions-…` keep those path ids.
-- **Layout:** packages under `src/<name>/` (no `src/crates/`). Cargo workspace + lockfile stay
-  at the repo root (Cargo rule). `.cargo/config.toml` sets `target-dir = build/stackr`.
-  `dist-workspace.toml` configures cargo-dist at repo root. `.dockerignore` stays at repo
-  root because Docker context is `.` for `docker build -f docker/… .`. All Dockerfiles live
-  under `docker/`. Build outputs mirror src: `build/stackr`, `build/website`, `build/webui`,
-  and `build/<package>` for release package builds.
+- **Layout:** packages under `src/<name>/` (no `src/crates/`). The **Cargo workspace lives in
+  `src/`** (`src/Cargo.toml`, `src/Cargo.lock`, `src/.cargo/config.toml` with
+  `target-dir = ../build/stackr`). The git root is not a Cargo project — use
+  `--manifest-path src/Cargo.toml` or `mise run …` from the root. `dist-workspace.toml`
+  stays at the git root and points at `cargo:src`. **`.dockerignore` lives under
+  `docker/`**; builds keep context `.` and pass `--ignorefile docker/.dockerignore`.
+  All Dockerfiles live under `docker/`. Build outputs mirror src: `build/stackr`,
+  `build/stackr-website`, `build/stackr-webui`, and `build/<package>` for release package builds.
+  Owner, 2026-12-01 (overrides earlier “Cargo/.dockerignore must stay at repo root”).
+- **`mise.toml` is contributor-only.** Pins Rust/Node and wraps doctor/lint/test/website
+  tasks for this checkout. End users never need mise to run stackr (curl / cargo / npm);
+  mise is also an optional core app. Owner, 2026-12-01.
+- **stackr package listen ports leave 3000 free.** `stackr-webui` defaults to **7437**
+  (dev + prod, `PORT` / `NITRO_PORT` override). Local docs site `stackr-website` uses
+  **7438**. MCP HTTP stays **3921**. Core-app webuis keep their own ports (e.g. pi-pocket
+  8787). Owner, 2026-12-01.
+- **PR `cargo test` = one Linux + one macOS host.** Matrix `ubuntu-latest` +
+  `macos-latest` (fail-fast false). Lint / clippy / MSRV stay Linux-only. Release still
+  builds every cargo-dist target (both musl + both apple-darwin) on its own runners —
+  a red/cancelled PR macOS job does **not** stop apple-darwin artifacts from shipping.
+  Keep the PR macOS job: Darwin-only paths exist (`sudo`, platform tests). When GitHub
+  cancels it for runner capacity (no steps), `.github/workflows/ci-macos-retry.yml`
+  re-queues that job (capped). **Docker E2E is local-only** (removed from Actions):
+  stage quick then `E2E_FULL=1` before merge; `.data` mounts reuse installs; `E2E_FULL`
+  no longer auto-wipes or auto-uninstalls. Owner, 2026-12-01.
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
 - **Embedded assets live in the core crate** (`src/stackr-core/{core-apps,skills}`), so
   `cargo publish` can include them. The root-level `core-apps/` and `skills/` from §10.1
@@ -112,7 +141,7 @@ Details: `spec-gui.md`.
 ## Stacks (M3b, spec-stacks.md)
 
 - **Tracking file:** `$STACKR_DIR/stacks.json` (machine-managed JSON, written atomically), not
-  `apps/.stacks.yml`. Reasons: stackr never writes YAML (§3, §4.1); bookkeeping stays out of a
+  `apps/.stacks.yml`. Reasons: CLI never auto-writes `stackr.yml` (§3) and never re-serializes app YAML (§4.1); bookkeeping stays out of a
   user's `apps/` git repo; and it sits next to `state.json`. Trade-off: cloning an `apps/`
   repo on a new machine doesn't carry stack provenance. Re-run `stack add`, which treats
   identical existing files as collisions; `--on-conflict replace` adopts them.
@@ -233,8 +262,9 @@ because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
   checkout builds (`npm install`); `post_install` sees refreshed PATH.
 - **Service hooks:** `pre_start` / `post_start` / `pre_stop` / `post_stop` on app
   `services:` and host `service.yml`. `post_stop` is the after-stop hook (not `post_start`).
-- **Core services:** `stackr services` always lists built-ins (`mcp-server` first). Same
-  Start/Stop CLI as host/app so UIs drive MCP via Services.
+- **Core services:** `stackr services` always lists built-ins (`mcp-server` first) so
+  CLI/agents share one Start/Stop path. **Both UIs put MCP on Settings only** (Services
+  page lists app + standalone services; it hides `mcp-server`).
 - **`post_install`:** a shell command run after a successful install, once `env.sh` and PATH
   are refreshed, so it sees what the install put on PATH. `node` uses it for the npm prefix
   instead of overriding its whole `install`.

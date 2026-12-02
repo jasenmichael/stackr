@@ -8,9 +8,34 @@ Published crates and `@jasenmichael/stackr` are **GPL-3.0-only** (root [`LICENSE
 
 A merge to `main` publishes the next version when the merged commits ask for one.
 `.github/workflows/version.yml` reads the commits since the last `v*` tag, writes
-the version into the root `VERSION` file, copies it into `Cargo.toml`, `Cargo.lock`,
+the version into the root `VERSION` file, copies it into `src/Cargo.toml`, `src/Cargo.lock`,
 and `src/npm/package.json`, commits
 `chore: release vX.Y.Z`, pushes that tag, and starts `.github/workflows/release.yml`.
+
+### Before the first (or any high-risk) release
+
+Docker core-apps E2E is **local only** (not in CI). Stage it so a cheap failure stops
+you before the long run. Host dirs under `tests/e2e/.data/` stay mounted between runs,
+so Nix/devbox/mise and already-installed apps are reused (unless you pass `--fresh`).
+
+From the repo root (Docker + Compose v2; needs network). Copy-paste in order:
+
+```sh
+tests/e2e/core-apps/run.sh
+```
+
+```sh
+E2E_FULL=1 tests/e2e/core-apps/run.sh
+```
+
+Optional clean-room + uninstall proof (wipes `.data`, slow again):
+
+```sh
+E2E_FULL=1 E2E_UNINSTALL=1 tests/e2e/core-apps/run.sh --fresh
+```
+
+Details: [.agents/docs/testing.md](../.agents/docs/testing.md). Merge only when PR CI is
+green **and** the staged local E2E boxes on the release PR are checked.
 
 | Commit subject | From `0.0.1` |
 | --- | --- |

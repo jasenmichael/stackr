@@ -26,16 +26,16 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: src/website/package-lock.json
+          cache-dependency-path: src/stackr-website/package-lock.json
       - run: npm ci
-        working-directory: src/website
+        working-directory: src/stackr-website
       - run: npm run generate
-        working-directory: src/website
+        working-directory: src/stackr-website
         env:
           NUXT_APP_BASE_URL: /stackr/
-      - run: sh scripts/build-install-sh.sh build/website/public/install.sh
+      - run: sh scripts/build-install-sh.sh build/stackr-website/public/install.sh
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: build/website/public
+          path: build/stackr-website/public
       - id: deploy
         uses: actions/deploy-pages@v4

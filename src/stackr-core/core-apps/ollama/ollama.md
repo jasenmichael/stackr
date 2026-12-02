@@ -40,6 +40,7 @@ purge: |
 sudo: true
 services:
   - id: default
+    label: Ollama API
     type: api
     start: ollama serve
     port: 11434

@@ -15,6 +15,7 @@ source: { type: npm, package: "omniroute" }
 purge: rm -rf "$HOME/.omniroute"
 services:
   - id: default
+    label: OmniRoute Dashboard
     type: webui
     start: omniroute serve
     port: 20128

@@ -3,25 +3,26 @@
 Where stackr is headed. [SPEC.md](SPEC.md) is the source of truth;
 [decisions.md](.agents/docs/decisions.md) records why things are the way they are.
 
-## Done (through 0.2.0)
+## Done (through 0.3.0)
 
 Milestones M0–M4 from SPEC §14: app files and core sync, the runner with PATH refresh,
 plans and locking, version checks and pins, `github-release`, `doctor` and `setup`, external
 stacks, self-update, skills, the release pipeline, and the Docker E2E. Also: the `devbox`
-source, 44 core apps that persist with `/nix` + `$HOME`, a real minisign public key, the
-Linux `stackr-gui` window, docs site on GitHub Pages, and packages scaffold
-(`stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `src/webui`) with `services:` on app
-md and user `config/apps/<id>.yml` (change 0008 / ADR 0004 / SPEC §12b). Tags through
-`v0.2.0` exist. License is **GPL-3.0-only** (root `LICENSE`).
+source, core apps that persist with `/nix` + `$HOME`, a real minisign public key, the
+Linux `stackr-gui` window, docs site on GitHub Pages, and packages
+(`stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `src/stackr-webui`) with `services:` on app
+md and user `config/apps/<id>.yml` (change 0008 / ADR 0004 / SPEC §12b). **GPL-3.0-only**;
+flat `src/` + `docker/`; Rust release signing; package archives on the same tag; Services UI;
+webui dark shell; shared brand theme. Tags through `v0.3.0` exist.
 
 ## Next
 
-- **Land `v0.2.1`.** On `development` / PR #10: Rust release signing; package archives on
-  the same tag; flat `src/` + `docker/`; GPL-3; Services UI; webui dark shell; shared
-  brand theme on the docs site. Steps: [docs/release.md](docs/release.md).
+- **Land `v0.4.0`.** PR #11 is complete: gui ≡ webui; brand; structured User config +
+  standalone service editors; draft-then-save Add service; MCP **Settings only**. Merge →
+  version workflow tags `v0.4.0`. Steps: [docs/release.md](docs/release.md). `VERSION` on
+  the branch stays at the last tag (`0.3.0`) until merge.
 - **Harden packages.** Real MCP tools, richer services lifecycle, webui mutate plans +
   websockets; Bun `--compile` for webui when it sticks.
-- **macOS in CI.** Linux is the tested path today. Package/darwin archives later.
 - **fish support for `env.sh`.** Only POSIX shells (bash, zsh, sh) source it today.
 - **Shadowing in `doctor`.** Warn when an app's command is shadowed earlier on PATH.
 - **More `check` coverage** for script apps that have no shorthand (docker, ollama,
@@ -36,7 +37,8 @@ md and user `config/apps/<id>.yml` (change 0008 / ADR 0004 / SPEC §12b). Tags t
 
 ## Open questions (SPEC §16)
 
-- macOS in v1, or Linux-only first? (Code supports macOS; testing is Linux-first.)
+- ~~macOS in v1, or Linux-only first?~~ **Decided:** ship both; PR `cargo test` on one
+  Linux + one macOS host; release builds all cargo-dist arches.
 - Should stackr refuse to run as root, or only warn? (It warns today.)
 - Apps researched but not added, waiting on the owner: `openbot` (several unrelated projects
   share the name), `grokbot` (only an unofficial npm CLI), `pi-durable` (a library, not a

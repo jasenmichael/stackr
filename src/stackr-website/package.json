@@ -1,0 +1,17 @@
+{
+  "name": "stackr-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "content": "node scripts/content.mjs",
+    "dev": "node scripts/content.mjs && nuxt dev --host 127.0.0.1 --port 7438",
+    "generate": "node scripts/content.mjs && nuxt generate",
+    "preview": "npx serve -l 7438 ../../build/stackr-website/public"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "docus": "^5.15.1",
+    "nuxt": "^4.2.1",
+    "yaml": "^2.8.1"
+  }
+}

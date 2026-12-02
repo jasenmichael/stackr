@@ -1,0 +1,67 @@
+# GitHub often cancels macos-latest before a hosted runner is acquired (capacity).
+# That is not a test failure. Re-queue the macOS job a few times so PR CI can go green.
+# Real cargo-test failures are left alone. PR still requires Darwin signal (do not drop
+# macos from ci.yml): release apple-darwin builds are separate and do not replace this.
+name: Retry macOS CI capacity
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry-macos:
+    # Same run_id; each gh run rerun bumps run_attempt. Cap avoids infinite loops.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.run_attempt < 6 &&
+      (github.event.workflow_run.conclusion == 'failure' ||
+       github.event.workflow_run.conclusion == 'cancelled')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun macOS job if cancelled for capacity
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          jobs_json="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --paginate)"
+          mac_id="$(echo "$jobs_json" | jq -r '
+            [.jobs[] | select(.name == "test (macos-latest)")]
+            | sort_by(.id) | last | .id // empty
+          ')"
+          mac_concl="$(echo "$jobs_json" | jq -r '
+            [.jobs[] | select(.name == "test (macos-latest)")]
+            | sort_by(.id) | last | .conclusion // empty
+          ')"
+          if [[ -z "$mac_id" ]]; then
+            echo "no macOS job on run $RUN_ID"
+            exit 0
+          fi
+          if [[ "$mac_concl" != "cancelled" && "$mac_concl" != "failure" ]]; then
+            echo "macOS conclusion=$mac_concl — nothing to retry"
+            exit 0
+          fi
+          # Only retry capacity / never-started cancels. Real test fails have steps.
+          steps="$(echo "$jobs_json" | jq -r --argjson id "$mac_id" '
+            .jobs[] | select(.id == $id) | (.steps // []) | length
+          ')"
+          ann="$(gh api "repos/$REPO/check-runs/$mac_id/annotations" --jq '.[].message' 2>/dev/null || true)"
+          echo "mac_id=$mac_id concl=$mac_concl steps=$steps"
+          echo "annotations: $ann"
+          if echo "$ann" | grep -Fq 'not acquired by Runner'; then
+            echo "capacity cancel — rerunning job $mac_id"
+            gh run rerun --job "$mac_id" --repo "$REPO"
+            exit 0
+          fi
+          if [[ "$mac_concl" == "cancelled" && "$steps" == "0" ]]; then
+            echo "empty cancelled macOS job — rerunning job $mac_id"
+            gh run rerun --job "$mac_id" --repo "$REPO"
+            exit 0
+          fi
+          echo "macOS failed with real steps/logs — not retrying"
