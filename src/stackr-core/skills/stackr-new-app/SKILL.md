@@ -18,9 +18,9 @@ validate it until it's clean.
    the README, the install page, the release assets.
 3. **Pick the simplest `source` type**, in this order:
    - `npm` (`package`) when npm is the project's official channel. Needs `depends: [node]`.
-   - `devbox` (`package`) for anything in nixpkgs: check the exact name on
-     https://www.nixhub.io (e.g. `ripgrep`, `yq-go`). It installs into the Devbox global
-     profile with `devbox global add`, depends on `devbox` + `nix` implicitly, and persists
+   - `nix` (`package`) for anything in nixpkgs: check the exact attr on
+     https://www.nixhub.io (e.g. `ripgrep`, `yq-go`). It runs
+     `nix profile install nixpkgs#…`, depends on `nix` implicitly, and persists
      wherever `/nix` and `$HOME` persist. The default `version` is `<first exposes> --version`.
    - `github-release` (`repo`, `asset` glob per platform, `bin`) for static or musl binaries
      that aren't in nixpkgs. It installs into `~/.local/bin` with no sudo.

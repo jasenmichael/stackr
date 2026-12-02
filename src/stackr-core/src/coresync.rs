@@ -202,7 +202,7 @@ pub fn env_diff(user: &str, core: &str) -> Vec<String> {
 fn recipe_changed(user: &str, core: &str) -> bool {
     match (parse_app_text(user), parse_app_text(core)) {
         (Ok((mut u, _)), Ok((mut c, _))) => {
-            // A user's pin changes resolved npm/devbox/cargo commands; that's not a recipe change.
+            // A user's pin changes resolved npm/nix/cargo commands; that's not a recipe change.
             u.pin = None;
             c.pin = None;
             let (ru, rc) = (source::resolve(&u), source::resolve(&c));

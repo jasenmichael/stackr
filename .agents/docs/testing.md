@@ -11,7 +11,7 @@ There are three tiers. Only the first runs on every `cargo test`.
 A pull request runs `cargo test` on **one Linux + one macOS** host (plus fmt/clippy/MSRV
 on Linux). Pushes to other branches do not start CI. **Docker E2E is local only** (not
 in Actions). Stage quick then full before a release so a cheap failure stops you before
-the long run; `.data` mounts reuse Nix/devbox between runs.
+the long run; `.data` mounts reuse Nix between runs.
 
 ## 1. `cargo test` (unit + integration)
 
@@ -39,7 +39,7 @@ What it needs on the host:
   open a window.
 
 Tests never execute a real tool from your machine. The first-run tests use `app validate`, which
-doesn't probe, because probing core apps would run e.g. a real `devbox version`.
+doesn't probe, because probing core apps would run e.g. a real `nix --version`.
 
 ## 2. Fixture-stack Docker E2E (`docker/stack-example/`)
 
@@ -78,8 +78,8 @@ The data directories are kept between runs, so a rerun only reinstalls stackr (c
 whatever is missing. `--fresh` wipes them first.
 
 Two sizes (stage them: quick first, then full — same `.data` unless `--fresh`):
-- **Quick (default):** `nix`, `devbox`, `jq`, `node` and `claude-code`. Covers a plain
-  devbox app, `post_install` + `env.sh`, npm on Nix's node, PATH refresh and persistence.
+- **Quick (default):** `nix`, `jq`, `node` and `claude-code`. Covers a plain
+  nix profile app, `post_install` + `env.sh`, npm on Nix's node, PATH refresh and persistence.
   Lock + step-timeout fixture checks too.
 - **Full (`E2E_FULL=1`):** every sudo-free core app. Reuses `.data` (skips already-installed
   apps). From empty: ~20–40 min; after a successful quick run: mostly the remaining apps.
@@ -94,7 +94,7 @@ E2E_FULL=1 E2E_UNINSTALL=1 tests/e2e/core-apps/run.sh --fresh   # optional clean
 
 Needs:
 - Docker with Compose v2, and up to 10 GB of free disk for the full set.
-- Outbound HTTPS to: `github.com`, `api.github.com`, `objects.githubusercontent.com` (devbox
+- Outbound HTTPS to: `github.com`, `api.github.com`, `objects.githubusercontent.com` ((nixhub API host)
   release), `nixos.org`, `releases.nixos.org`, `cache.nixos.org` (Nix and nixpkgs),
   `search.devbox.sh` (nixhub), `nodejs.org`, `registry.npmjs.org`, `static.rust-lang.org`,
   `downloads.cursor.com` / `api2.cursor.sh` (Cursor desktop builds; `stackr download` caches them).

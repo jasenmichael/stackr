@@ -78,7 +78,7 @@ pub enum CheckSpec {
     Github(String),
     Npm(String),
     Crates(String),
-    /// nixhub.io (`nixhub:pkg`), the index `devbox` resolves packages from.
+    /// nixhub.io (`nixhub:pkg`), index of nixpkgs package versions.
     Nixhub(String),
     Shell(String),
 }
@@ -228,14 +228,8 @@ pub fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
-/// The implicit `env:` line of every `source: devbox` app: Devbox's global profile
-/// on PATH. `~/.local/bin` comes first because that's where the `devbox` app puts it.
-pub const DEVBOX_ENV: &str = r#"case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
-if command -v devbox >/dev/null 2>&1; then eval "$(devbox global shellenv)"; fi"#;
-
-/// Devbox 0.23's `global add`/`update`/`rm` only edit the global `devbox.json`; the
-/// profile (what's on PATH) is rebuilt when the environment is recomputed.
-pub const DEVBOX_RECOMPUTE: &str = "devbox global shellenv --recompute >/dev/null";
+/// `nix` with flakes + nix-command enabled (needed for `nix profile`).
+pub const NIX: &str = r#"nix --extra-experimental-features "nix-command flakes""#;
 
 /// Resolve commands for an app definition.
 pub fn resolve(def: &AppDef) -> Resolved {
@@ -283,23 +277,18 @@ pub fn resolve(def: &AppDef) -> Resolved {
             });
             r.check = Some(CheckSpec::Crates(package.clone()));
         }
-        Source::Devbox { package } => {
-            let p = sh_quote(package);
-            let add = match pin {
-                Some(v) => format!("devbox global add {}", sh_quote(&format!("{package}@{v}"))),
-                None => format!("devbox global add {p}"),
-            };
-            r.install = Some(Cmd::shell(format!("{add}\n{DEVBOX_RECOMPUTE}")));
-            r.env.push(DEVBOX_ENV.to_string());
-            // A pin is re-applied on update (`add` replaces the entry's version).
-            let update = match pin {
-                Some(_) => add,
-                None => format!("devbox global update {p}"),
-            };
-            r.update = Some(Cmd::shell(format!("{update}\n{DEVBOX_RECOMPUTE}")));
-            r.uninstall = Some(Cmd::shell(format!(
-                "devbox global rm {p}\n{DEVBOX_RECOMPUTE}"
+        Source::Nix { package } => {
+            let flake = sh_quote(&format!("nixpkgs#{package}"));
+            let re = sh_quote(package);
+            let install = format!("{NIX} profile install {flake}");
+            // pin skips update when current == pin; install always takes current nixpkgs#attr.
+            let _ = pin;
+            r.install = Some(Cmd::shell(install.clone()));
+            // Remove matching profile entries then reinstall (upgrade-by-name varies by Nix).
+            r.update = Some(Cmd::shell(format!(
+                "{NIX} profile remove --regex {re} || true\n{install}"
             )));
+            r.uninstall = Some(Cmd::shell(format!("{NIX} profile remove --regex {re}")));
             if let Some(b) = def.path_commands().first() {
                 r.version = Some(VersionProbe::Shell {
                     script: format!("{} --version", sh_quote(b)),
@@ -478,28 +467,26 @@ mod tests {
     }
 
     #[test]
-    fn devbox_defaults() {
-        let r = resolve(&def("{ type: devbox, package: yq-go }", "exposes: [yq]\n"));
+    fn nix_profile_defaults() {
+        let r = resolve(&def("{ type: nix, package: yq-go }", "exposes: [yq]\n"));
         let Some(Cmd::Shell { script }) = &r.install else {
             panic!("{:?}", r.install)
         };
-        assert!(script.starts_with("devbox global add yq-go\n"), "{script}");
-        assert!(
-            script.ends_with(&format!("\n{DEVBOX_RECOMPUTE}")),
+        assert_eq!(
+            script,
+            &format!("{NIX} profile install 'nixpkgs#yq-go'"),
             "{script}"
         );
-        assert_eq!(r.env, [DEVBOX_ENV]);
+        assert!(r.env.is_empty(), "{:?}", r.env);
         assert_eq!(
             r.update,
             Some(Cmd::shell(format!(
-                "devbox global update yq-go\n{DEVBOX_RECOMPUTE}"
+                "{NIX} profile remove --regex yq-go || true\n{NIX} profile install 'nixpkgs#yq-go'"
             )))
         );
         assert_eq!(
             r.uninstall,
-            Some(Cmd::shell(format!(
-                "devbox global rm yq-go\n{DEVBOX_RECOMPUTE}"
-            )))
+            Some(Cmd::shell(format!("{NIX} profile remove --regex yq-go")))
         );
         assert_eq!(r.check, Some(CheckSpec::Nixhub("yq-go".into())));
         assert_eq!(
@@ -508,22 +495,18 @@ mod tests {
                 script: "yq --version".into()
             })
         );
+        // pin does not change install command (update-skip only); node uses custom install
         let r = resolve(&def(
-            "{ type: devbox, package: nodejs }",
+            "{ type: nix, package: nodejs }",
             "exposes: [node]\npin: \"24\"\n",
         ));
-        let Some(Cmd::Shell { script }) = &r.install else {
-            panic!()
-        };
-        assert!(script.starts_with("devbox global add nodejs@24\n"));
         assert_eq!(
-            r.update,
+            r.install,
             Some(Cmd::shell(format!(
-                "devbox global add nodejs@24\n{DEVBOX_RECOMPUTE}"
+                "{NIX} profile install 'nixpkgs#nodejs'"
             )))
         );
-        // no exposes: no default version
-        let r = resolve(&def("{ type: devbox, package: x }", ""));
+        let r = resolve(&def("{ type: nix, package: x }", ""));
         assert_eq!(r.version, None);
     }
 

@@ -37,7 +37,7 @@ Auditing core apps one-by-one needs: detect install, classify provenance vs reci
   - `npm`: under npm prefix / `~/.npm-global`
   - `cargo`: under `~/.cargo/bin`
   - `github-release` / known `~/.local/bin` placements: under `~/.local/bin`
-  - `devbox`: under devbox global profile path when detectable
+  - `nix`: under `/nix/store` or `~/.nix-profile` when detectable
   - `script` / else: `Unknown` (still allow adopt; `--reinstall` for certainty)
 - **R4** Doctor: add `EnabledInstalledExternal` (enabled, installed, not recorded) with choices Adopt / Reinstall / Leave. Extend `DisabledInstalledExternal` choices to include Adopt (enable+claim) and Reinstall.
 - **R5** `stackr info` / `--json` (or adopt `--json`) can show provenance + ownership for audit loops.

@@ -505,7 +505,7 @@ description: TODO one-line description
 # depends: []                   # other stackr app ids needed first
 exposes: [{id}]                 # PATH names; or {{ kind: gui, name: … }} / {{ kind: webui, service: default }}
 # pin: "1.2.3"                  # quoted
-source: {{ type: script }}       # script | npm | cargo | github-release | devbox | repo
+source: {{ type: script }}       # script | npm | cargo | github-release | nix | repo
 version: {id} --version          # prints the installed version
 # version_regex: 'v(\d+\.\d+\.\d+)'
 # check: github:owner/{id}       # or npm:pkg, crates:pkg, or a shell command

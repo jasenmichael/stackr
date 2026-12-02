@@ -411,10 +411,10 @@ pub enum Source {
         #[serde(default = "default_true")]
         locked: bool,
     },
-    /// A nixpkgs package in the Devbox global profile (`devbox global add`).
-    /// Implicitly depends on the `devbox` and `nix` apps, whichever exist.
-    Devbox {
-        /// nixpkgs package name as nixhub.io lists it, e.g. `ripgrep`, `yq-go`.
+    /// A nixpkgs package in the user Nix profile (`nix profile install nixpkgs#…`).
+    /// Implicitly depends on the `nix` app when it exists.
+    Nix {
+        /// nixpkgs attribute name, e.g. `ripgrep`, `yq-go`, `nodejs`.
         package: String,
     },
     /// Download a GitHub release asset and place `bin` in ~/.local/bin.
@@ -451,7 +451,7 @@ impl Source {
             Source::Script => "script",
             Source::Npm { .. } => "npm",
             Source::Cargo { .. } => "cargo",
-            Source::Devbox { .. } => "devbox",
+            Source::Nix { .. } => "nix",
             Source::GithubRelease { .. } => "github-release",
             Source::Repo { .. } => "repo",
         }

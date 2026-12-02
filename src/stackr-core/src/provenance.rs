@@ -64,7 +64,7 @@ pub fn classify(app: &App, path: &str) -> Provenance {
         Source::GithubRelease { .. } => {
             classify_prefix(&locations, home.as_deref(), ".local/bin", "github-release")
         }
-        Source::Devbox { .. } => classify_devbox(&locations, home.as_deref()),
+        Source::Nix { .. } => classify_nix_profile(&locations, home.as_deref()),
         Source::Script | Source::Repo { .. } => (
             Kind::Unknown,
             format!(
@@ -150,27 +150,27 @@ fn classify_npm(locations: &[(String, PathBuf)], home: Option<&Path>) -> (Kind, 
     }
 }
 
-fn classify_devbox(locations: &[(String, PathBuf)], home: Option<&Path>) -> (Kind, String) {
+fn classify_nix_profile(locations: &[(String, PathBuf)], home: Option<&Path>) -> (Kind, String) {
     let nix_store = Path::new("/nix/store");
     let all_nix = locations.iter().all(|(_, p)| p.starts_with(nix_store));
     if all_nix {
         return (
             Kind::Compatible,
-            "PATH exposes resolve into /nix/store (devbox/nix profile)".into(),
+            "PATH exposes resolve into /nix/store (nix profile)".into(),
         );
     }
     if let Some(home) = home {
-        let virtenv = home.join(".local/share/devbox");
-        if locations.iter().all(|(_, p)| p.starts_with(&virtenv)) {
+        let profile = home.join(".nix-profile");
+        if locations.iter().all(|(_, p)| p.starts_with(&profile)) {
             return (
                 Kind::Compatible,
-                format!("PATH exposes under {}", virtenv.display()),
+                format!("PATH exposes under {}", profile.display()),
             );
         }
     }
     (
         Kind::Unknown,
-        "devbox paths not clearly under /nix/store or ~/.local/share/devbox".into(),
+        "nix paths not clearly under /nix/store or ~/.nix-profile".into(),
     )
 }
 

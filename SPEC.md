@@ -117,7 +117,7 @@ path_refresh_timeout: 10s      # §6.3
 | `version` | shell | cond. | Prints the installed version. Required unless `source` supplies it. Also the installed probe when there are no PATH exposes (§6.4). |
 | `version_regex` | regex | no | Overrides version extraction (§8.1). Must contain one capture group. |
 | `check` | shell \| shorthand | cond. | Gets the latest version. Shorthands: `github:owner/repo`, `npm:pkg`, `crates:pkg`, `nixhub:pkg`. |
-| `install` | shell | cond. | e.g. `curl -fsSL https://get.jetify.com/devbox \| bash` |
+| `install` | shell | cond. | e.g. explicit shell when `source: script` |
 | `pre_install` | shell | no | Runs before `install` on an Install step only (prepare host, fetch keys, etc.). |
 | `setup` | shell | no | Runs after a successful install/update command, before PATH refresh — e.g. `npm install` in a cloned repo. |
 | `update` | shell | no | If omitted, re-runs `install`. |
@@ -180,7 +180,7 @@ Core `cargo` declares `{ kind: cli, name: cargo }` for the catalog; installed st
 | `npm` | `package` | `npm i -g {package}[@pin]` / `npm i -g {package}@latest` / `npm rm -g {package}` | native: `npm ls -g {package} --depth=0 --json` | native: npm registry `/{package}/latest` |
 | `cargo` | `package`, `locked` (default true) | `cargo install [--locked] {package}[ --version pin]` / same `--force` / `cargo uninstall {package}` | native: parse `cargo install --list` | native: crates.io API (send a User-Agent) |
 | `github-release` *(M2b)* | `repo`, `asset` (glob per platform), `bin` | download, extract, place `bin` in `~/.local/bin` / same / remove placed files | `{bin} --version` | `github:{repo}` |
-| `devbox` | `package` (nixpkgs name) | `devbox global add {package}[@pin]` / `devbox global update {package}` (re-`add` when pinned) / `devbox global rm {package}`, each followed by `devbox global shellenv --recompute` (builds the profile). Implicit `env` line: `eval "$(devbox global shellenv)"`. Implicitly depends on the `devbox` and `nix` apps. | `{first exposes} --version` | `nixhub:{package}` |
+| `nix` | `package` (nixpkgs attr) | `nix … profile install "nixpkgs#{package}"` / remove-by-regex then reinstall / `nix … profile remove --regex {package}` (flakes + nix-command). No implicit env (nix.sh from the `nix` app puts `~/.nix-profile` on PATH). Implicitly depends on the `nix` app. Pin skips update when current == pin; install always takes current nixpkgs. | `{first exposes} --version` | `nixhub:{package}` |
 | `repo` | `url` (optional if frontmatter `repo:` set), `ref`, `path` | `git clone` into `path` or `$STACKR_DIR/repos/$STACKR_APP_ID` / fetch+checkout+pull / `rm -rf` dest. `ref` defaults to `pin` when set. | `git -C <dest> describe --tags --always` | `github:owner/repo` when URL is GitHub |
 | `deb`, `appimage` | — | *planned, not v1* | | |
 
@@ -226,9 +226,9 @@ setup: |
 Clones into `$STACKR_DIR/repos/demo`, then `setup` links the CLI onto PATH.
 ```
 
-### 4.6 Example: a devbox app, and the Nix bootstrap
-Most core apps are nixpkgs packages in the user's Devbox global profile. The app file only
-names the package:
+### 4.6 Example: a nix profile app, and the Nix bootstrap
+Most core apps are nixpkgs packages in the user Nix profile. The app file only
+names the attribute:
 
 ```markdown
 ---
@@ -236,22 +236,20 @@ schema: 1
 label: jq
 enabled: false
 description: Command-line JSON processor
-exposes: [jq]
-source: { type: devbox, package: jq }
+exposes:
+  - { kind: cli, name: jq }
+source: { type: nix, package: jq }
 ---
 # jq
 ```
 
-`stackr install jq` plans `nix` → `devbox` → `jq`. `nix` is a script app that runs the
+`stackr install jq` plans `nix` → `jq`. `nix` is a script app that runs the
 official installer in **single-user** mode on Linux (`--no-daemon`): the store lives in
 `/nix`, everything else in `$HOME`, and no daemon is needed, so it works in containers.
-Creating `/nix` needs root once, so `nix` has `sudo: true`. `devbox` is a `github-release`
-app (Jetify's script writes to `/usr/local/bin` through sudo). See .agents/docs/decisions.md for why
-stackr doesn't let Devbox install Nix itself.
+Creating `/nix` needs root once, so `nix` has `sudo: true`.
 
-Both exercise the PATH refresh (§6.3): the `nix` app's `env:` line loads
-`~/.nix-profile/etc/profile.d/nix.sh`, and the devbox source adds
-`eval "$(devbox global shellenv)"`, so the tools are only found after the fresh-shell refresh.
+PATH refresh (§6.3): the `nix` app's `env:` line loads
+`~/.nix-profile/etc/profile.d/nix.sh`, so profile bins are found after the fresh-shell refresh.
 
 ---
 
@@ -263,7 +261,7 @@ Minimal. It exists for one reason: so stackr doesn't act on tools it didn't inst
 {
   "schema": 1,
   "apps": {
-    "devbox": { "installed_by_stackr": true, "installed_at": "2026-11-28T18:00:00Z" }
+    "nix": { "installed_by_stackr": true, "installed_at": "2026-11-28T18:00:00Z" }
   }
 }
 ```
@@ -307,7 +305,7 @@ fish -lic 'printf "__STACKR_PATH__%s__STACKR_PATH__" (string join : $PATH)'
 - The refresh happens once per step, not per command, so a slow shell config costs about one shell startup per install.
 
 **Shell setup stackr owns (`env.sh`):** apps don't edit rc files. An app lists the lines it
-needs in new shells in `env:` (the `devbox` source adds its `shellenv` line implicitly).
+needs in new shells in `env:` (the `nix` app loads `nix.sh` for `~/.nix-profile`).
 After each successful install, update or uninstall, and before the refresh, stackr rewrites
 `$STACKR_DIR/env.sh` from the `env` lines of the apps it installed, dependencies first, and
 makes sure `~/.bashrc` and `~/.profile` (plus `~/.bash_profile`/`~/.zshrc` if present) contain
@@ -525,13 +523,13 @@ stubs where noted. Frontmatter `enabled`/`pin` edits are hand-written (no YAML r
   - cargo: `cargo install stackr-cli` (installs the `stackr` binary; crates `GPL-3.0-only`)
 
 ### 10.6 Core apps
-All ship with `enabled: false`. Nearly all install through `devbox global` (nixpkgs) or as
+All ship with `enabled: false`. Nearly all install through `nix profile` (nixpkgs) or as
 global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
 
-- **Bootstrap:** `nix` (official installer, single-user, `sudo: true`), `devbox` (`github-release`).
-- **Runtimes and toolchains (devbox):** `node`, `bun`, `deno`, `go`, `python`, `uv`, `mise`,
+- **Bootstrap:** `nix` (official installer, single-user, `sudo: true`).
+- **Runtimes and toolchains (`source: nix`):** `node`, `bun`, `deno`, `go`, `python`, `uv`, `mise`,
   `rustup`; plus `cargo` (script: stable toolchain via rustup).
-- **CLI tools (devbox):** `git`, `gh`, `ripgrep`, `fd`, `fzf`, `jq`, `yq`, `just`, `direnv`,
+- **CLI tools (`source: nix`):** `git`, `gh`, `ripgrep`, `fd`, `fzf`, `jq`, `yq`, `just`, `direnv`,
   `tmux`, `lazygit`, `neovim`, `cloudflared`, `age`, `sops`, `ffmpeg`, `herdr`.
 - **AI agents:** `claude-code`, `codex`, `gemini-cli`, `opencode`, `openclaw`, `pi`,
   `pi-pocket`, `omniroute`, `paperclip`, `pnpm` (npm); `cursor` (script: official
@@ -540,7 +538,7 @@ global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
   GitHub releases).
 - **System services (`sudo: true`, official scripts):** `docker`, `ollama`, `tailscale`.
 
-`nix` → `devbox` → `node` → `claude-code` in one run is the canonical test of the PATH refresh.
+`nix` → `node` → `claude-code` in one run is the canonical test of the PATH refresh.
 .agents/docs/decisions.md records each choice and the apps that were researched but not added.
 
 ---
@@ -553,7 +551,7 @@ Covers the crate layout, the "core has no I/O" rule, how to run tests, the app-f
 ### 11.2 Bundled skills (for agents USING stackr on a user's machine)
 Skills ship in the binary and are installed with `stackr skills install`, because end users adding apps don't have the repo. Default install writes both `~/.claude/skills` and `~/.agents/skills` (same agents home `npx skills` / Cursor use). They're mirrored in the repo at `.agents/skills/` (plus a `.claude/skills` symlink).
 
-- **`stackr-new-app`** — Input: an app name, plus optional docs URL or instructions. Steps: run `stackr list --json` to avoid duplicates → research the official install method → pick the simplest `source` type (prefer npm/cargo/github-release over script) → `stackr app new <id>` → fill in the frontmatter (full `exposes` catalog: PATH names and service-kind links; `services:` when needed) and a concise body → loop `stackr app validate <id>` until it's clean → `stackr info <id>` → tell the user the file path and the command (`stackr install <id>`), or install it if the user asked. Rules: never use `curl | bash` from unofficial sources, use the official installer URL only, and always fill in `uninstall`.
+- **`stackr-new-app`** — Input: an app name, plus optional docs URL or instructions. Steps: run `stackr list --json` to avoid duplicates → research the official install method → pick the simplest `source` type (prefer npm/cargo/nix/github-release over script) → `stackr app new <id>` → fill in the frontmatter (full `exposes` catalog: PATH names and service-kind links; `services:` when needed) and a concise body → loop `stackr app validate <id>` until it's clean → `stackr info <id>` → tell the user the file path and the command (`stackr install <id>`), or install it if the user asked. Rules: never use `curl | bash` from unofficial sources, use the official installer URL only, and always fill in `uninstall`.
 - **`stackr-app-improve`** — Input: an id. Reads the app file and its `docs`/`repo`/`website`, fills in missing fields (`check`, `purge`, `exposes` catalog, `docs`, `platforms`), tightens the version regex by actually running `version`, and validates. Never changes `enabled` or `pin`.
 - Later: `stackr-troubleshoot` (reads `doctor --json` plus logs).
 
@@ -561,11 +559,11 @@ Skills ship in the binary and are installed with `stackr skills install`, becaus
 
 ## 12. Containers, VMs and a shared home directory
 
-Core apps are Nix packages (`devbox global`) and npm globals on that profile's Node.js, so
+Core apps are Nix packages (`nix profile`) and npm globals on that profile's Node.js, so
 what they need persisted is **`/nix` and `$HOME`**:
 - **`/nix`:** the store, where every package's files live.
 - **`$HOME`:** `~/.stackr` (app files and `enabled` choices), `~/.nix-profile` and
-  `~/.local/state/nix`, the Devbox global profile (`~/.local/share/devbox/global`),
+  `~/.local/state/nix`, `~/.nix-profile`,
   `~/.local/bin`, `~/.npm-global` (npm prefix), `~/.cargo`/`~/.rustup`, and the
   shell config lines installers added.
 - **Never persists:** apt/deb packages, anything installed with `sudo` (the `docker`,

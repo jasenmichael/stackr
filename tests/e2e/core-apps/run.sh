@@ -9,7 +9,7 @@
 #    must still be there without reinstalling (e2e.sh persist).
 #
 # /home/dev and /nix are host dirs under tests/e2e/.data/<base>/ and are kept between runs, so
-# a rerun only installs what's missing (Nix/devbox/mise stays warm). --fresh wipes them first.
+# a rerun only installs what's missing (Nix/mise stays warm). --fresh wipes them first.
 # E2E_FULL=1 installs every sudo-free core app (still reuses .data unless --fresh).
 # E2E_UNINSTALL=1 adds the purge phase after persist (optional; default off so cache survives).
 set -euo pipefail

@@ -7,8 +7,8 @@ Where stackr is headed. [SPEC.md](SPEC.md) is the source of truth;
 
 Milestones M0–M4 from SPEC §14: app files and core sync, the runner with PATH refresh,
 plans and locking, version checks and pins, `github-release`, `doctor` and `setup`, external
-stacks, self-update, skills, the release pipeline, and the Docker E2E. Also: the `devbox`
-source, core apps that persist with `/nix` + `$HOME`, a real minisign public key, the
+stacks, self-update, skills, the release pipeline, and the Docker E2E. Also: the `nix`
+profile source (replacing Devbox), core apps that persist with `/nix` + `$HOME`, a real minisign public key, the
 Linux `stackr-gui` window, docs site on GitHub Pages, and packages
 (`stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `src/stackr-webui`) with `services:` on app
 md and user `config/apps/<id>.yml` (change 0008 / ADR 0004 / SPEC §12b). **GPL-3.0-only**;

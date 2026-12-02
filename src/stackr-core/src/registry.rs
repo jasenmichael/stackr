@@ -17,7 +17,7 @@ static ID_RE: LazyLock<Regex> =
 static REPO_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").expect("valid regex"));
 
-// Package names end up in npm/cargo/devbox argv: no leading `-` (option injection).
+// Package names end up in npm/cargo/nix argv: no leading `-` (option injection).
 static NPM_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(@[a-z0-9][A-Za-z0-9_.-]*/)?[a-z0-9][A-Za-z0-9_.-]*$").expect("valid regex")
 });
@@ -34,7 +34,7 @@ pub fn valid_package(source: &Source, package: &str) -> bool {
     match source {
         Source::Npm { .. } => NPM_RE.is_match(package),
         Source::Cargo { .. } => CARGO_RE.is_match(package),
-        Source::Devbox { .. } => NIX_ATTR_RE.is_match(package),
+        Source::Nix { .. } => NIX_ATTR_RE.is_match(package),
         _ => true,
     }
 }
@@ -125,16 +125,15 @@ impl Registry {
             .collect()
     }
 
-    /// `depends`, plus the implicit dependencies of `source: devbox` apps: the `devbox`
-    /// and `nix` apps, whichever exist (missing ones may come from the system).
+    /// `depends`, plus the implicit dependency of `source: nix` apps: the `nix` app
+    /// when it exists (missing ones may come from the system).
     pub fn depends_of(&self, app: &App) -> Vec<String> {
         let mut d = app.def.depends.clone();
-        if matches!(app.def.source, Source::Devbox { .. }) {
-            for x in ["devbox", "nix"] {
-                let known = self.apps.contains_key(x) || self.broken.contains_key(x);
-                if known && x != app.id && !d.iter().any(|e| e == x) {
-                    d.push(x.to_string());
-                }
+        if matches!(app.def.source, Source::Nix { .. }) {
+            let x = "nix";
+            let known = self.apps.contains_key(x) || self.broken.contains_key(x);
+            if known && x != app.id && !d.iter().any(|e| e == x) {
+                d.push(x.to_string());
             }
         }
         d
@@ -254,14 +253,14 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
         ));
     }
     match &d.source {
-        Source::Npm { package } | Source::Cargo { package, .. } | Source::Devbox { package }
+        Source::Npm { package } | Source::Cargo { package, .. } | Source::Nix { package }
             if package.trim().is_empty() =>
         {
             e.push("source.package must not be empty".into())
         }
         src @ (Source::Npm { package }
         | Source::Cargo { package, .. }
-        | Source::Devbox { package })
+        | Source::Nix { package })
             if !valid_package(src, package) =>
         {
             e.push(format!(
@@ -580,7 +579,7 @@ mod tests {
             package: String::new(),
             locked: true,
         };
-        let nix = Source::Devbox {
+        let nix = Source::Nix {
             package: String::new(),
         };
         for ok in [

@@ -11,9 +11,9 @@ docs: [https://github.com/sharkdp/fd#how-to-use, https://www.nixhub.io/packages/
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 exposes:
   - { kind: cli, name: fd }
-source: { type: devbox, package: fd }
+source: { type: nix, package: fd }
 ---
 # fd
 
-Installed from nixpkgs into your Devbox global profile (`devbox global add fd`),
+Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#fd`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.

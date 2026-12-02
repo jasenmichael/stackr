@@ -2123,21 +2123,24 @@ mod tests {
     #[test]
     fn info_json_becomes_config_lines() {
         let info = parse_info(
-            r#"{"file":"/tmp/jq.md","frontmatter":{"source":{"type":"devbox","package":"jq"},
+            r#"{"file":"/tmp/jq.md","frontmatter":{"source":{"type":"nix","package":"jq"},
             "depends":["nix"],"exposes":["jq"],
             "services":[{"id":"default","label":"Demo UI","type":"webui","port":8787}],
             "sudo":true,"post_install":"jq --version",
-            "env":["export A=1"]},"resolved":{"install":{"kind":"shell","script":"devbox global add jq"},
+            "env":["export A=1"]},"resolved":{"install":{"kind":"shell","script":"nix profile install 'nixpkgs#jq'"},
             "update":{"kind":"github-install","repo":"jqlang/jq","version":null},"uninstall":null}}"#,
         )
         .unwrap();
-        assert_eq!(info.source, "devbox jq");
+        assert_eq!(info.source, "nix jq");
         assert_eq!(info.depends, "nix");
         assert_eq!(info.services, "Demo UI (:8787)");
         assert_eq!(info.service_list.len(), 1);
         assert_eq!(info.service_list[0].id, "default");
         assert!(info.sudo);
-        assert_eq!(info.install.as_deref(), Some("devbox global add jq"));
+        assert_eq!(
+            info.install.as_deref(),
+            Some("nix profile install 'nixpkgs#jq'")
+        );
         assert!(info.uninstall.is_none());
         let lines = info_lines(&info);
         assert!(lines.iter().any(|(k, v)| k == "file" && v == "/tmp/jq.md"));

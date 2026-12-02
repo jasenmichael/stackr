@@ -16,7 +16,7 @@ and `src/npm/package.json`, commits
 
 Docker core-apps E2E is **local only** (not in CI). Stage it so a cheap failure stops
 you before the long run. Host dirs under `tests/e2e/.data/` stay mounted between runs,
-so Nix/devbox/mise and already-installed apps are reused (unless you pass `--fresh`).
+so Nix/mise and already-installed apps are reused (unless you pass `--fresh`).
 
 From the repo root (Docker + Compose v2; needs network). Copy-paste in order:
 

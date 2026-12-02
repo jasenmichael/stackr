@@ -19,7 +19,8 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Changed
 
-- Core apps: PATH `exposes` use structured `{ kind: cli|gui, name }` (service links unchanged). `cargo` catalogs `cargo`; installed probe requires PATH **and** successful `version` when a version probe exists (rejects rustup proxy-only).
+- **Remove Devbox:** `source: nix` (`nix profile install nixpkgs#…`) replaces `source: devbox`; core app `devbox` deleted; implicit depend is `nix` only; docs/SPEC/E2E/skills updated. Existing Devbox profiles are not auto-migrated — reinstall / adopt.
+- Core apps: PATH `exposes` use structured `{ kind: cli|gui, name }` (service links unchanged). `cargo` catalogs toolchain CLIs; installed probe requires PATH **and** successful `version` when a version probe exists (rejects rustup proxy-only).
 - Docs/SPEC: `exposes` documented as the typed **catalog** (PATH + service-kind links); glossary in SPEC §1.1; human docs + skills aligned.
 - Docs: `check` field (shorthand **or** shell) documented in `docs/apps.md` / CLI / skills — distinct from installed `version` probe.
 - Core app `cursor`: official desktop + agent CLI install (AppImage/`.deb` via download cache; not nixpkgs `cursor-cli`); structured `gui`/`cli` exposes.

@@ -1,7 +1,7 @@
 //! The one shell file stackr manages: `$STACKR_DIR/env.sh`.
 //!
 //! Apps declare the lines they need in new shells (`env:`, plus the implicit
-//! `devbox global shellenv` line of `source: devbox`). stackr writes the lines of the
+//! implicit lines from typed sources). stackr writes the lines of the
 //! apps it installed into `env.sh`, dependencies first, and sources that file from the
 //! shell rc files with a single guarded line. Recipes never edit rc files themselves.
 

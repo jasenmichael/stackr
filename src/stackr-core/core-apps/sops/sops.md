@@ -11,11 +11,11 @@ docs: [https://getsops.io/docs/, https://www.nixhub.io/packages/sops]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 exposes:
   - { kind: cli, name: sops }
-source: { type: devbox, package: sops }
+source: { type: nix, package: sops }
 ---
 # SOPS
 
-Installed from nixpkgs into your Devbox global profile (`devbox global add sops`),
+Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#sops`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 Pairs well with `age` for keys.

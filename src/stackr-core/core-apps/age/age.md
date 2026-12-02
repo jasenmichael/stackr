@@ -12,9 +12,9 @@ platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 exposes:
   - { kind: cli, name: age }
   - { kind: cli, name: age-keygen }
-source: { type: devbox, package: age }
+source: { type: nix, package: age }
 ---
 # age
 
-Installed from nixpkgs into your Devbox global profile (`devbox global add age`),
+Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#age`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.

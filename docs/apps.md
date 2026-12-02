@@ -13,7 +13,7 @@ label: jq
 enabled: false
 description: Command-line JSON processor
 exposes: [jq]
-source: { type: devbox, package: jq }
+source: { type: nix, package: jq }
 ---
 # jq
 Notes for humans…
@@ -71,7 +71,7 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 | `version` | Shell that prints the **installed** version (used by list/check/update and the installed probe) |
 | `version_regex` | Optional regex with one capture group when default version extraction picks the wrong number |
 | `check` | How to learn the **latest** version for `stackr check` / update — shorthand or shell (see below). Not the installed probe. |
-| `source` | How to install: `devbox`, `npm`, `cargo`, `github-release`, `repo`, `script` |
+| `source` | How to install: `nix`, `npm`, `cargo`, `github-release`, `repo`, `script` |
 | `depends` | Other app ids enabled/installed first |
 | `pre_install` | Optional shell before `install` (Install only) |
 | `setup` | Optional shell after install/update (e.g. `npm install` in a clone) |
@@ -84,7 +84,7 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 
 | `source.type` | Installs with |
 | --- | --- |
-| `devbox` | `devbox global add <package>` (nixpkgs) |
+| `nix` | `nix profile install nixpkgs#<package>` |
 | `npm` | `npm i -g <package>` on the `node` app’s prefix |
 | `cargo` | `cargo install <package>` |
 | `github-release` | Release asset into `~/.local/bin` (checksum when published) |
@@ -105,7 +105,7 @@ re-fetched until the resolved name changes (or `--force`). See [cli.md](cli.md).
 | Shorthand (one token, no spaces) | `github:owner/repo`, `npm:pkg`, `crates:pkg`, `nixhub:pkg` | stackr calls that registry / GitHub releases API |
 | Shell command | `curl -fsSL https://example.com/latest.txt` | run in the app dir; stdout/stderr must yield a version (same extraction as `version` / `version_regex`) |
 
-Some `source` types supply a default `check` (`npm`, `cargo`, `devbox`,
+Some `source` types supply a default `check` (`npm`, `cargo`, `nix`,
 `github-release`, GitHub `repo`). **`script` does not** — set `check` yourself
 (e.g. core `cargo` uses `check: github:rust-lang/rust`).
 

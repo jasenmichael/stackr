@@ -9,7 +9,7 @@ Choices the spec left open (§16), or places where the implementation departs fr
 2. **Uninstalling apps stackr didn't install** requires `--force`. Without it, an explicitly
    named app is an error, and an app pulled in by `--cascade` is skipped with a note.
    `doctor --fix` never uninstalls these unless chosen at its prompt ("run uninstall anyway").
-3. **Core-app list:** 44 apps, listed in SPEC §10.6 and chosen in "Core apps: devbox and
+3. **Core-app list:** 43 apps, listed in SPEC §10.6 and chosen in "Core apps: nix profile and
    npm" below. Every core app is user-level, except the four with `sudo: true`:
    - `nix`: creating `/nix` needs root, even for a single-user install. The owner approved
      this. Pre-create `/nix` owned by the user and it needs no sudo at all.
@@ -226,34 +226,29 @@ Details: `spec-gui.md`.
   (`enabled :`, `"enabled":`), because stackr would edit a line YAML ignores. `yaml_quote`
   escapes every C0 control and DEL.
 
-## Core apps: devbox and npm
+## Core apps: nix profile and npm
 
-Owner direction: core apps install through Nix (`devbox global`) or as global npm packages,
-because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
+Owner direction: core apps install through Nix (`nix profile install nixpkgs#…`) or as
+global npm packages, because both persist in containers and VMs when `/nix` and `$HOME`
+are mounted. **Devbox is removed** (no core app, no `source: devbox`).
 
-- **`source: devbox`** (not `nix`): the commands are Devbox's, so the type is named after
-  them. Defaults: `devbox global add <package>[@pin]`, update `devbox global update <package>` (`add <package>@<pin>` when pinned),
-  uninstall `devbox global rm <package>`. `check` defaults to `nixhub:<package>`: the
-  latest nixpkgs version from `search.devbox.sh` (`STACKR_NIXHUB_API` overrides it).
-  Version defaults to the first PATH `exposes` command with `--version`.
-- **Recompute after every change.** In Devbox 0.23, `global add`/`update`/`rm` only edit the
-  global `devbox.json` (and fetch into the store); the profile on PATH is rebuilt when the
-  environment is recomputed. The plain `shellenv` in rc files uses cached state and never
-  rebuilds. So each default command ends with `devbox global shellenv --recompute >/dev/null`.
-  Found in the E2E: packages installed, but nothing reached PATH.
-- **Implicit dependencies:** a `devbox` app depends on the `devbox` and `nix` apps,
-  whichever exist, so one `stackr install jq` installs Nix, Devbox and jq in order.
+- **`source: nix`:** defaults use `nix --extra-experimental-features "nix-command flakes"
+  profile install "nixpkgs#{package}"`, update = remove-by-regex then install, uninstall =
+  `profile remove --regex`. `check` defaults to `nixhub:<package>` (latest from
+  `search.devbox.sh` / `STACKR_NIXHUB_API`). Version defaults to the first PATH `exposes`
+  `--version`. Pin skips update when current == pin; install always takes current nixpkgs
+  (node keeps custom `nodejs_$v` install). No implicit env — the `nix` app's `nix.sh` puts
+  `~/.nix-profile` on PATH.
+- **Implicit dependencies:** a `source: nix` app depends on the `nix` app when it exists,
+  so `stackr install jq` plans Nix then jq.
 - **One rc edit for all of stackr: `$STACKR_DIR/env.sh`.** Apps declare the lines they need
-  in new shells (`env:`); `source: devbox` adds `devbox global shellenv` (after putting
-  `~/.local/bin`, where devbox lives, on PATH). After each successful install, update or
-  uninstall, stackr rewrites `env.sh` from the apps it installed, dependencies first (so
-  Nix loads before Devbox), and drops an app's lines when it's uninstalled. `~/.bashrc` and
-  `~/.profile` (plus `~/.bash_profile`/`~/.zshrc` if they exist) get one guarded line that
-  sources it; the body runs once per shell. Recipes never edit rc files, and Nix installs
-  with `--no-modify-profile`. Why `~/.profile` too: Debian's `.bashrc` returns early in
-  non-interactive shells. `env.sh` puts `~/.local/bin` and Nix on PATH itself, so the order
-  in which `~/.profile` sources `.bashrc` doesn't matter. The `nix` line also sets `$USER`
-  when it's missing (Docker), since Nix's `nix.sh` needs it. Not covered yet: fish.
+  in new shells (`env:`). After each successful install, update or uninstall, stackr
+  rewrites `env.sh` from the apps it installed, dependencies first, and drops an app's
+  lines when it's uninstalled. `~/.bashrc` and `~/.profile` (plus `~/.bash_profile`/
+  `~/.zshrc` if they exist) get one guarded line that sources it. Recipes never edit rc
+  files; Nix installs with `--no-modify-profile`. Why `~/.profile` too: Debian's `.bashrc`
+  returns early in non-interactive shells. The `nix` line also sets `$USER` when missing
+  (Docker). Not covered yet: fish.
 - **`source: repo`:** git clone into `$STACKR_DIR/repos/<id>` (or `source.path`). URL from
   `source.url` or frontmatter `repo:`. Optional `ref` (defaults to `pin`). Use `setup:` for
   build/link steps after clone — not a second `install`.
@@ -276,37 +271,28 @@ because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
 - **`post_install`:** a shell command run after a successful install, once `env.sh` and PATH
   are refreshed, so it sees what the install put on PATH. `node` uses it for the npm prefix
   instead of overriding its whole `install`.
-- **Nix is single-user** (`nixos.org/nix/install --no-daemon`), not `devbox setup nix`.
-  Devbox 0.23 switched to the Determinate multi-user installer, which needs a running
-  `nix-daemon` (systemd), build users and `/etc/nix`. That fails in containers and doesn't
-  persist with only `/nix` + `$HOME`. macOS supports only the multi-user install, so the
-  app passes `--daemon` there. `nix` no longer depends on `devbox`.
-- **npm globals:** the `node` app (nixpkgs `nodejs`) runs `npm config set prefix ~/.npm-global`
+- **Nix is single-user** on Linux (`nixos.org/nix/install --no-daemon`) so `/nix` + `$HOME`
+  persist in containers without nix-daemon. macOS uses `--daemon`.
+- **npm globals:** the `node` app (nixpkgs `nodejs_*`) runs `npm config set prefix ~/.npm-global`
   in `post_install` (only while the prefix is still in the read-only Nix store, so an
   existing prefix is kept). Global packages land in `~/.npm-global/lib/node_modules` and
   their commands in `~/.npm-global/bin`, which node's `env:` line puts on PATH.
-- **rust → rustup + cargo:** `rustup` is a devbox app (the rustup binary and its proxies);
-  `cargo` is a script app depending on `rustup` that installs the stable toolchain. `cargo`
-  catalogs `{ kind: cli, name: cargo }`. Installed requires PATH **and** successful
-  `version` (SPEC §6.4), so rustup’s proxy without a toolchain does not count.
-  `ripgrep` is a plain devbox app and needs neither.
-- **`RUSTUP_HOME` is `~/.rustup`.** nixpkgs' rustup ships a Devbox plugin that sets
-  `RUSTUP_HOME` to Devbox's virtenv, but only in shells (`devbox global shellenv`). stackr's
-  steps see only the fresh shell's PATH, so `cargo` installed the toolchain into `~/.rustup`
-  and terminals then found none. Found in the full E2E. The rustup app's `env:` pins
-  `RUSTUP_HOME="$HOME/.rustup"` (after the shellenv line) and appends `~/.cargo/bin`.
-- **node defaults to the LTS major (`nodejs@26`), not `@latest`.** In the full E2E,
-  `devbox global add nodejs` resolved `nodejs@latest` to `27.0.0-alpha`. `STACKR_NODE_VERSION`
-  or a pin overrides it. The default moves when the next LTS line starts.
+- **rust → rustup + cargo:** `rustup` is a `source: nix` app (proxies); `cargo` is a script
+  app depending on `rustup` that installs the stable toolchain. `cargo` catalogs PATH CLIs;
+  installed requires PATH **and** successful `version` (SPEC §6.4). `ripgrep` is plain nix.
+- **`RUSTUP_HOME` is `~/.rustup`.** The rustup app's `env:` pins that and appends
+  `~/.cargo/bin`.
+- **node defaults to LTS major attr `nodejs_26`.** `STACKR_NODE_VERSION` or a pin overrides
+  it. The default moves when the next LTS line starts.
 - **Recipe-change detection ignores pins.** Core sync compares resolved commands with the
-  user's `pin` cleared; otherwise pinning any npm or devbox app looked like a recipe change.
+  user's `pin` cleared; otherwise pinning any npm or nix app looked like a recipe change.
 
 | Kind | Apps |
 |---|---|
-| devbox (nixpkgs) | age, bun, cloudflared, deno, direnv, fd, ffmpeg, fzf, gh, git, go, herdr, jq, just, lazygit, mise, neovim, node (`nodejs`), python (`python3`), ripgrep, rustup, sops, tmux, uv, yq (`yq-go`) |
-| script (official download + `stackr download` cache) | `cursor` (desktop AppImage/`.deb`/`.dmg` beside the app file + agent CLI installer); was briefly `devbox`/`cursor-cli` |
+| nix (nixpkgs profile) | age, bun, cloudflared, deno, direnv, fd, ffmpeg, fzf, gh, git, go, herdr, jq, just, lazygit, mise, neovim, node (`nodejs_*`), python (`python313`), ripgrep, rustup, sops, tmux, uv, yq (`yq-go`) |
+| script (official download + `stackr download` cache) | `cursor` (desktop AppImage/`.deb`/`.dmg` + agent CLI installer) |
 | npm | claude-code, codex, gemini-cli, omniroute, openclaw, opencode, paperclip (`paperclipai`), pi, pi-pocket, pnpm |
-| exceptions | devbox (`github-release`: bootstrap; Jetify's script uses sudo), nix (official script: bootstrap), docker / ollama / tailscale (official scripts, `sudo: true`: system services), cargo (rustup toolchain), hermes (official script; not in nixpkgs or npm), orca (AppImage from GitHub releases; not in nixpkgs) |
+| exceptions | nix (official script: bootstrap), docker / ollama / tailscale (official scripts, `sudo: true`), cargo (rustup toolchain), hermes (official script), orca (AppImage from GitHub releases) |
 
 **Researched but not added** (no official source the owner can be confident in):
 - `pi-durable`: `@earendil-works/pi-durable` is a runtime library with no CLI; `pi-pocket`

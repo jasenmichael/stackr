@@ -29,7 +29,7 @@ Put `~/.local/bin` on your `PATH` if the shell installer says so. Then
 ```sh
 stackr list                     # core apps appear on first run, all disabled
 stackr info jq
-stackr install jq --yes         # enables jq + deps (nix, devbox), then installs
+stackr install jq --yes         # enables jq + deps (nix), then installs
 stackr check
 stackr doctor
 ```

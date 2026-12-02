@@ -11,12 +11,12 @@ docs: [https://docs.deno.com/runtime/getting_started/installation/, https://www.
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 exposes:
   - { kind: cli, name: deno }
-source: { type: devbox, package: deno }
+source: { type: nix, package: deno }
 purge: rm -rf "$HOME/.cache/deno" "$HOME/.deno"
 ---
 # Deno
 
-Installed from nixpkgs into your Devbox global profile (`devbox global add deno`),
+Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#deno`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 `deno upgrade` doesn't work on the read-only Nix store; use `stackr update deno`.
