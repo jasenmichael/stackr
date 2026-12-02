@@ -5,9 +5,9 @@ Branch: development
 PR: #11 https://github.com/jasenmichael/stackr/pull/11
 
 ## Now
-- Local E2E quick + full: human verified on HEAD (boxes checked)
-- CI was green on `aca4d0c3`; docs/changelog/PR-body sync commit will re-trigger CI
-- Next after CI green on new HEAD: merge → version workflow tags **v0.4.0**
+- Local E2E quick + full: human verified (boxes checked)
+- Changelog commit list matches `origin/main..development` tip `56bf5cb0`
+- Next: CI green on this push's HEAD → merge → version workflow tags **v0.4.0**
 
 ## Do not redo
 - Do not rename PR off `release v0.4.0`
@@ -15,5 +15,6 @@ PR: #11 https://github.com/jasenmichael/stackr/pull/11
 - Do not re-add post-merge Docker E2E to Actions
 - Do not make `E2E_FULL` auto-wipe `.data` again (use `--fresh` / `E2E_UNINSTALL=1` explicitly)
 - Do not tick human sign-off boxes for the user
+- Batch local work; one push (avoid CI thrash)
 
 <!-- Agents: rewrite this file at every handoff. See workspace-continue. -->
