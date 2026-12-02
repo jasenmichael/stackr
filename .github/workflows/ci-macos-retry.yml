@@ -1,7 +1,6 @@
 # GitHub often cancels macos-latest before a hosted runner is acquired (capacity).
-# That is not a test failure. Re-queue the macOS job a few times so PR CI can go green.
-# Real cargo-test failures are left alone. PR still requires Darwin signal (do not drop
-# macos from ci.yml): release apple-darwin builds are separate and do not replace this.
+# That is not a test failure. Re-queue only when the annotation says the runner was
+# never acquired. Do not retry intentional cancels (manual / superseding pushes).
 name: Retry macOS CI capacity
 
 on:
@@ -15,7 +14,6 @@ permissions:
 
 jobs:
   retry-macos:
-    # Same run_id; each gh run rerun bumps run_attempt. Cap avoids infinite loops.
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.run_attempt < 6 &&
@@ -47,21 +45,12 @@ jobs:
             echo "macOS conclusion=$mac_concl — nothing to retry"
             exit 0
           fi
-          # Only retry capacity / never-started cancels. Real test fails have steps.
-          steps="$(echo "$jobs_json" | jq -r --argjson id "$mac_id" '
-            .jobs[] | select(.id == $id) | (.steps // []) | length
-          ')"
           ann="$(gh api "repos/$REPO/check-runs/$mac_id/annotations" --jq '.[].message' 2>/dev/null || true)"
-          echo "mac_id=$mac_id concl=$mac_concl steps=$steps"
+          echo "mac_id=$mac_id concl=$mac_concl"
           echo "annotations: $ann"
           if echo "$ann" | grep -Fq 'not acquired by Runner'; then
             echo "capacity cancel — rerunning job $mac_id"
             gh run rerun --job "$mac_id" --repo "$REPO"
             exit 0
           fi
-          if [[ "$mac_concl" == "cancelled" && "$steps" == "0" ]]; then
-            echo "empty cancelled macOS job — rerunning job $mac_id"
-            gh run rerun --job "$mac_id" --repo "$REPO"
-            exit 0
-          fi
-          echo "macOS failed with real steps/logs — not retrying"
+          echo "not a capacity miss — not retrying"

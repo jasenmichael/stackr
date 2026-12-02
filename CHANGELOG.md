@@ -122,6 +122,9 @@ Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION
 
 ### Fixed
 
+- **Actions Node 24.** `setup-node@v6`, `deploy-pages@v5`, pin `rust-cache@v2.9.3`;
+  macOS capacity retry only requeues when GitHub says the runner was never acquired
+  (no retry on intentional cancels).
 - **Release lockfile.** `stackr release --write` updates all workspace packages in
   `Cargo.lock` (`stackr-mcp`, `stackr-mcp-server`, `stackr-services` too), so
   `cargo build --locked` on package jobs matches `VERSION`.

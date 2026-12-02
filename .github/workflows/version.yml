@@ -30,6 +30,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          fetch-tags: true
 
       - id: plan
         run: |
@@ -44,7 +45,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         if: steps.plan.outputs.version == 'release'
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2.9.3
         if: steps.plan.outputs.version == 'release'
 
       - id: decide

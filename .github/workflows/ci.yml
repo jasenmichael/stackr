@@ -29,7 +29,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: src -> build/stackr
       - run: cargo fmt --check --manifest-path src/Cargo.toml
@@ -52,7 +52,7 @@ jobs:
           sudo apt-get install -y -qq pkg-config libwayland-dev libxkbcommon-dev \
             libxkbcommon-x11-dev libxcb1-dev libvulkan-dev
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: src -> build/stackr
       - run: cargo test --locked --manifest-path src/Cargo.toml
@@ -73,7 +73,7 @@ jobs:
           sudo apt-get install -y -qq pkg-config libwayland-dev libxkbcommon-dev \
             libxkbcommon-x11-dev libxcb1-dev libvulkan-dev
       - uses: dtolnay/rust-toolchain@1.89
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: src -> build/stackr
       - run: cargo check --locked --manifest-path src/Cargo.toml --all-targets
