@@ -33,7 +33,9 @@ fi
 
 # Always ship a thin launcher so HOST/PORT defaults apply even when bun --compile
 # succeeds (compiled Nitro otherwise binds [::] and prints a useless URL).
+# Release CI sets STACKR_WEBUI_REQUIRE_COMPILE=1 so a silent fallback cannot ship.
 compiled=0
+echo "bun $(bun --version) — compiling Nitro server entry" >&2
 if bun build --compile "$server_entry" --outfile "$stage/stackr-webui.bin" 2>"$stage/compile.err"; then
   compiled=1
   echo "bun --compile succeeded" >&2
@@ -51,8 +53,13 @@ exec "$ROOT/stackr-webui.bin" "$@"
 EOF
   chmod 755 "$stage/stackr-webui" "$stage/stackr-webui.bin"
 else
-  echo "bun --compile unavailable; shipping launcher + Nitro output" >&2
+  echo "bun --compile failed:" >&2
   cat "$stage/compile.err" >&2 || true
+  if [ "${STACKR_WEBUI_REQUIRE_COMPILE:-}" = "1" ]; then
+    echo "STACKR_WEBUI_REQUIRE_COMPILE=1 — refusing Nitro fallback" >&2
+    exit 1
+  fi
+  echo "shipping launcher + Nitro output (set STACKR_WEBUI_REQUIRE_COMPILE=1 to fail instead)" >&2
   rm -f "$stage/stackr-webui.bin"
   mkdir -p "$stage/stackr-webui.d"
   cp -a "$nitro_out/." "$stage/stackr-webui.d/"

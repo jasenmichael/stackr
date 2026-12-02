@@ -1,7 +1,7 @@
 # Spec: Harden packages (MCP slice first)
 
 - Change: `0017-harden-packages` · Issue: #17 · Type: feat
-- Status: Approved
+- Status: Shipped
 - Branch: `development`
 
 ## Problem

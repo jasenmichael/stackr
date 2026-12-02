@@ -13,6 +13,12 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Added
 
+- Bundled skill `stackr-troubleshoot`: `doctor --json` + `$STACKR_DIR/logs` diagnosis loop.
+- Optional `checksum` on typed `appimage` / `deb` (`sha256:` / `sha512:` / bare hex); honors
+  `require_checksum`.
+- Service `health:` URL — start waits for 2xx; `status` can report `unhealthy`.
+- Webui release pack: `STACKR_WEBUI_REQUIRE_COMPILE=1` in release CI so Bun `--compile` must
+  succeed (local packs still allow Nitro fallback).
 - Web UI sudo: password dialog + `STACKR_SUDO_PASSWORD_STDIN` handshake (same as gui); password
   not stored/logged; MCP stays read-only (no sudo password channel).
 - Core app `brew`: Homebrew via official install/uninstall scripts (`NONINTERACTIVE=1`);

@@ -390,6 +390,9 @@ pub struct ServiceDef {
     /// Default working directory (`~` allowed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
+    /// Optional health URL (HTTP GET; 2xx = healthy). Polled after start and by `status`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub health: Option<String>,
 }
 
 /// `source` (§4.3).
@@ -432,6 +435,9 @@ pub enum Source {
         url: AssetSpec,
         /// Command name(s) on PATH (symlink to the cached AppImage).
         bin: BinSpec,
+        /// Optional digest: `sha256:<hex>`, `sha512:<hex>`, or bare hex (len picks algo).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        checksum: Option<String>,
     },
     /// Download a `.deb` URL, extract with `dpkg-deb -x` (no `dpkg -i`), place `bin`.
     Deb {
@@ -439,6 +445,9 @@ pub enum Source {
         url: AssetSpec,
         /// Binary name(s) to find inside the extracted tree and place in ~/.local/bin.
         bin: BinSpec,
+        /// Optional digest: `sha256:<hex>`, `sha512:<hex>`, or bare hex (len picks algo).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        checksum: Option<String>,
     },
     /// Clone a git repository (then optional `setup:` / `post_install:`).
     Repo {

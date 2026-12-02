@@ -3,7 +3,7 @@ id: "0009"
 slug: core-app-services
 title: Core app services for webuis
 type: feat
-status: Approved
+status: Shipped
 branch: feat/0009-core-app-services
 created: 2026-12-01
 ---

@@ -24,6 +24,7 @@ pub enum Cmd {
         url: AssetSpec,
         bins: Vec<String>,
         force: bool,
+        checksum: Option<String>,
     },
     /// Remove AppImage links from ~/.local/bin.
     AppImageUninstall { bins: Vec<String> },
@@ -32,6 +33,7 @@ pub enum Cmd {
         url: AssetSpec,
         bins: Vec<String>,
         force: bool,
+        checksum: Option<String>,
     },
     /// Remove deb-placed bins and extract tree.
     DebUninstall { bins: Vec<String> },
@@ -354,17 +356,19 @@ pub fn resolve(def: &AppDef) -> Resolved {
             }
             r.check = Some(CheckSpec::Github(repo.clone()));
         }
-        Source::Appimage { url, bin } => {
+        Source::Appimage { url, bin, checksum } => {
             let bins = bin.names();
             r.install = Some(Cmd::AppImageInstall {
                 url: url.clone(),
                 bins: bins.clone(),
                 force: false,
+                checksum: checksum.clone(),
             });
             r.update = Some(Cmd::AppImageInstall {
                 url: url.clone(),
                 bins: bins.clone(),
                 force: true,
+                checksum: checksum.clone(),
             });
             r.uninstall = Some(Cmd::AppImageUninstall { bins: bins.clone() });
             if let Some(b) = bins.first() {
@@ -374,17 +378,19 @@ pub fn resolve(def: &AppDef) -> Resolved {
             }
             let _ = pin;
         }
-        Source::Deb { url, bin } => {
+        Source::Deb { url, bin, checksum } => {
             let bins = bin.names();
             r.install = Some(Cmd::DebInstall {
                 url: url.clone(),
                 bins: bins.clone(),
                 force: false,
+                checksum: checksum.clone(),
             });
             r.update = Some(Cmd::DebInstall {
                 url: url.clone(),
                 bins: bins.clone(),
                 force: true,
+                checksum: checksum.clone(),
             });
             r.uninstall = Some(Cmd::DebUninstall { bins: bins.clone() });
             if let Some(b) = bins.first() {

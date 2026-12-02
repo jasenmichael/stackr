@@ -583,7 +583,12 @@ impl Stackr {
                 crate::github::uninstall(bins, &recorded, &home, out)?;
                 Ok(vec![])
             }
-            Cmd::AppImageInstall { url, bins, force } => {
+            Cmd::AppImageInstall {
+                url,
+                bins,
+                force,
+                checksum,
+            } => {
                 let resolved = url.for_platform(&self.platform).ok_or_else(|| {
                     crate::Error::Other(format!(
                         "no AppImage url configured for platform {}",
@@ -596,7 +601,19 @@ impl Stackr {
                     .get(id)
                     .map(|a| a.dir.clone())
                     .ok_or_else(|| crate::Error::Other(format!("unknown app {id}")))?;
-                crate::urlbin::install_appimage(&app_dir, &resolved, bins, &home, *force, out)
+                let require = self.settings.require_checksum.unwrap_or(false);
+                crate::urlbin::install_appimage(
+                    &app_dir,
+                    &resolved,
+                    bins,
+                    &home,
+                    *force,
+                    crate::urlbin::VerifyOpts {
+                        checksum: checksum.as_deref(),
+                        require,
+                    },
+                    out,
+                )
             }
             Cmd::AppImageUninstall { bins } => {
                 let recorded = self
@@ -608,7 +625,12 @@ impl Stackr {
                 crate::urlbin::uninstall(bins, &recorded, &home, None, out)?;
                 Ok(vec![])
             }
-            Cmd::DebInstall { url, bins, force } => {
+            Cmd::DebInstall {
+                url,
+                bins,
+                force,
+                checksum,
+            } => {
                 let resolved = url.for_platform(&self.platform).ok_or_else(|| {
                     crate::Error::Other(format!(
                         "no .deb url configured for platform {}",
@@ -621,7 +643,19 @@ impl Stackr {
                     .get(id)
                     .map(|a| a.dir.clone())
                     .ok_or_else(|| crate::Error::Other(format!("unknown app {id}")))?;
-                crate::urlbin::install_deb(&app_dir, &resolved, bins, &home, *force, out)
+                let require = self.settings.require_checksum.unwrap_or(false);
+                crate::urlbin::install_deb(
+                    &app_dir,
+                    &resolved,
+                    bins,
+                    &home,
+                    *force,
+                    crate::urlbin::VerifyOpts {
+                        checksum: checksum.as_deref(),
+                        require,
+                    },
+                    out,
+                )
             }
             Cmd::DebUninstall { bins } => {
                 let recorded = self

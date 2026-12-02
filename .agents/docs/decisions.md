@@ -9,8 +9,8 @@ Choices the spec left open (§16), or places where the implementation departs fr
 2. **Uninstalling apps stackr didn't install** requires `--force`. Without it, an explicitly
    named app is an error, and an app pulled in by `--cascade` is skipped with a note.
    `doctor --fix` never uninstalls these unless chosen at its prompt ("run uninstall anyway").
-3. **Core-app list:** 43 apps, listed in SPEC §10.6 and chosen in "Core apps: nix profile and
-   npm" below. Every core app is user-level, except the four with `sudo: true`:
+3. **Core-app list:** 44 apps, listed in SPEC §10.6 and chosen in "Core apps: nix profile and
+   npm" below (includes `brew`). Every core app is user-level, except the four with `sudo: true`:
    - `nix`: creating `/nix` needs root, even for a single-user install. The owner approved
      this. Pre-create `/nix` owned by the user and it needs no sudo at all.
    - `docker`, `ollama`, `tailscale`: system services (daemon, systemd unit) that need host

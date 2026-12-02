@@ -88,8 +88,8 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 | `npm` | `npm i -g <package>` on the `node` app’s prefix |
 | `cargo` | `cargo install <package>` |
 | `github-release` | Release asset into `~/.local/bin` (checksum when published) |
-| `appimage` | AppImage URL → cache beside the app md, link `bin` in `~/.local/bin` |
-| `deb` | `.deb` URL → `dpkg-deb -x` into the app dir (no sudo / no `dpkg -i`), link `bin` |
+| `appimage` | AppImage URL → cache beside the app md, link `bin` in `~/.local/bin`; optional `checksum` |
+| `deb` | `.deb` URL → `dpkg-deb -x` into the app dir (no sudo / no `dpkg -i`), link `bin`; optional `checksum` |
 | `repo` | `git clone` into `path` or `$STACKR_DIR/repos/<id>` (`url` or frontmatter `repo:`; optional `ref` / `pin`) |
 | `script` | Your `install` / `update` / `uninstall` / `version` / `check` (no defaults) |
 

@@ -66,9 +66,17 @@ mod tests {
     fn installs_both_skills() {
         let t = tempfile::tempdir().unwrap();
         let files = super::install(t.path()).unwrap();
-        assert_eq!(super::names(), vec!["stackr-app-improve", "stackr-new-app"]);
+        assert_eq!(
+            super::names(),
+            vec![
+                "stackr-app-improve",
+                "stackr-new-app",
+                "stackr-troubleshoot"
+            ]
+        );
         assert!(t.path().join("stackr-new-app/SKILL.md").exists());
-        assert!(files.len() >= 2);
+        assert!(t.path().join("stackr-troubleshoot/SKILL.md").exists());
+        assert!(files.len() >= 3);
         let s = std::fs::read_to_string(t.path().join("stackr-new-app/SKILL.md")).unwrap();
         assert!(s.starts_with("---\nname: stackr-new-app\n"));
     }
@@ -84,9 +92,9 @@ mod tests {
         );
         assert!(
             home.path()
-                .join(".agents/skills/stackr-new-app/SKILL.md")
+                .join(".agents/skills/stackr-troubleshoot/SKILL.md")
                 .exists()
         );
-        assert!(files.len() >= 4);
+        assert!(files.len() >= 6);
     }
 }

@@ -102,6 +102,14 @@ overrides (port, cwd, `service_env`): `$STACKR_DIR/config/apps/<id>.yml` — see
 | `pre_stop` | Before kill |
 | `post_stop` | After kill (cleanup) |
 
+### Health
+
+Optional `health: http://127.0.0.1:<port>/…` on app `services:` or standalone
+`service.yml`. After start (and hooks), stackr-services polls with `curl -sf` until
+success or timeout (~3s); failure kills the process and fails the start. While the
+pid is alive, `status` returns `unhealthy` if the URL does not return 2xx, else
+`running`.
+
 ## Runtime files
 
 Pids / status under `$STACKR_DIR/run/`. Do not hand-edit.

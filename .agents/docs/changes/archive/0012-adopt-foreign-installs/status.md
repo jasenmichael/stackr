@@ -1,7 +1,15 @@
-# Status: 0012-adopt-foreign-installs
+# Status
 
-- Status: Shipped / archived
-- Branch: `development`
-- Works: `stackr adopt` / `--reinstall`; provenance on `info --json`; doctor Adopt + EnabledInstalledExternal
-- Close-out: SPEC/docs already had adopt; archived 2026-12-01; issue #12 closed
-- Follow-up (ops, not this change): audit core apps with `info` → `adopt` / `adopt --reinstall`
+Updated: 2026-12-02
+Branch: archived
+PR: none (landed on development)
+
+## Now
+- Open task: all tasks ticked (T5 closed as already merged into SPEC)
+- Shipped / archived
+
+## Next agent
+- none
+
+## Blockers
+- none

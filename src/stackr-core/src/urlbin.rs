@@ -45,6 +45,32 @@ fn link_or_copy(src: &Path, dest: &Path, out: &mut dyn FnMut(&str)) -> Result<()
     Ok(())
 }
 
+fn verify_optional(
+    path: &Path,
+    checksum: Option<&str>,
+    require: bool,
+    out: &mut dyn FnMut(&str),
+) -> Result<()> {
+    match checksum {
+        Some(s) => {
+            let want = crate::github::parse_checksum(s)?;
+            crate::github::verify_file(path, &want)?;
+            out(&format!("{} verified ({})", want.algo.name(), want.hex));
+            Ok(())
+        }
+        None if require => Err(Error::Other(
+            "checksum required for this download (require_checksum) but source has none".into(),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// Digest options for urlbin downloads.
+pub struct VerifyOpts<'a> {
+    pub checksum: Option<&'a str>,
+    pub require: bool,
+}
+
 /// Download an AppImage (cached in `app_dir`) and link `bins` into `~/.local/bin`.
 pub fn install_appimage(
     app_dir: &Path,
@@ -52,6 +78,7 @@ pub fn install_appimage(
     bins: &[String],
     home: &Path,
     force: bool,
+    verify: VerifyOpts<'_>,
     out: &mut dyn FnMut(&str),
 ) -> Result<Vec<PathBuf>> {
     check_bins(bins)?;
@@ -62,6 +89,7 @@ pub fn install_appimage(
     }
     out(&format!("downloading AppImage from {url}"));
     let cached = download::ensure_cached(app_dir, url, force)?;
+    verify_optional(&cached, verify.checksum, verify.require, out)?;
     chmod_755(&cached)?;
     let bin_dir = user_bin_dir(home);
     std::fs::create_dir_all(&bin_dir).at(&bin_dir)?;
@@ -114,6 +142,7 @@ pub fn install_deb(
     bins: &[String],
     home: &Path,
     force: bool,
+    verify: VerifyOpts<'_>,
     out: &mut dyn FnMut(&str),
 ) -> Result<Vec<PathBuf>> {
     check_bins(bins)?;
@@ -122,6 +151,7 @@ pub fn install_deb(
     }
     out(&format!("downloading .deb from {url}"));
     let cached = download::ensure_cached(app_dir, url, force)?;
+    verify_optional(&cached, verify.checksum, verify.require, out)?;
     let root = app_dir.join("root");
     if root.exists() {
         std::fs::remove_dir_all(&root).at(&root)?;
@@ -202,6 +232,37 @@ pub fn uninstall(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::github::{parse_checksum, sha256_hex, verify_file};
+
+    #[test]
+    fn verify_optional_mismatch_fails() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("f");
+        std::fs::write(&p, b"hello").unwrap();
+        let bad = format!("sha256:{}", "0".repeat(64));
+        let err = verify_optional(&p, Some(&bad), false, &mut |_| {}).unwrap_err();
+        assert!(err.to_string().contains("checksum mismatch"), "{err}");
+    }
+
+    #[test]
+    fn verify_optional_match_ok() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("f");
+        let body = b"hello";
+        std::fs::write(&p, body).unwrap();
+        let good = format!("sha256:{}", sha256_hex(body));
+        verify_optional(&p, Some(&good), false, &mut |_| {}).unwrap();
+        verify_file(&p, &parse_checksum(&good).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn require_checksum_without_field_fails() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("f");
+        std::fs::write(&p, b"x").unwrap();
+        let err = verify_optional(&p, None, true, &mut |_| {}).unwrap_err();
+        assert!(err.to_string().contains("require_checksum"), "{err}");
+    }
 
     #[test]
     fn appimage_links_into_local_bin() {

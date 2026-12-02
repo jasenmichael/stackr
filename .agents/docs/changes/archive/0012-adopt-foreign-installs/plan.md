@@ -9,4 +9,4 @@
 
 ## Close-out
 
-- [ ] T5 [docs] Merge adopt into SPEC; archive notes — skills: documentation-and-adrs, workspace-continue — review: — verify: mise run test — depends: T4
+- [x] T5 [docs] Merge adopt into SPEC; archive notes — skills: documentation-and-adrs, workspace-continue — review: — verify: mise run test — depends: T4

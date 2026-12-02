@@ -1,9 +1,33 @@
-import { execFile, spawn } from 'node:child_process'
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { promisify } from 'node:util'
 import { accessSync, constants } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+/** Split stream chunks into complete lines (no trailing newline on emitted text). */
+export function createLineBuffer(onLine: (line: string) => void) {
+  let buf = ''
+  return {
+    push(chunk: string) {
+      if (!chunk) return
+      buf += chunk
+      let i = buf.indexOf('\n')
+      while (i >= 0) {
+        const line = buf.slice(0, i)
+        buf = buf.slice(i + 1)
+        onLine(line.endsWith('\r') ? line.slice(0, -1) : line)
+        i = buf.indexOf('\n')
+      }
+    },
+    flush() {
+      if (!buf) return
+      const line = buf.endsWith('\r') ? buf.slice(0, -1) : buf
+      buf = ''
+      if (line) onLine(line)
+    },
+  }
+}
 
 const run = promisify(execFile)
 
@@ -167,6 +191,17 @@ export async function stackr(
   }
 }
 
+export type MutateLine = { stream: 'stdout' | 'stderr'; text: string }
+
+export type MutateOpts = {
+  timeoutMs?: number
+  sudoPassword?: string
+  /** Called for each complete line (password already scrubbed). */
+  onLine?: (line: MutateLine) => void
+  /** Optional abort: kill child when signal fires. */
+  signal?: AbortSignal
+}
+
 /**
  * Mutating run with optional sudo password handshake (same as stackr-gui).
  * Sets STACKR_SUDO_PASSWORD_STDIN=1; on `sudo needed:` writes one password line to stdin.
@@ -174,7 +209,7 @@ export async function stackr(
  */
 export function stackrMutate(
   args: string[],
-  opts: { timeoutMs?: number; sudoPassword?: string } = {},
+  opts: MutateOpts = {},
 ): Promise<StackrResult> {
   const bin = stackrBin()
   const dir = stackrDir()
@@ -191,22 +226,39 @@ export function stackrMutate(
   }
   // Keep for scrubbing after feed clears `password`.
   const scrubWith = password
+  const onLine = opts.onLine
 
   return new Promise((resolve) => {
-    const child = spawn(bin, ['--dir', dir, ...args], {
-      env: {
-        ...process.env,
-        STACKR_DIR: dir,
-        NO_COLOR: '1',
-        STACKR_SUDO_PASSWORD_STDIN: '1',
-      },
-      stdio: ['pipe', 'pipe', 'pipe'],
-    })
+    let child: ChildProcess
+    try {
+      child = spawn(bin, ['--dir', dir, ...args], {
+        env: {
+          ...process.env,
+          STACKR_DIR: dir,
+          NO_COLOR: '1',
+          STACKR_SUDO_PASSWORD_STDIN: '1',
+        },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      })
+    }
+    catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e)
+      resolve({ ok: false, stdout: '', stderr: msg, code: 1, bin })
+      return
+    }
 
     let stdout = ''
     let stderr = ''
     let fed = false
     let settled = false
+
+    const outBuf = createLineBuffer((text) => {
+      onLine?.({ stream: 'stdout', text: scrubSecret(text, scrubWith) })
+    })
+    const errBuf = createLineBuffer((text) => {
+      onLine?.({ stream: 'stderr', text: scrubSecret(text, scrubWith) })
+    })
+
     const timer = setTimeout(() => {
       try {
         child.kill('SIGKILL')
@@ -217,11 +269,27 @@ export function stackrMutate(
       finish(false, null, 'stackr timed out')
     }, timeoutMs)
 
+    function onAbort() {
+      try {
+        child.kill('SIGTERM')
+      }
+      catch {
+        /* ignore */
+      }
+    }
+    if (opts.signal) {
+      if (opts.signal.aborted) onAbort()
+      else opts.signal.addEventListener('abort', onAbort, { once: true })
+    }
+
     function finish(ok: boolean, code: number | null, extraErr = '') {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      opts.signal?.removeEventListener('abort', onAbort)
       password = ''
+      outBuf.flush()
+      errBuf.flush()
       const err = scrubSecret([stderr, extraErr].filter(Boolean).join('\n').trim(), scrubWith)
       resolve({
         ok,
@@ -233,11 +301,14 @@ export function stackrMutate(
     }
 
     child.stdout?.on('data', (buf: Buffer) => {
-      stdout += buf.toString()
+      const chunk = buf.toString()
+      stdout += chunk
+      outBuf.push(chunk)
     })
     child.stderr?.on('data', (buf: Buffer) => {
       const chunk = buf.toString()
       stderr += chunk
+      errBuf.push(chunk)
       if (!fed && /(?:^|\n)sudo needed:\s*\S+/m.test(stderr)) {
         fed = true
         if (!password) {

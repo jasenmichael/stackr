@@ -59,7 +59,11 @@ Packages ship on the same tag as the CLI: `stackr-gui`, `stackr-mcp`,
 `stackr-mcp-server`, `stackr-services`, and `stackr-webui` as
 `<bin>-<arch>-unknown-linux-gnu.tar.gz`. `stackr webui|mcp|mcp-server|services|gui`
 download the matching archive when the binary is missing (same signature check as
-self-update). Webui prefers a release binary, then Bun, then pnpm.
+self-update). Webui release pack (`scripts/pack-webui-release.sh`) prefers
+`bun build --compile` of the Nitro server; release CI sets
+`STACKR_WEBUI_REQUIRE_COMPILE=1` so a compile failure fails the job instead of
+silently shipping a Bun/Node launcher + `stackr-webui.d`. Local packs still fall
+back unless that env is set. Host prefers a release binary, then Bun, then pnpm.
 
 After the GitHub Release exists, the `registries` job publishes `stackr-core`,
 `stackr-cli`, and `stackr-gui`, all at the release version. `stackr-cli` is the

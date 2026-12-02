@@ -1,7 +1,7 @@
 # Spec: Adopt foreign installs; audit takeover
 
 - Change: `0012-adopt-foreign-installs` · Issue: #12 · Type: feat
-- Status: Approved
+- Status: Shipped
 - Branch: `development` (user: stay on development; no PR to main yet)
 
 ## Problem

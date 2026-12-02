@@ -1,7 +1,7 @@
 # Spec: fish support for env.sh
 
 - Change: `0014-fish-env` · Issue: #14 · Type: feat
-- Status: Approved
+- Status: Shipped
 - Branch: `development`
 
 ## Problem

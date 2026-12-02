@@ -1,7 +1,7 @@
 # Spec: Typed deb + appimage sources
 
 - Change: `0016-deb-appimage-sources` · Issue: #16 · Type: feat
-- Status: Approved
+- Status: Shipped
 - Branch: `development`
 
 ## Problem

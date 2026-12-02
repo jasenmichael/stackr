@@ -156,6 +156,7 @@ mod tests {
                 port: Some(4096),
                 url: Some("http://127.0.0.1:4096/".into()),
                 cwd: None,
+                health: None,
             }],
         }
     }

@@ -265,6 +265,9 @@ jobs:
             mv "$name" "$name.sha256" "$RUNNER_TEMP/packages/"
           done
       - name: Pack stackr-webui archive
+        env:
+          # Prefer Bun --compile; fail the release package job if compile breaks.
+          STACKR_WEBUI_REQUIRE_COMPILE: "1"
         run: |
           chmod +x scripts/pack-webui-release.sh
           # Nitro output lands in build/stackr-webui (src/stackr-webui → build/stackr-webui).

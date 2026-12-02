@@ -17,8 +17,10 @@ same tag; Services UI; webui dark shell; shared brand theme; gui ≡ webui (0.4.
 `stackr adopt` / provenance (change 0012); `check:` on docker / ollama / tailscale / hermes;
 fish `env.fish`; doctor PATH shadow warnings; typed `appimage` / `deb` sources; MCP
 `doctor`/`check`/`status` tools; core app `brew` (Linux home `--path` without root); webui
-sudo password handshake (`STACKR_SUDO_PASSWORD_STDIN`, same as gui; MCP read-only). Tags
-through `v0.4.2` exist.
+sudo password handshake (`STACKR_SUDO_PASSWORD_STDIN`, same as gui; MCP read-only);
+`stackr-troubleshoot` skill; `appimage`/`deb` optional `checksum`; service `health:`;
+webui release requires Bun `--compile` in CI; webui live run log (WebSocket `/ws/run` + SSE
+fallback). Tags through `v0.4.2` exist.
 
 ## Next
 
@@ -26,11 +28,7 @@ _(empty — pick from Later)_
 
 ## Later
 
-- **`stackr-troubleshoot` skill**: reads `doctor --json` and the logs (SPEC §11.2).
-- Optional checksum field on `appimage` / `deb` (orca still overrides install for sha512).
-- Richer `stackr-services` lifecycle (hooks / health).
-- Webui live plan/output over websockets (Nuxt already has experimental websocket flag).
-- Bun `--compile` for `stackr-webui` when the release path sticks.
+- `source: flatpak` (+ later apt); see [.agents/docs/ideas/flatpak-apt-brew-sources.md](.agents/docs/ideas/flatpak-apt-brew-sources.md).
 
 ## Open questions (SPEC §16)
 

@@ -1,5 +1,7 @@
 # Stacks
 
+Canonical rules: SPEC.md §17 (detail in [.agents/docs/spec-stacks.md](../.agents/docs/spec-stacks.md)).
+
 A **stack** is a directory of app files (local path or git URL), optionally with a
 manifest of default apps. You sync it on top of the built-in core set.
 

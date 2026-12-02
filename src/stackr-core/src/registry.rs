@@ -285,7 +285,16 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
                 }
             }
         }
-        Source::Appimage { url, bin } | Source::Deb { url, bin } => {
+        Source::Appimage {
+            url,
+            bin,
+            checksum,
+        }
+        | Source::Deb {
+            url,
+            bin,
+            checksum,
+        } => {
             let empty_url = match url {
                 crate::app::AssetSpec::One(u) => u.trim().is_empty(),
                 crate::app::AssetSpec::PerPlatform(m) => {
@@ -294,6 +303,11 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
             };
             if empty_url {
                 e.push("source.url must not be empty".into());
+            }
+            if let Some(c) = checksum
+                && let Err(err) = crate::github::parse_checksum(c)
+            {
+                e.push(format!("source.checksum: {err}"));
             }
             if bin.names().is_empty() {
                 e.push("source.bin must name at least one binary".into());

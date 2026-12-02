@@ -1,7 +1,7 @@
 # Spec: doctor PATH shadowing warnings
 
 - Change: `0015-doctor-shadow` · Issue: #15 · Type: feat
-- Status: Approved
+- Status: Shipped
 - Branch: `development`
 
 ## Problem

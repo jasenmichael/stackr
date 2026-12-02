@@ -2,7 +2,7 @@
 
 - Change: `0008-companions-webui-mcp-services` · Issue: #8 · Type: feat
 - Branch: `feat/0008-companions-webui-mcp-services`
-- Status: Approved
+- Status: Shipped
 - Created: 2026-11-30
 
 ## Summary
@@ -62,7 +62,7 @@ stackr installs tools from markdown but has no local control plane: no web UI pe
 
 ## Design notes
 
-- Idea: `.agents/docs/ideas/companions-webui-mcp-services.md`
+- Idea: superseded (was `.agents/docs/ideas/companions-webui-mcp-services.md`; folded into this change + ADR 0004)
 - Borrow: servdeck lifecycle/re-adopt/safety; Bros interfaces + config/apps user layer
 - Md `env:` = shell rc lines; user `service_env:` = process env map
 - ADR: `.agents/docs/adrs/0004-companions-use-cli-wrappers-md-is-sot-for-services-user-config-is-overrides-only.md`
