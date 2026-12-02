@@ -87,6 +87,14 @@ a PR into `main` until you want the long CI run. Pushes to `development` do not 
 CI. Non-draft PRs into `main` (and pushes to `main`) run fmt, clippy, and `cargo test`
 (Linux + macOS). Draft PRs skip CI until marked ready.
 
+**Release cut PR (`development` → `main`) — agent standard:** keep it **draft** until the
+owner wants Actions. Title every cut the same way: `release vX.Y.Z` (next tag from
+`node scripts/workspace/release.mjs plan` / commits since the last `v*`). Body always
+includes Summary, Merge when, copy-paste local E2E commands, Test plan checkboxes
+(**Local E2E quick** / **Local E2E full**), and Changelog (Added/Changed + commit list).
+Do not mark Ready (and do not burn CI minutes) unless asked. Product release mechanics
+live in `docs/release.md`; this PR naming/body rule is for agents managing `development`.
+
 ## Definition of done
 
 1. `cargo fmt --check` is clean
