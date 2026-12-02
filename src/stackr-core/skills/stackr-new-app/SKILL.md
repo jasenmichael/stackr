@@ -24,6 +24,10 @@ validate it until it's clean.
      wherever `/nix` and `$HOME` persist. The default `version` is `<first exposes> --version`.
    - `github-release` (`repo`, `asset` glob per platform, `bin`) for static or musl binaries
      that aren't in nixpkgs. It installs into `~/.local/bin` with no sudo.
+   - `appimage` (`url` string or per-platform map, `bin`) for Linux AppImages → cache beside
+     the md, link into `~/.local/bin`. Set `check:` yourself (e.g. `github:owner/repo`).
+   - `deb` (`url`, `bin`) for `.deb` downloads extracted with `dpkg-deb -x` (no sudo / no
+     `dpkg -i`). Simple binary debs only.
    - `cargo` (`package`) for crates.io binaries. Needs `depends: [cargo]`.
    - `repo` (`url` or frontmatter `repo:`, optional `ref`/`path`) when the project is used from
      a git checkout. Default clone dir: `$STACKR_DIR/repos/<id>`. Use `setup:` for

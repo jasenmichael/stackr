@@ -69,12 +69,18 @@ Example MCP config (Cursor / Claude-style):
 
 Or `"command": "stackr-mcp"` if that binary is on `PATH` / `STACKR_MCP`.
 
-**Today’s tools** (scaffold; grows over time):
+**Tools** (read-only via `stackr --json`):
 
 | Tool | Behavior |
 | --- | --- |
 | `list_apps` | `stackr --json list` |
 | `info_app` | `stackr --json info <id>` |
+| `doctor` | `stackr --json doctor` |
+| `check` | `stackr --json check [ids…]` |
+| `status` | `stackr --json status [ids…]` |
+
+MCP does **not** install or collect sudo passwords. For `sudo: true` apps, tell the user to
+use the CLI, `stackr gui`, or `stackr webui` (those surfaces handle sudo safely).
 
 The process speaks MCP JSON-RPC on stdin/stdout. No long-lived port.
 

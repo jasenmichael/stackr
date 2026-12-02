@@ -7,7 +7,7 @@
     "build": "nuxt build",
     "generate": "nuxt generate",
     "preview": "nuxt preview --host 127.0.0.1 --port 7437",
-    "test": "node --experimental-strip-types --test server/utils/settingsParse.test.ts"
+    "test": "node --experimental-strip-types --test server/utils/settingsParse.test.ts server/utils/stackrSudo.test.ts"
   },
   "dependencies": {
     "nuxt": "^4.2.1",

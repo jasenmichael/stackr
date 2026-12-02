@@ -90,7 +90,7 @@ path_refresh_timeout: 10s      # §6.3
 
 ### 4.1 Rules
 - `id`: lowercase kebab-case, `^[a-z0-9][a-z0-9-]*$`. The directory name and file name must both equal the id. The ids `stackr`, `webui` and `gui` are reserved (§9.1, §13.3).
-- File = YAML frontmatter between `---` lines, then a Markdown body. The body is free-form docs (HTML allowed) and is shown by `stackr info` and the future docs site.
+- File = YAML frontmatter between `---` lines, then a Markdown body. The body is free-form docs (HTML allowed) and is shown by `stackr info` and the docs site.
 - **cwd for every command is the app's directory**, so helper scripts next to the `.md` can use relative paths. For a different cwd, `cd` inside the command.
 - Multi-line commands use YAML block scalars (`|`).
 - **stackr writes only the `enabled` and `pin` lines** of an app file, using targeted line edits inside the frontmatter. If a line is missing, it's inserted after `label:`. stackr never re-serializes the YAML, so comments, ordering, formatting and the body are preserved byte-for-byte.
@@ -182,11 +182,12 @@ Core `cargo` declares `{ kind: cli, name: cargo }` for the catalog; installed st
 | `github-release` *(M2b)* | `repo`, `asset` (glob per platform), `bin` | download, extract, place `bin` in `~/.local/bin` / same / remove placed files | `{bin} --version` | `github:{repo}` |
 | `nix` | `package` (nixpkgs attr) | `nix … profile install "nixpkgs#{package}"` / remove-by-regex then reinstall / `nix … profile remove --regex {package}` (flakes + nix-command). No implicit env (nix.sh from the `nix` app puts `~/.nix-profile` on PATH). Implicitly depends on the `nix` app. Pin skips update when current == pin; install always takes current nixpkgs. | `{first exposes} --version` | `nixhub:{package}` |
 | `repo` | `url` (optional if frontmatter `repo:` set), `ref`, `path` | `git clone` into `path` or `$STACKR_DIR/repos/$STACKR_APP_ID` / fetch+checkout+pull / `rm -rf` dest. `ref` defaults to `pin` when set. | `git -C <dest> describe --tags --always` | `github:owner/repo` when URL is GitHub |
-| `deb`, `appimage` | — | *planned, not v1* | | |
+| `appimage` | `url` (string or per-platform map), `bin` | download into app dir cache, `chmod +x`, link `bin` in `~/.local/bin` / same with force / remove links | `{bin} --version` | none (set `check:` yourself) |
+| `deb` | `url` (string or per-platform map), `bin` | download `.deb`, `dpkg-deb -x` into `$STACKR_APP_DIR/root` (no `dpkg -i` / no sudo), link bins / force refresh / remove links + extract tree | `{bin} --version` | none |
 
 **Install lifecycle (Install action):** optional `pre_install` → `install` (or source default) → optional `setup` → `env.sh` + PATH refresh → optional `post_install` → PATH refresh again. **Update:** `update`/`install` → optional `setup` → `env.sh` + PATH refresh (no `pre_install` / `post_install`).
 
-Any explicit field overrides the source default. The default for `github-release` is the only place stackr itself chooses a location, and `~/.local/bin` is the conventional user bin dir. If it isn't on the user's PATH, the installed check fails and `doctor` reports it like any other app (§7.2).
+Any explicit field overrides the source default. `github-release`, `appimage`, and `deb` place bins in `~/.local/bin` (the conventional user bin dir — the one place stackr itself chooses a location). If it isn't on the user's PATH, the installed check fails and `doctor` reports it like any other app (§7.2). `deb` extracts only (`dpkg-deb -x`); it does not run `dpkg -i` or apt postinst scripts.
 
 ### 4.4 Example: minimal npm app
 ```markdown
@@ -304,14 +305,16 @@ fish -lic 'printf "__STACKR_PATH__%s__STACKR_PATH__" (string join : $PATH)'
 - When `$SHELL` is unset or unknown, stackr uses `bash -lic`.
 - The refresh happens once per step, not per command, so a slow shell config costs about one shell startup per install.
 
-**Shell setup stackr owns (`env.sh`):** apps don't edit rc files. An app lists the lines it
-needs in new shells in `env:` (the `nix` app loads `nix.sh` for `~/.nix-profile`).
+**Shell setup stackr owns (`env.sh` / `env.fish`):** apps don't edit rc files. An app lists the
+lines it needs in new shells in `env:` (the `nix` app loads `nix.sh` for `~/.nix-profile`).
 After each successful install, update or uninstall, and before the refresh, stackr rewrites
 `$STACKR_DIR/env.sh` from the `env` lines of the apps it installed, dependencies first, and
 makes sure `~/.bashrc` and `~/.profile` (plus `~/.bash_profile`/`~/.zshrc` if present) contain
-one guarded line that sources it. That line is the only rc edit stackr makes. An app's `setup` runs before this refresh (build steps in a clone still see the
-recipe cwd). An app's `post_install` runs after this refresh, so it can use what
-the install just put on PATH.
+one guarded line that sources it. It also writes `$STACKR_DIR/env.fish` (imports exports from
+`env.sh` via bash — no fish plugin required) and ensures `~/.config/fish/config.fish` sources
+that file. Those guarded lines are the only rc edits stackr makes. An app's `setup` runs before
+this refresh (build steps in a clone still see the recipe cwd). An app's `post_install` runs
+after this refresh, so it can use what the install just put on PATH.
 
 **Limit stackr can't change:** a program can't modify the PATH of the terminal that launched it. If PATH changed during a run, stackr finishes with:
 `PATH changed — open a new terminal or run: exec $SHELL`
@@ -393,6 +396,7 @@ Use a prompt library (`inquire` or `dialoguer` multi-select) for v1, **not** a f
 | Invalid app definition | report with validation errors |
 | Platform mismatch for an enabled app | report |
 | `.core-version` behind the binary | run core sync |
+| Enabled app PATH command shadowed (foreign hit wins; stackr-managed copy later on PATH) | leave (informational) |
 
 ---
 
@@ -491,7 +495,7 @@ IBM Plex — `stackr-gui`, `stackr-webui`, and the docs site
 - `Stackr::open(dir) -> Stackr` loads settings, apps and state.
 - `stackr.status(ids) -> Vec<AppStatus>` (probe), `stackr.check(ids, refresh) -> Vec<CheckResult>`.
 - `stackr.plan_install(ids, opts) -> Plan`, `plan_uninstall`, `plan_update`, `plan_setup(selection, purges)`, `doctor() -> Vec<Issue>`, `issue.fix_plan()`, `core_sync_preview() -> CoreSyncReport`, `apply_core_sync(choices)`.
-- `stackr.execute(plan, sink: impl EventSink) -> RunReport`. Events: `StepStarted`, `Output{app, line, stream}`, `PathRefreshed{changed}`, `StepFinished{status, duration}`, `PlanFinished`. The CLI prints them. The future API streams them over SSE.
+- `stackr.execute(plan, sink: impl EventSink) -> RunReport`. Events: `StepStarted`, `Output{app, line, stream}`, `PathRefreshed{changed}`, `StepFinished{status, duration}`, `PlanFinished`. The CLI prints them; GUI / webui / MCP consume the same reports (live streaming over websockets is still open — see ROADMAP).
 - `stackr.set_enabled(ids, bool)` / `set_pin(id, Option<String>)` do the line-level frontmatter edits (§4.1).
 
 ### 10.3 Crates in use (see `src/Cargo.toml`)
@@ -526,7 +530,9 @@ stubs where noted. Frontmatter `enabled`/`pin` edits are hand-written (no YAML r
 All ship with `enabled: false`. Nearly all install through `nix profile` (nixpkgs) or as
 global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
 
-- **Bootstrap:** `nix` (official installer, single-user, `sudo: true`).
+- **Bootstrap:** `nix` (official installer, single-user, `sudo: true`); `brew`
+  (Homebrew official installer; Linux falls back to `$HOME/…` `--path` without root;
+  default `/home/linuxbrew` / macOS prefixes may still use sudo inside the installer).
 - **Runtimes and toolchains (`source: nix`):** `node`, `bun`, `deno`, `go`, `python`, `uv`, `mise`,
   `rustup`; plus `cargo` (script: stable toolchain via rustup).
 - **CLI tools (`source: nix`):** `git`, `gh`, `ripgrep`, `fd`, `fzf`, `jq`, `yq`, `just`, `direnv`,
@@ -605,8 +611,9 @@ user-facing install/run story.
 
 ### 13.1 Web UI (`stackr webui`)
 `stackr-webui` is a Nuxt app under `src/stackr-webui`. It runs the `stackr` CLI (wrappers); it does
-not link `stackr-core` for install/update/uninstall. Same sudo-via-CLI pattern as the GUI when
-`STACKR_SUDO_PASSWORD_STDIN=1` is set. Host path: release binary → bun → pnpm (prompt
+not link `stackr-core` for install/update/uninstall. For `sudo: true` apps it matches the GUI:
+plan confirm → password dialog → CLI with `STACKR_SUDO_PASSWORD_STDIN=1` and one password line
+on `sudo needed:` (password not stored or logged). Host path: release binary → bun → pnpm (prompt
 `stackr install pnpm`). Dev: `STACKR_WEBUI_DIR` or a checkout's `src/stackr-webui`.
 Default listen **`http://127.0.0.1:7437`** (dev and prod; override with `PORT` /
 `NITRO_PORT`). Not 3000. Local docs site (`src/stackr-website`) uses **7438**.

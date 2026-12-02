@@ -38,6 +38,7 @@ pub mod stacks;
 pub mod state;
 pub mod sudo;
 mod testutil;
+pub mod urlbin;
 pub mod userconfig;
 pub mod version;
 
@@ -505,7 +506,7 @@ description: TODO one-line description
 # depends: []                   # other stackr app ids needed first
 exposes: [{id}]                 # PATH names; or {{ kind: gui, name: … }} / {{ kind: webui, service: default }}
 # pin: "1.2.3"                  # quoted
-source: {{ type: script }}       # script | npm | cargo | github-release | nix | repo
+source: {{ type: script }}       # script | npm | cargo | github-release | appimage | deb | nix | repo
 version: {id} --version          # prints the installed version
 # version_regex: 'v(\d+\.\d+\.\d+)'
 # check: github:owner/{id}       # or npm:pkg, crates:pkg, or a shell command

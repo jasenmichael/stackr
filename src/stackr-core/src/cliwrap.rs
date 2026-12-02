@@ -53,6 +53,25 @@ pub fn info_app(dir: Option<&Path>, id: impl AsRef<OsStr>) -> Result<Value> {
     run_json(dir, &["info", id.as_ref()])
 }
 
+/// `stackr --json doctor` (read-only).
+pub fn doctor(dir: Option<&Path>) -> Result<Value> {
+    run_json(dir, &["doctor"])
+}
+
+/// `stackr --json check` (optional app ids).
+pub fn check(dir: Option<&Path>, ids: &[&str]) -> Result<Value> {
+    let mut args = vec!["check"];
+    args.extend_from_slice(ids);
+    run_json(dir, &args)
+}
+
+/// `stackr --json status` (optional app ids).
+pub fn status(dir: Option<&Path>, ids: &[&str]) -> Result<Value> {
+    let mut args = vec!["status"];
+    args.extend_from_slice(ids);
+    run_json(dir, &args)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -44,7 +44,14 @@ Doctor → Settings.
 
 | Endpoint | Role |
 | --- | --- |
-| `POST /api/run` | Allowlisted CLI argv + dry-run |
+| `POST /api/run` | Allowlisted CLI argv + dry-run; mutating runs may send `sudoPassword` (loopback only; never logged) |
+
+### Sudo
+
+Same contract as the desktop window. After you confirm a plan that lists `sudo_apps`, the
+UI asks for your sudo password (`type=password`). The server runs the CLI with
+`STACKR_SUDO_PASSWORD_STDIN=1` and feeds that one line when stderr shows `sudo needed:`.
+The password is not stored and is scrubbed from captured output.
 | `GET /api/settings` | dir, bin, effective stackr.yml, paths |
 | `PUT /api/config/stackr-yml` | save user-edited stackr.yml |
 | `GET/PUT /api/config/mcp-server` | mcp-server.yml |

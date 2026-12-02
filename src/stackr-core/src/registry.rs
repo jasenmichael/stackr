@@ -285,6 +285,27 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
                 }
             }
         }
+        Source::Appimage { url, bin } | Source::Deb { url, bin } => {
+            let empty_url = match url {
+                crate::app::AssetSpec::One(u) => u.trim().is_empty(),
+                crate::app::AssetSpec::PerPlatform(m) => {
+                    m.is_empty() || m.values().all(|u| u.trim().is_empty())
+                }
+            };
+            if empty_url {
+                e.push("source.url must not be empty".into());
+            }
+            if bin.names().is_empty() {
+                e.push("source.bin must name at least one binary".into());
+            }
+            for b in bin.names() {
+                if !crate::github::valid_bin_name(&b) {
+                    e.push(format!(
+                        "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.'), and not sudo/su/doas"
+                    ));
+                }
+            }
+        }
         Source::Repo { url, path, .. } => {
             if source::repo_clone_url(d, url).is_none() {
                 e.push(

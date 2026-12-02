@@ -44,6 +44,37 @@ impl Provenance {
     }
 }
 
+/// Directories where this source type normally places bins (for shadow detection).
+pub fn managed_prefixes(source: &Source, home: &Path) -> Vec<PathBuf> {
+    match source {
+        Source::Npm { .. } => vec![home.join(".npm-global/bin")],
+        Source::Cargo { .. } => vec![home.join(".cargo/bin")],
+        Source::GithubRelease { .. } | Source::Appimage { .. } | Source::Deb { .. } => {
+            vec![home.join(".local/bin")]
+        }
+        Source::Nix { .. } => vec![
+            PathBuf::from("/nix/store"),
+            home.join(".nix-profile"),
+            home.join(".nix-profile/bin"),
+        ],
+        Source::Script | Source::Repo { .. } => Vec::new(),
+    }
+}
+
+/// Whether `bin` lives under a managed prefix for this source.
+pub fn path_is_managed(source: &Source, home: &Path, bin: &Path) -> bool {
+    let prefixes = managed_prefixes(source, home);
+    if prefixes.is_empty() {
+        return false;
+    }
+    if matches!(source, Source::Npm { .. })
+        && bin.components().any(|c| c.as_os_str() == "node_modules")
+    {
+        return true;
+    }
+    prefixes.iter().any(|p| bin.starts_with(p))
+}
+
 /// Classify an app that is already on PATH.
 pub fn classify(app: &App, path: &str) -> Provenance {
     let locations: Vec<(String, PathBuf)> = probe::locate_exposes(app, path)
@@ -64,6 +95,10 @@ pub fn classify(app: &App, path: &str) -> Provenance {
         Source::GithubRelease { .. } => {
             classify_prefix(&locations, home.as_deref(), ".local/bin", "github-release")
         }
+        Source::Appimage { .. } => {
+            classify_prefix(&locations, home.as_deref(), ".local/bin", "appimage")
+        }
+        Source::Deb { .. } => classify_prefix(&locations, home.as_deref(), ".local/bin", "deb"),
         Source::Nix { .. } => classify_nix_profile(&locations, home.as_deref()),
         Source::Script | Source::Repo { .. } => (
             Kind::Unknown,

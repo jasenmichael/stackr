@@ -1,4 +1,4 @@
-import { stackr } from '../utils/stackr'
+import { stackr, stackrMutate, SUDO_PASSWORD_MAX } from '../utils/stackr'
 
 const ROOTS = new Set([
   'enable',
@@ -24,7 +24,7 @@ function assertArg(a: string) {
   throw createError({ statusCode: 400, statusMessage: `unsafe arg: ${a}` })
 }
 
-function normalizeArgs(raw: string[], dryRun: boolean): string[] {
+function normalizeArgs(raw: string[], dryRun: boolean): { args: string[]; mutate: boolean } {
   if (!raw.length || !ROOTS.has(raw[0])) {
     throw createError({ statusCode: 400, statusMessage: 'args[0] must be an allowlisted command' })
   }
@@ -52,13 +52,14 @@ function normalizeArgs(raw: string[], dryRun: boolean): string[] {
   if (!dryRun && needsYes && mutate && !args.includes('--yes')) {
     args.push('--yes')
   }
-  return args
+  return { args, mutate }
 }
 
 /**
  * Run an allowlisted `stackr` argv.
- * Body: `{ "args": ["install","jq"], "dryRun"?: true }`
+ * Body: `{ "args": ["install","jq"], "dryRun"?: true, "sudoPassword"?: string }`
  * Doctor fixes and stack/setup use the same endpoint.
+ * `sudoPassword` is never echoed in the response.
  */
 export default defineEventHandler(async (event) => {
   const body = await readBody<{
@@ -67,6 +68,7 @@ export default defineEventHandler(async (event) => {
     id?: string
     extra?: string[]
     dryRun?: boolean
+    sudoPassword?: string
   }>(event).catch(() => ({}))
 
   let raw: string[] = []
@@ -84,8 +86,26 @@ export default defineEventHandler(async (event) => {
   }
 
   const dryRun = body?.dryRun === true
-  const args = normalizeArgs(raw, dryRun)
-  const r = await stackr(args, { timeoutMs: dryRun ? 120_000 : 600_000 })
+  const { args, mutate } = normalizeArgs(raw, dryRun)
+
+  let sudoPassword: string | undefined
+  if (typeof body?.sudoPassword === 'string' && body.sudoPassword.length > 0) {
+    if (body.sudoPassword.length > SUDO_PASSWORD_MAX) {
+      throw createError({ statusCode: 400, statusMessage: 'sudo password too long' })
+    }
+    if (dryRun) {
+      throw createError({ statusCode: 400, statusMessage: 'sudoPassword not allowed on dryRun' })
+    }
+    sudoPassword = body.sudoPassword
+  }
+
+  const r = dryRun || !mutate
+    ? await stackr(args, { timeoutMs: dryRun ? 120_000 : 600_000 })
+    : await stackrMutate(args, { timeoutMs: 600_000, sudoPassword })
+
+  // Drop local reference; do not put password on the wire in the response.
+  sudoPassword = undefined
+
   if (!r.ok) {
     throw createError({
       statusCode: 500,

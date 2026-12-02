@@ -92,13 +92,7 @@ async function runPlan() {
   plan.value = ''
   try {
     const args = setupArgs(sel.value, purge.value, d.value)
-    const preview = await stackrAction(args, { dryRun: true })
-    if (!preview) return
-    plan.value = preview.output || '(empty plan)'
-    if (!window.confirm(`Plan for stackr setup:\n\n${plan.value.slice(0, 1500)}\n\nRun it?`)) {
-      return
-    }
-    const res = await stackrAction(args)
+    const res = await stackrRun(args, { confirmLabel: 'stackr setup' })
     if (!res) return
     note.value = res.output || 'setup ok'
     dirty.value = false

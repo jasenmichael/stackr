@@ -22,7 +22,9 @@ Choices the spec left open (§16), or places where the implementation departs fr
      stdin is a FIFO. The CLI prints `sudo needed: <id>` on stderr, reads one
      password line, and passes it to the system `sudo -S -v`. An empty read
      falls through to that same preflight. A real terminal is unchanged. The
-     password is not logged. The window sets that variable. See "sudo" under
+     password is not logged. Gui and webui set that variable (webui password dialog →
+     `POST /api/run` `sudoPassword`, scrubbed, not stored). MCP stays read-only — no
+     sudo password over MCP. See "sudo" under
      Implementation choices.
 4. **Running as root:** stackr warns and continues.
 
@@ -248,7 +250,8 @@ are mounted. **Devbox is removed** (no core app, no `source: devbox`).
   `~/.zshrc` if they exist) get one guarded line that sources it. Recipes never edit rc
   files; Nix installs with `--no-modify-profile`. Why `~/.profile` too: Debian's `.bashrc`
   returns early in non-interactive shells. The `nix` line also sets `$USER` when missing
-  (Docker). Not covered yet: fish.
+  (Docker). Fish: companion `env.fish` imports new exports from `env.sh` via bash; one
+  guarded line in `~/.config/fish/config.fish`.
 - **`source: repo`:** git clone into `$STACKR_DIR/repos/<id>` (or `source.path`). URL from
   `source.url` or frontmatter `repo:`. Optional `ref` (defaults to `pin`). Use `setup:` for
   build/link steps after clone — not a second `install`.
@@ -290,9 +293,10 @@ are mounted. **Devbox is removed** (no core app, no `source: devbox`).
 | Kind | Apps |
 |---|---|
 | nix (nixpkgs profile) | age, bun, cloudflared, deno, direnv, fd, ffmpeg, fzf, gh, git, go, herdr, jq, just, lazygit, mise, neovim, node (`nodejs_*`), python (`python313`), ripgrep, rustup, sops, tmux, uv, yq (`yq-go`) |
+| appimage (typed; orca keeps sha512 in explicit install) | `orca` |
 | script (official download + `stackr download` cache) | `cursor` (desktop AppImage/`.deb`/`.dmg` + agent CLI installer) |
 | npm | claude-code, codex, gemini-cli, omniroute, openclaw, opencode, paperclip (`paperclipai`), pi, pi-pocket, pnpm |
-| exceptions | nix (official script: bootstrap), docker / ollama / tailscale (official scripts, `sudo: true`), cargo (rustup toolchain), hermes (official script), orca (AppImage from GitHub releases) |
+| exceptions | nix (official script: bootstrap), brew (Homebrew official script; Linux home `--path` without root), docker / ollama / tailscale (official scripts, `sudo: true`), cargo (rustup toolchain), hermes (official script), orca (`source: appimage` + sha512 install override) |
 
 **Researched but not added** (no official source the owner can be confident in):
 - `pi-durable`: `@earendil-works/pi-durable` is a runtime library with no CLI; `pi-pocket`

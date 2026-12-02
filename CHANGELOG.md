@@ -13,6 +13,15 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Added
 
+- Web UI sudo: password dialog + `STACKR_SUDO_PASSWORD_STDIN` handshake (same as gui); password
+  not stored/logged; MCP stays read-only (no sudo password channel).
+- Core app `brew`: Homebrew via official install/uninstall scripts (`NONINTERACTIVE=1`);
+  Linux without root uses `--path` under `$HOME` + `HOMEBREW_NO_SUDO=1`; `env:` loads
+  `brew shellenv` from default and home prefixes.
+- Fish shells: `$STACKR_DIR/env.fish` imports exports from `env.sh` via bash; guarded line in `~/.config/fish/config.fish`.
+- `stackr doctor`: warn when an enabled app’s command is shadowed by an earlier PATH entry while a stackr-managed copy sits later.
+- Typed sources `appimage` and `deb` (SPEC §4.3): download cache + `~/.local/bin` links; deb uses `dpkg-deb -x` only (no sudo). Core app `orca` uses `source: appimage` (sha512 still in explicit install).
+- `stackr-mcp` tools: `doctor`, `check`, `status` (plus existing `list_apps` / `info_app`).
 - `stackr download <url>`: cache a URL next to the app markdown (`$STACKR_APP_DIR/<basename>`), skip when present, `--force` to refresh. Install recipes get `STACKR_BIN` so they can call it without taking the lock.
 - Structured `exposes`: PATH kinds (`cli`/`gui` or bare name) plus service-kind links (`webui`/`api`/`openapi`/`mcp` → `services:`). Core apps with services declare both sides.
 - `stackr adopt <id>… [--reinstall]`: claim a PATH install into `state.json` when provenance matches the recipe (or unknown), or remove+reinstall with stackr; doctor offers adopt/reinstall for external installs.

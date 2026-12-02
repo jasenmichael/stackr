@@ -3,37 +3,34 @@
 Where stackr is headed. [SPEC.md](SPEC.md) is the source of truth;
 [decisions.md](.agents/docs/decisions.md) records why things are the way they are.
 
-## Done (through 0.3.0)
+## Done (through 0.4.2)
 
 Milestones M0–M4 from SPEC §14: app files and core sync, the runner with PATH refresh,
 plans and locking, version checks and pins, `github-release`, `doctor` and `setup`, external
 stacks, self-update, skills, the release pipeline, and the Docker E2E. Also: the `nix`
-profile source (replacing Devbox), core apps that persist with `/nix` + `$HOME`, a real minisign public key, the
-Linux `stackr-gui` window, docs site on GitHub Pages, and packages
-(`stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `src/stackr-webui`) with `services:` on app
-md and user `config/apps/<id>.yml` (change 0008 / ADR 0004 / SPEC §12b). **GPL-3.0-only**;
-flat `src/` + `docker/`; Rust release signing; package archives on the same tag; Services UI;
-webui dark shell; shared brand theme. Tags through `v0.3.0` exist.
+profile source (replacing Devbox), core apps that persist with `/nix` + `$HOME`, a real
+minisign public key, the Linux `stackr-gui` window, docs site on GitHub Pages, and packages
+(`stackr-mcp`, `stackr-mcp-server`, `stackr-services`, `src/stackr-webui`) with `services:`
+on app md and user `config/apps/<id>.yml` (change 0008 / ADR 0004 / SPEC §12b).
+**GPL-3.0-only**; flat `src/` + `docker/`; Rust release signing; package archives on the
+same tag; Services UI; webui dark shell; shared brand theme; gui ≡ webui (0.4.0);
+`stackr adopt` / provenance (change 0012); `check:` on docker / ollama / tailscale / hermes;
+fish `env.fish`; doctor PATH shadow warnings; typed `appimage` / `deb` sources; MCP
+`doctor`/`check`/`status` tools; core app `brew` (Linux home `--path` without root); webui
+sudo password handshake (`STACKR_SUDO_PASSWORD_STDIN`, same as gui; MCP read-only). Tags
+through `v0.4.2` exist.
 
 ## Next
 
-- **Land `v0.4.0`.** PR #11 is complete: gui ≡ webui; brand; structured User config +
-  standalone service editors; draft-then-save Add service; MCP **Settings only**. Merge →
-  version workflow tags `v0.4.0`. Steps: [docs/release.md](docs/release.md). `VERSION` on
-  the branch stays at the last tag (`0.3.0`) until merge.
-- **Harden packages.** Real MCP tools, richer services lifecycle, webui mutate plans +
-  websockets; Bun `--compile` for webui when it sticks.
-- **fish support for `env.sh`.** Only POSIX shells (bash, zsh, sh) source it today.
-- **Shadowing in `doctor`.** Warn when an app's command is shadowed earlier on PATH.
-- **More `check` coverage** for script apps that have no shorthand (docker, ollama,
-  tailscale, hermes).
+_(empty — pick from Later)_
 
 ## Later
 
 - **`stackr-troubleshoot` skill**: reads `doctor --json` and the logs (SPEC §11.2).
-- **More sources:** `deb` and `appimage` (SPEC §4.3).
-- **`stackr install gui|webui|…` as app ids** if we want them on the install plan path
-  (commands `stackr gui` / `stackr webui` already exist).
+- Optional checksum field on `appimage` / `deb` (orca still overrides install for sha512).
+- Richer `stackr-services` lifecycle (hooks / health).
+- Webui live plan/output over websockets (Nuxt already has experimental websocket flag).
+- Bun `--compile` for `stackr-webui` when the release path sticks.
 
 ## Open questions (SPEC §16)
 

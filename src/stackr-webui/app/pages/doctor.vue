@@ -35,17 +35,7 @@ async function runFix(key: string, args: string[]) {
   try {
     const wantsPlan = ['enable', 'disable', 'install', 'uninstall', 'update', 'setup', 'core'].includes(args[0] || '')
       || (args[0] === 'stack')
-    if (wantsPlan) {
-      const preview = await stackrAction(args, { dryRun: true })
-      if (!preview) return
-      if (!window.confirm(`Plan for stackr ${args.join(' ')}:\n\n${(preview.output || '').slice(0, 1500)}\n\nRun it?`)) {
-        return
-      }
-    }
-    else if (!window.confirm(`Run stackr ${args.join(' ')}?`)) {
-      return
-    }
-    const res = await stackrAction(args)
+    const res = await stackrRun(args, { withPlan: wantsPlan })
     if (!res) return
     note.value = res.output || 'ok'
     await refresh()

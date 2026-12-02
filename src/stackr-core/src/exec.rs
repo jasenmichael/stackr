@@ -583,6 +583,57 @@ impl Stackr {
                 crate::github::uninstall(bins, &recorded, &home, out)?;
                 Ok(vec![])
             }
+            Cmd::AppImageInstall { url, bins, force } => {
+                let resolved = url.for_platform(&self.platform).ok_or_else(|| {
+                    crate::Error::Other(format!(
+                        "no AppImage url configured for platform {}",
+                        self.platform
+                    ))
+                })?;
+                let app_dir = self
+                    .registry
+                    .apps
+                    .get(id)
+                    .map(|a| a.dir.clone())
+                    .ok_or_else(|| crate::Error::Other(format!("unknown app {id}")))?;
+                crate::urlbin::install_appimage(&app_dir, &resolved, bins, &home, *force, out)
+            }
+            Cmd::AppImageUninstall { bins } => {
+                let recorded = self
+                    .state
+                    .apps
+                    .get(id)
+                    .map(|r| r.files.clone())
+                    .unwrap_or_default();
+                crate::urlbin::uninstall(bins, &recorded, &home, None, out)?;
+                Ok(vec![])
+            }
+            Cmd::DebInstall { url, bins, force } => {
+                let resolved = url.for_platform(&self.platform).ok_or_else(|| {
+                    crate::Error::Other(format!(
+                        "no .deb url configured for platform {}",
+                        self.platform
+                    ))
+                })?;
+                let app_dir = self
+                    .registry
+                    .apps
+                    .get(id)
+                    .map(|a| a.dir.clone())
+                    .ok_or_else(|| crate::Error::Other(format!("unknown app {id}")))?;
+                crate::urlbin::install_deb(&app_dir, &resolved, bins, &home, *force, out)
+            }
+            Cmd::DebUninstall { bins } => {
+                let recorded = self
+                    .state
+                    .apps
+                    .get(id)
+                    .map(|r| r.files.clone())
+                    .unwrap_or_default();
+                let root = self.registry.apps.get(id).map(|a| a.dir.join("root"));
+                crate::urlbin::uninstall(bins, &recorded, &home, root.as_deref(), out)?;
+                Ok(vec![])
+            }
         }
     }
 }

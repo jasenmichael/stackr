@@ -64,6 +64,13 @@ Mutate: dry-run plan → confirm → `--yes`. Brand: dark zinc (default) / light
 `#F3C6B6` + turquoise `#2EC4B6` + ginger `#D9621C`, IBM Plex.
 
 Desktop-only: preferred editor launches, keyboard, sudo password field, run log.
+
+### Sudo
+
+When a plan includes `sudo: true` apps, the window sets `STACKR_SUDO_PASSWORD_STDIN=1` on
+the CLI child. The CLI prints `sudo needed: <id>` on stderr; the window shows a password
+field and writes one line to that process’s stdin (same run continues). Password is not
+stored. See [cli.md](cli.md) for CLI / webui / MCP.
 Web reaches the same outcomes with forms — [webui.md](webui.md).
 
 ## Develop

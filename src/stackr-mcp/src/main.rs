@@ -62,6 +62,38 @@ fn handle(req: &Value, dir: Option<&std::path::Path>) -> Option<Value> {
                         "properties": { "id": { "type": "string" } },
                         "required": ["id"]
                     }
+                },
+                {
+                    "name": "doctor",
+                    "description": "Run stackr doctor (read-only JSON issues)",
+                    "inputSchema": { "type": "object", "properties": {} }
+                },
+                {
+                    "name": "check",
+                    "description": "Check installed vs latest (stackr --json check [ids…])",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "ids": {
+                                "type": "array",
+                                "items": { "type": "string" },
+                                "description": "Optional app ids; omit for all enabled"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "status",
+                    "description": "Installed/enabled status (stackr --json status [ids…])",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "ids": {
+                                "type": "array",
+                                "items": { "type": "string" }
+                            }
+                        }
+                    }
                 }
             ]
         })),
@@ -96,11 +128,39 @@ fn tools_call(req: &Value, dir: Option<&std::path::Path>) -> Result<Value, Value
                 Err(e) => Ok(tool_err(&e.to_string())),
             }
         }
+        "doctor" => match stackr_core::cliwrap::doctor(dir) {
+            Ok(v) => Ok(tool_text(&v)),
+            Err(e) => Ok(tool_err(&e.to_string())),
+        },
+        "check" | "status" => {
+            let ids = id_list(&args);
+            let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+            let res = if name == "check" {
+                stackr_core::cliwrap::check(dir, &refs)
+            } else {
+                stackr_core::cliwrap::status(dir, &refs)
+            };
+            match res {
+                Ok(v) => Ok(tool_text(&v)),
+                Err(e) => Ok(tool_err(&e.to_string())),
+            }
+        }
         other => Err(json!({
             "code": -32602,
             "message": format!("unknown tool: {other}")
         })),
     }
+}
+
+fn id_list(args: &Value) -> Vec<String> {
+    args.get("ids")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn tool_text(v: &Value) -> Value {
@@ -136,7 +196,8 @@ mod tests {
             .iter()
             .map(|t| t["name"].as_str().unwrap())
             .collect();
-        assert!(names.contains(&"list_apps"));
-        assert!(names.contains(&"info_app"));
+        for want in ["list_apps", "info_app", "doctor", "check", "status"] {
+            assert!(names.contains(&want), "missing {want} in {names:?}");
+        }
     }
 }

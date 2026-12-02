@@ -19,6 +19,22 @@ pub enum Cmd {
     },
     /// Remove files placed by a GitHub release install.
     GithubUninstall { bins: Vec<String> },
+    /// Built-in AppImage download + link into ~/.local/bin.
+    AppImageInstall {
+        url: AssetSpec,
+        bins: Vec<String>,
+        force: bool,
+    },
+    /// Remove AppImage links from ~/.local/bin.
+    AppImageUninstall { bins: Vec<String> },
+    /// Built-in .deb download + `dpkg-deb -x` + link bins.
+    DebInstall {
+        url: AssetSpec,
+        bins: Vec<String>,
+        force: bool,
+    },
+    /// Remove deb-placed bins and extract tree.
+    DebUninstall { bins: Vec<String> },
 }
 
 impl Cmd {
@@ -42,6 +58,26 @@ impl Cmd {
             ),
             Cmd::GithubUninstall { bins } => {
                 format!("(built-in) remove {} from ~/.local/bin", bins.join(", "))
+            }
+            Cmd::AppImageInstall { bins, .. } => format!(
+                "(built-in) download AppImage, link {} in ~/.local/bin",
+                bins.join(", ")
+            ),
+            Cmd::AppImageUninstall { bins } => {
+                format!(
+                    "(built-in) remove AppImage link {} from ~/.local/bin",
+                    bins.join(", ")
+                )
+            }
+            Cmd::DebInstall { bins, .. } => format!(
+                "(built-in) download .deb, extract and link {} in ~/.local/bin",
+                bins.join(", ")
+            ),
+            Cmd::DebUninstall { bins } => {
+                format!(
+                    "(built-in) remove deb bins {} from ~/.local/bin",
+                    bins.join(", ")
+                )
             }
         }
     }
@@ -317,6 +353,46 @@ pub fn resolve(def: &AppDef) -> Resolved {
                 });
             }
             r.check = Some(CheckSpec::Github(repo.clone()));
+        }
+        Source::Appimage { url, bin } => {
+            let bins = bin.names();
+            r.install = Some(Cmd::AppImageInstall {
+                url: url.clone(),
+                bins: bins.clone(),
+                force: false,
+            });
+            r.update = Some(Cmd::AppImageInstall {
+                url: url.clone(),
+                bins: bins.clone(),
+                force: true,
+            });
+            r.uninstall = Some(Cmd::AppImageUninstall { bins: bins.clone() });
+            if let Some(b) = bins.first() {
+                r.version = Some(VersionProbe::Shell {
+                    script: format!("{} --version", sh_quote(b)),
+                });
+            }
+            let _ = pin;
+        }
+        Source::Deb { url, bin } => {
+            let bins = bin.names();
+            r.install = Some(Cmd::DebInstall {
+                url: url.clone(),
+                bins: bins.clone(),
+                force: false,
+            });
+            r.update = Some(Cmd::DebInstall {
+                url: url.clone(),
+                bins: bins.clone(),
+                force: true,
+            });
+            r.uninstall = Some(Cmd::DebUninstall { bins: bins.clone() });
+            if let Some(b) = bins.first() {
+                r.version = Some(VersionProbe::Shell {
+                    script: format!("{} --version", sh_quote(b)),
+                });
+            }
+            let _ = pin;
         }
         Source::Repo { url, git_ref, path } => {
             if let Some(u) = repo_clone_url(def, url) {

@@ -71,7 +71,7 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 | `version` | Shell that prints the **installed** version (used by list/check/update and the installed probe) |
 | `version_regex` | Optional regex with one capture group when default version extraction picks the wrong number |
 | `check` | How to learn the **latest** version for `stackr check` / update — shorthand or shell (see below). Not the installed probe. |
-| `source` | How to install: `nix`, `npm`, `cargo`, `github-release`, `repo`, `script` |
+| `source` | How to install: `nix`, `npm`, `cargo`, `github-release`, `appimage`, `deb`, `repo`, `script` |
 | `depends` | Other app ids enabled/installed first |
 | `pre_install` | Optional shell before `install` (Install only) |
 | `setup` | Optional shell after install/update (e.g. `npm install` in a clone) |
@@ -88,12 +88,15 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 | `npm` | `npm i -g <package>` on the `node` app’s prefix |
 | `cargo` | `cargo install <package>` |
 | `github-release` | Release asset into `~/.local/bin` (checksum when published) |
+| `appimage` | AppImage URL → cache beside the app md, link `bin` in `~/.local/bin` |
+| `deb` | `.deb` URL → `dpkg-deb -x` into the app dir (no sudo / no `dpkg -i`), link `bin` |
 | `repo` | `git clone` into `path` or `$STACKR_DIR/repos/<id>` (`url` or frontmatter `repo:`; optional `ref` / `pin`) |
 | `script` | Your `install` / `update` / `uninstall` / `version` / `check` (no defaults) |
 
-Large assets (AppImage, `.deb`, …) should use `stackr download <url>` inside
-`install` / `update` so the file sits next to the app markdown and is not
-re-fetched until the resolved name changes (or `--force`). See [cli.md](cli.md).
+Typed `appimage` / `deb` use the same download cache as `stackr download`. For a custom
+`script`, call `stackr download <url>` inside `install` / `update` so large assets sit
+next to the app markdown and are not re-fetched until the resolved name changes (or
+`--force`). See [cli.md](cli.md).
 
 ### `check` (latest version)
 

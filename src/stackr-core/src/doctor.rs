@@ -3,8 +3,9 @@
 use crate::error::Result;
 use crate::plan::Plan;
 use crate::planner::{InstallOpts, UninstallOpts};
-use crate::{Stackr, coresync, probe, source};
+use crate::{Stackr, coresync, probe, provenance, source};
 use serde::Serialize;
+use std::path::PathBuf;
 
 /// What's wrong.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -33,6 +34,12 @@ pub enum IssueKind {
     CoreVersionBehind {
         synced: Option<String>,
         running: String,
+    },
+    /// PATH expose resolves first to a foreign hit; a later hit is stackr-managed.
+    CommandShadowed {
+        command: String,
+        winner: PathBuf,
+        shadowed: PathBuf,
     },
 }
 
@@ -215,6 +222,42 @@ impl Stackr {
                     }
                 }
             }
+            if enabled
+                && installed
+                && let Some(home) = std::env::var_os("HOME").map(PathBuf::from)
+            {
+                for cmd in app.def.path_commands() {
+                    let hits = probe::which_all(cmd, &ctx.path);
+                    if hits.len() < 2 {
+                        continue;
+                    }
+                    let winner = &hits[0];
+                    if provenance::path_is_managed(&app.def.source, &home, winner) {
+                        continue;
+                    }
+                    let Some(shadowed) = hits
+                        .iter()
+                        .skip(1)
+                        .find(|p| provenance::path_is_managed(&app.def.source, &home, p))
+                    else {
+                        continue;
+                    };
+                    v.push(Issue {
+                        app: Some(id.clone()),
+                        kind: IssueKind::CommandShadowed {
+                            command: cmd.to_string(),
+                            winner: winner.clone(),
+                            shadowed: shadowed.clone(),
+                        },
+                        message: format!(
+                            "{id}: '{cmd}' on PATH is {} (shadows stackr's {})",
+                            winner.display(),
+                            shadowed.display()
+                        ),
+                        choices: vec![FixChoice::Leave],
+                    });
+                }
+            }
             v
         });
         out.extend(per_app.into_iter().flatten());
@@ -339,6 +382,54 @@ mod tests {
             .into_iter()
             .map(|i| (i.app, i.kind))
             .collect()
+    }
+
+    #[test]
+    fn command_shadowed_when_foreign_wins() {
+        let fx = Fx::new();
+        let home = fx.tmp.path().join("home");
+        let local = home.join(".local/bin");
+        let foreign = fx.tmp.path().join("foreign");
+        std::fs::create_dir_all(&local).unwrap();
+        std::fs::create_dir_all(&foreign).unwrap();
+        for dir in [&local, &foreign] {
+            let p = dir.join("tool");
+            std::fs::write(&p, "#!/bin/sh\necho 1.0.0\n").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        }
+        let d = fx.tmp.path().join("s/apps/tool");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("tool.md"),
+            "---\nschema: 1\nlabel: tool\nenabled: true\ndescription: d\nexposes: [tool]\nsource: { type: github-release, repo: o/r, asset: \"*.tgz\", bin: tool }\nversion: tool\n---\n",
+        )
+        .unwrap();
+        fx.record("tool");
+        let path = format!("{}:{}:/usr/bin:/bin", foreign.display(), local.display());
+        let hits = probe::which_all("tool", &path);
+        assert!(
+            hits.len() >= 2,
+            "expected ≥2 PATH hits for tool, got {hits:?}"
+        );
+        let mut sx = Stackr::open(fx.tmp.path().join("s")).unwrap();
+        sx.set_path(path);
+        let old_home = std::env::var_os("HOME");
+        unsafe { std::env::set_var("HOME", &home) };
+        let issues = sx.doctor_issues();
+        let shadowed = issues.iter().any(|i| {
+            i.app.as_deref() == Some("tool")
+                && matches!(&i.kind, IssueKind::CommandShadowed { command, .. } if command == "tool")
+        });
+        if let Some(h) = old_home {
+            unsafe { std::env::set_var("HOME", h) };
+        } else {
+            unsafe { std::env::remove_var("HOME") };
+        }
+        assert!(shadowed, "{issues:?}");
     }
 
     #[test]

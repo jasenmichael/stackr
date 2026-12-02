@@ -426,6 +426,20 @@ pub enum Source {
         /// Binary name(s) inside the asset to place in ~/.local/bin.
         bin: BinSpec,
     },
+    /// Download an AppImage URL (cached beside the app md) and link `bin` in ~/.local/bin.
+    Appimage {
+        /// Download URL, or per-platform map (`{os}` / `{arch}` placeholders ok).
+        url: AssetSpec,
+        /// Command name(s) on PATH (symlink to the cached AppImage).
+        bin: BinSpec,
+    },
+    /// Download a `.deb` URL, extract with `dpkg-deb -x` (no `dpkg -i`), place `bin`.
+    Deb {
+        /// Download URL, or per-platform map.
+        url: AssetSpec,
+        /// Binary name(s) to find inside the extracted tree and place in ~/.local/bin.
+        bin: BinSpec,
+    },
     /// Clone a git repository (then optional `setup:` / `post_install:`).
     Repo {
         /// Clone URL. If omitted, frontmatter `repo:` is used.
@@ -453,6 +467,8 @@ impl Source {
             Source::Cargo { .. } => "cargo",
             Source::Nix { .. } => "nix",
             Source::GithubRelease { .. } => "github-release",
+            Source::Appimage { .. } => "appimage",
+            Source::Deb { .. } => "deb",
             Source::Repo { .. } => "repo",
         }
     }
@@ -758,12 +774,24 @@ mod tests {
         assert!(parse_app_text(&format!("{base}source: {{ type: deb }}\n---\n")).is_err());
         assert!(parse_app_text(&format!("{base}source: {{ type: npm }}\n---\n")).is_err());
         assert!(parse_app_text(&format!("{base}---\n")).is_err());
+        let (d, _) = parse_app_text(&format!(
+            "{base}exposes: [x]\nsource: {{ type: deb, url: \"https://example.com/x.deb\", bin: x }}\n---\n"
+        ))
+        .unwrap();
+        assert!(matches!(d.source, Source::Deb { .. }));
+        let (d, _) = parse_app_text(&format!(
+            "{base}exposes: [x]\nsource: {{ type: appimage, url: \"https://example.com/x.AppImage\", bin: x }}\n---\n"
+        ))
+        .unwrap();
+        assert!(matches!(d.source, Source::Appimage { .. }));
     }
 
     #[test]
     fn schema_generates() {
         let s = json_schema();
         assert!(s.to_string().contains("github-release"));
+        assert!(s.to_string().contains("appimage"));
+        assert!(s.to_string().contains("\"deb\"") || s.to_string().contains("deb"));
         assert!(s.to_string().contains("pre_install"));
         assert!(s.to_string().contains("\"repo\""));
     }
@@ -816,19 +844,27 @@ mod core_app_recipe_tests {
 
     #[test]
     fn vendor_installers_download_before_running() {
-        for id in ["docker", "ollama", "tailscale", "hermes"] {
+        for id in ["docker", "ollama", "tailscale", "hermes", "brew"] {
             let d = core(id);
-            for s in [d.install.as_deref(), d.update.as_deref()]
-                .into_iter()
-                .flatten()
+            for s in [
+                d.install.as_deref(),
+                d.update.as_deref(),
+                d.uninstall.as_deref(),
+            ]
+            .into_iter()
+            .flatten()
             {
                 if !s.contains("curl") {
                     continue;
                 }
-                assert!(!s.contains("| sh") && !s.contains("| bash"), "{id}: {s}");
                 assert!(
-                    s.contains("--proto '=https' --tlsv1.2 -fsSL -o \"$tmp/i.sh\""),
-                    "{id}: {s}"
+                    !s.contains("| sh") && !s.contains("| bash"),
+                    "{id}: pipe to shell: {s}"
+                );
+                assert!(
+                    s.contains("--proto '=https' --tlsv1.2")
+                        && (s.contains("-o \"$tmp/") || s.contains("-o '$tmp/")),
+                    "{id}: download to temp file first: {s}"
                 );
             }
         }

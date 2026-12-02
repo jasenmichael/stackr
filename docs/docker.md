@@ -108,7 +108,7 @@ breaks; it's just a full download again.
 |---|---|---|---|
 | `nix` (nixpkgs profile) | ✅ | ❌ reinstall | ✅ |
 | `npm` on the `node` app | ✅ | ❌ (node is a Nix package) | ✅ |
-| `github-release` (→ `~/.local/bin`) | ✅ | ✅ | ✅ |
+| `github-release` / `appimage` / `deb` (→ `~/.local/bin`) | ✅ | ✅ | ✅ |
 | `cargo` apps (→ `~/.cargo/bin`) | ✅ | ✅ | ✅ |
 | apt/deb, `sudo` system services (docker, ollama, tailscale) | ✅ | ❌ | ❌ |
 

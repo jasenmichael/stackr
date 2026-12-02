@@ -20,8 +20,23 @@ pub struct ProbeCtx {
 
 /// Resolve a command on a PATH string.
 pub fn which_in(cmd: &str, path: &str) -> Option<PathBuf> {
+    which_all(cmd, path).into_iter().next()
+}
+
+/// Every PATH hit for `cmd`, in PATH order (first wins for shells).
+pub fn which_all(cmd: &str, path: &str) -> Vec<PathBuf> {
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
-    which::which_in(cmd, Some(path), cwd).ok()
+    let Ok(iter) = which::which_in_all(cmd, Some(path), cwd) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for p in iter {
+        if seen.insert(p.clone()) {
+            out.push(p);
+        }
+    }
+    out
 }
 
 /// (command, resolved path) for every PATH `exposes` entry (`cli`/`gui` / bare name).
