@@ -43,8 +43,6 @@ A merge to `main` creates the next tag from the commits. Signing is in
 - GitHub release CLI archives renamed `stackr-cli-<target>.tar.gz` → `stackr-<target>.tar.gz`
   (`src/stackr/dist.toml` overrides dist package name). crates.io package stays `stackr-cli`;
   binary stays `stackr`. `install.sh`, npm installer, and self-update updated.
-- Docs: release PR standard — title `release vX.Y.Z`, draft until ready, body with E2E
-  checkboxes + changelog ([docs/release.md](docs/release.md)).
 - **Remove Devbox:** `source: nix` (`nix profile install nixpkgs#…`) replaces `source: devbox`; core app `devbox` deleted; implicit depend is `nix` only; docs/SPEC/E2E/skills updated. Existing Devbox profiles are not auto-migrated — reinstall / adopt.
 - Core apps: PATH `exposes` use structured `{ kind: cli|gui, name }` (service links unchanged). `cargo` catalogs toolchain CLIs; installed probe requires PATH **and** successful `version` when a version probe exists (rejects rustup proxy-only).
 - Docs/SPEC/apps/desktop/webui + agent UI specs prefer structured `exposes`
