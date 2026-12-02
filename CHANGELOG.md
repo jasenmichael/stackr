@@ -58,6 +58,7 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Commits
 
+- [`d006b654`](https://github.com/jasenmichael/stackr/commit/d006b654) docs(release): refresh Unreleased commits and roadmap for v0.5.0 cut
 - [`1121b7f7`](https://github.com/jasenmichael/stackr/commit/1121b7f7) docs(agents): standardize release cut PR title/body for development agents
 - [`a118f411`](https://github.com/jasenmichael/stackr/commit/a118f411) docs(release): drop PR title convention from release guide
 - [`a5f24f05`](https://github.com/jasenmichael/stackr/commit/a5f24f05) docs(release): standardize development→main PR title as release vX.Y.Z
