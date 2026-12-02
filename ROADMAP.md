@@ -3,7 +3,7 @@
 Where stackr is headed. [SPEC.md](SPEC.md) is the source of truth;
 [decisions.md](.agents/docs/decisions.md) records why things are the way they are.
 
-## Done (through 0.4.2)
+## Done (development tip → next tag v0.5.0; last tag v0.4.2)
 
 Milestones M0–M4 from SPEC §14: app files and core sync, the runner with PATH refresh,
 plans and locking, version checks and pins, `github-release`, `doctor` and `setup`, external
@@ -21,8 +21,8 @@ sudo password handshake (`STACKR_SUDO_PASSWORD_STDIN`, same as gui; MCP read-onl
 `stackr-troubleshoot` skill; `stackr-migrate-apps` + `stackr-create-issue` skills;
 `appimage`/`deb` optional `checksum`; service `health:`;
 webui release requires Bun `--compile` in CI; webui live run log (WebSocket `/ws/run` + SSE fallback); typed `flatpak` / `apt` sources +
-core app `flatpak`. Tags through `v0.4.2` exist. Day-to-day staging on `development`;
-release via draft PR → `main`.
+core app `flatpak`. Last published tag `v0.4.2`. Tip on `development` is the draft cut **release v0.5.0**.
+Day-to-day staging on `development`; release via draft PR → `main`.
 
 ## Next
 
