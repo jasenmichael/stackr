@@ -58,9 +58,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Commits
 
-Newest first. Same set as draft PR #23 ([compare v0.4.2...development](https://github.com/jasenmichael/stackr/compare/v0.4.2...development)).
+Newest first. Authoritative linked list lives on draft PR #23; compare [v0.4.2...development](https://github.com/jasenmichael/stackr/compare/v0.4.2...development).
 
-- `b716d1cd docs(changelog): include tip sha on Unreleased commit list`
+- `830b4b3b docs(changelog): include tip sha on Unreleased commit list`
 - `85178125 docs(changelog): sync Unreleased commit list to tip`
 - `aa87f7c9 docs(release): close every doc/agent accuracy gap for the v0.5.0 cut`
 - `cac5cbff docs(changelog): include tip commit on Unreleased list for v0.5.0`
@@ -82,6 +82,7 @@ Newest first. Same set as draft PR #23 ([compare v0.4.2...development](https://g
 - `b1152335 feat(apps): link exposes to services; download-aware docs`
 - `d8d6d027 feat: add stackr download cache; modernize cursor core app`
 - `1a8bec1a fix(webui): bind localhost and print a usable URL`
+- `docs(changelog): point Unreleased commits at PR #23 / compare` (this commit)
 
 ## [0.4.2] - 2026-12-02
 
