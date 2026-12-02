@@ -1,6 +1,7 @@
 //! Command-line definition.
 
 use clap::{Args, Parser, Subcommand};
+use std::path::PathBuf;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -149,6 +150,20 @@ pub enum Command {
     App {
         #[command(subcommand)]
         cmd: AppCmd,
+    },
+    /// Download a URL into the app dir (next to the app markdown), skipping if present.
+    ///
+    /// Needs `STACKR_APP_DIR` (set during install/update) or `--app-dir`. Does not
+    /// take the stackr lock.
+    Download {
+        /// URL to fetch (redirects followed; final basename is the cache key)
+        url: String,
+        /// App directory that holds the markdown file (default: `$STACKR_APP_DIR`)
+        #[arg(long)]
+        app_dir: Option<PathBuf>,
+        /// Re-download even when the file already exists
+        #[arg(long)]
+        force: bool,
     },
     /// Print the resolved stackr directory and exit. Does not create it.
     Dir,

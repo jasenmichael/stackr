@@ -366,16 +366,18 @@ impl Stackr {
             Some(s) => format!("{}:{}", s.dir().display(), self.path()),
             None => self.path().to_string(),
         };
-        let env = runner::Env {
-            path,
-            vars: runner::app_env(
-                &self.layout.root,
-                &app.id,
-                &app.dir,
-                app.def.pin.as_deref(),
-                step.target_version.as_deref(),
-            ),
-        };
+        let mut vars = runner::app_env(
+            &self.layout.root,
+            &app.id,
+            &app.dir,
+            app.def.pin.as_deref(),
+            step.target_version.as_deref(),
+        );
+        // So recipes can call `stackr download` without relying on PATH.
+        if let Ok(exe) = std::env::current_exe() {
+            vars.push(("STACKR_BIN".into(), exe.display().to_string()));
+        }
+        let env = runner::Env { path, vars };
         let id = app.id.clone();
         if app.def.sudo && !is_root() {
             if !opts.interactive {

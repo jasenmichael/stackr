@@ -44,7 +44,7 @@ $STACKR_DIR (default ~/.stackr)
 ```
 
 ### 2.1 Core apps
-- Core apps are **embedded in the binary** (`include_dir!` or similar). Installs via crates.io and npm have no separate data directory, so the binary has to carry them. There's no `STACKR_BIN`. The binary lives wherever its installer put it, and nothing depends on that location.
+- Core apps are **embedded in the binary** (`include_dir!` or similar). Installs via crates.io and npm have no separate data directory, so the binary has to carry them. The binary lives wherever its installer put it. Packages and app recipes may see `STACKR_BIN` (absolute path to this `stackr`) when a frontend or `execute` sets it; nothing else depends on the install location.
 - Core apps are copied into `apps/` by **core sync** (§9.2), which runs on first run, after `stackr update stackr`, and whenever `.core-version` differs from the running binary.
 - Once a core app is copied in, it's a normal app file. stackr reads only `apps/`, never the embedded copies, except to compare during sync (`stackr app diff`, `stackr app reset`).
 
@@ -227,7 +227,9 @@ Minimal. It exists for one reason: so stackr doesn't act on tools it didn't inst
 - Timeouts: none for install/update/uninstall by default, 30s for version probes, 60s for checks.
 
 ### 6.2 Injected environment
-`STACKR_DIR`, `STACKR_APP_ID`, `STACKR_APP_DIR`, `STACKR_OS` (`linux`/`macos`), `STACKR_ARCH` (`x86_64`/`aarch64`), `STACKR_PIN` (if set), `STACKR_TARGET_VERSION` (on update, when known). Use environment variables, not a templating language.
+`STACKR_DIR`, `STACKR_APP_ID`, `STACKR_APP_DIR`, `STACKR_OS` (`linux`/`macos`), `STACKR_ARCH` (`x86_64`/`aarch64`), `STACKR_PIN` (if set), `STACKR_TARGET_VERSION` (on update, when known), `STACKR_BIN` (path to this `stackr` binary, when available). Use environment variables, not a templating language.
+
+**Download cache:** `stackr download <url>` (optional `--force`) resolves the URL, stores the file next to the app markdown (`$STACKR_APP_DIR/<basename>`), and skips the transfer when that file already exists. A new pin/version that resolves to a new basename downloads once; later installs reuse it. Does not take the stackr lock, so install recipes may call it.
 
 ### 6.3 PATH refresh (no configuration)
 **The problem:** curl installers (rustup, bun, deno, fnm…) put their commands in their own folder and add a line to the user's shell config. That line only takes effect in a new shell. stackr is already running, so without a refresh it can't see `cargo` right after installing rust. The installed check would wrongly fail, and `cargo install ripgrep` in the same run would fail.
@@ -468,8 +470,10 @@ global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
 - **CLI tools (devbox):** `git`, `gh`, `ripgrep`, `fd`, `fzf`, `jq`, `yq`, `just`, `direnv`,
   `tmux`, `lazygit`, `neovim`, `cloudflared`, `age`, `sops`, `ffmpeg`, `herdr`.
 - **AI agents:** `claude-code`, `codex`, `gemini-cli`, `opencode`, `openclaw`, `pi`,
-  `pi-pocket`, `omniroute`, `paperclip`, `pnpm` (npm); `cursor` (devbox `cursor-cli`);
-  `hermes` (official script); `orca` (AppImage from GitHub releases).
+  `pi-pocket`, `omniroute`, `paperclip`, `pnpm` (npm); `cursor` (script: official
+  desktop AppImage/`.deb`/`.dmg` via `stackr download` beside the app file, plus
+  the agent CLI installer); `hermes` (official script); `orca` (AppImage from
+  GitHub releases).
 - **System services (`sudo: true`, official scripts):** `docker`, `ollama`, `tailscale`.
 
 `nix` → `devbox` → `node` → `claude-code` in one run is the canonical test of the PATH refresh.

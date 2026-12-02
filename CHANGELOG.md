@@ -11,8 +11,13 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
-Next publish from these commits is **0.4.0** (`stackr release`). Branch `VERSION` stays
-`0.3.0` until the version workflow writes it on merge.
+### Added
+
+- `stackr download <url>`: cache a URL next to the app markdown (`$STACKR_APP_DIR/<basename>`), skip when present, `--force` to refresh. Install recipes get `STACKR_BIN` so they can call it without taking the lock.
+
+### Changed
+
+- Core app `cursor`: official desktop + agent CLI install (AppImage/`.deb` via download cache; not nixpkgs `cursor-cli`).
 
 ### Commits
 

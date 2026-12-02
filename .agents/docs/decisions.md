@@ -294,7 +294,8 @@ because both persist in containers and VMs when `/nix` and `$HOME` are mounted.
 
 | Kind | Apps |
 |---|---|
-| devbox (nixpkgs) | age, bun, cloudflared, cursor (`cursor-cli`), deno, direnv, fd, ffmpeg, fzf, gh, git, go, herdr, jq, just, lazygit, mise, neovim, node (`nodejs`), python (`python3`), ripgrep, rustup, sops, tmux, uv, yq (`yq-go`) |
+| devbox (nixpkgs) | age, bun, cloudflared, deno, direnv, fd, ffmpeg, fzf, gh, git, go, herdr, jq, just, lazygit, mise, neovim, node (`nodejs`), python (`python3`), ripgrep, rustup, sops, tmux, uv, yq (`yq-go`) |
+| script (official download + `stackr download` cache) | `cursor` (desktop AppImage/`.deb`/`.dmg` beside the app file + agent CLI installer); was briefly `devbox`/`cursor-cli` |
 | npm | claude-code, codex, gemini-cli, omniroute, openclaw, opencode, paperclip (`paperclipai`), pi, pi-pocket, pnpm |
 | exceptions | devbox (`github-release`: bootstrap; Jetify's script uses sudo), nix (official script: bootstrap), docker / ollama / tailscale (official scripts, `sudo: true`: system services), cargo (rustup toolchain), hermes (official script; not in nixpkgs or npm), orca (AppImage from GitHub releases; not in nixpkgs) |
 

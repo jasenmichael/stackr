@@ -9,6 +9,7 @@ pub mod cliwrap;
 pub mod coresync;
 pub mod dirs;
 pub mod doctor;
+pub mod download;
 pub mod error;
 pub mod events;
 pub mod exec;

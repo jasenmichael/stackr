@@ -59,6 +59,19 @@ stackr setup [--apps a,b] [--purge c] [--yes]
 stackr core sync [--replace-all|--keep-all]
 ```
 
+### Download cache (recipes)
+
+```sh
+stackr download <url> [--force] [--app-dir <path>]
+```
+
+Resolves `<url>` (follows redirects), stores the file **next to the app markdown**
+(`$STACKR_APP_DIR/<basename>`, or `--app-dir`), and skips the transfer when that
+file already exists. `--force` re-downloads. Needs `STACKR_APP_DIR` (set during
+install/update) or `--app-dir`. Does **not** take the stackr lock, so an app’s
+`install` / `update` script may call it (prefer `"$STACKR_BIN" download …`). A new
+pin/channel that resolves to a new basename downloads once; later installs reuse it.
+
 ### App files
 
 ```sh

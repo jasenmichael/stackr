@@ -56,6 +56,10 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 | `repo` | `git clone` into `path` or `$STACKR_DIR/repos/<id>` (`url` or frontmatter `repo:`; optional `ref` / `pin`) |
 | `script` | Your `install` / `uninstall` / `version` commands |
 
+Large assets (AppImage, `.deb`, …) should use `stackr download <url>` inside
+`install` / `update` so the file sits next to the app markdown and is not
+re-fetched until the resolved name changes (or `--force`). See [cli.md](cli.md).
+
 ### Lifecycle hooks
 
 Order on **Install:** `pre_install` → `install` → `setup` → PATH/`env.sh` → `post_install`.

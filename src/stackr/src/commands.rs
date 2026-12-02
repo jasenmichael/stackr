@@ -75,6 +75,25 @@ fn feed_sudo_password(id: &str) -> Result<()> {
     Ok(())
 }
 
+/// Cache a URL next to the app markdown (`$STACKR_APP_DIR/<basename>`). No lock.
+fn cmd_download(url: &str, app_dir: Option<&Path>, force: bool, dry_run: bool) -> Result<i32> {
+    let dir = match app_dir
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("STACKR_APP_DIR").map(PathBuf::from))
+    {
+        Some(d) => d,
+        None => bail!("stackr download needs --app-dir or STACKR_APP_DIR"),
+    };
+    if dry_run {
+        println!("would download {url} into {}", dir.display());
+        return Ok(0);
+    }
+    let path = stackr_core::download::ensure_cached(&dir, url, force)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    println!("{}", path.display());
+    Ok(0)
+}
+
 pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     let g = cli.global.clone();
     // Commands that don't need a stackr dir.
@@ -106,6 +125,11 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             return launch_package_bin("stackr-services", g.dir.as_deref(), args, g.dry_run);
         }
         Command::Release { write } => return release_version(*write, g.dry_run),
+        Command::Download {
+            url,
+            app_dir,
+            force,
+        } => return cmd_download(url, app_dir.as_deref(), *force, g.dry_run),
         _ => {}
     }
     warn_if_root(&ui);
@@ -214,7 +238,8 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         | Command::Mcp { .. }
         | Command::McpServer { .. }
         | Command::Services { .. }
-        | Command::Release { .. } => Ok(0),
+        | Command::Release { .. }
+        | Command::Download { .. } => Ok(0),
     }
 }
 
@@ -459,14 +484,15 @@ fn apply_webui_listen_env(cmd: &mut std::process::Command) {
     if std::env::var_os("HOST").is_none() && std::env::var_os("NITRO_HOST").is_none() {
         cmd.env("HOST", WEBUI_DEFAULT_HOST);
         cmd.env("NITRO_HOST", WEBUI_DEFAULT_HOST);
-    } else if std::env::var_os("HOST").is_some() && std::env::var_os("NITRO_HOST").is_none() {
-        if let Ok(h) = std::env::var("HOST") {
-            cmd.env("NITRO_HOST", h);
-        }
-    } else if std::env::var_os("HOST").is_none() {
-        if let Ok(h) = std::env::var("NITRO_HOST") {
-            cmd.env("HOST", h);
-        }
+    } else if std::env::var_os("HOST").is_some()
+        && std::env::var_os("NITRO_HOST").is_none()
+        && let Ok(h) = std::env::var("HOST")
+    {
+        cmd.env("NITRO_HOST", h);
+    } else if std::env::var_os("HOST").is_none()
+        && let Ok(h) = std::env::var("NITRO_HOST")
+    {
+        cmd.env("HOST", h);
     }
 
     let port = std::env::var("PORT").ok();

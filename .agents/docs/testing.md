@@ -97,7 +97,7 @@ Needs:
 - Outbound HTTPS to: `github.com`, `api.github.com`, `objects.githubusercontent.com` (devbox
   release), `nixos.org`, `releases.nixos.org`, `cache.nixos.org` (Nix and nixpkgs),
   `search.devbox.sh` (nixhub), `nodejs.org`, `registry.npmjs.org`, `static.rust-lang.org`,
-  `downloads.cursor.com` (cursor-cli builds from it).
+  `downloads.cursor.com` / `api2.cursor.sh` (Cursor desktop builds; `stackr download` caches them).
 - Optional: `GITHUB_TOKEN`. Without it, `stackr check --refresh` can hit GitHub's unauthenticated
   rate limit. That phase is informational only.
 
