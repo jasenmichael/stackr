@@ -12,6 +12,20 @@ the version into the root `VERSION` file, copies it into `src/Cargo.toml`, `src/
 and `src/npm/package.json`, commits
 `chore: release vX.Y.Z`, pushes that tag, and starts `.github/workflows/release.yml`.
 
+### Release PR (`development` → `main`)
+
+Work lands on `development`. The cut into `main` is one PR, kept **draft** until you want
+long CI. Title and body should look the same every release (only the version and changelog
+change):
+
+- **Title:** `release vX.Y.Z` — the version `node scripts/workspace/release.mjs plan` (or the
+  version workflow) will tag from commits since the last `v*` (e.g. `release v0.5.0`).
+- **Body:** Summary + “Merge when” + copy-paste local E2E commands + Test plan checkboxes
+  (including **Local E2E quick** / **Local E2E full**) + Changelog (Added/Changed + commit
+  list). Same shape as prior release PRs.
+- Stay draft while iterating; mark Ready only when E2E boxes are ready to be checked and
+  you want Actions to run.
+
 ### Before the first (or any high-risk) release
 
 Docker core-apps E2E is **local only** (not in CI). Stage it so a cheap failure stops
