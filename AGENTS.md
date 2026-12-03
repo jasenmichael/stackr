@@ -13,7 +13,7 @@ SPEC.md                       product as it should be today (source of truth)
 VERSION                       one semver line (CI writes it; do not edit by hand)
 src/Cargo.toml + Cargo.lock   Rust workspace (packages are siblings under src/)
 src/.cargo/config.toml        target-dir = ../build/stackr
-src/stackr-core/              library: ALL behavior (+ embedded core-apps/, skills/)
+src/stackr-core/              library: ALL behavior (+ embedded core-apps/)
 src/stackr/                   `stackr` binary (package `stackr-cli`); clap, prompts, tables
   tests/                      integration tests (fixture apps, temp HOME, no network)
 src/stackr-gui/               Linux window (gpui); runs CLI; no stackr-core
@@ -24,7 +24,8 @@ src/stackr-webui/                    Nuxt stackr-webui
 src/stackr-website/                  docs site (Docus); brand in app.css (pink/turquoise/ginger; dark default)
 src/npm/                      @jasenmichael/stackr
 core-apps -> src/stackr-core/core-apps
-skills    -> src/stackr-core/skills
+skills/                       agent skills for users (not embedded in the binary)
+src/stackr-core/skills -> ../../skills
 docker/                       Dockerfiles + compose + .dockerignore (docs/docker.md)
 .agents/skills/               managed skill links (`mise run setup`)
 .agents/workspace.json        packages, skill profiles, root allowlist

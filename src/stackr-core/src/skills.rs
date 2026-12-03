@@ -1,24 +1,21 @@
-//! Bundled agent skills (§11.2), embedded in the binary.
+//! Agent skills (§11.2). Content lives in the repo `skills/` tree and is managed
+//! via `npx skills` (see change 0024). The binary no longer embeds skill files.
 
-use crate::error::{IoContext, Result};
-use crate::fsutil::write_atomic;
-use include_dir::{Dir, include_dir};
+use crate::error::{Error, Result};
 use std::path::{Path, PathBuf};
 
-static SKILLS: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/skills");
+/// Bundled stackr skill package names (repo `skills/<name>/`).
+pub const BUNDLED_NAMES: &[&str] = &[
+    "stackr-app-improve",
+    "stackr-create-issue",
+    "stackr-migrate-apps",
+    "stackr-new-app",
+    "stackr-troubleshoot",
+];
 
-/// Names of the bundled skills.
+/// Names of stackr's own skills (stable list for docs/CLI).
 pub fn names() -> Vec<String> {
-    let mut v: Vec<String> = SKILLS
-        .dirs()
-        .filter_map(|d| {
-            d.path()
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-        })
-        .collect();
-    v.sort();
-    v
+    BUNDLED_NAMES.iter().map(|s| (*s).to_string()).collect()
 }
 
 /// Default Claude Code destination: `~/.claude/skills`.
@@ -31,43 +28,28 @@ pub fn agents_target(home: &Path) -> PathBuf {
     home.join(".agents").join("skills")
 }
 
-fn write_dir(d: &Dir<'_>, dest_root: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
-    for f in d.files() {
-        let dest = dest_root.join(f.path());
-        write_atomic(&dest, f.contents())?;
-        out.push(dest);
-    }
-    for sub in d.dirs() {
-        write_dir(sub, dest_root, out)?;
-    }
-    Ok(())
+/// Former embed copy API. Skills are no longer inside the binary.
+pub fn install(_target: &Path) -> Result<Vec<PathBuf>> {
+    Err(Error::Other(
+        "skills are no longer embedded in the stackr binary; use `stackr skills sync` \
+         (npx skills + stackr.yml) once the skills manager is available"
+            .into(),
+    ))
 }
 
-/// Copy every bundled skill into `target/<skill>/…` (overwriting older copies).
-pub fn install(target: &Path) -> Result<Vec<PathBuf>> {
-    std::fs::create_dir_all(target).at(target)?;
-    let mut out = Vec::new();
-    write_dir(&SKILLS, target, &mut out)?;
-    Ok(out)
-}
-
-/// Install into Claude skills **and** `~/.agents/skills` (both default homes).
-///
-/// When `extra` is set (explicit `--dir`), only that directory is written.
-pub fn install_defaults(home: &Path) -> Result<Vec<PathBuf>> {
-    let mut out = install(&default_target(home))?;
-    out.extend(install(&agents_target(home))?);
-    Ok(out)
+/// Former dual-home embed install. See [`install`].
+pub fn install_defaults(_home: &Path) -> Result<Vec<PathBuf>> {
+    install(Path::new(""))
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    fn installs_both_skills() {
-        let t = tempfile::tempdir().unwrap();
-        let files = super::install(t.path()).unwrap();
+    fn names_list_the_five_stackr_skills() {
         assert_eq!(
-            super::names(),
+            names(),
             vec![
                 "stackr-app-improve",
                 "stackr-create-issue",
@@ -76,29 +58,22 @@ mod tests {
                 "stackr-troubleshoot"
             ]
         );
-        assert!(t.path().join("stackr-new-app/SKILL.md").exists());
-        assert!(t.path().join("stackr-create-issue/SKILL.md").exists());
-        assert!(t.path().join("stackr-migrate-apps/SKILL.md").exists());
-        assert!(t.path().join("stackr-troubleshoot/SKILL.md").exists());
-        assert!(files.len() >= 5);
-        let s = std::fs::read_to_string(t.path().join("stackr-new-app/SKILL.md")).unwrap();
-        assert!(s.starts_with("---\nname: stackr-new-app\n"));
     }
 
     #[test]
-    fn install_defaults_writes_claude_and_agents() {
+    fn install_no_longer_embeds_files() {
+        let t = tempfile::tempdir().unwrap();
+        let err = install(t.path()).unwrap_err().to_string();
+        assert!(
+            err.contains("no longer embedded"),
+            "unexpected error: {err}"
+        );
+        assert!(!t.path().join("stackr-new-app/SKILL.md").exists());
+    }
+
+    #[test]
+    fn install_defaults_also_refuses_embed() {
         let home = tempfile::tempdir().unwrap();
-        let files = super::install_defaults(home.path()).unwrap();
-        assert!(
-            home.path()
-                .join(".claude/skills/stackr-new-app/SKILL.md")
-                .exists()
-        );
-        assert!(
-            home.path()
-                .join(".agents/skills/stackr-troubleshoot/SKILL.md")
-                .exists()
-        );
-        assert!(files.len() >= 10);
+        assert!(install_defaults(home.path()).is_err());
     }
 }
