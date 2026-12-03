@@ -124,15 +124,23 @@ fn app_diff_and_reset() {
 }
 
 #[test]
-fn skills_install_no_longer_embeds_from_binary() {
+fn skills_sync_dry_run_plans_default_package() {
     let e = Env::new();
-    let target = e.tmp.path().join("skills-out");
     e.cmd()
-        .args(["skills", "install", "--dir", target.to_str().unwrap()])
+        .args(["skills", "sync", "--dry-run", "--json"])
         .assert()
-        .failure()
-        .stderr(predicate::str::contains("no longer embedded"));
-    assert!(!target.join("stackr-new-app/SKILL.md").exists());
+        .success()
+        .stdout(predicate::str::contains("jasenmichael/stackr"));
+}
+
+#[test]
+fn skills_list_shows_config() {
+    let e = Env::new();
+    e.cmd()
+        .args(["skills", "list"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("skills:"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
