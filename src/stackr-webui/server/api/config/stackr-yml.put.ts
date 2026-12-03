@@ -18,5 +18,5 @@ export default defineEventHandler(async (event) => {
   }
   const path = join(stackrDir(), 'stackr.yml')
   writeFileSync(path, body.raw.endsWith('\n') ? body.raw : `${body.raw}\n`, 'utf8')
-  return { ok: true, path, effective: parsed.values }
+  return { ok: true, path, effective: parsed.values, skills: parsed.skills }
 })

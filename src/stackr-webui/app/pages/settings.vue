@@ -9,7 +9,7 @@ const note = ref('')
 const ymlDraft = ref('')
 const mcpHost = ref('127.0.0.1')
 const mcpPort = ref(3921)
-const skillsDir = ref('')
+const skillPackage = ref('jasenmichael/stackr')
 
 watch(
   () => data.value?.settings?.raw,
@@ -96,13 +96,29 @@ async function mcpAction(action: 'start' | 'stop') {
   }
 }
 
-async function installSkills() {
-  const args = ['skills', 'install']
-  if (skillsDir.value.trim()) args.push('--dir', skillsDir.value.trim())
-  await act('skills', args, false)
+async function syncSkills() {
+  await act('skills', ['skills', 'sync'], false)
+}
+
+async function updateSkills() {
+  await act('skills', ['skills', 'update'], false)
+}
+
+async function addSkillPackage() {
+  const pkg = skillPackage.value.trim()
+  if (!pkg) {
+    note.value = 'Enter a skill package (e.g. jasenmichael/stackr)'
+    return
+  }
+  await act('skills', ['skills', 'add', pkg], false)
+}
+
+async function removeSkillPackage(pkg: string) {
+  await act('skills', ['skills', 'remove', pkg], false)
 }
 
 const effective = computed(() => data.value?.settings?.effective ?? {})
+const skillPackages = computed(() => (data.value?.settings?.skills as string[] | undefined) ?? [])
 </script>
 
 <template>
@@ -259,22 +275,50 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
       <div class="card">
         <strong>Skills</strong>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          Install bundled agent skills (<code>stackr skills install</code>).
+          Managed via <code>stackr.yml</code> <code>skills:</code> and <code>npx skills</code>.
+          Needs Node on PATH (<code>stackr install node</code> if missing).
         </div>
-        <div class="toolbar" style="margin-top: 0.75rem">
-          <label class="sr-only" for="skills-dir">Skills directory</label>
+        <div v-if="!skillPackages.length" class="muted" style="margin-top: 0.65rem; font-size: 0.85rem">
+          No packages yet. Add <code>jasenmichael/stackr</code> (or Sync) to install stackr’s skills.
+        </div>
+        <ul v-else style="list-style: none; margin: 0.65rem 0 0; padding: 0">
+          <li
+            v-for="pkg in skillPackages"
+            :key="pkg"
+            class="settings-row"
+            style="margin-top: 0.45rem"
+          >
+            <code>{{ pkg }}</code>
+            <button
+              type="button"
+              class="btn"
+              :disabled="!!busy"
+              @click="removeSkillPackage(pkg)"
+            >
+              Remove
+            </button>
+          </li>
+        </ul>
+        <div class="toolbar" style="margin-top: 0.75rem; flex-wrap: wrap">
+          <label class="sr-only" for="skill-package">Skill package</label>
           <input
-            id="skills-dir"
-            v-model="skillsDir"
+            id="skill-package"
+            v-model="skillPackage"
             class="input"
-            name="skills-dir"
-            placeholder="~/.cursor/skills…"
+            name="skill-package"
+            placeholder="jasenmichael/stackr"
             autocomplete="off"
             spellcheck="false"
             translate="no"
           >
-          <button type="button" class="btn primary" :disabled="!!busy" @click="installSkills">
-            Install Skills
+          <button type="button" class="btn" :disabled="!!busy" @click="addSkillPackage">
+            Add package
+          </button>
+          <button type="button" class="btn" :disabled="!!busy" @click="updateSkills">
+            Update
+          </button>
+          <button type="button" class="btn primary" :disabled="!!busy" @click="syncSkills">
+            Sync skills
           </button>
         </div>
       </div>
