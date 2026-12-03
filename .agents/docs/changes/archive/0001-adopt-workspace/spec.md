@@ -2,7 +2,7 @@
 
 - Change: `0001-adopt-workspace` · Issue: PR #1 · Type: chore
 - Branch: `development` (PR #1, Release v0.1.0)
-- Status: Built
+- Status: Shipped
 - Created: 2026-11-30
 
 ## Summary

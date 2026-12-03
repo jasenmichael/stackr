@@ -2,7 +2,7 @@
 
 - Change: `0008-companions-webui-mcp-services` · Issue: #8 · Type: feat
 - Branch: `feat/0008-companions-webui-mcp-services`
-- Status: Approved
+- Status: Shipped
 - Created: 2026-11-30
 
 ## Summary
@@ -49,20 +49,20 @@ stackr installs tools from markdown but has no local control plane: no web UI pe
 
 ## Acceptance criteria
 
-- [ ] R1: `stackr app validate` accepts a fixture app with `services:`; rejects bad type
-- [ ] R2–R3: unit tests: merge cwd/port override; sync does not delete user yml; unknown service id in user yml errors
-- [ ] R4: `stackr-mcp` speaks stdio MCP and can list apps via CLI in a temp HOME
-- [ ] R5: `stackr-mcp-server` listens on loopback; webui can report running/stopped
-- [ ] R6: start/stop a command service; kill services binary; service still running; restart services binary; status shows running
-- [ ] R7: `npm run dev` / packaged webui serves UI; websocket receives a status event in a test or manual check documented
-- [ ] R8–R9: paths and reserved ids covered by tests
-- [ ] R10: CLI `--help` lists package commands
-- [ ] R11: non-loopback refused without explicit future escape (document)
-- [ ] R12: VERSION test includes new packages when published
+- [x] R1: `stackr app validate` accepts a fixture app with `services:`; rejects bad type
+- [x] R2–R3: unit tests: merge cwd/port override; sync does not delete user yml; unknown service id in user yml errors
+- [x] R4: `stackr-mcp` speaks stdio MCP and can list apps via CLI in a temp HOME
+- [x] R5: `stackr-mcp-server` listens on loopback; webui can report running/stopped
+- [x] R6: start/stop a command service; kill services binary; service still running; restart services binary; status shows running
+- [x] R7: `npm run dev` / packaged webui serves UI; websocket receives a status event in a test or manual check documented
+- [x] R8–R9: paths and reserved ids covered by tests
+- [x] R10: CLI `--help` lists package commands
+- [x] R11: non-loopback refused without explicit future escape (document)
+- [x] R12: VERSION test includes new packages when published
 
 ## Design notes
 
-- Idea: `.agents/docs/ideas/companions-webui-mcp-services.md`
+- Idea: superseded (was `.agents/docs/ideas/companions-webui-mcp-services.md`; folded into this change + ADR 0004)
 - Borrow: servdeck lifecycle/re-adopt/safety; Bros interfaces + config/apps user layer
 - Md `env:` = shell rc lines; user `service_env:` = process env map
 - ADR: `.agents/docs/adrs/0004-companions-use-cli-wrappers-md-is-sot-for-services-user-config-is-overrides-only.md`

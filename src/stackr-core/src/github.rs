@@ -110,6 +110,54 @@ pub struct Checksum {
     pub hex: String,
 }
 
+/// Parse `sha256:<hex>`, `sha512:<hex>`, or bare hex (length picks algo).
+pub fn parse_checksum(s: &str) -> Result<Checksum> {
+    let s = s.trim();
+    let (algo, hex) = if let Some(rest) = s.strip_prefix("sha256:") {
+        (Algo::Sha256, rest.trim())
+    } else if let Some(rest) = s.strip_prefix("sha512:") {
+        (Algo::Sha512, rest.trim())
+    } else if let Some(a) = Algo::from_hex_len(s.len()) {
+        (a, s)
+    } else {
+        return Err(Error::Other(format!(
+            "checksum must be sha256:<64 hex>, sha512:<128 hex>, or bare hex of those lengths (got {} chars)",
+            s.len()
+        )));
+    };
+    if !hex.chars().all(|c| c.is_ascii_hexdigit()) || Algo::from_hex_len(hex.len()) != Some(algo) {
+        return Err(Error::Other(format!(
+            "invalid {} checksum hex (len {})",
+            algo.name(),
+            hex.len()
+        )));
+    }
+    Ok(Checksum {
+        algo,
+        hex: hex.to_ascii_lowercase(),
+    })
+}
+
+/// Hash `path` with `algo` and compare to `want`.
+pub fn verify_file(path: &Path, want: &Checksum) -> Result<()> {
+    let mut f = std::fs::File::open(path).at(path)?;
+    let mut buf = Vec::new();
+    f.read_to_end(&mut buf).at(path)?;
+    let got = match want.algo {
+        Algo::Sha256 => sha256_hex(&buf),
+        Algo::Sha512 => hex(&sha2::Sha512::digest(&buf)),
+    };
+    if got != want.hex {
+        return Err(Error::Other(format!(
+            "checksum mismatch for {}: expected {} {}, got {got}",
+            path.display(),
+            want.algo.name(),
+            want.hex
+        )));
+    }
+    Ok(())
+}
+
 fn is_checksum_list(name: &str) -> bool {
     let l = name.to_ascii_lowercase();
     (l.contains("checksums") || l.contains("sha256sums") || l.contains("sha512sums"))

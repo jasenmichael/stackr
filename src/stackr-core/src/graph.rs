@@ -152,18 +152,18 @@ mod tests {
             ("rust", &[]),
             ("claude", &["node"]),
             ("node", &[]),
-            ("nix", &["devbox"]),
-            ("devbox", &[]),
+            ("jq", &["nix"]),
+            ("nix", &[]),
         ]);
         let order = topo_order(
             &gr,
-            &set(&["ripgrep", "rust", "nix", "devbox", "node", "claude"]),
+            &set(&["ripgrep", "rust", "nix", "jq", "node", "claude"]),
         )
         .unwrap();
         let pos = |x: &str| order.iter().position(|o| o == x).unwrap();
         assert!(pos("rust") < pos("ripgrep"));
         assert!(pos("node") < pos("claude"));
-        assert!(pos("devbox") < pos("nix"));
+        assert!(pos("nix") < pos("jq"));
     }
 
     #[test]

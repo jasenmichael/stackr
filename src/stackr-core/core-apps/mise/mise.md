@@ -9,13 +9,14 @@ repo: https://github.com/jdx/mise
 website: https://mise.jdx.dev
 docs: [https://mise.jdx.dev/getting-started.html, https://www.nixhub.io/packages/mise]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [mise]
-source: { type: devbox, package: mise }
+exposes:
+  - { kind: cli, name: mise }
+source: { type: nix, package: mise }
 purge: rm -rf "$HOME/.local/share/mise" "$HOME/.local/state/mise" "$HOME/.cache/mise"
 ---
 # mise
 
-Installed from nixpkgs into your Devbox global profile (`devbox global add mise`),
+Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#mise`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 Mostly for git projects (applications, APIs, services) that pin their tools in

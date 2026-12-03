@@ -10,7 +10,9 @@ website: https://paperclip.ing
 docs: [https://github.com/paperclipai/paperclip#quickstart]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 depends: [node]
-exposes: [paperclipai]
+exposes:
+  - { kind: cli, name: paperclipai }
+  - { kind: webui, service: default }
 source: { type: npm, package: "paperclipai" }
 services:
   - id: default

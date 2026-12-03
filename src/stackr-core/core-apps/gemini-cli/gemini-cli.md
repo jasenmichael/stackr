@@ -10,7 +10,8 @@ website: https://geminicli.com
 docs: [https://github.com/google-gemini/gemini-cli#-installation]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 depends: [node]
-exposes: [gemini]
+exposes:
+  - { kind: cli, name: gemini }
 source: { type: npm, package: "@google/gemini-cli" }
 purge: rm -rf "$HOME/.gemini"
 ---

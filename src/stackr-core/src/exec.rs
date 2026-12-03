@@ -271,7 +271,8 @@ impl Stackr {
                     }
                     Action::Uninstall if ok => {
                         let rec = self.state.forget(&step.app);
-                        if !app.def.exposes.is_empty() && probe::is_installed(&app, &resolved, &ctx)
+                        if !app.def.path_commands().is_empty()
+                            && probe::is_installed(&app, &resolved, &ctx)
                         {
                             if let Some(rec) = rec {
                                 self.state.apps.insert(step.app.clone(), rec);
@@ -279,12 +280,12 @@ impl Stackr {
                             status = StepStatus::Failed;
                             let still = app
                                 .def
-                                .exposes
-                                .iter()
+                                .path_commands()
+                                .into_iter()
                                 .find(|c| probe::which_in(c, self.path()).is_some());
                             msg = Some(format!(
                                 "uninstall command succeeded, but '{}' is still on PATH",
-                                still.cloned().unwrap_or_default()
+                                still.unwrap_or_default()
                             ));
                         }
                     }
@@ -366,16 +367,18 @@ impl Stackr {
             Some(s) => format!("{}:{}", s.dir().display(), self.path()),
             None => self.path().to_string(),
         };
-        let env = runner::Env {
-            path,
-            vars: runner::app_env(
-                &self.layout.root,
-                &app.id,
-                &app.dir,
-                app.def.pin.as_deref(),
-                step.target_version.as_deref(),
-            ),
-        };
+        let mut vars = runner::app_env(
+            &self.layout.root,
+            &app.id,
+            &app.dir,
+            app.def.pin.as_deref(),
+            step.target_version.as_deref(),
+        );
+        // So recipes can call `stackr download` without relying on PATH.
+        if let Ok(exe) = std::env::current_exe() {
+            vars.push(("STACKR_BIN".into(), exe.display().to_string()));
+        }
+        let env = runner::Env { path, vars };
         let id = app.id.clone();
         if app.def.sudo && !is_root() {
             if !opts.interactive {
@@ -578,6 +581,91 @@ impl Stackr {
                     .map(|r| r.files.clone())
                     .unwrap_or_default();
                 crate::github::uninstall(bins, &recorded, &home, out)?;
+                Ok(vec![])
+            }
+            Cmd::AppImageInstall {
+                url,
+                bins,
+                force,
+                checksum,
+            } => {
+                let resolved = url.for_platform(&self.platform).ok_or_else(|| {
+                    crate::Error::Other(format!(
+                        "no AppImage url configured for platform {}",
+                        self.platform
+                    ))
+                })?;
+                let app_dir = self
+                    .registry
+                    .apps
+                    .get(id)
+                    .map(|a| a.dir.clone())
+                    .ok_or_else(|| crate::Error::Other(format!("unknown app {id}")))?;
+                let require = self.settings.require_checksum.unwrap_or(false);
+                crate::urlbin::install_appimage(
+                    &app_dir,
+                    &resolved,
+                    bins,
+                    &home,
+                    *force,
+                    crate::urlbin::VerifyOpts {
+                        checksum: checksum.as_deref(),
+                        require,
+                    },
+                    out,
+                )
+            }
+            Cmd::AppImageUninstall { bins } => {
+                let recorded = self
+                    .state
+                    .apps
+                    .get(id)
+                    .map(|r| r.files.clone())
+                    .unwrap_or_default();
+                crate::urlbin::uninstall(bins, &recorded, &home, None, out)?;
+                Ok(vec![])
+            }
+            Cmd::DebInstall {
+                url,
+                bins,
+                force,
+                checksum,
+            } => {
+                let resolved = url.for_platform(&self.platform).ok_or_else(|| {
+                    crate::Error::Other(format!(
+                        "no .deb url configured for platform {}",
+                        self.platform
+                    ))
+                })?;
+                let app_dir = self
+                    .registry
+                    .apps
+                    .get(id)
+                    .map(|a| a.dir.clone())
+                    .ok_or_else(|| crate::Error::Other(format!("unknown app {id}")))?;
+                let require = self.settings.require_checksum.unwrap_or(false);
+                crate::urlbin::install_deb(
+                    &app_dir,
+                    &resolved,
+                    bins,
+                    &home,
+                    *force,
+                    crate::urlbin::VerifyOpts {
+                        checksum: checksum.as_deref(),
+                        require,
+                    },
+                    out,
+                )
+            }
+            Cmd::DebUninstall { bins } => {
+                let recorded = self
+                    .state
+                    .apps
+                    .get(id)
+                    .map(|r| r.files.clone())
+                    .unwrap_or_default();
+                let root = self.registry.apps.get(id).map(|a| a.dir.join("root"));
+                crate::urlbin::uninstall(bins, &recorded, &home, root.as_deref(), out)?;
                 Ok(vec![])
             }
         }

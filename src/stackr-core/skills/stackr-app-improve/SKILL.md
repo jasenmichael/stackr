@@ -11,10 +11,10 @@ Make an existing app file more complete and accurate **without** changing the us
 1. `stackr app path <id>`, then read the file. `stackr info <id> --json` shows the resolved commands.
 2. Read the app's `docs`, `repo` and `website` (official sources only).
 3. Fill in missing fields where the official sources support them:
-   - `check`: `github:owner/repo` if it publishes GitHub releases, or `npm:` / `crates:`
+   - `check`: latest version — prefer `github:owner/repo` / `npm:` / `crates:` / `nixhub:`, or a shell command if no registry fits. Distinct from `version` (installed).
    - `purge`: the config, data and cache directories the tool creates (official docs only)
-   - `exposes`: every CLI/desktop command the install puts on PATH (installed check)
-   - `services:`: if the app has a local webui/api, declare `id`, optional `label`, `type`, `start`, `port`, `url` for stackr-services (do not put ports on `exposes`)
+   - `exposes`: full **catalog** — every CLI/desktop PATH command as `{ kind: cli|gui, name }`, plus `{ kind: webui|api|…, service: <id> }` for each `services:` entry
+   - `services:`: if the app has a local webui/api, declare `id`, optional `label`, `type`, `start`, `port`, `url` (definition SoT; exposes only link)
    - `docs`: install and usage pages
    - `platforms`: only if the project doesn't support some OS/arch pairs
    - for `source: repo`, ensure `url` or frontmatter `repo:`, and add `setup:` when the

@@ -48,8 +48,8 @@ build/                        git-ignored; mirrors src/ (stackr, stackr-website,
   `frontmatter::set_field`. It never re-serializes YAML.
 - The CLI never auto-writes `stackr.yml`. Gui and webui Settings may Save intentional
   user edits (same file). Do not claim “stackr never edits config” in UI copy.
-- "Installed" is always probed (`exposes` on the fresh-shell PATH), never read from `state.json`.
-- Never hard-code binary locations. The one exception: `github-release` places bins in `~/.local/bin`.
+- "Installed" is always probed (PATH `exposes` on fresh-shell PATH **and** `version` when a version probe exists; or `version` alone when no PATH exposes), never read from `state.json`. `exposes` is the catalog (PATH + service-kind links); see SPEC §1.1 / §4.2.1 / §6.4.
+- Never hard-code binary locations. The exception: `github-release` / `appimage` / `deb` place bins in `~/.local/bin`.
 - Core apps stay user-level: no `sudo` in any core app recipe.
 - Tests never touch the network or run real installers. They use fixture apps in a temp HOME.
 - **UI changes:** before editing anything a person sees or touches (`src/stackr-webui`, `src/stackr-gui`,
@@ -82,8 +82,23 @@ Those download Nix or rebuild stackr inside Docker (many minutes). Before a rele
 stage local E2E: quick then `E2E_FULL=1` (reuse `tests/e2e/.data`; no `--fresh` unless
 you want a clean-room). Docker E2E is **not** in CI. PR `cargo test` runs on
 `ubuntu-latest` and `macos-latest` (one arch each); lint/msrv stay Linux-only.
-Work on the `development` branch and open a pull request into `main`. Do not push
-feature work to `main`. A pull request runs fmt, clippy, and `cargo test`.
+Work on the `development` branch. Do not push feature work to `main`. Do **not** open
+a PR into `main` until you want the long CI run. Pushes to `development` do not start
+CI. Non-draft PRs into `main` (and pushes to `main`) run fmt, clippy, and `cargo test`
+(Linux + macOS). Draft PRs skip CI until marked ready.
+
+**Release cut PR (`development` → `main`) — agent standard:** keep it **draft** until the
+owner wants Actions. Title every cut the same way: `release vX.Y.Z` (next tag from
+`node scripts/workspace/release.mjs plan` / commits since the last `v*`). Body always
+includes Summary, Merge when, copy-paste local E2E commands, Test plan checkboxes
+(**Local E2E quick** / **Local E2E full**), and Changelog (Added/Changed + commit list).
+Do not mark Ready (and do not burn CI minutes) unless asked. Product release mechanics
+live in `docs/release.md`; this PR naming/body rule is for agents managing `development`.
+
+**Merge for the release cut (overrides Ship-phase “squash-merged” default below):** use a
+**merge commit** (same as PR #11) **or** a squash whose message still contains raw
+`feat:` / `fix:` / `perf:` subject lines. Title-only `release vX.Y.Z` does **not** satisfy
+`.github/workflows/version.yml`. Feature PRs may still squash.
 
 ## Definition of done
 
@@ -131,7 +146,7 @@ The plan already lists them per task (`skills:` and `review:`); this table is ho
 
 ### Other installed skills
 
-`stackr-app-improve`, `stackr-new-app`
+`stackr-app-improve`, `stackr-create-issue`, `stackr-migrate-apps`, `stackr-new-app`, `stackr-troubleshoot`, `workspace-continue`
 
 ### Precedence
 

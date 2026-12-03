@@ -326,16 +326,9 @@ async function runAction(a: Record<string, unknown>, act: Action) {
   note.value = ''
   plan.value = ''
   try {
-    if (act.plan) {
-      const preview = await stackrAction(act.args, { dryRun: true })
-      if (!preview) return
-      plan.value = preview.output || '(empty plan)'
-      if (!window.confirm(`Plan for stackr ${act.args.join(' ')}:\n\n${plan.value.slice(0, 1500)}\n\nRun it?`)) return
-    }
-    else if (!window.confirm(`Run stackr ${act.args.join(' ')}?`)) {
-      return
-    }
-    const res = await stackrAction(act.args)
+    const res = act.plan
+      ? await stackrRun(act.args)
+      : await stackrRun(act.args, { withPlan: false })
     if (!res) return
     note.value = res.output || `${act.label} ok`
     await refresh()
@@ -438,11 +431,7 @@ async function updateAll() {
   note.value = ''
   plan.value = ''
   try {
-    const preview = await stackrAction(['update', '--refresh'], { dryRun: true })
-    if (!preview) return
-    plan.value = preview.output || '(empty plan)'
-    if (!window.confirm(`Plan for stackr update --refresh:\n\n${plan.value.slice(0, 1500)}\n\nRun it?`)) return
-    const res = await stackrAction(['update', '--refresh', '--yes'])
+    const res = await stackrRun(['update', '--refresh'])
     if (!res) return
     note.value = res.output || 'update all ok'
     await refresh()

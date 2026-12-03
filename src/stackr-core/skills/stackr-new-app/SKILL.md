@@ -18,12 +18,20 @@ validate it until it's clean.
    the README, the install page, the release assets.
 3. **Pick the simplest `source` type**, in this order:
    - `npm` (`package`) when npm is the project's official channel. Needs `depends: [node]`.
-   - `devbox` (`package`) for anything in nixpkgs: check the exact name on
-     https://www.nixhub.io (e.g. `ripgrep`, `yq-go`). It installs into the Devbox global
-     profile with `devbox global add`, depends on `devbox` + `nix` implicitly, and persists
+   - `nix` (`package`) for anything in nixpkgs: check the exact attr on
+     https://www.nixhub.io (e.g. `ripgrep`, `yq-go`). It runs
+     `nix profile install nixpkgs#…`, depends on `nix` implicitly, and persists
      wherever `/nix` and `$HOME` persist. The default `version` is `<first exposes> --version`.
    - `github-release` (`repo`, `asset` glob per platform, `bin`) for static or musl binaries
      that aren't in nixpkgs. It installs into `~/.local/bin` with no sudo.
+   - `appimage` (`url` string or per-platform map, `bin`) for Linux AppImages → cache beside
+     the md, link into `~/.local/bin`. Set `check:` yourself (e.g. `github:owner/repo`).
+   - `deb` (`url`, `bin`) for `.deb` downloads extracted with `dpkg-deb -x` (no sudo / no
+     `dpkg -i`). Simple binary debs only.
+   - `flatpak` (`id`, optional `remote`/`branch`/`bin`) for Flathub GUI/desktop apps
+     (`--user` only). Needs `depends: [flatpak]`. Default shim = last id segment lowercased.
+   - `apt` (`package`) **only** for true system packages with `sudo: true`. Prefer `deb` /
+     `flatpak` / `nix` when user-level works.
    - `cargo` (`package`) for crates.io binaries. Needs `depends: [cargo]`.
    - `repo` (`url` or frontmatter `repo:`, optional `ref`/`path`) when the project is used from
      a git checkout. Default clone dir: `$STACKR_DIR/repos/<id>`. Use `setup:` for
@@ -32,10 +40,10 @@ validate it until it's clean.
 4. **Scaffold:** `stackr app new <id>`. The id is lowercase kebab-case; `stackr`, `webui` and `gui` are reserved.
 5. **Fill in the frontmatter:**
    - `label`, `description` (one line), `category`, `repo`, `website`, `docs`
-   - `exposes`: the **exact** CLI/desktop command names that end up on PATH. This is the installed check — not ports.
-   - `services:`: if the tool has a local webui/api, add entries (`id`, optional `label`, `type`, `start`, `port`, `url`) for `stackr-services`.
+   - `exposes`: **catalog** of what the app offers (often several). Prefer `{ kind: cli|gui, name }` for PATH binaries (bare string still = cli). Service kinds: `{ kind: webui|api|…, service: <id> }` links only (not ports/`start`). Installed probe = PATH names plus successful `version` when a version probe exists.
+   - `services:`: if the tool has a local webui/api, **define** entries here (`id`, optional `label`, `type`, `start`, `port`, `url`) for `stackr-services`. Exposes only link; do not put `start` on exposes.
    - `version` if the source doesn't supply one, and `version_regex` if the output is unusual
-   - `check`: `github:owner/repo`, `npm:pkg`, `crates:pkg` or `nixhub:pkg` when the source doesn't supply one
+   - `check`: latest-version lookup — shorthand `github:owner/repo` / `npm:pkg` / `crates:pkg` / `nixhub:pkg`, **or a shell command** that prints a version. Required when `source` does not supply a default (`script` never does). Not the installed probe (`version` / PATH exposes).
    - `install`, `uninstall` (**always** for `script`; source defaults otherwise), and `purge` if the tool leaves data behind
    - optional `pre_install`, `setup`, `post_install` lifecycle hooks
    - `platforms` if it only supports some OS/arch pairs

@@ -8,10 +8,11 @@ There are three tiers. Only the first runs on every `cargo test`.
 | Fixture-stack Docker E2E | `docker build -f docker/stack-example/Dockerfile --ignorefile docker/.dockerignore -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
 | Real core-apps E2E | `tests/e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (`/home/dev` and `/nix` under `tests/e2e/.data/`) |
 
-A pull request runs `cargo test` on **one Linux + one macOS** host (plus fmt/clippy/MSRV
-on Linux). Pushes to other branches do not start CI. **Docker E2E is local only** (not
-in Actions). Stage quick then full before a release so a cheap failure stops you before
-the long run; `.data` mounts reuse Nix/devbox between runs.
+A **non-draft** pull request into `main` runs `cargo test` on **one Linux + one macOS**
+host (plus fmt/clippy/MSRV on Linux). Pushes to `development` / other branches do not
+start CI. Draft PRs into `main` skip CI until marked ready. **Docker E2E is local only**
+(not in Actions). Stage quick then full before a release so a cheap failure stops you
+before the long run; `.data` mounts reuse Nix between runs.
 
 ## 1. `cargo test` (unit + integration)
 
@@ -39,7 +40,7 @@ What it needs on the host:
   open a window.
 
 Tests never execute a real tool from your machine. The first-run tests use `app validate`, which
-doesn't probe, because probing core apps would run e.g. a real `devbox version`.
+doesn't probe, because probing core apps would run e.g. a real `nix --version`.
 
 ## 2. Fixture-stack Docker E2E (`docker/stack-example/`)
 
@@ -78,8 +79,8 @@ The data directories are kept between runs, so a rerun only reinstalls stackr (c
 whatever is missing. `--fresh` wipes them first.
 
 Two sizes (stage them: quick first, then full — same `.data` unless `--fresh`):
-- **Quick (default):** `nix`, `devbox`, `jq`, `node` and `claude-code`. Covers a plain
-  devbox app, `post_install` + `env.sh`, npm on Nix's node, PATH refresh and persistence.
+- **Quick (default):** `nix`, `jq`, `node` and `claude-code`. Covers a plain
+  nix profile app, `post_install` + `env.sh`, npm on Nix's node, PATH refresh and persistence.
   Lock + step-timeout fixture checks too.
 - **Full (`E2E_FULL=1`):** every sudo-free core app. Reuses `.data` (skips already-installed
   apps). From empty: ~20–40 min; after a successful quick run: mostly the remaining apps.
@@ -94,10 +95,10 @@ E2E_FULL=1 E2E_UNINSTALL=1 tests/e2e/core-apps/run.sh --fresh   # optional clean
 
 Needs:
 - Docker with Compose v2, and up to 10 GB of free disk for the full set.
-- Outbound HTTPS to: `github.com`, `api.github.com`, `objects.githubusercontent.com` (devbox
+- Outbound HTTPS to: `github.com`, `api.github.com`, `objects.githubusercontent.com` ((nixhub API host)
   release), `nixos.org`, `releases.nixos.org`, `cache.nixos.org` (Nix and nixpkgs),
-  `search.devbox.sh` (nixhub), `nodejs.org`, `registry.npmjs.org`, `static.rust-lang.org`,
-  `downloads.cursor.com` (cursor-cli builds from it).
+  `search.devbox.sh` (Nixhub API host for `source: nix` version lookup; not a Devbox install), `nodejs.org`, `registry.npmjs.org`, `static.rust-lang.org`,
+  `downloads.cursor.com` / `api2.cursor.sh` (Cursor desktop builds; `stackr download` caches them).
 - Optional: `GITHUB_TOKEN`. Without it, `stackr check --refresh` can hit GitHub's unauthenticated
   rate limit. That phase is informational only.
 

@@ -145,6 +145,23 @@ provide('appsPayload', appsPayload)
 provide('doctorPayload', doctorPayload)
 provide('servicesPayload', servicesPayload)
 provide('health', health)
+
+const {
+  lines: liveLogLines,
+  open: liveLogOpen,
+  running: liveLogRunning,
+  clear: clearLiveLog,
+} = useStackrLiveLog()
+const liveLogEl = ref<HTMLElement | null>(null)
+
+watch(
+  () => liveLogLines.value.length,
+  async () => {
+    await nextTick()
+    const el = liveLogEl.value
+    if (el) el.scrollTop = el.scrollHeight
+  },
+)
 </script>
 
 <template>
@@ -239,6 +256,42 @@ provide('health', health)
     <div id="main-content" class="main" tabindex="-1">
       <NuxtPage />
     </div>
+    <aside
+      v-if="liveLogOpen"
+      class="live-log"
+      aria-label="Run log"
+    >
+      <div class="live-log-bar">
+        <span class="live-log-title">
+          {{ liveLogRunning ? 'Running…' : 'Run log' }}
+        </span>
+        <div class="live-log-actions">
+          <button
+            type="button"
+            class="btn"
+            :disabled="!liveLogLines.length"
+            @click="clearLiveLog()"
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            class="btn"
+            :aria-expanded="liveLogOpen"
+            @click="liveLogOpen = false"
+          >
+            Hide
+          </button>
+        </div>
+      </div>
+      <pre
+        ref="liveLogEl"
+        class="live-log-body"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+      >{{ liveLogLines.join('\n') || 'Waiting for output…' }}</pre>
+    </aside>
   </div>
 </template>
 

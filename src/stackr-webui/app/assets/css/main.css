@@ -761,3 +761,62 @@ textarea.input {
   resize: vertical;
   width: 100%;
 }
+
+.live-log {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 40;
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: min(40vh, 22rem);
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px color-mix(in srgb, #000 35%, transparent);
+  overflow: hidden;
+}
+
+.live-log-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.live-log-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.live-log-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.live-log-body {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--fg);
+  min-height: 4rem;
+}
+
+@media (max-width: 640px) {
+  .live-log {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    width: auto;
+  }
+}

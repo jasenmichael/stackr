@@ -4,7 +4,8 @@ label: greeter
 enabled: false
 description: Fixture tool that depends on hello
 depends: [hello]
-exposes: [greeter-stackr]
+exposes:
+  - { kind: cli, name: greeter-stackr }
 source: { type: script }
 version: greeter-stackr --version
 install: |

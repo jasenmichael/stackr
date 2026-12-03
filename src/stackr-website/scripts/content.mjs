@@ -104,6 +104,16 @@ function sourceSummary(source) {
   return detail ? `${type} · ${detail}` : type
 }
 
+/** Format one `exposes` entry for the Commands glance field (string or structured). */
+function exposeLabel(e) {
+  if (typeof e === 'string') return e
+  if (e && typeof e === 'object') {
+    if (e.name) return e.kind && e.kind !== 'cli' ? `${e.name} (${e.kind})` : e.name
+    if (e.service) return `${e.kind ?? 'service'}:${e.service}`
+  }
+  return String(e)
+}
+
 const fence = (lang, code, label) => {
   const ticks = code.includes('```') ? '````' : '```'
   return `${ticks}${lang}${label ? ` [${label}]` : ''}\n${code.trimEnd()}\n${ticks}`
@@ -134,7 +144,7 @@ function appPage(app, byId) {
   s.push('## At a glance')
   const fields = [
     ['Source', `\`${sourceSummary(meta.source)}\``],
-    ['Commands', (meta.exposes ?? []).map(e => `\`${e}\``).join(' ')],
+    ['Commands', (meta.exposes ?? []).map(e => `\`${exposeLabel(e)}\``).join(' ')],
     ['Platforms', (meta.platforms ?? []).map(p => `\`${p}\``).join(' ')],
     meta.version && ['Version check', `\`${meta.version}\``],
     depends.length && ['Depends on', depends.map(d => `[${d}](${appPath(d)})`).join(', ')],

@@ -13,10 +13,23 @@ stackr ships with **core apps**, which are optional and disabled by default. The
 
 **Design principles**
 1. **One file per app.** Everything about an app, including whether it's enabled and pinned, lives in `apps/<id>/<id>.md`. stackr reads only `apps/`.
-2. **"Installed" is probed, never stored.** An app is installed when its `exposes` commands can be found on the PATH a fresh terminal would have (§6.3). stackr never hard-codes binary locations. Making the command reachable is the job of the app's install command (or the user).
+2. **`exposes` is the catalog; "installed" is probed.** `exposes` lists what the app offers (PATH commands and/or links to long-running services). "Installed" is never stored in `state.json`: it is probed (§6.4) — PATH names when present, plus successful `version` when a version probe exists; or `version` alone when there are no PATH exposes. stackr never hard-codes binary locations. Making a command reachable is the job of the app's install (or the user).
 3. **Core logic is a library.** All install/update/doctor behavior lives in `stackr-core`. The CLI is a thin frontend. `stackr-gui` and `stackr-webui` run the CLI (they do not link `stackr-core`). Core never prompts. It returns *plans*, and frontends decide how to confirm them.
-4. **Small app files.** The common cases (npm, cargo) need no shell commands at all. A typed `source` provides the defaults.
+4. **Small app files.** The common cases (npm, cargo crate installs) need no shell commands at all. A typed `source` provides the defaults.
 5. **Every prompt has a flag.** Everything works non-interactively (`--yes`, `--json`) so it can be scripted, run in CI and driven by agents.
+
+### 1.1 Glossary (terms used in this spec)
+
+| Term | Meaning |
+|---|---|
+| **App** | One Markdown recipe (`apps/<id>/<id>.md`) stackr can enable, install, update, uninstall. |
+| **`exposes`** | Catalog of what the app offers: zero or more entries. Used by humans, agents, MCP/skills, UIs, and (for PATH kinds) the installed probe. An app often exposes several things. |
+| **PATH expose** | `exposes` entry with `kind: cli` or `kind: gui` (or a bare string = `cli`). Names a binary expected on a fresh-shell PATH. |
+| **Service-kind expose** | `exposes` entry with `kind: webui\|api\|openapi\|mcp` and `service: <id>`. Link-only: points at a `services:` row; does not define start/port. |
+| **`services:`** | Process definitions for `stackr-services` (`start`, optional `port`/`url`/hooks/`cwd`/`label`/`health`). Only place a long-running process is defined. List id `app/svc`. |
+| **Installed** | Probe result (§6.4): no PATH exposes → `version`; with PATH exposes → names resolve **and** `version` succeeds when a version probe exists. Not read from `state.json`. |
+| **Enabled** | User intent in the recipe (`enabled: true`). Should be installed when you `install` / `setup`. |
+| **`state.json` / provenance** | Ownership only: which apps stackr itself installed (and heuristics for `adopt` / doctor). Never the installed probe. |
 
 ---
 
@@ -44,7 +57,7 @@ $STACKR_DIR (default ~/.stackr)
 ```
 
 ### 2.1 Core apps
-- Core apps are **embedded in the binary** (`include_dir!` or similar). Installs via crates.io and npm have no separate data directory, so the binary has to carry them. There's no `STACKR_BIN`. The binary lives wherever its installer put it, and nothing depends on that location.
+- Core apps are **embedded in the binary** (`include_dir!` or similar). Installs via crates.io and npm have no separate data directory, so the binary has to carry them. The binary lives wherever its installer put it. Packages and app recipes may see `STACKR_BIN` (absolute path to this `stackr`) when a frontend or `execute` sets it; nothing else depends on the install location.
 - Core apps are copied into `apps/` by **core sync** (§9.2), which runs on first run, after `stackr update stackr`, and whenever `.core-version` differs from the running binary.
 - Once a core app is copied in, it's a normal app file. stackr reads only `apps/`, never the embedded copies, except to compare during sync (`stackr app diff`, `stackr app reset`).
 
@@ -77,7 +90,7 @@ path_refresh_timeout: 10s      # §6.3
 
 ### 4.1 Rules
 - `id`: lowercase kebab-case, `^[a-z0-9][a-z0-9-]*$`. The directory name and file name must both equal the id. The ids `stackr`, `webui` and `gui` are reserved (§9.1, §13.3).
-- File = YAML frontmatter between `---` lines, then a Markdown body. The body is free-form docs (HTML allowed) and is shown by `stackr info` and the future docs site.
+- File = YAML frontmatter between `---` lines, then a Markdown body. The body is free-form docs (HTML allowed) and is shown by `stackr info` and the docs site.
 - **cwd for every command is the app's directory**, so helper scripts next to the `.md` can use relative paths. For a different cwd, `cd` inside the command.
 - Multi-line commands use YAML block scalars (`|`).
 - **stackr writes only the `enabled` and `pin` lines** of an app file, using targeted line edits inside the frontmatter. If a line is missing, it's inserted after `label:`. stackr never re-serializes the YAML, so comments, ordering, formatting and the body are preserved byte-for-byte.
@@ -98,12 +111,13 @@ path_refresh_timeout: 10s      # §6.3
 | `docs` | (url \| path)[] | no | Docs for humans and agents. Paths are relative to the app dir. |
 | `platforms` | string[] | no | e.g. `linux-x86_64`, `linux-aarch64`, `macos-aarch64`. Omit for "any". stackr refuses to install on other platforms. |
 | `depends` | id[] | no | Other stackr apps needed first (e.g. `node` for npm apps). |
-| `exposes` | string[] | cond. | Bare CLI/desktop command names that must be on PATH once installed. **This is the installed check** (§6.4) — not ports or UI kinds. Required unless the app has no commands (fonts, shell plugins), in which case `version` must succeed instead. Long-running webuis/APIs use `services:` (§12b). |
+| `exposes` | (string \| object)[] | cond. | Catalog of what the app offers (§4.2.1). Bare string or `{ kind: cli\|gui, name }` = PATH command; `{ kind: webui\|api\|openapi\|mcp, service }` = link to `services:` (§12b). Required unless the app has nothing to catalog and uses `version` for the installed probe (rare; e.g. toolchain apps where a PATH name would false-positive). |
+| `services` | object[] | no | Long-running processes for `stackr-services` (§12b). Each needs a matching service-kind `exposes` link (core apps declare both; load may synthesize + validate warns). |
 | `source` | object | yes | See §4.3. Determines default commands. |
-| `version` | shell | cond. | Prints the installed version. Required unless `source` supplies it. |
+| `version` | shell | cond. | Prints the installed version. Required unless `source` supplies it. Also the installed probe when there are no PATH exposes (§6.4). |
 | `version_regex` | regex | no | Overrides version extraction (§8.1). Must contain one capture group. |
 | `check` | shell \| shorthand | cond. | Gets the latest version. Shorthands: `github:owner/repo`, `npm:pkg`, `crates:pkg`, `nixhub:pkg`. |
-| `install` | shell | cond. | e.g. `curl -fsSL https://get.jetify.com/devbox \| bash` |
+| `install` | shell | cond. | e.g. explicit shell when `source: script` |
 | `pre_install` | shell | no | Runs before `install` on an Install step only (prepare host, fetch keys, etc.). |
 | `setup` | shell | no | Runs after a successful install/update command, before PATH refresh — e.g. `npm install` in a cloned repo. |
 | `update` | shell | no | If omitted, re-runs `install`. |
@@ -115,6 +129,49 @@ path_refresh_timeout: 10s      # §6.3
 
 "cond." = required unless `source` provides a default (or as noted). `stackr app validate` enforces this.
 
+### 4.2.1 `exposes` (catalog)
+
+`exposes` is the **typed catalog** of what an app offers. Apps often expose more than one entry (several CLIs, or CLI + webui, etc.). Agents, skills, MCP, and UIs should read this list to know what the app provides.
+
+| Form | Meaning |
+|---|---|
+| `"jq"` (bare string) | Shorthand for `{ kind: cli, name: jq }`. Quote YAML-ambiguous names (`"n"`, `"y"`, `"on"`, `"off"`, bare numbers) — unquoted boolish/numeric entries are **parse errors**. |
+| `{ kind: cli, name: <cmd> }` | PATH CLI binary. Counts toward the installed probe (§6.4). |
+| `{ kind: gui, name: <cmd> }` | PATH desktop/GUI binary. Same probe rules as `cli`. |
+| `{ kind: webui\|api\|openapi\|mcp, service: <id> }` | Link to `services[].id`. **Link-only** — does not carry `start`/port. `stackr-services` starts/stops the linked process. Not part of the PATH installed probe. |
+
+Object field names in recipes today are **`kind`** and **`name`** (PATH) or **`service`** (service kinds). Optional human `label` lives on `services:` rows, not on PATH expose objects.
+
+Example (CLI + two services):
+
+```yaml
+exposes:
+  - myapp
+  - { kind: webui, service: default }
+  - { kind: api, service: api }
+services:
+  - id: default
+    type: webui
+    start: myapp ui --port 4096
+    port: 4096
+  - id: api
+    type: api
+    start: myapp api --port 4097
+    port: 4097
+```
+
+Desktop + CLI:
+
+```yaml
+exposes:
+  - { kind: gui, name: cursor }
+  - { kind: cli, name: agent }
+```
+
+If a recipe declares only `services:` and omits matching service-kind exposes, load **synthesizes** the links and `stackr app validate` **warns**. Core apps must declare both sides explicitly.
+
+Core `cargo` declares `{ kind: cli, name: cargo }` for the catalog; installed still requires `cargo --version` as well as PATH (§6.4), so rustup’s proxy alone does not count.
+
 ### 4.3 `source` types
 
 | `type` | Extra keys | Default `install` / `update` / `uninstall` | Default `version` | Default `check` |
@@ -123,13 +180,16 @@ path_refresh_timeout: 10s      # §6.3
 | `npm` | `package` | `npm i -g {package}[@pin]` / `npm i -g {package}@latest` / `npm rm -g {package}` | native: `npm ls -g {package} --depth=0 --json` | native: npm registry `/{package}/latest` |
 | `cargo` | `package`, `locked` (default true) | `cargo install [--locked] {package}[ --version pin]` / same `--force` / `cargo uninstall {package}` | native: parse `cargo install --list` | native: crates.io API (send a User-Agent) |
 | `github-release` *(M2b)* | `repo`, `asset` (glob per platform), `bin` | download, extract, place `bin` in `~/.local/bin` / same / remove placed files | `{bin} --version` | `github:{repo}` |
-| `devbox` | `package` (nixpkgs name) | `devbox global add {package}[@pin]` / `devbox global update {package}` (re-`add` when pinned) / `devbox global rm {package}`, each followed by `devbox global shellenv --recompute` (builds the profile). Implicit `env` line: `eval "$(devbox global shellenv)"`. Implicitly depends on the `devbox` and `nix` apps. | `{first exposes} --version` | `nixhub:{package}` |
+| `nix` | `package` (nixpkgs attr) | `nix … profile install "nixpkgs#{package}"` / remove-by-regex then reinstall / `nix … profile remove --regex {package}` (flakes + nix-command). No implicit env (nix.sh from the `nix` app puts `~/.nix-profile` on PATH). Implicitly depends on the `nix` app. Pin skips update when current == pin; install always takes current nixpkgs. | `{first exposes} --version` | `nixhub:{package}` |
 | `repo` | `url` (optional if frontmatter `repo:` set), `ref`, `path` | `git clone` into `path` or `$STACKR_DIR/repos/$STACKR_APP_ID` / fetch+checkout+pull / `rm -rf` dest. `ref` defaults to `pin` when set. | `git -C <dest> describe --tags --always` | `github:owner/repo` when URL is GitHub |
-| `deb`, `appimage` | — | *planned, not v1* | | |
+| `appimage` | `url` (string or per-platform map), `bin`, optional `checksum` | download into app dir cache, verify digest when set, `chmod +x`, link `bin` in `~/.local/bin` / same with force / remove links | `{bin} --version` | none (set `check:` yourself) |
+| `deb` | `url` (string or per-platform map), `bin`, optional `checksum` | download `.deb`, verify digest when set, `dpkg-deb -x` into `$STACKR_APP_DIR/root` (no `dpkg -i` / no sudo), link bins / force refresh / remove links + extract tree | `{bin} --version` | none |
+| `flatpak` | `id`, optional `remote` (default `flathub`), `branch`, `bin` | ensure remote; `flatpak install -y --user`; PATH shim(s) in `~/.local/bin` / `flatpak update --user` / uninstall + remove shims | `flatpak info --user` Version | none |
+| `apt` | `package` | `sudo apt-get install -y` / `--only-upgrade` / `remove -y` (recipe **must** set `sudo: true`) | `dpkg-query -W` | none |
 
 **Install lifecycle (Install action):** optional `pre_install` → `install` (or source default) → optional `setup` → `env.sh` + PATH refresh → optional `post_install` → PATH refresh again. **Update:** `update`/`install` → optional `setup` → `env.sh` + PATH refresh (no `pre_install` / `post_install`).
 
-Any explicit field overrides the source default. The default for `github-release` is the only place stackr itself chooses a location, and `~/.local/bin` is the conventional user bin dir. If it isn't on the user's PATH, the installed check fails and `doctor` reports it like any other app (§7.2).
+Any explicit field overrides the source default. `github-release`, `appimage`, and `deb` place bins in `~/.local/bin` (the conventional user bin dir — the one place stackr itself chooses a location). If it isn't on the user's PATH, the installed check fails and `doctor` reports it like any other app (§7.2). `deb` extracts only (`dpkg-deb -x`); it does not run `dpkg -i` or apt postinst scripts. Optional `checksum` on `appimage` / `deb` is `sha256:<hex>`, `sha512:<hex>`, or bare hex (length picks algo). When `stackr.yml` sets `require_checksum: true`, those sources without a checksum fail install.
 
 ### 4.4 Example: minimal npm app
 ```markdown
@@ -141,12 +201,16 @@ description: Anthropic's agentic coding CLI
 category: ai
 repo: https://github.com/anthropics/claude-code
 depends: [node]
-exposes: [claude]
+exposes:
+  - { kind: cli, name: claude }
 source: { type: npm, package: "@anthropic-ai/claude-code" }
 ---
 # Claude Code
 Usage notes, links, tips…
 ```
+
+Bare `exposes: [claude]` still parses as `{ kind: cli, name: claude }`. Prefer structured
+entries in new recipes (core apps use structured PATH kinds).
 
 ### 4.5 Example: a repo app with setup
 
@@ -158,7 +222,8 @@ enabled: false
 description: Example tool built from a git checkout
 repo: https://github.com/acme/demo
 depends: [node]
-exposes: [demo]
+exposes:
+  - { kind: cli, name: demo }
 source:
   type: repo
   ref: main
@@ -169,9 +234,9 @@ setup: |
 Clones into `$STACKR_DIR/repos/demo`, then `setup` links the CLI onto PATH.
 ```
 
-### 4.6 Example: a devbox app, and the Nix bootstrap
-Most core apps are nixpkgs packages in the user's Devbox global profile. The app file only
-names the package:
+### 4.6 Example: a nix profile app, and the Nix bootstrap
+Most core apps are nixpkgs packages in the user Nix profile. The app file only
+names the attribute:
 
 ```markdown
 ---
@@ -179,22 +244,20 @@ schema: 1
 label: jq
 enabled: false
 description: Command-line JSON processor
-exposes: [jq]
-source: { type: devbox, package: jq }
+exposes:
+  - { kind: cli, name: jq }
+source: { type: nix, package: jq }
 ---
 # jq
 ```
 
-`stackr install jq` plans `nix` → `devbox` → `jq`. `nix` is a script app that runs the
+`stackr install jq` plans `nix` → `jq`. `nix` is a script app that runs the
 official installer in **single-user** mode on Linux (`--no-daemon`): the store lives in
 `/nix`, everything else in `$HOME`, and no daemon is needed, so it works in containers.
-Creating `/nix` needs root once, so `nix` has `sudo: true`. `devbox` is a `github-release`
-app (Jetify's script writes to `/usr/local/bin` through sudo). See .agents/docs/decisions.md for why
-stackr doesn't let Devbox install Nix itself.
+Creating `/nix` needs root once, so `nix` has `sudo: true`.
 
-Both exercise the PATH refresh (§6.3): the `nix` app's `env:` line loads
-`~/.nix-profile/etc/profile.d/nix.sh`, and the devbox source adds
-`eval "$(devbox global shellenv)"`, so the tools are only found after the fresh-shell refresh.
+PATH refresh (§6.3): the `nix` app's `env:` line loads
+`~/.nix-profile/etc/profile.d/nix.sh`, so profile bins are found after the fresh-shell refresh.
 
 ---
 
@@ -206,7 +269,7 @@ Minimal. It exists for one reason: so stackr doesn't act on tools it didn't inst
 {
   "schema": 1,
   "apps": {
-    "devbox": { "installed_by_stackr": true, "installed_at": "2026-11-28T18:00:00Z" }
+    "nix": { "installed_by_stackr": true, "installed_at": "2026-11-28T18:00:00Z" }
   }
 }
 ```
@@ -227,7 +290,9 @@ Minimal. It exists for one reason: so stackr doesn't act on tools it didn't inst
 - Timeouts: none for install/update/uninstall by default, 30s for version probes, 60s for checks.
 
 ### 6.2 Injected environment
-`STACKR_DIR`, `STACKR_APP_ID`, `STACKR_APP_DIR`, `STACKR_OS` (`linux`/`macos`), `STACKR_ARCH` (`x86_64`/`aarch64`), `STACKR_PIN` (if set), `STACKR_TARGET_VERSION` (on update, when known). Use environment variables, not a templating language.
+`STACKR_DIR`, `STACKR_APP_ID`, `STACKR_APP_DIR`, `STACKR_OS` (`linux`/`macos`), `STACKR_ARCH` (`x86_64`/`aarch64`), `STACKR_PIN` (if set), `STACKR_TARGET_VERSION` (on update, when known), `STACKR_BIN` (path to this `stackr` binary, when available). Use environment variables, not a templating language.
+
+**Download cache:** `stackr download <url>` (optional `--force`) resolves the URL, stores the file next to the app markdown (`$STACKR_APP_DIR/<basename>`), and skips the transfer when that file already exists. A new pin/version that resolves to a new basename downloads once; later installs reuse it. Does not take the stackr lock, so install recipes may call it.
 
 ### 6.3 PATH refresh (no configuration)
 **The problem:** curl installers (rustup, bun, deno, fnm…) put their commands in their own folder and add a line to the user's shell config. That line only takes effect in a new shell. stackr is already running, so without a refresh it can't see `cargo` right after installing rust. The installed check would wrongly fail, and `cargo install ripgrep` in the same run would fail.
@@ -247,24 +312,31 @@ fish -lic 'printf "__STACKR_PATH__%s__STACKR_PATH__" (string join : $PATH)'
 - When `$SHELL` is unset or unknown, stackr uses `bash -lic`.
 - The refresh happens once per step, not per command, so a slow shell config costs about one shell startup per install.
 
-**Shell setup stackr owns (`env.sh`):** apps don't edit rc files. An app lists the lines it
-needs in new shells in `env:` (the `devbox` source adds its `shellenv` line implicitly).
+**Shell setup stackr owns (`env.sh` / `env.fish`):** apps don't edit rc files. An app lists the
+lines it needs in new shells in `env:` (the `nix` app loads `nix.sh` for `~/.nix-profile`).
 After each successful install, update or uninstall, and before the refresh, stackr rewrites
 `$STACKR_DIR/env.sh` from the `env` lines of the apps it installed, dependencies first, and
 makes sure `~/.bashrc` and `~/.profile` (plus `~/.bash_profile`/`~/.zshrc` if present) contain
-one guarded line that sources it. That line is the only rc edit stackr makes. An app's `setup` runs before this refresh (build steps in a clone still see the
-recipe cwd). An app's `post_install` runs after this refresh, so it can use what
-the install just put on PATH.
+one guarded line that sources it. It also writes `$STACKR_DIR/env.fish` (imports exports from
+`env.sh` via bash — no fish plugin required) and ensures `~/.config/fish/config.fish` sources
+that file. Those guarded lines are the only rc edits stackr makes. An app's `setup` runs before
+this refresh (build steps in a clone still see the recipe cwd). An app's `post_install` runs
+after this refresh, so it can use what the install just put on PATH.
 
 **Limit stackr can't change:** a program can't modify the PATH of the terminal that launched it. If PATH changed during a run, stackr finishes with:
 `PATH changed — open a new terminal or run: exec $SHELL`
 
 ### 6.4 Installed check
-An app is **installed** when every command in `exposes` resolves on the refreshed PATH (via a `which`-style lookup in Rust, no shell needed). Apps with no `exposes` are installed when their `version` command exits 0 and prints a version.
+"Installed" is always **probed**, never read from `state.json`.
 
-After an install or update step, stackr refreshes PATH (§6.3) and runs the installed check. If the command exited 0 but the check fails, the step is reported as:
+1. If the app has **no** PATH `exposes`: it is installed when its `version` command exits 0 and prints a version (after PATH refresh).
+2. If the app has one or more **PATH** `exposes` (`cli` / `gui`, or bare strings): **every** name must resolve on the refreshed PATH (`which`-style, no shell). When a version probe exists, it must **also** succeed and print a version — so a shim on PATH (e.g. rustup’s `cargo` proxy before a toolchain) does not count as installed. Service-kind exposes (`webui` / `api` / `openapi` / `mcp`) are **not** part of this probe; they select what `stackr-services` may start/stop.
+
+After an install or update step, stackr refreshes PATH (§6.3) and runs the installed check. If the install command exited 0 but the check fails, the step is reported as (example):
 `rust: install command succeeded, but 'cargo' is not on PATH in a new shell — the installer didn't add it to your shell config.`
 That counts as a failure, so dependents are skipped (§6.5).
+
+stackr does **not** edit the launching terminal's PATH. It rewrites `$STACKR_DIR/env.sh` and ensures shell rc sources that file (§6.3). A name already on PATH from another app or a foreign install can still satisfy the PATH half of the probe — doctor / `adopt` / provenance cover ownership (§5, §7.2).
 
 ### 6.5 Plans and dependencies
 - Every mutating command builds a `Plan` in core first: an ordered list of `Step { app, action: Install|Update|Uninstall|Purge, command, reason }`. The CLI prints it, confirms it (unless `--yes`), then executes it. `--dry-run` prints the plan and exits 0.
@@ -293,13 +365,14 @@ Global flags: `--dir <path>`, `-y/--yes`, `--dry-run`, `--json` (machine output 
 | `stackr disable <id>... [--uninstall] [--purge] [--cascade]` | Sets `enabled: false`. Optionally uninstalls/purges immediately. |
 | `stackr setup` | Interactive wizard (§7.1). |
 | `stackr install [<id>...] [--force]` | No args: install every enabled app that isn't installed. With ids: enable them (+deps) and install. Already-installed apps are skipped unless `--force`. |
+| `stackr adopt <id>... [--reinstall]` | Claim a PATH install into `state.json` when provenance matches the recipe (or is unknown). `--reinstall` force-uninstalls then installs with stackr. |
 | `stackr uninstall <id>... [--purge] [--cascade]` | Runs `uninstall` (then `purge` if `--purge`) and sets `enabled: false`. Purge is per command. For mixed purge/no-purge, run two commands. |
 | `stackr check [<id>...] [--refresh] [--exit-code]` | Latest vs. current for enabled+installed apps (or the given ids). Skips apps where current == pin. Uses the cache unless `--refresh`. `stackr check stackr` checks stackr itself. |
 | `stackr update [<id>...] [--ignore-pin]` | Runs check, shows apps with updates, multi-select prompt (default all; `--yes` takes all), then runs `update` (or `install` if `update` is empty) and re-probes. `stackr update stackr` self-updates, then runs core sync (§9). |
 | `stackr doctor [--fix]` | Read-only diagnosis by default. `--fix` prompts per issue, `--fix --yes` applies the default fix for each (§7.2). |
 | `stackr core sync [--replace-all\|--keep-all]` | Run core sync manually (§9.2). |
 | `stackr app new <id>` | Scaffolds `apps/<id>/<id>.md` with every field commented and `enabled: false`. |
-| `stackr app validate [<id>...]` | Schema + semantic checks (id/dir match, required-or-defaulted commands, `exposes` or `version` present, regex compiles, deps exist, no cycles). Gives agents a feedback loop. `--json` output. |
+| `stackr app validate [<id>...]` | Schema + semantic checks (id/dir match, required-or-defaulted commands, `exposes` or `version` present, regex compiles, deps exist, no cycles). Warns when a `services:` entry had its expose link synthesized. Gives agents a feedback loop. `--json` output (includes `warnings`). |
 | `stackr app diff <id>` | Diff the user's file against the embedded core version, ignoring `enabled` and `pin`. Core apps only. |
 | `stackr app reset <id>` | Replace the file with the embedded core version, keeping `enabled` and `pin` and writing a `.bak`. Asks for confirmation. |
 | `stackr app edit <id>` / `app path <id>` | Open in `$EDITOR` / print the path. |
@@ -323,12 +396,14 @@ Use a prompt library (`inquire` or `dialoguer` multi-select) for v1, **not** a f
 |---|---|
 | Enabled, not installed | install |
 | Disabled, installed, `installed_by_stackr` | uninstall (no purge) |
-| Disabled, installed, not by stackr | report only. The prompt offers: enable / run uninstall anyway / leave |
-| Install recorded in state, but `exposes` not found | report "missing — reinstall?" → install if enabled |
+| Disabled, installed, not by stackr | adopt (claim) / reinstall with stackr / uninstall anyway / leave |
+| Enabled, installed, not by stackr | adopt / reinstall / leave |
+| Install recorded in state, but PATH exposes / version probe fails | report "missing — reinstall?" → install if enabled |
 | Enabled app with a disabled dependency | enable dependency |
 | Invalid app definition | report with validation errors |
 | Platform mismatch for an enabled app | report |
 | `.core-version` behind the binary | run core sync |
+| Enabled app PATH command shadowed (foreign hit wins; stackr-managed copy later on PATH) | leave (informational) |
 
 ---
 
@@ -427,7 +502,7 @@ IBM Plex — `stackr-gui`, `stackr-webui`, and the docs site
 - `Stackr::open(dir) -> Stackr` loads settings, apps and state.
 - `stackr.status(ids) -> Vec<AppStatus>` (probe), `stackr.check(ids, refresh) -> Vec<CheckResult>`.
 - `stackr.plan_install(ids, opts) -> Plan`, `plan_uninstall`, `plan_update`, `plan_setup(selection, purges)`, `doctor() -> Vec<Issue>`, `issue.fix_plan()`, `core_sync_preview() -> CoreSyncReport`, `apply_core_sync(choices)`.
-- `stackr.execute(plan, sink: impl EventSink) -> RunReport`. Events: `StepStarted`, `Output{app, line, stream}`, `PathRefreshed{changed}`, `StepFinished{status, duration}`, `PlanFinished`. The CLI prints them. The future API streams them over SSE.
+- `stackr.execute(plan, sink: impl EventSink) -> RunReport`. Events: `StepStarted`, `Output{app, line, stream}`, `PathRefreshed{changed}`, `StepFinished{status, duration}`, `PlanFinished`. The CLI prints them; GUI / webui / MCP consume the same reports (webui live stream: WebSocket `/ws/run`, SSE `/api/run-stream`).
 - `stackr.set_enabled(ids, bool)` / `set_pin(id, Option<String>)` do the line-level frontmatter edits (§4.1).
 
 ### 10.3 Crates in use (see `src/Cargo.toml`)
@@ -448,7 +523,10 @@ stubs where noted. Frontmatter `enabled`/`pin` edits are hand-written (no YAML r
   npm package that downloads per-platform binaries. The release workflow adds a minisign-signed
   `SHA256SUMS` (docs/release.md). Host signing uses Rust (`sign_release` / `verify_release`); no
   apt `minisign` on the runner.
-- CLI targets: `x86_64`/`aarch64` Linux **musl** and `x86_64`/`aarch64` macOS.
+- CLI targets: `x86_64`/`aarch64` Linux **musl** and `x86_64`/`aarch64` macOS. Published
+  asset names are short: `stackr-<arch>-linux.tar.gz` /
+  `stackr-<arch>-darwin.tar.gz` (no `-cli` in the asset; rename after cargo-dist; see
+  docs/release.md).
 - Package archives (job `build-packages`): `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`,
   `stackr-services`, `stackr-webui` as `<bin>-<arch>-unknown-linux-gnu.tar.gz` on the **same tag**.
   `stackr gui|webui|mcp|mcp-server|services` install like self-update when the binary is missing.
@@ -459,20 +537,25 @@ stubs where noted. Frontmatter `enabled`/`pin` edits are hand-written (no YAML r
   - cargo: `cargo install stackr-cli` (installs the `stackr` binary; crates `GPL-3.0-only`)
 
 ### 10.6 Core apps
-All ship with `enabled: false`. Nearly all install through `devbox global` (nixpkgs) or as
+All ship with `enabled: false`. Nearly all install through `nix profile` (nixpkgs) or as
 global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
 
-- **Bootstrap:** `nix` (official installer, single-user, `sudo: true`), `devbox` (`github-release`).
-- **Runtimes and toolchains (devbox):** `node`, `bun`, `deno`, `go`, `python`, `uv`, `mise`,
+- **Bootstrap:** `nix` (official installer, single-user, `sudo: true`); `brew`
+  (Homebrew official installer; Linux falls back to `$HOME/…` `--path` without root;
+  default `/home/linuxbrew` / macOS prefixes may still use sudo inside the installer);
+  `flatpak` (CLI via `source: nix`; apps use typed `source: flatpak` with `--user`).
+- **Runtimes and toolchains (`source: nix`):** `node`, `bun`, `deno`, `go`, `python`, `uv`, `mise`,
   `rustup`; plus `cargo` (script: stable toolchain via rustup).
-- **CLI tools (devbox):** `git`, `gh`, `ripgrep`, `fd`, `fzf`, `jq`, `yq`, `just`, `direnv`,
+- **CLI tools (`source: nix`):** `git`, `gh`, `ripgrep`, `fd`, `fzf`, `jq`, `yq`, `just`, `direnv`,
   `tmux`, `lazygit`, `neovim`, `cloudflared`, `age`, `sops`, `ffmpeg`, `herdr`.
 - **AI agents:** `claude-code`, `codex`, `gemini-cli`, `opencode`, `openclaw`, `pi`,
-  `pi-pocket`, `omniroute`, `paperclip`, `pnpm` (npm); `cursor` (devbox `cursor-cli`);
-  `hermes` (official script); `orca` (AppImage from GitHub releases).
+  `pi-pocket`, `omniroute`, `paperclip`, `pnpm` (npm); `cursor` (script: official
+  desktop AppImage/`.deb`/`.dmg` via `stackr download` beside the app file, plus
+  the agent CLI installer); `hermes` (official script); `orca` (AppImage from
+  GitHub releases).
 - **System services (`sudo: true`, official scripts):** `docker`, `ollama`, `tailscale`.
 
-`nix` → `devbox` → `node` → `claude-code` in one run is the canonical test of the PATH refresh.
+`nix` → `node` → `claude-code` in one run is the canonical test of the PATH refresh.
 .agents/docs/decisions.md records each choice and the apps that were researched but not added.
 
 ---
@@ -485,19 +568,21 @@ Covers the crate layout, the "core has no I/O" rule, how to run tests, the app-f
 ### 11.2 Bundled skills (for agents USING stackr on a user's machine)
 Skills ship in the binary and are installed with `stackr skills install`, because end users adding apps don't have the repo. Default install writes both `~/.claude/skills` and `~/.agents/skills` (same agents home `npx skills` / Cursor use). They're mirrored in the repo at `.agents/skills/` (plus a `.claude/skills` symlink).
 
-- **`stackr-new-app`** — Input: an app name, plus optional docs URL or instructions. Steps: run `stackr list --json` to avoid duplicates → research the official install method → pick the simplest `source` type (prefer npm/cargo/github-release over script) → `stackr app new <id>` → fill in the frontmatter (including the exact `exposes` commands) and a concise body → loop `stackr app validate <id>` until it's clean → `stackr info <id>` → tell the user the file path and the command (`stackr install <id>`), or install it if the user asked. Rules: never use `curl | bash` from unofficial sources, use the official installer URL only, and always fill in `uninstall`.
-- **`stackr-app-improve`** — Input: an id. Reads the app file and its `docs`/`repo`/`website`, fills in missing fields (`check`, `purge`, `exposes`, `docs`, `platforms`), tightens the version regex by actually running `version`, and validates. Never changes `enabled` or `pin`.
-- Later: `stackr-troubleshoot` (reads `doctor --json` plus logs).
+- **`stackr-new-app`** — Input: an app name, plus optional docs URL or instructions. Steps: run `stackr list --json` to avoid duplicates → research the official install method → pick the simplest `source` type (prefer npm/cargo/nix/github-release/appimage/deb/flatpak over script; `apt` only with `sudo: true`) → `stackr app new <id>` → fill in the frontmatter (full `exposes` catalog: prefer `{ kind: cli|gui, name }` and service-kind links; `services:` when needed) and a concise body → loop `stackr app validate <id>` until it's clean → `stackr info <id>` → tell the user the file path and the command (`stackr install <id>`), or install it if the user asked. Rules: never use `curl | bash` from unofficial sources, use the official installer URL only, and always fill in `uninstall`.
+- **`stackr-app-improve`** — Input: an id. Reads the app file and its `docs`/`repo`/`website`, fills in missing fields (`check`, `purge`, `exposes` catalog, `docs`, `platforms`), tightens the version regex by actually running `version`, and validates. Never changes `enabled` or `pin`.
+- **`stackr-troubleshoot`** — Input: optional app id / symptom. Steps: `stackr doctor --json` → read newest `$STACKR_DIR/logs/*` → `info`/`status`/`validate` when an id is known → explain each issue with evidence and the smallest fix → mutate only with user consent (`--dry-run` first). Never send sudo passwords through MCP.
+- **`stackr-migrate-apps`** — After a stackr upgrade (or newer binary vs disk): preview/apply `stackr core sync` (typically `--replace-all`) so core recipes match the running binary; validate; leave removed-upstream apps in place unless asked. Consent before writes. Hand off residual upstream bugs to `stackr-create-issue`.
+- **`stackr-create-issue`** — When an agent hits a **real** error/bug/misconfiguration while using stackr (CLI/MCP/UI→CLI): investigate → explain in-session → offer ignore / local fix / file issue (optional local workaround). Open `jasenmichael/stackr` issues only with consent, with repro + **proposed fix in code**. Not for vague features. Prefer migrate/troubleshoot first. Requires `gh` for create.
 
 ---
 
 ## 12. Containers, VMs and a shared home directory
 
-Core apps are Nix packages (`devbox global`) and npm globals on that profile's Node.js, so
+Core apps are Nix packages (`nix profile`) and npm globals on that profile's Node.js, so
 what they need persisted is **`/nix` and `$HOME`**:
 - **`/nix`:** the store, where every package's files live.
 - **`$HOME`:** `~/.stackr` (app files and `enabled` choices), `~/.nix-profile` and
-  `~/.local/state/nix`, the Devbox global profile (`~/.local/share/devbox/global`),
+  `~/.local/state/nix`, `~/.nix-profile`,
   `~/.local/bin`, `~/.npm-global` (npm prefix), `~/.cargo`/`~/.rustup`, and the
   shell config lines installers added.
 - **Never persists:** apt/deb packages, anything installed with `sudo` (the `docker`,
@@ -514,16 +599,14 @@ what's missing. docs/docker.md has the recommended mounts and an example.
 
 ## 12b. Packages and services
 
-See change `0008-companions-webui-mcp-services`, change `0009-core-app-services`, and ADR 0004. Summary:
+See change `0008-companions-webui-mcp-services`, change `0009-core-app-services`, and ADR 0004. Implemented summary:
 
-- App md may declare `services:` (one or many): optional `label`, `type`
-  webui|api|openapi|mcp (CLI/desktop kinds later), `start`, optional `port`/`url`/`cwd`,
-  optional hooks `pre_start` / `post_start` / `pre_stop` / `post_stop`. Md is source of
-  truth. List id `app/svc`. Distinct from `exposes` (PATH install probe).
+- **`exposes`** (§4.2.1) is the catalog. Service-kind entries (`webui` / `api` / `openapi` / `mcp`) tell agents and `stackr-services` **which** processes exist; each must set `service:` to a `services:` id.
+- **`services:`** is the only place a long-running process is defined: optional `label`, `type` webui|api|openapi|mcp, `start`, optional `port`/`url`/`cwd`/`health` (HTTP URL; start waits for 2xx; status may be `unhealthy`), optional hooks `pre_start` / `post_start` / `pre_stop` / `post_stop`. Md is source of truth. List id `app/svc`. An app may declare several. Load synthesizes a matching expose when only `services:` is present (validate warns; core apps declare both sides).
+- PATH kinds on `exposes` are unrelated to start/stop; they feed the installed probe (§6.4) and the catalog for CLIs/GUIs.
 - `$STACKR_DIR/config/apps/<id>.yml` holds user overrides (`cwd`, `service_env`, per-service port/url).
-- **Core service** `mcp-server`: `stackr services` still lists and Start/Stops it (CLI /
-  agents). Config `mcp-server.yml`, status `run/mcp-server.yml`. **Both UIs expose MCP
-  only on Settings** (edit/save + Start/Stop + URL) — not on the Services page.
+- Standalone services: `$STACKR_DIR/services/<id>/service.yml` (same optional hooks + `health`).
+- **Core service** `mcp-server`: `stackr services` lists and Start/Stops it (CLI / agents). Config `mcp-server.yml`, status `run/mcp-server.yml`. **Both UIs put MCP only on Settings** (edit/save + Start/Stop + URL) — not on the Services page.
 - Standalone services: `$STACKR_DIR/services/<id>/service.yml` (same optional hooks; not a stackr app).
 - Packages: `stackr-webui`, `stackr-mcp` (stdio), `stackr-mcp-server` (HTTP), `stackr-services`. No `stackr-api` binary. Mutate via CLI wrappers.
 - Flat configs beside `stackr.yml`: `mcp-server.yml` (HTTP MCP bind; both UIs edit/save);
@@ -542,11 +625,15 @@ user-facing install/run story.
 
 ### 13.1 Web UI (`stackr webui`)
 `stackr-webui` is a Nuxt app under `src/stackr-webui`. It runs the `stackr` CLI (wrappers); it does
-not link `stackr-core` for install/update/uninstall. Same sudo-via-CLI pattern as the GUI when
-`STACKR_SUDO_PASSWORD_STDIN=1` is set. Host path: release binary → bun → pnpm (prompt
-`stackr install pnpm`). Dev: `STACKR_WEBUI_DIR` or a checkout's `src/stackr-webui`.
-Default listen **`http://127.0.0.1:7437`** (dev and prod; override with `PORT` /
-`NITRO_PORT`). Not 3000. Local docs site (`src/stackr-website`) uses **7438**.
+not link `stackr-core` for install/update/uninstall. Mutating runs stream CLI output live over
+WebSocket `/ws/run` (SSE `/api/run-stream` fallback); dry-run plans stay on `POST /api/run`.
+For `sudo: true` apps it matches the GUI: plan confirm → password dialog → CLI with
+`STACKR_SUDO_PASSWORD_STDIN=1` and one password line on `sudo needed:` (password not stored or
+logged; scrubbed from streams). Host path: release binary (Bun `--compile` preferred in release
+CI via `STACKR_WEBUI_REQUIRE_COMPILE=1`) → bun → pnpm (prompt `stackr install pnpm`). Dev:
+`STACKR_WEBUI_DIR` or a checkout's `src/stackr-webui`. Default listen
+**`http://127.0.0.1:7437`** (dev and prod; override with `PORT` / `NITRO_PORT`). Not 3000. Local
+docs site (`src/stackr-website`) uses **7438**.
 **gui ≡ webui:** same pages and same UI elements (Dashboard Versions + metric tiles including
 Doctor and Services up). Contract: [spec-ui.md](.agents/docs/spec-ui.md).
 
@@ -561,7 +648,7 @@ mechanics: [spec-gui.md](.agents/docs/spec-gui.md). Brand icon: pink/turquoise/g
 `assets/icon/stackr.png` (`assets/icon/README.md`), shared with webui favicon/`icon.png`
 and the in-window mark; prod install writes
 `stackr-gui.desktop` + hicolor icons under `~/.local/share`. The release builds
-`stackr-gui-<arch>-unknown-linux-gnu.tar.gz` next to the musl CLI archives (job `build-packages`).
+`stackr-gui-<arch>-unknown-linux-gnu.tar.gz` next to the short-named CLI archives (job `build-packages`).
 When missing, `stackr gui` downloads that archive for the running CLI version, verifies the
 release signature, installs to `~/.local/bin`, and opens it. A cargo-installed CLI instead runs
 `cargo install stackr-gui --locked --force --version <CLI version>`. `--dry-run` prints the URL
@@ -590,13 +677,28 @@ release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `
 ## 15. Decisions in this spec
 1. `enabled` and `pin` live in the app file. stackr edits only those two lines, without re-serializing.
 2. Core apps are embedded in the binary and copied into `apps/` as disabled. stackr reads only `apps/`. Changed core apps prompt for replacement, keep `enabled`/`pin`, and write a `.bak`. Replacement doesn't reinstall unless the install method changed and the user agrees.
-3. Installed = `exposes` commands found on the PATH of a fresh login shell. No binary-location config anywhere.
-4. `state.json` only records which apps stackr installed.
+3. **`exposes` is the catalog** of what an app offers (PATH commands and/or service links). **Installed** is probed: no PATH exposes → `version`; with PATH exposes → all names on a fresh login-shell PATH **and** `version` succeeds when a version probe exists. No binary-location config. Service-kind exposes do not participate in the PATH probe; they select start/stop targets via `services:`.
+4. `state.json` only records which apps stackr installed (ownership). `adopt` / provenance classify foreign PATH hits; they do not redefine "installed".
 5. Purge is the `--purge` flag (plus a per-app toggle in `setup`). The `id::purge` syntax was dropped.
 6. `stackr.yml` holds global settings only. The CLI never auto-writes it; UIs may save user edits.
 7. `install <id>` also enables the app.
+8. `services:` is the only process definition; service-kind `exposes` are link-only (`kind` + `service`).
+9. Linux and macOS are both in scope (`platforms` on recipes; CI runs `cargo test` on both).
 
 ## 16. Open questions
-- macOS in v1, or Linux-only first?
-- Should `uninstall` of an app not installed by stackr be allowed without `--force`?
-- Should `stackr` refuse to run as root, or only warn?
+- Should `uninstall` of an app not installed by stackr be allowed without `--force`? (doctor already offers uninstall-anyway / adopt / reinstall / leave.)
+- Should `stackr` refuse to run as root, or only warn? (today: warns on `sudo: true` apps; does not refuse the whole CLI.)
+- Should PATH expose objects gain an optional human `label` (separate from `name`), or keep `label` only on `services:`?
+
+## 17. Stacks
+
+A **stack** is a directory of app definitions (same shape as `core-apps/`), from a
+local path or git URL, optionally with `stack.yml`. Adding/syncing **copies** apps
+into `$STACKR_DIR/apps/` (design principle: stackr still reads only `apps/`).
+Provenance lives in `$STACKR_DIR/stacks.json`. Collisions with core / another stack /
+user apps are refused unless `--on-conflict keep|replace`.
+
+Commands: `stackr stack add|list|sync|remove`. Human guide: [docs/stacks.md](docs/stacks.md).
+Full rules (sources, manifest, sync table, backups):
+[.agents/docs/spec-stacks.md](.agents/docs/spec-stacks.md). **SPEC.md wins** if that
+addendum disagrees.

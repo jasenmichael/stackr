@@ -75,6 +75,25 @@ fn feed_sudo_password(id: &str) -> Result<()> {
     Ok(())
 }
 
+/// Cache a URL next to the app markdown (`$STACKR_APP_DIR/<basename>`). No lock.
+fn cmd_download(url: &str, app_dir: Option<&Path>, force: bool, dry_run: bool) -> Result<i32> {
+    let dir = match app_dir
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("STACKR_APP_DIR").map(PathBuf::from))
+    {
+        Some(d) => d,
+        None => bail!("stackr download needs --app-dir or STACKR_APP_DIR"),
+    };
+    if dry_run {
+        println!("would download {url} into {}", dir.display());
+        return Ok(0);
+    }
+    let path = stackr_core::download::ensure_cached(&dir, url, force)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    println!("{}", path.display());
+    Ok(0)
+}
+
 pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     let g = cli.global.clone();
     // Commands that don't need a stackr dir.
@@ -106,6 +125,11 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             return launch_package_bin("stackr-services", g.dir.as_deref(), args, g.dry_run);
         }
         Command::Release { write } => return release_version(*write, g.dry_run),
+        Command::Download {
+            url,
+            app_dir,
+            force,
+        } => return cmd_download(url, app_dir.as_deref(), *force, g.dry_run),
         _ => {}
     }
     warn_if_root(&ui);
@@ -170,6 +194,10 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             let plan = sx.plan_install(&ids, &InstallOpts { force })?;
             run_plan(&mut sx, &ui, &g, plan, "install")
         }
+        Command::Adopt { ids, reinstall } => {
+            refresh_path(&mut sx, &ui);
+            adopt_cmd(&mut sx, &ui, &g, &ids, reinstall)
+        }
         Command::Uninstall {
             ids,
             purge,
@@ -214,7 +242,8 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         | Command::Mcp { .. }
         | Command::McpServer { .. }
         | Command::Services { .. }
-        | Command::Release { .. } => Ok(0),
+        | Command::Release { .. }
+        | Command::Download { .. } => Ok(0),
     }
 }
 
@@ -449,11 +478,27 @@ fn which_bin(name: &str) -> Option<PathBuf> {
     None
 }
 
-/// Default listen port for stackr-webui (dev + release). Override with PORT / NITRO_PORT.
+/// Default listen host/port for stackr-webui (dev + release). Loopback only.
+/// Override with HOST / NITRO_HOST and PORT / NITRO_PORT.
+const WEBUI_DEFAULT_HOST: &str = "127.0.0.1";
 const WEBUI_DEFAULT_PORT: &str = "7437";
 
-fn apply_webui_port_env(cmd: &mut std::process::Command) {
+fn apply_webui_listen_env(cmd: &mut std::process::Command) {
     // Only fill defaults when the caller did not set them — keep overrideable.
+    if std::env::var_os("HOST").is_none() && std::env::var_os("NITRO_HOST").is_none() {
+        cmd.env("HOST", WEBUI_DEFAULT_HOST);
+        cmd.env("NITRO_HOST", WEBUI_DEFAULT_HOST);
+    } else if std::env::var_os("HOST").is_some()
+        && std::env::var_os("NITRO_HOST").is_none()
+        && let Ok(h) = std::env::var("HOST")
+    {
+        cmd.env("NITRO_HOST", h);
+    } else if std::env::var_os("HOST").is_none()
+        && let Ok(h) = std::env::var("NITRO_HOST")
+    {
+        cmd.env("HOST", h);
+    }
+
     let port = std::env::var("PORT").ok();
     let nitro = std::env::var("NITRO_PORT").ok();
     match (port.as_deref(), nitro.as_deref()) {
@@ -471,12 +516,23 @@ fn apply_webui_port_env(cmd: &mut std::process::Command) {
     }
 }
 
+fn webui_listen_url() -> String {
+    let host = std::env::var("HOST")
+        .or_else(|_| std::env::var("NITRO_HOST"))
+        .unwrap_or_else(|_| WEBUI_DEFAULT_HOST.to_string());
+    let port = std::env::var("PORT")
+        .or_else(|_| std::env::var("NITRO_PORT"))
+        .unwrap_or_else(|_| WEBUI_DEFAULT_PORT.to_string());
+    format!("http://{host}:{port}")
+}
+
 fn exec_webui_bin(bin: &Path, dir: Option<&str>) -> Result<i32> {
+    eprintln!("stackr webui at {}", webui_listen_url());
     let mut cmd = std::process::Command::new(bin);
     if let Some(d) = dir {
         cmd.arg("--dir").arg(d);
     }
-    apply_webui_port_env(&mut cmd);
+    apply_webui_listen_env(&mut cmd);
     Ok(cmd
         .status()
         .with_context(|| format!("running {}", bin.display()))?
@@ -487,8 +543,9 @@ fn exec_webui_bin(bin: &Path, dir: Option<&str>) -> Result<i32> {
 fn run_webui_with_runtime(runtime: &Path, kind: &str, dir: Option<&str>) -> Result<i32> {
     let root = webui_source_dir()?;
     eprintln!(
-        "running webui with {kind} from {} (http://127.0.0.1:{WEBUI_DEFAULT_PORT})",
-        root.display()
+        "running webui with {kind} from {} ({})",
+        root.display(),
+        webui_listen_url()
     );
     let mut cmd = std::process::Command::new(runtime);
     if kind == "bun" {
@@ -502,15 +559,16 @@ fn run_webui_with_runtime(runtime: &Path, kind: &str, dir: Option<&str>) -> Resu
     if let Ok(exe) = std::env::current_exe() {
         cmd.env("STACKR_BIN", exe);
     }
-    apply_webui_port_env(&mut cmd);
+    apply_webui_listen_env(&mut cmd);
     Ok(cmd.status()?.code().unwrap_or(1))
 }
 
 fn run_webui_with_pnpm(dir: Option<&str>) -> Result<i32> {
     let root = webui_source_dir()?;
     eprintln!(
-        "running webui with pnpm from {} (http://127.0.0.1:{WEBUI_DEFAULT_PORT})",
-        root.display()
+        "running webui with pnpm from {} ({})",
+        root.display(),
+        webui_listen_url()
     );
     let frozen = std::process::Command::new("pnpm")
         .args(["install", "--frozen-lockfile"])
@@ -531,7 +589,7 @@ fn run_webui_with_pnpm(dir: Option<&str>) -> Result<i32> {
     if let Ok(exe) = std::env::current_exe() {
         cmd.env("STACKR_BIN", exe);
     }
-    apply_webui_port_env(&mut cmd);
+    apply_webui_listen_env(&mut cmd);
     Ok(cmd.status()?.code().unwrap_or(1))
 }
 
@@ -1184,6 +1242,41 @@ fn stack_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: StackCmd) -> Result<i32>
     }
 }
 
+fn adopt_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, ids: &[String], reinstall: bool) -> Result<i32> {
+    let _lock = sx.lock_checked()?;
+    let results = sx.adopt(ids, reinstall)?;
+    if ui.json {
+        println!("{}", serde_json::to_string_pretty(&results)?);
+    }
+    let mut code = 0;
+    for r in &results {
+        use stackr_core::adopt::AdoptAction;
+        match &r.action {
+            AdoptAction::Claimed { .. } | AdoptAction::AlreadyManaged { .. } => {
+                if !ui.json {
+                    ui.info(&r.message);
+                }
+            }
+            AdoptAction::NotInstalled | AdoptAction::RefusedForeign { .. } => {
+                if !ui.json {
+                    ui.warn(&r.message);
+                }
+                code = 1;
+            }
+            AdoptAction::Reinstall { plan, .. } => {
+                if !ui.json {
+                    ui.info(&r.message);
+                }
+                let rc = run_plan(sx, ui, g, plan.clone(), "adopt-reinstall")?;
+                if rc != 0 {
+                    code = rc;
+                }
+            }
+        }
+    }
+    Ok(code)
+}
+
 fn doctor(sx: &mut Stackr, ui: &Ui, g: &Global, fix: bool) -> Result<i32> {
     let (issues, warn) = sx.doctor();
     if let Some(w) = warn {
@@ -1246,6 +1339,16 @@ fn doctor(sx: &mut Stackr, ui: &Ui, g: &Global, fix: bool) -> Result<i32> {
                 } else {
                     sx.forget_record(&app)?;
                     ui.info(&format!("{app}: forgot stackr's install record"));
+                }
+            }
+            Fix::Adopt { app } => {
+                if g.dry_run {
+                    ui.info(&format!("would adopt '{app}'"));
+                } else if let Err(e) = sx.apply_adopt(&app) {
+                    ui.warn(&format!("{app}: adopt failed: {e}"));
+                    failed = true;
+                } else {
+                    ui.info(&format!("{app}: adopted"));
                 }
             }
             Fix::CoreSync => {
@@ -1856,7 +1959,6 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
     }
     for (k, v) in [
         ("depends", &d.depends),
-        ("exposes", &d.exposes),
         ("platforms", &d.platforms),
         ("docs", &d.docs),
         ("tags", &d.tags),
@@ -1864,6 +1966,9 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
         if !v.is_empty() {
             kv.push((k, v.join(", ")));
         }
+    }
+    if !d.exposes.is_empty() {
+        kv.push(("exposes", d.format_exposes()));
     }
     if d.sudo {
         kv.push(("sudo", "yes (commands call sudo)".into()));
@@ -1951,6 +2056,9 @@ fn app_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: AppCmd) -> Result<i32> {
                         for e in &x.errors {
                             println!("  - {e}");
                         }
+                    }
+                    for warn in &x.warnings {
+                        println!("  {} {warn}", ui.yellow("warning:"));
                     }
                 }
             }

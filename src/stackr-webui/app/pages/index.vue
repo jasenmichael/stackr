@@ -39,17 +39,7 @@ async function act(label: string, args: string[], withPlan = true) {
   busy.value = label
   note.value = ''
   try {
-    if (withPlan) {
-      const preview = await stackrAction(args, { dryRun: true })
-      if (!preview) return
-      if (!window.confirm(`Plan for stackr ${args.join(' ')}:\n\n${(preview.output || '').slice(0, 1500)}\n\nRun it?`)) {
-        return
-      }
-    }
-    else if (!window.confirm(`Run stackr ${args.join(' ')}?`)) {
-      return
-    }
-    const res = await stackrAction(args)
+    const res = await stackrRun(args, { withPlan })
     if (!res) return
     note.value = res.output || `${label} ok`
     await refresh()

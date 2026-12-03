@@ -30,9 +30,11 @@ github-attestations = true
 # release.yml has a hand-added minisign signing step in the host job (docs/release.md).
 # Re-add it after any `dist generate`.
 allow-dirty = ["ci"]
-# Build only the packages dist ships (stackr-cli) with -p, not --workspace. A workspace build
-# also compiles stackr-gui (gpui, freetype-sys), which has no musl C++ toolchain on the
-# runners; the window is built by the release workflow's build-gui jobs instead.
+# Build only the packages dist ships (Cargo package stackr-cli) with -p, not --workspace.
+# CLI archives start as stackr-<rust-triple>.tar.gz (dist.toml overrides package name);
+# scripts/rename-cli-archives.sh shortens them to stackr-<arch>-linux|darwin.tar.gz.
+# A workspace build also compiles stackr-gui (gpui, freetype-sys), which has no musl C++
+# toolchain on the runners; the window is built by the release workflow's build-gui jobs.
 precise-builds = true
 
 # Our POSIX installer, published as the `install.sh` release asset:

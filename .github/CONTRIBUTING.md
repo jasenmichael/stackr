@@ -4,7 +4,22 @@ Thanks for helping. The full guide is [docs/development.md](../docs/development.
 
 1. Install [mise](https://mise.jdx.dev), then run `mise install` and `mise run setup`.
 2. Open or pick an issue. Larger changes get a spec in `.agents/docs/changes/<issue>-<slug>/` before code.
-3. Branch from `main` (`feat/<issue>-<slug>`, `fix/…`, `hotfix/…`), commit with [Conventional Commits](https://www.conventionalcommits.org), and add a line to `CHANGELOG.md` under `[Unreleased]` for anything user-facing.
-4. Run `mise run ci` before pushing. Open a PR whose title is a Conventional Commit.
+3. Day-to-day work lands on **`development`** (staging). Release is a **draft** PR
+   `development` → `main` (long CI when the PR is marked ready). Hotfixes from `main`
+   are rare while the product is still heavily in development — prefer `development`.
+4. Commit with [Conventional Commits](https://www.conventionalcommits.org), and add a
+   line to `CHANGELOG.md` under `[Unreleased]` for anything user-facing.
+5. Run `mise run test` / `mise run ci` as appropriate before asking for review.
 
-Coding agents: start from [AGENTS.md](../AGENTS.md).
+Coding agents working **on this repo**: start from [AGENTS.md](../AGENTS.md).
+
+## Agent-filed issues (agents *using* stackr)
+
+End-user agents should install bundled skills (`stackr skills install`) and use:
+
+- **`stackr-troubleshoot`** / **`stackr-migrate-apps`** before escalating
+- **`stackr-create-issue`** only for real bugs/errors/misconfiguration, with consent,
+  a clear repro, and a **proposed fix in code** (see [docs/skills.md](../docs/skills.md))
+
+Prefer that over vague “feature” issues. Humans may still use
+[ISSUE_TEMPLATE](ISSUE_TEMPLATE/).

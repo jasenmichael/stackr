@@ -36,19 +36,19 @@ doctor_clean() {
   [ -z "$other" ]
 }
 
-# Quick set (default, a few minutes): one app per path that matters. jq = plain devbox app,
-# node = devbox + post_install + env.sh, claude-code = npm on Nix's node.
+# Quick set (default, a few minutes): one app per path that matters. jq = plain nix profile,
+# node = nix + post_install + env.sh, claude-code = npm on Nix's node.
 # E2E_FULL=1: the full sudo-free set (reuses host .data unless run.sh --fresh).
 if [ "${E2E_FULL:-0}" = 1 ]; then
-  DEVBOX_APPS=(node jq yq ripgrep fd fzf just gh age sops direnv lazygit tmux neovim go uv python bun deno mise herdr cloudflared rustup cursor)
+  NIX_APPS=(node jq yq ripgrep fd fzf just gh age sops direnv lazygit tmux neovim go uv python bun deno mise herdr cloudflared rustup cursor)
   NPM_APPS=(claude-code codex gemini-cli opencode pnpm pi)
   OTHER_APPS=(cargo)   # rustup toolchain (script)
 else
-  DEVBOX_APPS=(node jq)
+  NIX_APPS=(node jq)
   NPM_APPS=(claude-code)
   OTHER_APPS=()
 fi
-APPS=("${DEVBOX_APPS[@]}" "${NPM_APPS[@]}" "${OTHER_APPS[@]}")
+APPS=("${NIX_APPS[@]}" "${NPM_APPS[@]}" "${OTHER_APPS[@]}")
 # How to call each app's tool in a fresh login shell.
 declare -A RUN=(
   [node]="node --version && npm --version" [jq]="jq --version" [yq]="yq --version"
@@ -63,9 +63,9 @@ declare -A RUN=(
   [pnpm]="pnpm --version" [pi]="pi --version"
 )
 TOOLS=$(for a in "${APPS[@]}"; do printf '%s && ' "${RUN[$a]}"; done)true
-GONE='! command -v jq && ! command -v node && ! command -v claude && ! command -v devbox && ! command -v nix'
-# git is preinstalled in the image; the devbox global profile must not need it.
-expected_count() { echo $(( ${#APPS[@]} + 2 )); }  # + devbox + nix
+GONE='! command -v jq && ! command -v node && ! command -v claude && ! command -v nix'
+# git is preinstalled in the image; the nix profile must not need it.
+expected_count() { echo $(( ${#APPS[@]} + 1 )); }  # + nix
 installed_count() { stackr list --installed --json | grep -c '"installed": true'; }
 
 if [ "$mode" = install ]; then
@@ -158,8 +158,8 @@ else
 fi
 if [ "$mode" = persist ] && [ "${E2E_UNINSTALL:-0}" = 1 ]; then
   phase "uninstall npm + others (--purge)"     1 stackr uninstall "${NPM_APPS[@]}" "${OTHER_APPS[@]}" --purge --yes
-  phase "uninstall devbox apps (--purge)"      1 stackr uninstall "${DEVBOX_APPS[@]}" --purge --yes
-  phase "uninstall nix, devbox"                1 stackr uninstall nix devbox --purge --yes
+  phase "uninstall nix profile apps (--purge)" 1 stackr uninstall "${NIX_APPS[@]}" --purge --yes
+  phase "uninstall nix"                        1 stackr uninstall nix --purge --yes
   phase "nothing installed"                    1 bash -c 'out=$(stackr list --installed --json); echo "$out"; [ "$out" = "[]" ] || ! echo "$out" | grep -q "\"installed_by_stackr\": true"'
   phase "tools gone from PATH"                 1 login "$GONE"
   phase "doctor clean at end"                  1 doctor_clean

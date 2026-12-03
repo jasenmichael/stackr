@@ -3,12 +3,14 @@
 //! Frontends (the CLI today; an API/GUI later) call [`Stackr`] methods, get
 //! back plans and reports, and decide how to confirm and render them.
 
+pub mod adopt;
 pub mod app;
 pub mod check;
 pub mod cliwrap;
 pub mod coresync;
 pub mod dirs;
 pub mod doctor;
+pub mod download;
 pub mod error;
 pub mod events;
 pub mod exec;
@@ -22,6 +24,7 @@ pub mod plan;
 pub mod planner;
 pub mod platform;
 pub mod probe;
+pub mod provenance;
 pub mod registry;
 pub mod release_version;
 pub mod runner;
@@ -35,6 +38,7 @@ pub mod stacks;
 pub mod state;
 pub mod sudo;
 mod testutil;
+pub mod urlbin;
 pub mod userconfig;
 pub mod version;
 
@@ -90,6 +94,9 @@ pub struct AppStatus {
     pub valid: bool,
     pub errors: Vec<String>,
     pub notes: Vec<String>,
+    /// Present when PATH-installed; how the live paths relate to the recipe.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provenance: Option<provenance::Provenance>,
 }
 
 impl Stackr {
@@ -273,6 +280,7 @@ impl Stackr {
                 valid: false,
                 errors: b.errors.clone(),
                 notes: vec!["invalid".into()],
+                provenance: None,
             });
         }
         let app = self.app(id)?;
@@ -293,6 +301,10 @@ impl Stackr {
         if !errors.is_empty() {
             notes.push("invalid".into());
         }
+        let provenance = installed.then(|| provenance::classify(app, &ctx.path));
+        if let Some(p) = &provenance {
+            notes.push(format!("provenance: {} ({})", p.kind_label(), p.reason));
+        }
         Ok(AppStatus {
             id: id.to_string(),
             label: app.def.label.clone(),
@@ -308,6 +320,7 @@ impl Stackr {
             valid: errors.is_empty(),
             errors,
             notes,
+            provenance,
         })
     }
 
@@ -491,9 +504,9 @@ description: TODO one-line description
 # docs: []                      # URLs, or paths relative to this directory
 # platforms: []                 # e.g. [linux-x86_64, macos-aarch64]; omit for any
 # depends: []                   # other stackr app ids needed first
-exposes: [{id}]                 # commands that must be on PATH once installed
+exposes: [{id}]                 # PATH names; or {{ kind: gui, name: … }} / {{ kind: webui, service: default }}
 # pin: "1.2.3"                  # quoted
-source: {{ type: script }}       # script | npm | cargo | github-release | devbox | repo
+source: {{ type: script }}       # script | npm | cargo | github-release | appimage | deb | nix | repo
 version: {id} --version          # prints the installed version
 # version_regex: 'v(\d+\.\d+\.\d+)'
 # check: github:owner/{id}       # or npm:pkg, crates:pkg, or a shell command

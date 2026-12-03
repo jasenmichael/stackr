@@ -4734,7 +4734,9 @@ impl StackrWindow {
                     "Uninstall removes the tool. Purge also deletes its data. Both show a plan first."
                 }
                 Page::Settings => "Enter saves the editor.",
-                Page::Dashboard => "Attention is enabled-but-missing, or an invalid app file.",
+                Page::Dashboard => {
+                    "Needs attention means enabled but not installed, or a broken app file."
+                }
                 Page::Doctor => "Check reloads issues. A fix asks before it runs.",
                 Page::Setup => "Nothing changes until you run the plan.",
                 Page::Stacks => {

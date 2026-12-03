@@ -9,13 +9,15 @@ repo: https://github.com/python/cpython
 website: https://www.python.org
 docs: [https://docs.python.org/3/, https://www.nixhub.io/packages/python313]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes: [python3, python]
-source: { type: devbox, package: python313 }
+exposes:
+  - { kind: cli, name: python3 }
+  - { kind: cli, name: python }
+source: { type: nix, package: python313 }
 version: python3 --version
 ---
 # Python
 
-Installed from nixpkgs into your Devbox global profile (`devbox global add python313`),
+Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#python313`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 The package is `python313` (Python 3.13). To change it, edit `source.package` (e.g.
