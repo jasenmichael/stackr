@@ -14,7 +14,7 @@ Spec: [spec.md](spec.md) · Issue: #24 · Branch: `refactor/0024-skills-via-npx`
 
 ## Phase 3: MCP + UI
 
-- [ ] T5 [api] MCP skills tools via CLI wrappers (R8) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test --manifest-path src/Cargo.toml -p stackr-mcp — depends: T4
+- [x] T5 [api] MCP skills tools via CLI wrappers (R8) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test --manifest-path src/Cargo.toml -p stackr-mcp — depends: T4
 - [ ] T6 [ui] Gui + webui Skills management (list/add/remove/update/sync) (R9) — skills: incremental-implementation, frontend-ui-engineering, better-ui, better-writing, shadcn-vue — review: better-interface, interface-review — verify: cargo test --manifest-path src/Cargo.toml -p stackr-gui — depends: T4
 
 ## Phase 4: Close-out
