@@ -19,5 +19,5 @@ Spec: [spec.md](spec.md) · Issue: #24 · Branch: `refactor/0024-skills-via-npx`
 
 ## Phase 4: Close-out
 
-- [ ] T7 [docs] SPEC §3/§7/§11.2/layout, docs/skills.md + cli/agents, ADR, CHANGELOG, AGENTS CLI-write exception (R12) — skills: documentation-and-adrs, workspace-changes — review: — verify: rg -n 'embedded in the binary' docs SPEC.md || true — depends: T5,T6
+- [x] T7 [docs] SPEC §3/§7/§11.2/layout, docs/skills.md + cli/agents, ADR, CHANGELOG, AGENTS CLI-write exception (R12) — skills: documentation-and-adrs, workspace-changes — review: — verify: rg -n 'embedded in the binary' docs SPEC.md || true — depends: T5,T6
 - [ ] T8 [docs] Archive change 0024 after merge to development/main cut — skills: workspace-changes — verify: node scripts/workspace/change.mjs list — depends: T7
