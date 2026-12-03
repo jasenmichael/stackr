@@ -11,14 +11,27 @@ const hasUpdate = inject('hasUpdate') as (a: Record<string, unknown>) => boolean
 const { data: stacksData } = await useFetch('/api/stacks')
 
 const route = useRoute()
+const filterIds = ['all', 'installed', 'enabled', 'off', 'updates', 'pinned'] as const
+type FilterId = typeof filterIds[number]
+function parseFilter(v: unknown): FilterId {
+  return typeof v === 'string' && (filterIds as readonly string[]).includes(v)
+    ? (v as FilterId)
+    : 'all'
+}
 const q = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const filter = ref<FilterId>(parseFilter(route.query.filter))
 watch(
   () => route.query.q,
   (v) => {
     if (typeof v === 'string') q.value = v
   },
 )
-const filter = ref<'all' | 'installed' | 'enabled' | 'off' | 'updates' | 'pinned'>('all')
+watch(
+  () => route.query.filter,
+  (v) => {
+    filter.value = parseFilter(v)
+  },
+)
 const sort = ref<'name' | 'status' | 'version'>('name')
 const category = ref<string | null>(null)
 const stackFilter = ref<'all' | 'user' | string>('all')
@@ -576,11 +589,27 @@ const emptyMsg = computed(() => {
       <div v-if="appsPayload && appsPayload.ok === false" class="err">
         {{ appsPayload.error }}
       </div>
-      <div v-else-if="!(appsPayload?.apps?.length)" class="card muted">
-        No app files yet. Add a stack on the Stacks page, or run stackr app new.
+      <div v-else-if="!(appsPayload?.apps?.length)" class="card empty-card">
+        <p class="muted">No app files yet. Add a stack, or create an app with the CLI.</p>
+        <div class="toolbar">
+          <NuxtLink class="btn primary" to="/stacks">
+            Open Stacks
+          </NuxtLink>
+          <NuxtLink class="btn" to="/setup">
+            Open Setup
+          </NuxtLink>
+        </div>
       </div>
-      <div v-else-if="!apps.length" class="card muted">
-        {{ emptyMsg }}
+      <div v-else-if="!apps.length" class="card empty-card">
+        <p class="muted">{{ emptyMsg }}</p>
+        <button
+          v-if="filter !== 'all' || category || stackFilter !== 'all' || q.trim()"
+          type="button"
+          class="btn"
+          @click="filter = 'all'; category = null; stackFilter = 'all'; q = ''"
+        >
+          Clear filters
+        </button>
       </div>
       <div v-else class="app-list">
         <div

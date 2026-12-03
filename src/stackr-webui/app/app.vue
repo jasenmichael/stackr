@@ -195,6 +195,7 @@ watch(
           :class="{ active: item.match(route.path) }"
           :title="item.label"
           :aria-label="iconOnly ? item.label : undefined"
+          :aria-current="item.match(route.path) ? 'page' : undefined"
         >
           <NavIcon :name="item.icon" :label="item.label" />
           <span v-if="!iconOnly" class="nav-label">{{ item.label }}</span>
@@ -218,6 +219,7 @@ watch(
           :class="{ active: route.path.startsWith('/settings') }"
           title="Settings"
           :aria-label="iconOnly ? 'Settings' : undefined"
+          :aria-current="route.path.startsWith('/settings') ? 'page' : undefined"
         >
           <NavIcon name="settings" label="Settings" />
           <span v-if="!iconOnly" class="nav-label">Settings</span>
