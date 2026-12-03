@@ -52,11 +52,11 @@ Details: `spec-gui.md`.
   - The binary crate is `stackr-cli` (`src/stackr`), because crates.io already has a
     different crate named `stackr`. Its binary is `stackr`: `cargo install stackr-cli`.
     The owner chose this on 2026-11-30. GitHub release CLI archives are named
-    `stackr-cli-<arch>-linux.tar.gz` / `stackr-cli-<arch>-darwin.tar.gz` (Linux is still
-    musl under the hood; `scripts/rename-cli-archives.sh` shortens cargo-dist triples
-    before signing). crates.io stays `stackr-cli`. `stackr-core`, `stackr-cli`, and
-    `stackr-gui` are published at the same version. The workspace pins `stackr-core`
-    with `=X.Y.Z`.
+    `stackr-<arch>-linux.tar.gz` / `stackr-<arch>-darwin.tar.gz` (no `-cli` in the
+    GitHub asset; Linux is still musl; `scripts/rename-cli-archives.sh` shortens
+    cargo-dist triples before signing). crates.io stays `stackr-cli`. `stackr-core`,
+    `stackr-cli`, and `stackr-gui` are published at the same version. The workspace
+    pins `stackr-core` with `=X.Y.Z`.
   - Versions stay matched per install path (owner, 2026-11-30). A cargo install gets
     `stackr-cli` and, on Linux, `stackr-gui` from crates.io at exactly the release
     version (`cargo install <crate> --locked --force --version X.Y.Z`). The shell

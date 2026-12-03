@@ -40,10 +40,10 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Changed
 
-- GitHub release CLI archives use short names `stackr-cli-<arch>-linux.tar.gz` /
-  `stackr-cli-<arch>-darwin.tar.gz` (Linux build is still musl; rename runs before signing).
-  crates.io package stays `stackr-cli`; binary stays `stackr`. `install.sh`, npm, self-update,
-  E2E layout, and docs updated.
+- GitHub release CLI archives use short names `stackr-<arch>-linux.tar.gz` /
+  `stackr-<arch>-darwin.tar.gz` (no `-cli` in the asset; Linux build is still musl; rename
+  runs before signing). crates.io package stays `stackr-cli`; binary stays `stackr`.
+  `install.sh`, npm, self-update, E2E layout, and docs updated.
 - **Remove Devbox:** `source: nix` (`nix profile install nixpkgs#…`) replaces `source: devbox`; core app `devbox` deleted; implicit depend is `nix` only; docs/SPEC/E2E/skills updated. Existing Devbox profiles are not auto-migrated — reinstall / adopt.
 - Core apps: PATH `exposes` use structured `{ kind: cli|gui, name }` (service links unchanged). `cargo` catalogs toolchain CLIs; installed probe requires PATH **and** successful `version` when a version probe exists (rejects rustup proxy-only).
 - Docs/SPEC/apps/desktop/webui + agent UI specs prefer structured `exposes`

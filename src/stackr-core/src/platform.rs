@@ -22,7 +22,7 @@ impl Platform {
     }
 
     /// Short platform id used in CLI release asset names
-    /// (`stackr-cli-<arch>-linux|darwin.tar.gz`). Build triples stay musl / apple-darwin.
+    /// (`stackr-<arch>-linux|darwin.tar.gz`). Build triples stay musl / apple-darwin.
     pub fn release_target(&self) -> String {
         match self.os {
             "macos" => format!("{}-darwin", self.arch),

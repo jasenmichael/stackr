@@ -524,8 +524,9 @@ stubs where noted. Frontmatter `enabled`/`pin` edits are hand-written (no YAML r
   `SHA256SUMS` (docs/release.md). Host signing uses Rust (`sign_release` / `verify_release`); no
   apt `minisign` on the runner.
 - CLI targets: `x86_64`/`aarch64` Linux **musl** and `x86_64`/`aarch64` macOS. Published
-  asset names are short: `stackr-cli-<arch>-linux.tar.gz` /
-  `stackr-cli-<arch>-darwin.tar.gz` (rename after cargo-dist; see docs/release.md).
+  asset names are short: `stackr-<arch>-linux.tar.gz` /
+  `stackr-<arch>-darwin.tar.gz` (no `-cli` in the asset; rename after cargo-dist; see
+  docs/release.md).
 - Package archives (job `build-packages`): `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`,
   `stackr-services`, `stackr-webui` as `<bin>-<arch>-unknown-linux-gnu.tar.gz` on the **same tag**.
   `stackr gui|webui|mcp|mcp-server|services` install like self-update when the binary is missing.

@@ -1,6 +1,7 @@
-# cargo-dist archive base name matches the crates.io package (`stackr-cli`).
-# Published GitHub assets are shortened to `stackr-cli-<arch>-linux|darwin.tar.gz`
-# by scripts/rename-cli-archives.sh before signing. The binary inside stays `stackr`.
+# Overrides Cargo package name (`stackr-cli`) for cargo-dist only.
+# Archives start as stackr-<rust-triple>.tar.gz; scripts/rename-cli-archives.sh
+# shortens them to stackr-<arch>-linux|darwin.tar.gz before signing.
+# crates.io stays stackr-cli; the binary inside stays stackr.
 [package]
-name = "stackr-cli"
+name = "stackr"
 binaries = ["stackr"]
