@@ -73,8 +73,9 @@ stackr must expand `~` and `$HOME` itself, because `.env` files and quoted shell
 
 ## 3. Global settings: `stackr.yml`
 
-Optional. The CLI never auto-writes this file (plain YAML is fine). The desktop and
-web UIs may create or save intentional user edits.
+Optional. Plain YAML. The CLI does **not** auto-write this file except the surgical
+`skills:` list from `stackr skills add|remove|sync` (ADR 0005). The desktop and web UIs
+may create or save intentional full-file edits.
 
 ```yaml
 shell: bash                    # shell used to run app commands (default: bash)
@@ -82,6 +83,8 @@ jobs: 8                        # parallelism for checks/probes (installs are seq
 check_ttl: 6h                  # cache lifetime for latest-version lookups
 github_token_env: GITHUB_TOKEN # env var to read for GitHub API auth (optional)
 path_refresh_timeout: 10s      # §6.3
+skills:                        # packages for npx skills (optional; empty = none managed)
+  - jasenmichael/stackr
 ```
 
 ---
@@ -378,7 +381,7 @@ Global flags: `--dir <path>`, `-y/--yes`, `--dry-run`, `--json` (machine output 
 | `stackr app edit <id>` / `app path <id>` | Open in `$EDITOR` / print the path. |
 | `stackr schema` | Prints the JSON Schema for app frontmatter (generated from the Rust types with `schemars`). |
 | `stackr dir` | Prints the resolved stackr directory (§2.2) and does not create it. |
-| `stackr skills install [--dir <path>]` | Copies the bundled agent skills to `~/.claude/skills` **and** `~/.agents/skills` (or only the given `--dir`) (§11). |
+| `stackr skills list\|add\|remove\|update\|sync\|install` | Manage agent skills via `stackr.yml` `skills:` + `npx skills` (§11.2). `install` aliases `sync`. Needs Node on PATH. |
 
 ### 7.1 `stackr setup` flow
 1. **Select apps.** Multi-select of all apps for this platform, grouped by category, pre-checked = currently enabled. Space toggles, enter confirms.
@@ -481,7 +484,8 @@ stackr/
 │   └── npm/                   # @jasenmichael/stackr
 ├── build/                     # git-ignored; mirrors src/ (stackr, stackr-website, stackr-webui, …)
 ├── core-apps -> src/stackr-core/core-apps
-├── skills    -> src/stackr-core/skills
+├── skills/                    # agent skills (real dir; not embedded in the binary)
+│   └── …                      # src/stackr-core/skills → ../../skills
 ├── docker/                    # Dockerfiles + compose + .dockerignore (docs/docker.md)
 ├── docs/                      # human guide (website generates from these)
 ├── tests/e2e/                 # E2E scripts + fixture data (images in docker/)
@@ -565,8 +569,13 @@ global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
 ### 11.1 `AGENTS.md` (repo root, for agents working ON stackr)
 Covers the crate layout, the "core has no I/O" rule, how to run tests, the app-file schema (pointing to `stackr schema`), conventions (errors via `thiserror` in core and `anyhow` in the bin, no `unwrap` outside tests), and the definition of done (`cargo fmt`, `clippy -D warnings`, tests pass, `app validate` passes for all core apps, all core apps have `enabled: false`).
 
-### 11.2 Bundled skills (for agents USING stackr on a user's machine)
-Skills ship in the binary and are installed with `stackr skills install`, because end users adding apps don't have the repo. Default install writes both `~/.claude/skills` and `~/.agents/skills` (same agents home `npx skills` / Cursor use). They're mirrored in the repo at `.agents/skills/` (plus a `.claude/skills` symlink).
+### 11.2 Agent skills (for agents USING stackr on a user's machine)
+Skills live at repo-root `skills/` (not embedded in the binary). Desired packages are listed
+in `stackr.yml` `skills:`. `stackr skills` (CLI), MCP tools, and gui/webui Settings manage
+them by driving `npx skills` (add / remove / update / sync). Missing Node → install/enable
+the `node` app via stackr, then continue. stackr’s own skills ship as package
+`jasenmichael/stackr` (this repo’s `skills/` tree). After sync, agents find them under
+`~/.agents/skills` and other homes `npx skills` links (Claude, Cursor, etc.).
 
 - **`stackr-new-app`** — Input: an app name, plus optional docs URL or instructions. Steps: run `stackr list --json` to avoid duplicates → research the official install method → pick the simplest `source` type (prefer npm/cargo/nix/github-release/appimage/deb/flatpak over script; `apt` only with `sudo: true`) → `stackr app new <id>` → fill in the frontmatter (full `exposes` catalog: prefer `{ kind: cli|gui, name }` and service-kind links; `services:` when needed) and a concise body → loop `stackr app validate <id>` until it's clean → `stackr info <id>` → tell the user the file path and the command (`stackr install <id>`), or install it if the user asked. Rules: never use `curl | bash` from unofficial sources, use the official installer URL only, and always fill in `uninstall`.
 - **`stackr-app-improve`** — Input: an id. Reads the app file and its `docs`/`repo`/`website`, fills in missing fields (`check`, `purge`, `exposes` catalog, `docs`, `platforms`), tightens the version regex by actually running `version`, and validates. Never changes `enabled` or `pin`.
@@ -680,7 +689,7 @@ release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `
 3. **`exposes` is the catalog** of what an app offers (PATH commands and/or service links). **Installed** is probed: no PATH exposes → `version`; with PATH exposes → all names on a fresh login-shell PATH **and** `version` succeeds when a version probe exists. No binary-location config. Service-kind exposes do not participate in the PATH probe; they select start/stop targets via `services:`.
 4. `state.json` only records which apps stackr installed (ownership). `adopt` / provenance classify foreign PATH hits; they do not redefine "installed".
 5. Purge is the `--purge` flag (plus a per-app toggle in `setup`). The `id::purge` syntax was dropped.
-6. `stackr.yml` holds global settings only. The CLI never auto-writes it; UIs may save user edits.
+6. `stackr.yml` holds global settings only. The CLI never auto-writes it except surgical `skills:` edits from `stackr skills`; UIs may save user edits.
 7. `install <id>` also enables the app.
 8. `services:` is the only process definition; service-kind `exposes` are link-only (`kind` + `service`).
 9. Linux and macOS are both in scope (`platforms` on recipes; CI runs `cargo test` on both).

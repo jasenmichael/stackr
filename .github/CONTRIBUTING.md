@@ -15,7 +15,7 @@ Coding agents working **on this repo**: start from [AGENTS.md](../AGENTS.md).
 
 ## Agent-filed issues (agents *using* stackr)
 
-End-user agents should install bundled skills (`stackr skills install`) and use:
+End-user agents should sync skills (`stackr skills sync` / `add jasenmichael/stackr`) and use:
 
 - **`stackr-troubleshoot`** / **`stackr-migrate-apps`** before escalating
 - **`stackr-create-issue`** only for real bugs/errors/misconfiguration, with consent,
