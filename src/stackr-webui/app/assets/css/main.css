@@ -140,124 +140,23 @@ code {
     display: none;
   }
   .sidebar {
-    position: sticky;
-    top: 0;
-    z-index: 30;
     border-right: none;
     border-bottom: 1px solid var(--border);
-    flex-direction: column;
-    gap: 0.35rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
     width: auto !important;
     height: auto;
-    max-height: none;
-    padding: 0.5rem 0.65rem;
     overflow: visible;
-  }
-  .brand {
-    padding: 0.2rem 0.35rem 0.25rem;
-  }
-  .sidebar-toggle {
-    display: none;
   }
   .nav-main {
     flex: none;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 0.15rem;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .nav-main::-webkit-scrollbar {
-    display: none;
-  }
-  .nav-main .nav-link {
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.2rem;
-    width: auto;
-    min-width: 3.75rem;
-    min-height: 44px;
-    padding: 0.35rem 0.5rem;
-    margin-inline: 0;
-    font-size: 0.7rem;
-  }
-  .nav-main .nav-label {
-    display: block;
-    font-size: 0.65rem;
-    line-height: 1.1;
-  }
-  .nav-main .badge {
-    position: static;
-    margin-inline-start: 0;
-  }
-  .shell.sidebar-collapsed .nav-main .nav-link {
-    width: auto;
-    margin-inline: 0;
-    padding-inline: 0.5rem;
-  }
-  .shell.sidebar-collapsed .nav-main .nav-label {
-    display: block;
-  }
-  .shell.sidebar-collapsed .nav-main .badge {
-    position: static;
+    overflow: visible;
   }
   .sidebar-foot {
     flex-direction: row;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 0.15rem;
     margin-top: 0;
-    padding-top: 0.35rem;
     width: 100%;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-  }
-  .sidebar-foot::-webkit-scrollbar {
-    display: none;
-  }
-  .sidebar-foot .nav-link {
-    width: auto;
-    min-width: 2.75rem;
-    min-height: 40px;
-    padding: 0.35rem 0.55rem;
-    justify-content: center;
-  }
-  .sidebar-foot .nav-label {
-    display: none;
-  }
-  .sidebar-meta {
-    display: none;
-  }
-  .header {
-    padding: 0.85rem 1rem 0.4rem;
-  }
-  .header h1 {
-    font-size: 1.2rem;
-  }
-  .header p {
-    margin: 0.25rem 0 0.65rem;
-    font-size: 0.88rem;
-  }
-  .content {
-    padding: 0.85rem 1rem 1.5rem;
-    gap: 0.75rem;
-  }
-  .metrics {
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-    gap: 0.5rem;
-  }
-  .metric {
-    padding: 0.7rem 0.75rem;
-  }
-  .metric .n {
-    font-size: 1.4rem;
-  }
-  .main {
-    scroll-padding-top: 0.5rem;
   }
 }
 
@@ -540,31 +439,10 @@ code {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1rem;
-  display: block;
-  color: inherit;
-  transition: border-color 120ms ease, background 120ms ease;
 }
 
 .metric.alert {
   border-color: var(--amber);
-}
-
-.metric:focus-visible {
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
-}
-
-@media (hover: hover) {
-  .metric:hover {
-    background: var(--card-hover);
-    border-color: color-mix(in srgb, var(--border) 40%, var(--text));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .metric {
-    transition: none;
-  }
 }
 
 .metric .n {
@@ -627,10 +505,8 @@ code {
   touch-action: manipulation;
 }
 
-@media (hover: hover) {
-  .btn:hover:not(:disabled) {
-    background: var(--card-hover);
-  }
+.btn:hover:not(:disabled) {
+  background: var(--card-hover);
 }
 
 .btn:focus-visible {
@@ -784,16 +660,10 @@ code {
   touch-action: manipulation;
 }
 
+.app-row:hover,
 .app-row.open {
   background: var(--card-hover);
   border-color: #3f3f46;
-}
-
-@media (hover: hover) {
-  .app-row:hover {
-    background: var(--card-hover);
-    border-color: #3f3f46;
-  }
 }
 
 .app-row:focus-visible {
@@ -855,21 +725,8 @@ code {
   border-radius: 6px;
 }
 
-@media (hover: hover) {
-  .setup-row:hover {
-    background: var(--card-hover);
-  }
-}
-
-.empty-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  align-items: flex-start;
-}
-
-.empty-card p {
-  margin: 0;
+.setup-row:hover {
+  background: var(--card-hover);
 }
 
 .setup-row input {
