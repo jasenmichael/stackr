@@ -32,10 +32,29 @@ watch(
     filter.value = parseFilter(v)
   },
 )
+
 const sort = ref<'name' | 'status' | 'version'>('name')
 const category = ref<string | null>(null)
 const stackFilter = ref<'all' | 'user' | string>('all')
 const expanded = ref<string | null>(null)
+const router = useRouter()
+function setFilter(id: FilterId) {
+  filter.value = id
+  const query = { ...route.query } as Record<string, string | string[] | undefined>
+  if (id === 'all') delete query.filter
+  else query.filter = id
+  void router.replace({ query })
+}
+function clearFilters() {
+  filter.value = 'all'
+  category.value = null
+  stackFilter.value = 'all'
+  q.value = ''
+  const query = { ...route.query } as Record<string, string | string[] | undefined>
+  delete query.filter
+  delete query.q
+  void router.replace({ query })
+}
 const busy = ref<string | null>(null)
 const note = ref('')
 const plan = ref('')
@@ -514,7 +533,7 @@ const emptyMsg = computed(() => {
           type="button"
           class="chip"
           :class="{ active: filter === f.id }"
-          @click="filter = f.id"
+          @click="setFilter(f.id)"
         >
           {{ f.label }}
         </button>
@@ -606,7 +625,7 @@ const emptyMsg = computed(() => {
           v-if="filter !== 'all' || category || stackFilter !== 'all' || q.trim()"
           type="button"
           class="btn"
-          @click="filter = 'all'; category = null; stackFilter = 'all'; q = ''"
+          @click="clearFilters"
         >
           Clear filters
         </button>
@@ -754,10 +773,25 @@ const emptyMsg = computed(() => {
   align-items: center;
   gap: 0.5rem;
   flex-shrink: 0;
+  flex-wrap: wrap;
 }
 .header-actions .search {
   width: 14rem;
-  max-width: 40vw;
+  max-width: min(40vw, 16rem);
+}
+@media (max-width: 640px) {
+  .header-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .header-actions {
+    width: 100%;
+  }
+  .header-actions .search {
+    width: 100%;
+    max-width: none;
+    flex: 1;
+  }
 }
 .apps-content {
   flex: 1;
@@ -790,6 +824,7 @@ const emptyMsg = computed(() => {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
+  flex-wrap: wrap;
 }
 .app-card-text {
   flex: 1;

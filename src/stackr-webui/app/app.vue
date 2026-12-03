@@ -90,16 +90,6 @@ function toggleTheme() {
   applyTheme(theme.value === 'dark' ? 'light' : 'dark')
 }
 
-onMounted(() => {
-  const raw = localStorage.getItem(SIDEBAR_KEY)
-  const n = raw ? Number(raw) : NaN
-  if (Number.isFinite(n)) {
-    sidebarWidth.value = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, n))
-  }
-  const t = localStorage.getItem(THEME_KEY)
-  applyTheme(t === 'light' ? 'light' : 'dark')
-})
-
 function persistWidth() {
   localStorage.setItem(SIDEBAR_KEY, String(sidebarWidth.value))
 }
@@ -162,6 +152,26 @@ watch(
     if (el) el.scrollTop = el.scrollHeight
   },
 )
+
+function onGlobalKeydown(ev: KeyboardEvent) {
+  if (ev.key === 'Escape' && liveLogOpen.value && !liveLogRunning.value) {
+    liveLogOpen.value = false
+  }
+}
+
+onMounted(() => {
+  const raw = localStorage.getItem(SIDEBAR_KEY)
+  const n = raw ? Number(raw) : NaN
+  if (Number.isFinite(n)) {
+    sidebarWidth.value = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, n))
+  }
+  const t = localStorage.getItem(THEME_KEY)
+  applyTheme(t === 'light' ? 'light' : 'dark')
+  window.addEventListener('keydown', onGlobalKeydown)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
+})
 </script>
 
 <template>
@@ -279,6 +289,7 @@ watch(
           <button
             type="button"
             class="btn"
+            aria-label="Hide run log"
             :aria-expanded="liveLogOpen"
             @click="liveLogOpen = false"
           >
