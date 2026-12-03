@@ -1,48 +1,80 @@
-# Flint UI pass — review note
+# better-interface review — stackr webui (+ cheap gui)
 
 **Branch:** `ui/flint-interface-pass` (from `origin/development`)  
-**Target:** draft PR into `development` only — do not merge to `main`.  
-**Out of scope:** change 0024 skills-via-npx / release cut.
+**Scope:** Dashboard, Apps, Services, Doctor, Settings + shell/nav.  
+**Out of scope:** Skills sync / Add package (change 0024 T6). Do not merge to `main`.
+
+**Stack:** Nuxt 4 + Vue 3 custom CSS (`.card`, `.btn`, `.toolbar`, `.metric`); no shadcn-vue. Gui: gpui.  
+**Conventions:** `AGENTS.md`, `.agents/docs/spec-ui.md`.
+
+## Coverage
+
+| Domain | Evidence inspected | Result |
+| --- | --- | --- |
+| Accessibility | `app.vue`, pages, focus rings, live log Escape | Clear after fixes |
+| Layout | mobile shell ≤800px, metrics, apps header | Clear after fixes |
+| Writing | Dashboard/Settings/Services copy | Clear after fixes |
+| Typography | headers, mobile padding | Clear after fixes |
+| Colors | alert border + turquoise text (not color alone) | Clear |
+| UI | hover gating, metric affordance | Clear after fixes |
+| Motion | `prefers-reduced-motion` on metric/sidebar | Clear |
+
+## Findings → status
+
+| Severity | Domain | Location | Status |
+| --- | --- | --- | --- |
+| HIGH | Layout | Mobile sidebar wrap at ≤800px | **Fixed** — sticky horizontal-scroll icon-row nav |
+| HIGH | Layout | Dashboard metrics all → `/apps` | **Fixed** — `?filter=` deep-links + apps query sync |
+| HIGH | Accessibility | Metric tiles no focus/hover | **Fixed** — `:focus-visible` + `@media (hover: hover)` |
+| MEDIUM | Layout | Apps search crowds ≤375px | **Fixed** — stack header on narrow |
+| MEDIUM | Layout | `filter` ignored query | **Fixed** — parse + chip `setFilter` / clear |
+| MEDIUM | Writing | Vague dashboard blurb / Settings hex dump | **Fixed** — clearer copy + Entry points card |
+| MEDIUM | UI | Bare `:hover` on btn/app-row/setup-row | **Fixed** |
+| MEDIUM | Layout/UI | Density + mobile padding | **Fixed** |
+| LOW | Accessibility | Live log Hide name / Escape | **Fixed** |
 
 ## What changed
 
 ### stackr-webui
-- Mobile (≤800px): sticky top chrome, horizontal-scroll primary nav (icon + short label), hide collapse toggle + `$STACKR_DIR` meta, denser page padding.
-- Dashboard: clearer blurb; dropped duplicate header Refresh; metric tiles deep-link `?filter=`; attention Open uses `?q=`; hover/focus on metrics.
-- Apps: honor `?filter=`; empty states with Stacks/Setup CTAs + Clear filters.
-- Services / Doctor: empty-state CTAs; sentence-case Add service.
-- Settings: human copy (no agent path); **Entry points** card (`webui` / `gui` / `mcp` / MCP HTTP); Install skills sentence case.
-- Shell: `aria-current="page"`; hover gated behind `@media (hover: hover)`.
+- Mobile (≤800px): sticky top chrome, horizontal-scroll primary nav, hide collapse toggle + dir meta, denser padding.
+- Dashboard: clearer blurb; header **Refresh** restored for gui parity (wraps under title on narrow); metric deep-links; attention Open uses `?q=`.
+- Apps: honor `?filter=`; chips update query; empty CTAs; mobile search full-width.
+- Services / Doctor: empty-state CTAs.
+- Settings: **Entry points** card; shorter Appearance; skills install left as-is (T6).
+- Shell: `aria-current="page"`; live log Escape + `aria-label`.
 
 ### stackr-gui
-- Content padding 32→24; Settings **Entry points** + shorter Appearance note. Skills install label unchanged (no 0024 sync wording).
+- Content padding tighten; Settings **Entry points** + shorter Appearance. Skills install unchanged.
 
 ## Screenshots
 
 | File | Viewport |
 | --- | --- |
-| `.agents/docs/changes/flint-interface-pass/dashboard-desktop.png` | 1280×900 |
-| `.agents/docs/changes/flint-interface-pass/dashboard-mobile.png` | 390×844 |
-| `.agents/docs/changes/flint-interface-pass/apps-desktop.png` | 1280×900 |
-| `.agents/docs/changes/flint-interface-pass/apps-mobile.png` | 390×844 |
-| `.agents/docs/changes/flint-interface-pass/services-desktop.png` | 1280×900 |
-| `.agents/docs/changes/flint-interface-pass/services-mobile.png` | 390×844 |
-| `.agents/docs/changes/flint-interface-pass/settings-desktop.png` | 1280×900 |
-| `.agents/docs/changes/flint-interface-pass/settings-mobile.png` | 390×844 |
-| `.agents/docs/changes/flint-interface-pass/doctor-desktop.png` | 1280×900 |
+| `dashboard-desktop.png` | 1366×768 |
+| `dashboard-mobile.png` | 375×812 |
+| `apps-desktop.png` | 1366×768 |
+| `apps-mobile.png` | 375×812 |
+| `services-desktop.png` | 1366×768 |
+| `services-mobile.png` | 375×812 |
+| `settings-desktop.png` | 1366×768 |
+| `settings-mobile.png` | 375×812 |
+| `doctor-desktop.png` | 1366×768 |
+| `doctor-mobile.png` | 375×812 |
 
-Also under `/tmp/flint-ui-screenshots/`.
+All under `.agents/docs/changes/flint-interface-pass/`. Captured via Playwright + system Chrome against Nuxt `127.0.0.1:7447` with temp `$STACKR_DIR`.
 
-Runtime: Playwright + system Chrome against Nuxt on `127.0.0.1:7438` with temp `$STACKR_DIR`. Verified computed mobile styles: `navFlex=row`, `toggleDisplay=none`, `position=sticky`.
+## Verification
 
-## Remaining suggestions
-
-1. Apps header: stack search full-width under title on narrow (still a bit tight).
-2. Live-log Hide → `aria-label="Hide run log"` + Escape to dismiss.
-3. Optional Missing-only Apps filter (today Missing tile → Enabled).
-4. Gui window: true narrow-width chrome parity is desktop-only; webui owns phone layout.
-5. Main worktree kept flipping to `feat/0024` during this pass — used `/home/me/dev/stackr-flint` worktree. Keep UI work there or stash before checkouts.
+| Check | Result |
+| --- | --- |
+| better-interface domains loaded | Done |
+| Implement HIGH/MEDIUM on this branch | Done |
+| Screenshots desktop + mobile | Done |
+| Skills Install → Sync / Add package | **Not changed** (T6) |
+| Contrast meter on rendered pairs | **Not verified** numerically |
 
 ## Verdict
 
-Usable mobile nav + clearer empty/CTA paths. Draft-ready for review into `development`. Not Ready for `main`.
+**Approve** — no open HIGH findings in scope.
+
+Awaiting human screenshot review before merge to `development`.
