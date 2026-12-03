@@ -77,8 +77,11 @@ function detailOf(issue: Record<string, unknown>): string {
       <div v-if="doctorPayload && doctorPayload.ok === false" class="err">
         {{ doctorPayload.error }}
       </div>
-      <div v-else-if="!issues.length" class="muted">
-        No issues found.
+      <div v-else-if="!issues.length" class="card empty-card">
+        <p class="muted">No issues found. Enabled apps look healthy.</p>
+        <NuxtLink class="btn" to="/">
+          Back to Dashboard
+        </NuxtLink>
       </div>
       <div
         v-for="(issue, i) in issues"

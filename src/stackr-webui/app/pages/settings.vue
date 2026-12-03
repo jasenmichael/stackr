@@ -109,7 +109,7 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
   <div>
     <header class="header">
       <h1>Settings</h1>
-      <p>Every config surface: stackr.yml, MCP, skills, paths, CLI. Same contract as desktop — see .agents/docs/spec-ui.md.</p>
+      <p>stackr.yml, MCP, skills, paths, and CLI. Same surfaces as the desktop window.</p>
     </header>
     <div class="content">
       <div class="toolbar">
@@ -126,9 +126,32 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
       <div class="card">
         <strong>Appearance</strong>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          Dark is default. Brand: pink <code>#F3C6B6</code>, turquoise <code>#2EC4B6</code>, ginger
-          <code>#D9621C</code>
-          (same as the app mark). Use the Light/Dark control in the sidebar footer.
+          Dark is default. Use Light/Dark in the sidebar. Brand mark: pink, turquoise, ginger.
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Entry points</strong>
+        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
+          Launch surfaces from the CLI. This page configures them; it does not replace them.
+        </div>
+        <div class="settings-grid" style="margin-top: 0.75rem">
+          <div class="settings-row">
+            <span class="muted">Web UI</span>
+            <code translate="no">stackr webui</code>
+          </div>
+          <div class="settings-row">
+            <span class="muted">Desktop</span>
+            <code translate="no">stackr gui</code>
+          </div>
+          <div class="settings-row">
+            <span class="muted">MCP stdio</span>
+            <code translate="no">stackr mcp</code>
+          </div>
+          <div class="settings-row">
+            <span class="muted">MCP HTTP</span>
+            <span class="muted">Start/Stop in the card below</span>
+          </div>
         </div>
       </div>
 
@@ -274,7 +297,7 @@ const effective = computed(() => data.value?.settings?.effective ?? {})
             translate="no"
           >
           <button type="button" class="btn primary" :disabled="!!busy" @click="installSkills">
-            Install Skills
+            Install skills
           </button>
         </div>
       </div>
