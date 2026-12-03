@@ -10,7 +10,7 @@ Spec: [spec.md](spec.md) · Issue: #24 · Branch: `refactor/0024-skills-via-npx`
 ## Phase 2: Manager core + CLI
 
 - [x] T3 [api] Skills manager: Node probe, plan `npx skills` cmds, EventSink execution, config reconcile (R3–R5, R10) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test --manifest-path src/Cargo.toml -p stackr-core — depends: T2
-- [ ] T4 Expand `stackr skills` subcommands list/add/remove/update/sync|install + `--json` (R6) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test --manifest-path src/Cargo.toml -p stackr-cli — depends: T3
+- [x] T4 Expand `stackr skills` subcommands list/add/remove/update/sync|install + `--json` (R6) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test --manifest-path src/Cargo.toml -p stackr-cli — depends: T3
 
 ## Phase 3: MCP + UI
 
