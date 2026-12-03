@@ -963,3 +963,47 @@ textarea.input {
     width: auto;
   }
 }
+
+
+/* Flint mobile rail — high specificity so it wins over base .nav-link width */
+@media (max-width: 800px) {
+  .shell.sidebar-collapsed .sidebar,
+  .shell .sidebar {
+    position: sticky !important;
+    top: 0;
+    z-index: 30;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+  .shell .sidebar-toggle {
+    display: none !important;
+  }
+  .shell .nav-main {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
+  .shell .nav-main .nav-link,
+  .shell.sidebar-collapsed .nav-main .nav-link {
+    flex-direction: column !important;
+    width: auto !important;
+    min-width: 3.75rem !important;
+    max-width: 5.5rem;
+    margin-inline: 0 !important;
+  }
+  .shell .nav-main .nav-label,
+  .shell.sidebar-collapsed .nav-main .nav-label {
+    display: block !important;
+  }
+  .shell .sidebar-foot {
+    flex-direction: row !important;
+    width: 100% !important;
+  }
+  .shell .sidebar-foot .nav-label,
+  .shell .sidebar-meta {
+    display: none !important;
+  }
+}
