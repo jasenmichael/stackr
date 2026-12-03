@@ -4,7 +4,7 @@ Spec: [spec.md](spec.md) · Issue: #24 · Branch: `refactor/0024-skills-via-npx`
 
 ## Phase 1: Layout + config schema
 
-- [ ] T1 [data] Move `src/stackr-core/skills` → repo-root `skills/`; symlink or drop in-crate path; remove `include_dir!` embed (R1) — skills: test-driven-development, deprecation-and-migration — review: code-review-and-quality — verify: cargo test --manifest-path src/Cargo.toml -p stackr-core skills::
+- [x] T1 [data] Move `src/stackr-core/skills` → repo-root `skills/`; symlink or drop in-crate path; remove `include_dir!` embed (R1) — skills: test-driven-development, deprecation-and-migration — review: code-review-and-quality — verify: cargo test --manifest-path src/Cargo.toml -p stackr-core skills::
 - [ ] T2 [data] Add `skills:` to `Settings` / `stackr.yml` parse+defaults; surgical set/list helpers (R2, R7) — skills: test-driven-development — review: code-review-and-quality — verify: cargo test --manifest-path src/Cargo.toml -p stackr-core settings:: — depends: T1
 
 ## Phase 2: Manager core + CLI
