@@ -8,7 +8,7 @@ you do not link that from UI or MCP for install/update/uninstall.
 
 | Flag | Meaning |
 | --- | --- |
-| `--dir <path>` | Stackr directory (default: `STACKR_DIR`, then `~/.stackr`). For `skills install`, a single skills destination (default without `--dir`: `~/.claude/skills` **and** `~/.agents/skills`). |
+| `--dir <path>` | Stackr directory (default: `STACKR_DIR`, then `~/.stackr`). |
 | `-y` / `--yes` | Answer yes to prompts; required for non-interactive plans that need confirm |
 | `--dry-run` | Print the plan / download URL; change nothing |
 | `--json` | Machine-readable JSON (agents and GUIs use this) |
@@ -113,11 +113,14 @@ See [stacks.md](stacks.md).
 ### Skills
 
 ```sh
-stackr skills install               # → ~/.claude/skills and ~/.agents/skills
-stackr skills install --dir ~/.cursor/skills
+stackr skills list
+stackr skills add jasenmichael/stackr
+stackr skills remove jasenmichael/stackr
+stackr skills update
+stackr skills sync                  # install is an alias
 ```
 
-See [skills.md](skills.md).
+Needs Node/`npx` on PATH. Desired packages live in `stackr.yml` `skills:`. See [skills.md](skills.md).
 
 ### Packages
 

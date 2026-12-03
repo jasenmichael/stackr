@@ -40,6 +40,10 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Changed
 
+- **Skills via `npx skills`:** repo-root `skills/` (not embedded). `stackr.yml` `skills:`
+  is SoT; `stackr skills list|add|remove|update|sync` (+ MCP/UI) drive `npx skills`.
+  CLI may surgically edit only `skills:`. Default package `jasenmichael/stackr`. Needs
+  Node. Docs/SPEC/ADR 0005.
 - GitHub release CLI archives use short names `stackr-<arch>-linux.tar.gz` /
   `stackr-<arch>-darwin.tar.gz` (no `-cli` in the asset; Linux build is still musl; rename
   runs before signing). crates.io package stays `stackr-cli`; binary stays `stackr`.

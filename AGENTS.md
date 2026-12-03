@@ -47,8 +47,9 @@ build/                        git-ignored; mirrors src/ (stackr, stackr-website,
 - No `unwrap()`/`expect()` outside tests, except `expect` on compile-time-constant regexes.
 - stackr changes only the `enabled:` and `pin:` lines of an app file, through
   `frontmatter::set_field`. It never re-serializes YAML.
-- The CLI never auto-writes `stackr.yml`. Gui and webui Settings may Save intentional
-  user edits (same file). Do not claim “stackr never edits config” in UI copy.
+- The CLI never auto-writes `stackr.yml` **except** surgical `skills:` edits from
+  `stackr skills add|remove|sync` (ADR 0005). Gui and webui Settings may Save intentional
+  full-file edits. Do not claim “stackr never edits config” in UI copy.
 - "Installed" is always probed (PATH `exposes` on fresh-shell PATH **and** `version` when a version probe exists; or `version` alone when no PATH exposes), never read from `state.json`. `exposes` is the catalog (PATH + service-kind links); see SPEC §1.1 / §4.2.1 / §6.4.
 - Never hard-code binary locations. The exception: `github-release` / `appimage` / `deb` place bins in `~/.local/bin`.
 - Core apps stay user-level: no `sudo` in any core app recipe.
