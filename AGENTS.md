@@ -24,8 +24,7 @@ src/stackr-webui/                    Nuxt stackr-webui
 src/stackr-website/                  docs site (Docus); brand in app.css (pink/turquoise/ginger; dark default)
 src/npm/                      @jasenmichael/stackr
 core-apps -> src/stackr-core/core-apps
-skills/                       agent skills for users (not embedded in the binary)
-src/stackr-core/skills -> ../../skills
+skills/                       agent skills (repo root; installed via npx / `stackr skills`)
 docker/                       Dockerfiles + compose + .dockerignore (docs/docker.md)
 .agents/skills/               managed skill links (`mise run setup`)
 .agents/workspace.json        packages, skill profiles, root allowlist

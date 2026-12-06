@@ -484,8 +484,7 @@ stackr/
 │   └── npm/                   # @jasenmichael/stackr
 ├── build/                     # git-ignored; mirrors src/ (stackr, stackr-website, stackr-webui, …)
 ├── core-apps -> src/stackr-core/core-apps
-├── skills/                    # agent skills (real dir; not embedded in the binary)
-│   └── …                      # src/stackr-core/skills → ../../skills
+├── skills/                    # agent skills (repo root; `stackr skills` / npx)
 ├── docker/                    # Dockerfiles + compose + .dockerignore (docs/docker.md)
 ├── docs/                      # human guide (website generates from these)
 ├── tests/e2e/                 # E2E scripts + fixture data (images in docker/)
@@ -570,11 +569,11 @@ global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
 Covers the crate layout, the "core has no I/O" rule, how to run tests, the app-file schema (pointing to `stackr schema`), conventions (errors via `thiserror` in core and `anyhow` in the bin, no `unwrap` outside tests), and the definition of done (`cargo fmt`, `clippy -D warnings`, tests pass, `app validate` passes for all core apps, all core apps have `enabled: false`).
 
 ### 11.2 Agent skills (for agents USING stackr on a user's machine)
-Skills live at repo-root `skills/` (not embedded in the binary). Desired packages are listed
-in `stackr.yml` `skills:`. `stackr skills` (CLI), MCP tools, and gui/webui Settings manage
-them by driving `npx skills` (add / remove / update / sync). Missing Node → install/enable
-the `node` app via stackr, then continue. stackr’s own skills ship as package
-`jasenmichael/stackr` (this repo’s `skills/` tree). After sync, agents find them under
+Skill content for this repo lives in root `skills/`. Desired packages are listed in
+`stackr.yml` `skills:`. Users install with `npx skills`, or with `stackr skills`
+(CLI / MCP / gui / webui), which runs `npx skills` under the hood (add / remove /
+update / sync). Missing Node → install/enable the `node` app via stackr, then continue.
+stackr’s own skills are package `jasenmichael/stackr`. After sync, agents find them under
 `~/.agents/skills` and other homes `npx skills` links (Claude, Cursor, etc.).
 
 - **`stackr-new-app`** — Input: an app name, plus optional docs URL or instructions. Steps: run `stackr list --json` to avoid duplicates → research the official install method → pick the simplest `source` type (prefer npm/cargo/nix/github-release/appimage/deb/flatpak over script; `apt` only with `sudo: true`) → `stackr app new <id>` → fill in the frontmatter (full `exposes` catalog: prefer `{ kind: cli|gui, name }` and service-kind links; `services:` when needed) and a concise body → loop `stackr app validate <id>` until it's clean → `stackr info <id>` → tell the user the file path and the command (`stackr install <id>`), or install it if the user asked. Rules: never use `curl | bash` from unofficial sources, use the official installer URL only, and always fill in `uninstall`.

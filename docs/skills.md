@@ -1,9 +1,10 @@
 # Agent skills
 
 stackr manages **agent skills** (folders with `SKILL.md`) for AI coding agents that use
-stackr on a machine. Skills are **not** embedded in the binary. Desired packages live in
-`stackr.yml` under `skills:`; `stackr skills` drives [`npx skills`](https://www.npmjs.com/package/skills)
-to install and link them into agent homes (`~/.agents/skills`, Claude, Cursor, …).
+stackr on a machine. This repo keeps them in root `skills/`. Desired packages live in
+`stackr.yml` under `skills:`. Install with [`npx skills`](https://www.npmjs.com/package/skills)
+directly, or with `stackr skills` (CLI / Settings / MCP), which runs `npx skills` under the
+hood and links into agent homes (`~/.agents/skills`, Claude, Cursor, …).
 
 For MCP (stdio / HTTP) and driving installs from an agent, see [agents.md](agents.md).
 For contributors developing stackr itself, see [.github/CONTRIBUTING.md](../.github/CONTRIBUTING.md)

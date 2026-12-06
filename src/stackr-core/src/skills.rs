@@ -1,5 +1,5 @@
-//! Agent skills (§11.2). Content lives in the repo `skills/` tree and is managed
-//! via `npx skills` + `stackr.yml` `skills:` (change 0024). Not embedded in the binary.
+//! Agent skills (§11.2). Repo `skills/` + `stackr.yml` `skills:`; `stackr skills` runs
+//! `npx skills` (ADR 0005).
 
 use crate::error::{Error, Result};
 use crate::probe;
@@ -7,7 +7,7 @@ use crate::settings::{self, Settings};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-/// Bundled stackr skill package names (repo `skills/<name>/`).
+/// stackr skill names under repo `skills/<name>/`.
 pub const BUNDLED_NAMES: &[&str] = &[
     "stackr-app-improve",
     "stackr-create-issue",
@@ -225,16 +225,14 @@ fn npx_sync() -> SkillsCmd {
     }
 }
 
-/// Former embed copy API. Prefer [`plan`] + frontend execution.
+/// Prefer [`plan`] + frontend execution (`stackr skills sync`).
 pub fn install(_target: &Path) -> Result<Vec<PathBuf>> {
     Err(Error::Other(
-        "skills are no longer embedded in the stackr binary; use `stackr skills sync` \
-         (writes stackr.yml skills: and runs npx skills)"
-            .into(),
+        "use `stackr skills sync` (updates stackr.yml skills: and runs npx skills)".into(),
     ))
 }
 
-/// Former dual-home embed install. See [`install`].
+/// See [`install`].
 pub fn install_defaults(_home: &Path) -> Result<Vec<PathBuf>> {
     install(Path::new(""))
 }
@@ -258,10 +256,10 @@ mod tests {
     }
 
     #[test]
-    fn install_no_longer_embeds_files() {
+    fn install_points_at_skills_sync() {
         let t = tempfile::tempdir().unwrap();
         let err = install(t.path()).unwrap_err().to_string();
-        assert!(err.contains("no longer embedded"), "unexpected error: {err}");
+        assert!(err.contains("stackr skills sync"), "unexpected error: {err}");
         assert!(!t.path().join("stackr-new-app/SKILL.md").exists());
     }
 

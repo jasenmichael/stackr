@@ -15,9 +15,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 - Agent skills **`stackr-create-issue`** (agent-escalated GitHub bugs with consent +
   code-level proposed fix) and **`stackr-migrate-apps`** (repair `$STACKR_DIR` after
-  upgrade via `core sync`), plus **`stackr-troubleshoot`**. Shipped via `npx skills` /
-  `jasenmichael/stackr` (not embedded). Documented in `docs/skills.md`, SPEC §11.2,
-  agents guide, CONTRIBUTING.
+  upgrade via `core sync`), plus **`stackr-troubleshoot`**. Content in repo `skills/`;
+  install via `npx skills` / `stackr skills` (`jasenmichael/stackr`). Documented in
+  `docs/skills.md`, SPEC §11.2, agents guide, CONTRIBUTING.
 - Typed sources `flatpak` (`--user` + `~/.local/bin` shim) and `apt` (`sudo: true` system
   packages only). Core app `flatpak` (CLI via nix).
 - Optional `checksum` on typed `appimage` / `deb` (`sha256:` / `sha512:` / bare hex); honors
@@ -41,14 +41,11 @@ A merge to `main` creates the next tag from the commits. Signing is in
 ### Changed
 
 - `source: nix`: use `nix profile add` (not deprecated `install` alias).
-- **Skills via `npx skills`:** repo-root `skills/` (not embedded). `stackr.yml` `skills:`
-  is SoT; `stackr skills list|add|remove|update|sync` (+ MCP/UI) drive `npx skills`.
-  CLI may surgically edit only `skills:`. Default package `jasenmichael/stackr`. Needs
-  Node. Docs/SPEC/ADR 0005.
+- **Skills:** repo-root `skills/`; `stackr.yml` `skills:` lists packages; `npx skills` or
+  `stackr skills` (CLI/MCP/UI) installs them. CLI may surgically edit only `skills:`.
+  Default package `jasenmichael/stackr`. Needs Node. Docs/SPEC/ADR 0005.
 - Webui/gui interface pass: mobile sticky nav, denser layout, Dashboard metric deep-links
   (`?filter=`), Settings entry-points card, a11y polish (focus, Escape closes run log).
-- Docs/UI copy: skills not embedded; CLI `skills:` surgical-write exception called out
-  everywhere (SPEC tree, guide, desktop/webui/gui, development, agents MCP `skills_*`).
 - GitHub release CLI archives use short names `stackr-<arch>-linux.tar.gz` /
   `stackr-<arch>-darwin.tar.gz` (no `-cli` in the asset; Linux build is still musl; rename
   runs before signing). crates.io package stays `stackr-cli`; binary stays `stackr`.

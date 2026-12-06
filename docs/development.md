@@ -83,9 +83,8 @@ cargo doc --manifest-path src/Cargo.toml -p stackr-core --no-deps --open
 ```
 
 No binary. Core apps are embedded from `src/stackr-core/core-apps` (root `core-apps` is a
-symlink). Agent skills are **not** embedded: repo-root `skills/` is the real tree;
-`src/stackr-core/skills` → `../../skills`. Managed at runtime via `stackr.yml` `skills:` +
-`npx skills` (ADR 0005).
+symlink). Agent skills live in repo-root `skills/` and are installed with `npx skills` or
+`stackr skills` (which drives `npx skills`; ADR 0005).
 
 ## Desktop (`stackr-gui`)
 

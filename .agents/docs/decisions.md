@@ -130,15 +130,14 @@ Details: `spec-gui.md`.
   `version.yml` publishes; title alone is not enough. Owner, 2026-12-02.
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
 - **Embedded assets:** core apps live in `src/stackr-core/core-apps` (root `core-apps/`
-  symlink). Agent skills live at repo-root `skills/` (not embedded); `src/stackr-core/skills`
-  → `../../skills`. See ADR 0005.
+  symlink). Agent skills live at repo-root `skills/` (ADR 0005).
 - **Integration tests** live in `src/stackr/tests/` (cargo needs them inside a package), not
   in the root `tests/` shown in §10.1.
 - **`.core-version`** holds the version on line 1, followed by the ids of the core apps synced.
   The id list is how "core apps removed upstream" are detected.
-- **Skills via `npx skills`:** `stackr.yml` `skills:` is SoT; CLI/MCP/UI run
-  `stackr skills list|add|remove|update|sync` (`install` = sync). CLI may edit only
-  `skills:`. Default package `jasenmichael/stackr`. Needs Node. ADR 0005 / change 0024.
+- **Skills:** root `skills/`; `stackr.yml` `skills:` lists packages; install with `npx skills`
+  or `stackr skills` (CLI/MCP/UI; drives `npx skills`). CLI may edit only `skills:`. Default
+  package `jasenmichael/stackr`. Needs Node. ADR 0005.
 - **User skills (agents using stackr):** `stackr-new-app`, `stackr-app-improve`,
   `stackr-troubleshoot`, `stackr-migrate-apps` (post-upgrade `core sync` repair),
   `stackr-create-issue` (consent + repro + code-level proposed fix on
