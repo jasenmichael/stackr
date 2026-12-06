@@ -1,8 +1,8 @@
 # 0005. Skills via npx skills and stackr.yml
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-03
-- Change: `.agents/docs/changes/0024-skills-via-npx` · Issue #24
+- Change: `.agents/docs/changes/archive/0024-skills-via-npx` · Issue #24 · PR #25
 
 ## Context
 
