@@ -264,7 +264,7 @@ async function deleteHost() {
         </p>
         <div class="toolbar">
           <button type="button" class="btn primary" :disabled="!!busy || composing" @click="beginAdd">
-            Add Service
+            Add service
           </button>
           <button type="button" class="btn" @click="refresh">
             Refresh
@@ -311,8 +311,21 @@ async function deleteHost() {
           </button>
         </div>
       </div>
-      <div v-else-if="!services.length && !composing" class="muted">
-        No app or standalone services yet. Add Service for a process stackr does not install as an app.
+      <div v-else-if="!services.length && !composing" class="card empty-card">
+        <p class="muted">
+          No app or standalone services yet. Add a process that stackr does not install as an app, or enable an app that declares services.
+        </p>
+        <div class="toolbar">
+          <button type="button" class="btn primary" :disabled="!!busy" @click="beginAdd">
+            Add service
+          </button>
+          <NuxtLink class="btn" to="/apps">
+            Open Apps
+          </NuxtLink>
+          <NuxtLink class="btn" to="/settings">
+            MCP on Settings
+          </NuxtLink>
+        </div>
       </div>
 
       <div v-for="s in services" :key="s.id" class="card service-card">
