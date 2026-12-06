@@ -199,7 +199,7 @@ const skillPackages = computed(() => (data.value?.settings?.skills as string[] |
         <strong>Global settings</strong>
         <span class="pill" style="margin-left: 0.5rem">{{ data?.settings?.exists ? 'stackr.yml' : 'defaults' }}</span>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          {{ data?.settings?.note || 'CLI never auto-writes stackr.yml. Save here is your intentional edit.' }}
+          {{ data?.settings?.note || 'CLI never auto-writes stackr.yml except surgical skills: edits. Save here is your intentional edit.' }}
         </div>
         <div class="settings-grid" style="margin-top: 0.75rem">
           <div v-for="(val, key) in effective" :key="String(key)" class="settings-row">

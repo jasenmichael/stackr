@@ -40,7 +40,7 @@
 - Dashboard: clearer blurb; header **Refresh** restored for gui parity (wraps under title on narrow); metric deep-links; attention Open uses `?q=`.
 - Apps: honor `?filter=`; chips update query; empty CTAs; mobile search full-width.
 - Services / Doctor: empty-state CTAs.
-- Settings: **Entry points** card; shorter Appearance; skills install left as-is (T6).
+- Settings: **Entry points** card; shorter Appearance; skills UI owned by #25 (sync/add/remove/update).
 - Shell: `aria-current="page"`; live log Escape + `aria-label`.
 
 ### stackr-gui

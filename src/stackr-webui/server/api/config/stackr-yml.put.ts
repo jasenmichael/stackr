@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { stackrDir } from '../../utils/stackr'
 import { parseStackrYml } from '../../utils/settingsParse'
 
-/** User-edited stackr.yml. Core never auto-writes this; the UI saves intentional edits. */
+/** User-edited stackr.yml. CLI only auto-writes surgical `skills:` (ADR 0005); UI saves intentional full-file edits. */
 export default defineEventHandler(async (event) => {
   const body = await readBody<{ raw?: string }>(event).catch(() => ({}))
   if (typeof body.raw !== 'string') {

@@ -678,7 +678,7 @@ release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `
 | **M1** | Runner, injected env, PATH refresh, installed check, plans, deps graph, lock, logs, `enable/disable/install/uninstall` (`--purge`, `--cascade`, `--dry-run`), `script`/`npm`/`cargo` sources | Fixture suite green, including the rc-file PATH refresh test and "succeeded but not on PATH". `enabled` edits leave files byte-identical otherwise. |
 | **M2** | Version extraction, check shorthands, cache, `check`, `update`, pins. **M2b:** `github-release` source | Version table tests pass. Mocked registries. Pin skip/override tested. |
 | **M3** | `setup` wizard, `doctor` (+ `--fix`) | Every doctor issue in §7.2 has a test. Setup plan computation is unit-tested (prompt layer thin). |
-| **M4** | Self-update, changed-core prompt + `app diff/reset`, `skills install`, dist pipeline, docs, Docker E2E | Core sync replace/keep paths tested with `enabled`/`pin` preserved. Release installs via shell installer, cargo and npm on Linux + macOS. E2E container run green. |
+| **M4** | Self-update, changed-core prompt + `app diff/reset`, `skills` via npx/`stackr.yml`, dist pipeline, docs, Docker E2E | Core sync replace/keep paths tested with `enabled`/`pin` preserved. Release installs via shell installer, cargo and npm on Linux + macOS. E2E container run green. |
 | M5+ | Packages (gui/webui/mcp/mcp-server/services), services on md | §12b / §13 / ADR 0004. GUI shipped; other packages scaffold + release packaging. |
 
 ---

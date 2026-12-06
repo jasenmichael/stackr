@@ -58,7 +58,7 @@ Dashboard → Apps → Setup → Stacks → Services → Doctor → Settings (Ct
 | **Dashboard** | Versions (Refresh versions / Update all / Reload); tiles Apps, Enabled, Installed, Missing, Updates, Doctor, Services up; attention list (**needs attention** = enabled but not installed, or a broken app file) + Install missing |
 | **Apps** | Same chrome as webui: search + Refresh; status chips; Refresh versions / Update all; Category; Sort; Stack; cards always show Config / Enable / Install / …; expand for info, Validate, Enable+install, Diff/Reset, pin, Open recipe + **User config** form (cwd / env / service overrides; Open in editor optional) |
 | **Services** | App + standalone; Start / Stop; **Add service** form → Save; standalone Config; app → User config. MCP on Settings only |
-| **Settings** | Directory; Check/Update stackr; **edit/save stackr.yml** (form + Open in editor); **edit/save mcp-server.yml** + Start/Stop; config path inventory; **Install skills**; **Appearance** light/dark (dark default); preferred editor (desktop-only) |
+| **Settings** | Directory; Check/Update stackr; **edit/save stackr.yml** (form + Open in editor); **edit/save mcp-server.yml** + Start/Stop; config path inventory; **Sync skills** (`stackr.yml` `skills:` + npx); **Appearance** light/dark (dark default); preferred editor (desktop-only) |
 
 Mutate: dry-run plan → confirm → `--yes`. Brand: dark zinc (default) / light option, pink
 `#F3C6B6` + turquoise `#2EC4B6` + ginger `#D9621C`, IBM Plex.
