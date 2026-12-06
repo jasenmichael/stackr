@@ -4510,7 +4510,7 @@ impl StackrWindow {
                     .child("MCP HTTP server"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "mcp-server.yml — loopback host/port only. Built-in — Start/Stop and Save here (not on Services). Skills: stackr skills install.",
+                "mcp-server.yml — loopback host/port only. Built-in — Start/Stop and Save here (not on Services). Skills: stackr skills sync (npx + stackr.yml).",
             ))
             .child(
                 div()
@@ -4571,8 +4571,8 @@ impl StackrWindow {
                                 })
                                 .into_any_element()
                             })
-                            .child(outline_btn("Install skills", cx, |this, cx| {
-                                this.ask(vec!["skills".into(), "install".into()]);
+                            .child(outline_btn("Sync skills", cx, |this, cx| {
+                                this.ask(vec!["skills".into(), "sync".into()]);
                                 cx.notify();
                             })),
                     ),

@@ -132,7 +132,7 @@ Skills author apps. MCP lists and inspects. Services keep long-running processes
   Skills
 
   #description
-  `stackr skills install` — teach Cursor or Claude to add and improve app files.
+  `stackr skills sync` — teach Cursor or Claude to add and improve app files.
   :::
 
   :::u-page-feature

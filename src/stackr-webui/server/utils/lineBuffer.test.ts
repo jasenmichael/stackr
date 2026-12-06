@@ -41,6 +41,24 @@ describe('normalizeRunArgs', () => {
   it('rejects unsafe args', () => {
     assert.throws(() => normalizeRunArgs(['install', 'jq;rm'], false), /unsafe/)
   })
+
+  it('treats skills sync/add/remove/update as mutate with --yes', () => {
+    for (const sub of ['sync', 'add', 'remove', 'update', 'install']) {
+      const raw = sub === 'add' || sub === 'remove' || sub === 'update'
+        ? ['skills', sub, 'jasenmichael/stackr']
+        : ['skills', sub]
+      const { args, mutate } = normalizeRunArgs(raw, false)
+      assert.equal(mutate, true, sub)
+      assert.ok(args.includes('--yes'), sub)
+    }
+  })
+
+  it('skills dry-run skips --json', () => {
+    const { args, mutate } = normalizeRunArgs(['skills', 'sync'], true)
+    assert.equal(mutate, true)
+    assert.ok(args.includes('--dry-run'))
+    assert.ok(!args.includes('--json'))
+  })
 })
 
 describe('scrubSecret', () => {

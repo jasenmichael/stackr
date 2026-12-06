@@ -1,41 +1,52 @@
 # Agent skills
 
-stackr ships **bundled agent skills** inside the binary. A skill is a `SKILL.md` of
-instructions that an AI coding agent (Claude Code, Cursor, and others that read skills)
-follows when a request matches it. Skills are for **agents using stackr on a machine**,
-not for humans clicking through GitHub by hand (though humans may install the same files).
+stackr manages **agent skills** (folders with `SKILL.md`) for AI coding agents that use
+stackr on a machine. Skills are **not** embedded in the binary. Desired packages live in
+`stackr.yml` under `skills:`; `stackr skills` drives [`npx skills`](https://www.npmjs.com/package/skills)
+to install and link them into agent homes (`~/.agents/skills`, Claude, Cursor, …).
 
 For MCP (stdio / HTTP) and driving installs from an agent, see [agents.md](agents.md).
 For contributors developing stackr itself, see [.github/CONTRIBUTING.md](../.github/CONTRIBUTING.md)
-and the section **Agent-filed issues** below.
+and **Agent-filed issues** below.
 
-## Install
+## Prerequisites
 
-```sh
-stackr skills install
-```
-
-That copies **every** bundled skill to **two** default homes (Claude Code and agents/Cursor):
-
-```text
-~/.claude/skills/stackr-*/SKILL.md
-~/.agents/skills/stackr-*/SKILL.md
-```
-
-`~/.agents/skills` is the same place tools like `npx skills` use. To write only one
-directory, pass `--dir` (for example Cursor’s older `~/.cursor/skills`):
+Skill commands need **Node / `npx` on PATH**. If missing:
 
 ```sh
-stackr skills install --dir ~/.cursor/skills
+stackr install node   # or enable + install the node core app
 ```
 
-The command overwrites older copies of these bundled skills and leaves other skills in
-that folder alone. Run it again after `stackr update stackr` (or after switching to a
-newer binary) so agents get new skills. `--json` prints the files it wrote.
+Interactive `stackr skills …` offers that path; non-TTY / `--yes` follows the same plan
+rules as other confirms.
 
-The agent also needs `stackr` on `PATH` (and `gh` on `PATH` for **`stackr-create-issue`**).
+## Manage
 
-## Bundled skills
+```sh
+stackr skills list                         # desired (config) + installed names
+stackr skills add jasenmichael/stackr      # append skills: + npx skills add
+stackr skills remove jasenmichael/stackr
+stackr skills update                       # optional skill names
+stackr skills sync                         # reconcile config → install + agent link
+stackr skills install                      # alias of sync
+```
+
+Empty `skills:`: first sync/add can take the default package `jasenmichael/stackr` (this
+repo’s `skills/` tree). Gui and webui Settings expose the same list / add / remove /
+update / sync actions via the CLI. MCP tools: `skills_list`, `skills_add`,
+`skills_remove`, `skills_update`, `skills_sync`.
+
+Example `stackr.yml`:
+
+```yaml
+skills:
+  - jasenmichael/stackr
+```
+
+The CLI may surgically edit **only** the `skills:` field (ADR 0005). Other keys stay
+untouched unless you Save the full file in Settings.
+
+## stackr’s skills
 
 | Skill | Role |
 | --- | --- |
@@ -121,7 +132,7 @@ Never put secrets in issues. One problem per issue.
 
 If your coding agent uses stackr and hits a defect:
 
-1. Install skills: `stackr skills install`.
+1. Sync skills: `stackr skills sync` (or Settings → Sync skills).
 2. Let the agent run **troubleshoot** / **migrate-apps** first.
 3. If it still needs upstream work, allow **`stackr-create-issue`** so the report includes
    environment, repro, and a **code-level proposed fix** — that is far more useful than

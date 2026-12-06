@@ -110,9 +110,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             );
             return Ok(0);
         }
-        Command::Skills {
-            cmd: SkillsCmd::Install,
-        } => return skills_install(&ui, g.dir.as_deref()),
+        Command::Skills { cmd } => return skills_cmd(&ui, &g, cmd),
         Command::Gui => return launch_gui(g.dir.as_deref(), g.dry_run),
         Command::Webui => return launch_webui(g.dir.as_deref(), g.dry_run),
         Command::Mcp { args } => {
@@ -2236,38 +2234,79 @@ fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Res
     Ok(0)
 }
 
-fn skills_install(ui: &Ui, dir: Option<&str>) -> Result<i32> {
-    let home = stackr_core::dirs::home_dir();
-    let (files, targets) = match dir {
-        Some(d) => {
-            let target = stackr_core::dirs::expand_home(d, home.as_deref());
-            let files = stackr_core::skills::install(&target)?;
-            (files, vec![target])
-        }
-        None => {
-            let home = home.as_deref().ok_or_else(|| {
-                anyhow::anyhow!("cannot determine the home directory; pass --dir")
-            })?;
-            let files = stackr_core::skills::install_defaults(home)?;
-            (
-                files,
-                vec![
-                    stackr_core::skills::default_target(home),
-                    stackr_core::skills::agents_target(home),
-                ],
-            )
-        }
+fn skills_cmd(ui: &Ui, g: &Global, cmd: &SkillsCmd) -> Result<i32> {
+    use stackr_core::skills::{self, SkillsOp};
+    let dir = resolve_stackr_dir(&DirInputs::from_env(g.dir.clone()));
+    std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+    let yml_path = dir.join("stackr.yml");
+    let yml_text = std::fs::read_to_string(&yml_path).unwrap_or_default();
+    let settings = stackr_core::settings::Settings::load(&yml_path)?;
+    let path_env = std::env::var("PATH").unwrap_or_default();
+    let op = match cmd {
+        SkillsCmd::Install | SkillsCmd::Sync => SkillsOp::Sync,
+        SkillsCmd::List => SkillsOp::List,
+        SkillsCmd::Add { package } => SkillsOp::Add(package.clone()),
+        SkillsCmd::Remove { package } => SkillsOp::Remove(package.clone()),
+        SkillsCmd::Update { names } => SkillsOp::Update(names.clone()),
     };
+    let plan = skills::plan(op, &settings, &yml_path, &yml_text, &path_env);
     if ui.json {
-        println!("{}", serde_json::to_string_pretty(&files)?);
+        println!("{}", serde_json::to_string_pretty(&plan)?);
+        if matches!(cmd, SkillsCmd::List) {
+            return Ok(0);
+        }
     } else {
-        for target in &targets {
-            for n in stackr_core::skills::names() {
-                ui.info(&format!(
-                    "installed skill {n} -> {}",
-                    target.join(&n).display()
-                ));
+        for n in &plan.notes {
+            ui.info(n);
+        }
+        if matches!(cmd, SkillsCmd::List) {
+            if settings.skills.is_empty() {
+                ui.info("skills: (empty)");
+            } else {
+                for s in &settings.skills {
+                    ui.info(&format!("skills: {s}"));
+                }
             }
+            for name in skills::names() {
+                ui.info(&format!("stackr skill: {name}"));
+            }
+            return Ok(0);
+        }
+        if let Some(w) = &plan.stackr_yml {
+            ui.info(&format!("{} ({})", w.reason, w.path.display()));
+        }
+        for c in &plan.commands {
+            ui.info(&format!("{}: {}", c.reason, c.argv.join(" ")));
+        }
+    }
+    if g.dry_run {
+        return Ok(0);
+    }
+    if plan.need_node && !plan.commands.is_empty() {
+        ui.warn(
+            "node/npx not on PATH. Install Node (`stackr install node --yes`) then re-run.",
+        );
+        return Ok(2);
+    }
+    if let Some(w) = &plan.stackr_yml {
+        if let Some(parent) = w.path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&w.path, w.text.as_bytes())
+            .with_context(|| format!("writing {}", w.path.display()))?;
+        ui.info(&format!("wrote {}", w.path.display()));
+    }
+    for c in &plan.commands {
+        let status = std::process::Command::new(&c.argv[0])
+            .args(&c.argv[1..])
+            .status()?;
+        if !status.success() {
+            ui.warn(&format!(
+                "command failed ({}): {}",
+                status.code().unwrap_or(-1),
+                c.argv.join(" ")
+            ));
+            return Ok(status.code().unwrap_or(1));
         }
     }
     Ok(0)

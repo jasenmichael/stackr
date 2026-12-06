@@ -14,13 +14,12 @@ Agent  ──skills──►  writes/edits app md, runs stackr …
 ## 1. Skills (agents using stackr)
 
 ```sh
-stackr skills install                 # ~/.claude/skills + ~/.agents/skills
-# one directory only:
-stackr skills install --dir ~/.cursor/skills
+stackr skills sync                    # stackr.yml skills: + npx skills (needs Node)
+# or: stackr skills add jasenmichael/stackr
 ```
 
 Ask in plain language (“add ripgrep to stackr”, “improve the jq app”, “apps broke
-after update”, “file an upstream issue for this error”). Bundled skills cover
+after update”, “file an upstream issue for this error”). stackr’s skills cover
 authoring (**new-app** / **app-improve**), diagnosis (**troubleshoot**), upgrade
 repair (**migrate-apps**), and consented GitHub escalation (**create-issue**).
 Details: [skills.md](skills.md).
@@ -142,7 +141,8 @@ unattended agent loops; use webui when a human is watching. [webui.md](webui.md)
 ## Checklist
 
 1. `curl …/install.sh | sh` (or cargo/npm) so `stackr` exists  
-2. `stackr skills install` for authoring  
+2. `stackr skills sync` for authoring  
+
 3. Add `stackr mcp` to the agent’s MCP config **or** run `stackr mcp-server` for HTTP  
 4. Teach the agent to use `--json` / `--yes` / `--dry-run`  
 5. For long-running app processes, use `stackr services`  
