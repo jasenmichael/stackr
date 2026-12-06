@@ -48,14 +48,14 @@ That is enough to use stackr day to day. Everything else is optional.
 | Services | `stackr services …` | [services.md](services.md) |
 | App files | `~/.stackr/apps/…` | [apps.md](apps.md) |
 | Stacks | `stackr stack …` | [stacks.md](stacks.md) |
-| Agent skills | `stackr skills install` | [skills.md](skills.md) |
+| Agent skills | `stackr skills sync` | [skills.md](skills.md) |
 
 Packages download from the **same GitHub Release** as the CLI when missing.
 Overview: [packages.md](packages.md).
 
 ## Drive stackr with an agent
 
-1. Install skills: `stackr skills install` (writes `~/.claude/skills` and `~/.agents/skills`; or `--dir` for one place). Includes new-app, improve, troubleshoot, migrate-apps, create-issue — see [skills.md](skills.md).
+1. Sync skills: `stackr skills sync` (or `add jasenmichael/stackr`). Needs Node; drives `npx skills` from `stackr.yml` `skills:`. Includes new-app, improve, troubleshoot, migrate-apps, create-issue — see [skills.md](skills.md).
 2. Put `stackr` on `PATH`.
 3. For tool calling, add MCP — stdio (`stackr mcp`) or HTTP (`stackr mcp-server`).
 

@@ -19,7 +19,7 @@ pub struct Cli {
 
 #[derive(Debug, Args, Clone, Default)]
 pub struct Global {
-    /// stackr directory (default: $STACKR_DIR, then ~/.stackr). For `skills install`: the skills destination.
+    /// stackr directory (default: $STACKR_DIR, then ~/.stackr).
     #[arg(long, global = true, value_name = "PATH")]
     pub dir: Option<String>,
     /// Assume yes for every prompt
@@ -177,7 +177,7 @@ pub enum Command {
     Dir,
     /// Print the JSON Schema for app frontmatter
     Schema,
-    /// Bundled agent skills
+    /// Manage agent skills (`stackr.yml` skills: + npx skills)
     Skills {
         #[command(subcommand)]
         cmd: SkillsCmd,
@@ -254,8 +254,27 @@ pub enum AppCmd {
 
 #[derive(Debug, Subcommand)]
 pub enum SkillsCmd {
-    /// Copy bundled skills to ~/.claude/skills and ~/.agents/skills (or only --dir)
+    /// Reconcile `skills:` → npx skills install + agent sync (alias of sync)
     Install,
+    /// Same as install: ensure config packages are installed and synced
+    Sync,
+    /// List desired (`skills:`) and note installed state
+    List,
+    /// Add a package to `skills:` and run npx skills add
+    Add {
+        /// Package ref (`jasenmichael/stackr`, `owner/repo`, URL, …)
+        package: String,
+    },
+    /// Remove a package from `skills:` and run npx skills remove
+    Remove {
+        /// Package ref or skill name
+        package: String,
+    },
+    /// Update installed skills (optional names)
+    Update {
+        /// Skill names; omit for all
+        names: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, Default, clap::ValueEnum)]

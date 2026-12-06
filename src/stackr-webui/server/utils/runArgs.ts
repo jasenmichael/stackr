@@ -47,7 +47,8 @@ export function normalizeRunArgs(
       || (root === 'stack' && ['add', 'sync', 'remove'].includes(args[1] || ''))
       || (root === 'core' && args[1] === 'sync')
       || (root === 'app' && ['pin', 'reset'].includes(args[1] || ''))
-      || (root === 'skills' && args[1] === 'install')
+      || (root === 'skills'
+        && ['install', 'sync', 'add', 'remove', 'update'].includes(args[1] || ''))
   const needsYes = mutate && root !== 'check' && root !== 'doctor'
   if (dryRun && mutate && !args.includes('--dry-run')) {
     // app pin/reset: dry-run is text, not always JSON — still pass --dry-run

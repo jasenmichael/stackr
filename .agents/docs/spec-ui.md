@@ -87,7 +87,7 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 | | Check / Update stackr | `check stackr` / `update stackr` | required |
 | | MCP HTTP: host/port config | `mcp-server.yml` (both UIs Save) | required |
 | | MCP HTTP: start / stop / show URL | `services start\|stop mcp-server` + `run/mcp-server.yml` (**Settings only** both UIs) | required |
-| | Skills install | `skills install` (+ optional `--dir`) | required |
+| | Skills list/add/remove/update/sync | `skills list|add|remove|update|sync` | required |
 | | Prod vs dev note | — | required |
 
 ### Mutate contract (both)
