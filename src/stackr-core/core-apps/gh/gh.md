@@ -16,7 +16,7 @@ purge: rm -rf "$HOME/.config/gh"
 ---
 # GitHub CLI
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#gh`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#gh`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 Run `gh auth login` afterwards.

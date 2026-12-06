@@ -23,7 +23,7 @@ purge: rm -rf "$HOME/.rustup" "$HOME/.cargo"
 ---
 # rustup
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#rustup`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#rustup`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 Installs only the rustup binary (with its `cargo`/`rustc` proxies). Toolchains live in

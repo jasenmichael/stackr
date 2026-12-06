@@ -243,12 +243,12 @@ Details: `spec-gui.md`.
 
 ## Core apps: nix profile and npm
 
-Owner direction: core apps install through Nix (`nix profile install nixpkgs#…`) or as
+Owner direction: core apps install through Nix (`nix profile add nixpkgs#…`) or as
 global npm packages, because both persist in containers and VMs when `/nix` and `$HOME`
 are mounted. **Devbox is removed** (no core app, no `source: devbox`).
 
 - **`source: nix`:** defaults use `nix --extra-experimental-features "nix-command flakes"
-  profile install "nixpkgs#{package}"`, update = remove-by-regex then install, uninstall =
+  profile add "nixpkgs#{package}"`, update = remove-by-regex then install, uninstall =
   `profile remove --regex`. `check` defaults to `nixhub:<package>` (latest from
   `search.devbox.sh` / `STACKR_NIXHUB_API`). Version defaults to the first PATH `exposes`
   `--version`. Pin skips update when current == pin; install always takes current nixpkgs

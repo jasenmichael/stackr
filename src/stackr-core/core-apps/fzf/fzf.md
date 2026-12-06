@@ -15,7 +15,7 @@ source: { type: nix, package: fzf }
 ---
 # fzf
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#fzf`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#fzf`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 Shell key bindings are opt-in: add `eval "$(fzf --bash)"` to `~/.bashrc`

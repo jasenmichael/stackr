@@ -15,7 +15,7 @@ source: { type: nix, package: sops }
 ---
 # SOPS
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#sops`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#sops`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 Pairs well with `age` for keys.

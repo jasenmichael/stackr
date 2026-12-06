@@ -18,7 +18,7 @@ purge: if [ -d "$HOME/go/pkg/mod" ]; then chmod -R u+w "$HOME/go/pkg/mod"; rm -r
 ---
 # Go
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#go`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#go`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 `go install` puts binaries in `~/go/bin` (add it to PATH yourself). `--purge` removes the

@@ -15,5 +15,5 @@ source: { type: nix, package: jq }
 ---
 # jq
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#jq`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#jq`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.

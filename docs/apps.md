@@ -89,7 +89,7 @@ stackr only auto-edits the `enabled:` and `pin:` lines. It never re-serializes t
 
 | `source.type` | Installs with |
 | --- | --- |
-| `nix` | `nix profile install nixpkgs#<package>` |
+| `nix` | `nix profile add nixpkgs#<package>` |
 | `npm` | `npm i -g <package>` on the `node` app’s prefix |
 | `cargo` | `cargo install <package>` |
 | `github-release` | Release asset into `~/.local/bin` (checksum when published) |

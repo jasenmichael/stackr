@@ -16,7 +16,7 @@ purge: rm -rf "$HOME/.cloudflared"
 ---
 # cloudflared
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#cloudflared`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#cloudflared`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 Running a tunnel as a system service (`cloudflared service install`) needs root;

@@ -414,7 +414,7 @@ pub enum Source {
         #[serde(default = "default_true")]
         locked: bool,
     },
-    /// A nixpkgs package in the user Nix profile (`nix profile install nixpkgs#…`).
+    /// A nixpkgs package in the user Nix profile (`nix profile add nixpkgs#…`).
     /// Implicitly depends on the `nix` app when it exists.
     Nix {
         /// nixpkgs attribute name, e.g. `ripgrep`, `yq-go`, `nodejs`.

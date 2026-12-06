@@ -42,7 +42,7 @@ sudo: true
 ---
 # Nix
 
-The package store behind every `source: nix` core app (`nix profile install nixpkgs#…`
+The package store behind every `source: nix` core app (`nix profile add nixpkgs#…`
 links into `~/.nix-profile`). Installed with the official Nix installer.
 
 **Needs sudo, once.** On Linux this is a single-user install: Nix keeps its store in

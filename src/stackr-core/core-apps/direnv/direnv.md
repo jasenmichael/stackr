@@ -16,7 +16,7 @@ version: direnv version
 ---
 # direnv
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#direnv`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#direnv`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 direnv only works once hooked into your shell: add `eval "$(direnv hook bash)"` to

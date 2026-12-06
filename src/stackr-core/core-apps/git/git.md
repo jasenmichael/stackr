@@ -15,7 +15,7 @@ source: { type: nix, package: git }
 ---
 # Git
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#git`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#git`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 Most systems already have git; then stackr sees it as installed and skips this.

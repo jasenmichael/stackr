@@ -15,7 +15,7 @@ source: { type: nix, package: yq-go }
 ---
 # yq
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#yq-go`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#yq-go`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 The nixpkgs package is `yq-go`, the Go yq by Mike Farah (not the Python `yq` jq wrapper).

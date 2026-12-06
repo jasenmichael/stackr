@@ -16,5 +16,5 @@ source: { type: nix, package: age }
 ---
 # age
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#age`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#age`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.

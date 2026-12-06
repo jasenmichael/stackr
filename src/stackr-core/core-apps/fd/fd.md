@@ -15,5 +15,5 @@ source: { type: nix, package: fd }
 ---
 # fd
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#fd`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#fd`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.

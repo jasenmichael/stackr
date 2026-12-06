@@ -16,7 +16,7 @@ purge: rm -rf "$HOME/.local/share/mise" "$HOME/.local/state/mise" "$HOME/.cache/
 ---
 # mise
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#mise`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#mise`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 Mostly for git projects (applications, APIs, services) that pin their tools in

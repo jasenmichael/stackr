@@ -19,11 +19,11 @@ version: node --version
 install: |
   v="${STACKR_PIN:-${STACKR_NODE_VERSION:-26}}"
   nix --extra-experimental-features "nix-command flakes" profile remove --regex "nodejs" || true
-  nix --extra-experimental-features "nix-command flakes" profile install "nixpkgs#nodejs_$v"
+  nix --extra-experimental-features "nix-command flakes" profile add "nixpkgs#nodejs_$v"
 update: |
   v="${STACKR_PIN:-${STACKR_NODE_VERSION:-26}}"
   nix --extra-experimental-features "nix-command flakes" profile remove --regex "nodejs" || true
-  nix --extra-experimental-features "nix-command flakes" profile install "nixpkgs#nodejs_$v"
+  nix --extra-experimental-features "nix-command flakes" profile add "nixpkgs#nodejs_$v"
 # Nix's default npm prefix is the read-only store. Global packages go to ~/.npm-global
 # instead (kept if you already set a prefix outside /nix).
 post_install: |
@@ -35,7 +35,7 @@ purge: rm -rf "$HOME/.npm"
 # Node.js (via nix profile)
 
 Installs Node.js from nixpkgs into your user Nix profile
-(`nix profile install nixpkgs#nodejs_<major>`). It depends on `nix`, which needs
+(`nix profile add nixpkgs#nodejs_<major>`). It depends on `nix`, which needs
 sudo once to create `/nix`.
 
 **Version:** the default is Node 26, the current LTS line (`nodejs_26`, the newest 26.x in

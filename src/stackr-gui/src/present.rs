@@ -2127,7 +2127,7 @@ mod tests {
             "depends":["nix"],"exposes":["jq"],
             "services":[{"id":"default","label":"Demo UI","type":"webui","port":8787}],
             "sudo":true,"post_install":"jq --version",
-            "env":["export A=1"]},"resolved":{"install":{"kind":"shell","script":"nix profile install 'nixpkgs#jq'"},
+            "env":["export A=1"]},"resolved":{"install":{"kind":"shell","script":"nix profile add 'nixpkgs#jq'"},
             "update":{"kind":"github-install","repo":"jqlang/jq","version":null},"uninstall":null}}"#,
         )
         .unwrap();
@@ -2139,7 +2139,7 @@ mod tests {
         assert!(info.sudo);
         assert_eq!(
             info.install.as_deref(),
-            Some("nix profile install 'nixpkgs#jq'")
+            Some("nix profile add 'nixpkgs#jq'")
         );
         assert!(info.uninstall.is_none());
         let lines = info_lines(&info);

@@ -19,12 +19,12 @@ done
 cmd="$1"; shift || true
 sub="$1"; shift || true
 case "$cmd $sub" in
-  "profile install")
+  "profile add"|"profile install")
     flake="$1"
     pkg="${flake#nixpkgs#}"
     printf '#!/bin/sh\necho "%s 2.1.0"\n' "$pkg" > "$prof/$pkg"
     chmod +x "$prof/$pkg"
-    echo "install $pkg" >> "$log"
+    echo "add $pkg" >> "$log"
     ;;
   "profile remove")
     # --regex NAME
@@ -110,8 +110,8 @@ fn nix_source_installs_into_profile_and_path_refresh_finds_it() {
         .assert()
         .success();
     let log = e.read(e.home().join(".fake-nix/log"));
-    assert!(log.contains("install fxtool\n"), "{log}");
-    assert!(log.contains("install fxother\n"), "{log}");
+    assert!(log.contains("add fxtool\n"), "{log}");
+    assert!(log.contains("add fxother\n"), "{log}");
     cmd(&e)
         .args(["update", "fxtool", "--yes"])
         .assert()

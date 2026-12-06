@@ -17,7 +17,7 @@ version: python3 --version
 ---
 # Python
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#python313`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#python313`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 The package is `python313` (Python 3.13). To change it, edit `source.package` (e.g.

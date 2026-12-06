@@ -17,7 +17,7 @@ purge: rm -rf "$HOME/.cache/uv" "$HOME/.local/share/uv"
 ---
 # uv
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#uv`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#uv`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 Tools installed with `uv tool install` land in `~/.local/bin`; interpreters uv downloads

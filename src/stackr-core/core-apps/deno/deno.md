@@ -16,7 +16,7 @@ purge: rm -rf "$HOME/.cache/deno" "$HOME/.deno"
 ---
 # Deno
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#deno`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#deno`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 `deno upgrade` doesn't work on the read-only Nix store; use `stackr update deno`.

@@ -363,7 +363,7 @@ pub fn resolve(def: &AppDef) -> Resolved {
         Source::Nix { package } => {
             let flake = sh_quote(&format!("nixpkgs#{package}"));
             let re = sh_quote(package);
-            let install = format!("{NIX} profile install {flake}");
+            let install = format!("{NIX} profile add {flake}");
             // pin skips update when current == pin; install always takes current nixpkgs#attr.
             let _ = pin;
             r.install = Some(Cmd::shell(install.clone()));
@@ -687,14 +687,14 @@ mod tests {
         };
         assert_eq!(
             script,
-            &format!("{NIX} profile install 'nixpkgs#yq-go'"),
+            &format!("{NIX} profile add 'nixpkgs#yq-go'"),
             "{script}"
         );
         assert!(r.env.is_empty(), "{:?}", r.env);
         assert_eq!(
             r.update,
             Some(Cmd::shell(format!(
-                "{NIX} profile remove --regex yq-go || true\n{NIX} profile install 'nixpkgs#yq-go'"
+                "{NIX} profile remove --regex yq-go || true\n{NIX} profile add 'nixpkgs#yq-go'"
             )))
         );
         assert_eq!(
@@ -716,7 +716,7 @@ mod tests {
         assert_eq!(
             r.install,
             Some(Cmd::shell(format!(
-                "{NIX} profile install 'nixpkgs#nodejs'"
+                "{NIX} profile add 'nixpkgs#nodejs'"
             )))
         );
         let r = resolve(&def("{ type: nix, package: x }", ""));

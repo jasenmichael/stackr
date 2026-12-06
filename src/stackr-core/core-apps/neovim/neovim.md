@@ -16,7 +16,7 @@ version_regex: 'NVIM v(\d+\.\d+\.\d+)'
 ---
 # Neovim
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#neovim`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#neovim`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 Your config in `~/.config/nvim` is untouched.

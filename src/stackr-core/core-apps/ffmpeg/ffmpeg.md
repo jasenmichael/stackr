@@ -18,7 +18,7 @@ version_regex: 'ffmpeg version n?(\d+\.\d+(?:\.\d+)?)'
 ---
 # FFmpeg
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#ffmpeg`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#ffmpeg`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 The Nix closure is large (several hundred MB).

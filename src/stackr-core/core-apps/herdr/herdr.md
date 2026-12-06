@@ -15,7 +15,7 @@ source: { type: nix, package: herdr }
 ---
 # herdr
 
-Installed from nixpkgs into your user Nix profile (`nix profile install nixpkgs#herdr`),
+Installed from nixpkgs into your user Nix profile (`nix profile add nixpkgs#herdr`),
 as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
 The project lists Nix as an official install channel, alongside its `herdr.dev/install.sh`.

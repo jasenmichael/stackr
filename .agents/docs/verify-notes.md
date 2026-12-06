@@ -36,7 +36,7 @@ code relies on. Checked 2026-11-28 against crates.io, npm, GitHub and the projec
 ## Core apps (§4.6, §10.6)
 
 - **Devbox removed (2026-12):** no core app `devbox`, no `source: devbox`. Packages use
-  `source: nix` (`nix profile install nixpkgs#…`). Existing Devbox profiles are not
+  `source: nix` (`nix profile add nixpkgs#…`). Existing Devbox profiles are not
   auto-migrated — reinstall / adopt. Bullets below that mention Devbox are **historical
   research** from before that removal.
 - **Historical — Devbox install script** (`get.jetify.com/devbox`, read 2026-11-28): hard-coded
