@@ -21,7 +21,9 @@ sudo password handshake (`STACKR_SUDO_PASSWORD_STDIN`, same as gui; MCP read-onl
 `stackr-troubleshoot` skill; `stackr-migrate-apps` + `stackr-create-issue` skills;
 `appimage`/`deb` optional `checksum`; service `health:`;
 webui release requires Bun `--compile` in CI; webui live run log (WebSocket `/ws/run` + SSE fallback); typed `flatpak` / `apt` sources +
-core app `flatpak`. Last published tag `v0.4.2`. Tip on `development` is the draft cut **release v0.5.0**.
+core app `flatpak`; skills via `npx skills` + `stackr.yml` `skills:` (change 0024 / ADR 0005;
+not embedded); webui/gui Flint interface pass (mobile nav, density, entry points). Last
+published tag `v0.4.2`. Tip on `development` is the draft cut **release v0.5.0**.
 Day-to-day staging on `development`; release via draft PR → `main`.
 
 ## Next

@@ -13,13 +13,13 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Added
 
-- Bundled skills **`stackr-create-issue`** (agent-escalated GitHub bugs with consent +
+- Agent skills **`stackr-create-issue`** (agent-escalated GitHub bugs with consent +
   code-level proposed fix) and **`stackr-migrate-apps`** (repair `$STACKR_DIR` after
-  upgrade via `core sync`). Documented in `docs/skills.md`, SPEC §11.2, agents guide,
-  CONTRIBUTING.
+  upgrade via `core sync`), plus **`stackr-troubleshoot`**. Shipped via `npx skills` /
+  `jasenmichael/stackr` (not embedded). Documented in `docs/skills.md`, SPEC §11.2,
+  agents guide, CONTRIBUTING.
 - Typed sources `flatpak` (`--user` + `~/.local/bin` shim) and `apt` (`sudo: true` system
   packages only). Core app `flatpak` (CLI via nix).
-- Bundled skill `stackr-troubleshoot`: `doctor --json` + `$STACKR_DIR/logs` diagnosis loop.
 - Optional `checksum` on typed `appimage` / `deb` (`sha256:` / `sha512:` / bare hex); honors
   `require_checksum`.
 - Service `health:` URL — start waits for 2xx; `status` can report `unhealthy`.
@@ -44,6 +44,8 @@ A merge to `main` creates the next tag from the commits. Signing is in
   is SoT; `stackr skills list|add|remove|update|sync` (+ MCP/UI) drive `npx skills`.
   CLI may surgically edit only `skills:`. Default package `jasenmichael/stackr`. Needs
   Node. Docs/SPEC/ADR 0005.
+- Webui/gui interface pass: mobile sticky nav, denser layout, Dashboard metric deep-links
+  (`?filter=`), Settings entry-points card, a11y polish (focus, Escape closes run log).
 - GitHub release CLI archives use short names `stackr-<arch>-linux.tar.gz` /
   `stackr-<arch>-darwin.tar.gz` (no `-cli` in the asset; Linux build is still musl; rename
   runs before signing). crates.io package stays `stackr-cli`; binary stays `stackr`.

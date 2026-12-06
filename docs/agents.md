@@ -75,7 +75,7 @@ Example MCP config (Cursor / Claude-style):
 
 Or `"command": "stackr-mcp"` if that binary is on `PATH` / `STACKR_MCP`.
 
-**Tools** (read-only via `stackr --json`):
+**Tools** (CLI wrappers; prefer `--json` / `--yes` / `--dry-run`):
 
 | Tool | Behavior |
 | --- | --- |
@@ -84,9 +84,15 @@ Or `"command": "stackr-mcp"` if that binary is on `PATH` / `STACKR_MCP`.
 | `doctor` | `stackr --json doctor` |
 | `check` | `stackr --json check [ids…]` |
 | `status` | `stackr --json status [ids…]` |
+| `skills_list` | `stackr skills list` |
+| `skills_add` | `stackr skills add <package>` (writes `skills:` + `npx skills`) |
+| `skills_remove` | `stackr skills remove <package>` |
+| `skills_update` | `stackr skills update [names…]` |
+| `skills_sync` | `stackr skills sync` (alias of install) |
 
-MCP does **not** install or collect sudo passwords. For `sudo: true` apps, tell the user to
-use the CLI, `stackr gui`, or `stackr webui` (those surfaces handle sudo safely).
+Skills tools need Node on PATH. MCP does **not** collect sudo passwords or run general
+install/update/uninstall for apps. For `sudo: true` apps, tell the user to use the CLI,
+`stackr gui`, or `stackr webui` (those surfaces handle sudo safely).
 
 The process speaks MCP JSON-RPC on stdin/stdout. No long-lived port.
 
