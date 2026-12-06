@@ -69,7 +69,7 @@ export default defineEventHandler(() => {
       skills,
       unknown,
       defaults: SETTINGS_DEFAULTS,
-      note: 'CLI never auto-writes stackr.yml. Save below is your intentional edit (same as Save stackr.yml on desktop). Surgical exception: stackr skills add/remove edits only skills:.',
+      note: 'CLI never auto-writes stackr.yml except surgical skills: edits (add/remove/sync). Save below is your intentional edit (same as Save stackr.yml on desktop).',
     },
     paths: [
       pathInfo(dir, 'stackr.yml'),

@@ -37,7 +37,7 @@ stackr ships with **core apps**, which are optional and disabled by default. The
 
 ```
 $STACKR_DIR (default ~/.stackr)
-├── stackr.yml             # global settings (CLI never auto-writes; UIs may save)
+├── stackr.yml             # global settings (CLI: only surgical skills:; UIs may save)
 ├── mcp-server.yml         # optional HTTP MCP bind (both UIs edit/save)
 ├── webui.yml              # reserved name (not consumed yet)
 ├── env.sh                 # shell env lines (rewritten by installs)

@@ -82,7 +82,7 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 | | Create standalone service | write `services/<id>/service.yml` | required (both: Add service → form → Save; nothing on disk until Save) |
 | **Doctor** | List issues; one-click fixes with plan | `doctor --json` + fix argv | required |
 | **Settings** | Stack directory; CLI binary | `dir`, process env | required |
-| | Effective global settings; edit/save `stackr.yml` | `$STACKR_DIR/stackr.yml` (CLI never auto-writes; both UIs Save intentional edits; gui also Open in editor) | required |
+| | Effective global settings; edit/save `stackr.yml` | `$STACKR_DIR/stackr.yml` (CLI: only surgical `skills:`; both UIs Save intentional edits; gui also Open in editor) | required |
 | | Config path inventory | layout paths (present/missing + open/copy; `webui.yml` reserved unused) | required |
 | | Check / Update stackr | `check stackr` / `update stackr` | required |
 | | MCP HTTP: host/port config | `mcp-server.yml` (both UIs Save) | required |

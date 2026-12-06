@@ -67,7 +67,7 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
 
 ```text
 ~/.stackr/
-  stackr.yml              # optional settings (CLI never auto-writes; UIs may save)
+  stackr.yml              # optional settings (CLI: only surgical skills:; UIs may save)
   state.json              # what stackr installed (not “is it on PATH”)
   apps/<id>/<id>.md       # recipes (core sync + your apps)
   config/apps/<id>.yml    # optional user overrides (cwd, service_env, ports)

@@ -46,6 +46,8 @@ A merge to `main` creates the next tag from the commits. Signing is in
   Node. Docs/SPEC/ADR 0005.
 - Webui/gui interface pass: mobile sticky nav, denser layout, Dashboard metric deep-links
   (`?filter=`), Settings entry-points card, a11y polish (focus, Escape closes run log).
+- Docs/UI copy: skills not embedded; CLI `skills:` surgical-write exception called out
+  everywhere (SPEC tree, guide, desktop/webui/gui, development, agents MCP `skills_*`).
 - GitHub release CLI archives use short names `stackr-<arch>-linux.tar.gz` /
   `stackr-<arch>-darwin.tar.gz` (no `-cli` in the asset; Linux build is still musl; rename
   runs before signing). crates.io package stays `stackr-cli`; binary stays `stackr`.

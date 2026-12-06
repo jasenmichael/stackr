@@ -1,4 +1,5 @@
-//! Global settings: `stackr.yml` (§3). The CLI never auto-writes this file; UIs may save user edits.
+//! Global settings: `stackr.yml` (§3). The CLI never auto-writes this file except surgical
+//! `skills:` edits from `stackr skills` (ADR 0005); UIs may save intentional full-file edits.
 
 use crate::error::{Error, Result};
 use serde::Deserialize;

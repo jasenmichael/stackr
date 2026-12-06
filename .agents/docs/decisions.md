@@ -155,7 +155,8 @@ Details: `spec-gui.md`.
 ## Stacks (M3b, spec-stacks.md)
 
 - **Tracking file:** `$STACKR_DIR/stacks.json` (machine-managed JSON, written atomically), not
-  `apps/.stacks.yml`. Reasons: CLI never auto-writes `stackr.yml` (§3) and never re-serializes app YAML (§4.1); bookkeeping stays out of a
+  `apps/.stacks.yml`. Reasons: CLI does not auto-write `stackr.yml` except surgical `skills:`
+  (§3 / ADR 0005) and never re-serializes app YAML (§4.1); bookkeeping stays out of a
   user's `apps/` git repo; and it sits next to `state.json`. Trade-off: cloning an `apps/`
   repo on a new machine doesn't carry stack provenance. Re-run `stack add`, which treats
   identical existing files as collisions; `--on-conflict replace` adopts them.
