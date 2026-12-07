@@ -38,7 +38,10 @@
 /source-driven-development
 /spec-driven-development
 /stackr-app-improve
+/stackr-create-issue
+/stackr-migrate-apps
 /stackr-new-app
+/stackr-troubleshoot
 /state-machine
 /test-driven-development
 /upskill
@@ -46,6 +49,7 @@
 /variant
 /workspace-adopt
 /workspace-changes
+/workspace-continue
 /workspace-git
 /workspace-init
 /workspace-release

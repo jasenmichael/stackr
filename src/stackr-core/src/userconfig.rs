@@ -127,7 +127,7 @@ mod tests {
             docs: vec![],
             platforms: vec![],
             depends: vec![],
-            exposes: vec!["opencode".into()],
+            exposes: vec![crate::app::Expose::Name("opencode".into())],
             source: Source::Npm {
                 package: "@opencode/cli".into(),
             },
@@ -156,6 +156,7 @@ mod tests {
                 port: Some(4096),
                 url: Some("http://127.0.0.1:4096/".into()),
                 cwd: None,
+                health: None,
             }],
         }
     }

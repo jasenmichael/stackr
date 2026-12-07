@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Same gate as CI lint + unit/integration tests. Docker E2E is not included.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+if ! command -v mise >/dev/null 2>&1; then
+  echo "pre-push: mise is required (install mise, then mise run setup)" >&2
+  exit 1
+fi
+echo "pre-push: mise run lint"
+mise run lint
+echo "pre-push: mise run test"
+mise run test

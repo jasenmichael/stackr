@@ -10,7 +10,7 @@ const release = "https://github.com/jasenmichael/stackr/releases/download";
 
 function targetTriple() {
   const arch = { x64: "x86_64", arm64: "aarch64" }[process.arch];
-  const os = { linux: "unknown-linux-musl", darwin: "apple-darwin" }[process.platform];
+  const os = { linux: "linux", darwin: "darwin" }[process.platform];
   if (!arch || !os) {
     throw new Error(
       `stackr supports Linux and macOS (this is ${process.platform} ${process.arch})`,
@@ -20,7 +20,7 @@ function targetTriple() {
 }
 
 function archiveName() {
-  return `stackr-cli-${targetTriple()}.tar.gz`;
+  return `stackr-${targetTriple()}.tar.gz`;
 }
 
 function guiArchiveName() {
@@ -64,7 +64,7 @@ async function main() {
   if (extracted.status !== 0) {
     process.exit(extracted.status || 1);
   }
-  const unpacked = path.join(vendor, `stackr-cli-${triple}`, "stackr");
+  const unpacked = path.join(vendor, `stackr-${triple}`, "stackr");
   const dest = path.join(__dirname, "bin", "stackr");
   fs.copyFileSync(unpacked, dest);
   fs.chmodSync(dest, 0o755);

@@ -83,10 +83,10 @@ mod tests {
         let p = t.path().join("state.json");
         assert_eq!(State::load(&p).unwrap(), State::default());
         let mut s = State::default();
-        s.record_install("devbox", vec![]);
+        s.record_install("nix", vec![]);
         s.save(&p).unwrap();
         let l = State::load(&p).unwrap();
-        assert!(l.installed_by_stackr("devbox"));
+        assert!(l.installed_by_stackr("nix"));
         assert!(!l.installed_by_stackr("x"));
         let txt = std::fs::read_to_string(&p).unwrap();
         assert!(txt.contains("\"installed_by_stackr\": true"));

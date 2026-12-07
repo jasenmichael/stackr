@@ -18,14 +18,14 @@ fn repo() -> PathBuf {
 
 fn target() -> String {
     let os = match std::env::consts::OS {
-        "macos" => "apple-darwin",
-        _ => "unknown-linux-musl",
+        "macos" => "darwin",
+        _ => "linux",
     };
     format!("{}-{os}", std::env::consts::ARCH)
 }
 
 fn archive() -> String {
-    format!("stackr-cli-{}.tar.gz", target())
+    format!("stackr-{}.tar.gz", target())
 }
 
 fn sha256(b: &[u8]) -> String {
@@ -60,7 +60,7 @@ impl Fixture {
         let rel = f.rel();
         std::fs::create_dir_all(&rel).unwrap();
         let bin = b"#!/bin/sh\necho stackr-test\n";
-        let a = tar_gz(&format!("stackr-cli-{}/stackr", target()), bin);
+        let a = tar_gz(&format!("stackr-{}/stackr", target()), bin);
         std::fs::write(rel.join(archive()), &a).unwrap();
         std::fs::write(
             rel.join(format!("{}.sha256", archive())),

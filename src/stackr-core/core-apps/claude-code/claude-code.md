@@ -10,7 +10,8 @@ website: https://claude.com/claude-code
 docs: [https://docs.claude.com/en/docs/claude-code/setup]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 depends: [node]
-exposes: [claude]
+exposes:
+  - { kind: cli, name: claude }
 source: { type: npm, package: "@anthropic-ai/claude-code" }
 purge: rm -rf "$HOME/.claude" "$HOME/.claude.json"
 ---

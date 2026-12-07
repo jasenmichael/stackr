@@ -83,7 +83,7 @@ mod tests {
     fn encrypted_key_signs_what_clients_accept() {
         let kp = minisign::KeyPair::generate_encrypted_keypair(Some("pw".into())).unwrap();
         let key = kp.sk.to_box(None).unwrap().into_string();
-        let data = b"abc  stackr-cli-x86_64-unknown-linux-musl.tar.gz\n";
+        let data = b"abc  stackr-x86_64-linux.tar.gz\n";
         let sig = sign(&key, "pw", data, "v1.2.3").unwrap();
         check_signature(&pubkey(&kp), data, sig.as_bytes(), "v1.2.3").unwrap();
         // Bound to the tag, and to the data.

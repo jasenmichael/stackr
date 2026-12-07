@@ -27,7 +27,28 @@ export function infoLines(info: Record<string, unknown> | null | undefined): Arr
     lines.push(['depends', fm.depends.map(String).join(', ')])
   }
   if (Array.isArray(fm.exposes) && fm.exposes.length) {
-    lines.push(['exposes', fm.exposes.map(String).join(', ')])
+    lines.push([
+      'exposes',
+      fm.exposes
+        .map((x: unknown) => {
+          if (typeof x === 'string') return x
+          if (x && typeof x === 'object') {
+            const o = x as Record<string, unknown>
+            const kind = typeof o.kind === 'string' ? o.kind : ''
+            if (kind === 'cli' || kind === 'gui') {
+              const name = typeof o.name === 'string' ? o.name : '?'
+              return kind === 'gui' ? `${name} (gui)` : name
+            }
+            const svc =
+              (typeof o.service === 'string' && o.service) ||
+              (typeof o.id === 'string' && o.id) ||
+              '?'
+            return kind ? `${kind}:${svc}` : String(x)
+          }
+          return String(x)
+        })
+        .join(', '),
+    ])
   }
   if (Array.isArray(fm.services) && fm.services.length) {
     lines.push([

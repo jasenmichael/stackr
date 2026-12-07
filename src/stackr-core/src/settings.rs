@@ -1,4 +1,5 @@
-//! Global settings: `stackr.yml` (§3). The CLI never auto-writes this file; UIs may save user edits.
+//! Global settings: `stackr.yml` (§3). The CLI never auto-writes this file except surgical
+//! `skills:` edits from `stackr skills` (ADR 0005); UIs may save intentional full-file edits.
 
 use crate::error::{Error, Result};
 use serde::Deserialize;
@@ -26,6 +27,8 @@ pub struct Settings {
     /// Upper bound for one install/update/uninstall/purge command (`0` = none).
     #[serde(with = "dur_secs")]
     pub step_timeout: Duration,
+    /// Skill packages managed via `npx skills` (source of truth in `stackr.yml`).
+    pub skills: Vec<String>,
 }
 
 mod dur_secs {
@@ -47,6 +50,7 @@ impl Default for Settings {
             path_refresh_timeout: Duration::from_secs(10),
             require_checksum: None,
             step_timeout: Duration::from_secs(60 * 60),
+            skills: Vec::new(),
         }
     }
 }
@@ -61,6 +65,7 @@ struct RawSettings {
     path_refresh_timeout: Option<String>,
     require_checksum: Option<bool>,
     step_timeout: Option<String>,
+    skills: Option<Vec<String>>,
 }
 
 impl Settings {
@@ -103,7 +108,112 @@ impl Settings {
         if let Some(v) = raw.step_timeout {
             s.step_timeout = parse_duration(&v)?;
         }
+        if let Some(v) = raw.skills {
+            s.skills = v
+                .into_iter()
+                .map(|x| x.trim().to_string())
+                .filter(|x| !x.is_empty())
+                .collect();
+        }
         Ok(s)
+    }
+}
+
+/// Replace the `skills:` list in `stackr.yml` text, preserving other keys/comments
+/// when the block is a simple list. Creates the block if missing.
+pub fn set_skills_yaml(text: &str, skills: &[String]) -> String {
+    let block = format_skills_block(skills);
+    if let Some((start, end)) = skills_block_span(text) {
+        let mut out = String::new();
+        out.push_str(&text[..start]);
+        out.push_str(&block);
+        if !block.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str(&text[end..]);
+        return out;
+    }
+    let mut out = text.to_string();
+    if !out.is_empty() && !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str(&block);
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out
+}
+
+/// Append `pkg` to the skills list in YAML text (no-op if already present).
+pub fn add_skill_yaml(text: &str, pkg: &str) -> String {
+    let mut s = Settings::parse(text).unwrap_or_default();
+    let pkg = pkg.trim();
+    if pkg.is_empty() || s.skills.iter().any(|x| x == pkg) {
+        return text.to_string();
+    }
+    s.skills.push(pkg.to_string());
+    set_skills_yaml(text, &s.skills)
+}
+
+/// Remove `pkg` from the skills list in YAML text (no-op if absent).
+pub fn remove_skill_yaml(text: &str, pkg: &str) -> String {
+    let mut s = Settings::parse(text).unwrap_or_default();
+    let before = s.skills.len();
+    s.skills.retain(|x| x != pkg);
+    if s.skills.len() == before {
+        return text.to_string();
+    }
+    set_skills_yaml(text, &s.skills)
+}
+
+fn format_skills_block(skills: &[String]) -> String {
+    let mut b = String::from("skills:\n");
+    if skills.is_empty() {
+        b.push_str("  []\n");
+        return b;
+    }
+    for s in skills {
+        b.push_str("  - ");
+        b.push_str(s);
+        b.push('\n');
+    }
+    b
+}
+
+/// Byte span of a top-level `skills:` block (from `skills:` through the last list item).
+fn skills_block_span(text: &str) -> Option<(usize, usize)> {
+    let mut start = None;
+    let mut end = None;
+    let mut in_skills = false;
+    let mut offset = 0usize;
+    for line in text.split_inclusive('\n') {
+        let trimmed = line.trim_end_matches(['\n', '\r']);
+        let content = trimmed.trim_start();
+        if !in_skills {
+            if content == "skills:" || content.starts_with("skills:") {
+                start = Some(offset);
+                in_skills = true;
+                end = Some(offset + line.len());
+            }
+        } else {
+            let indent = trimmed.len() - trimmed.trim_start().len();
+            let empty = content.is_empty() || content.starts_with('#');
+            if empty
+                || indent > 0
+                || content == "[]"
+                || content.starts_with('-')
+                || content.starts_with('[')
+            {
+                end = Some(offset + line.len());
+            } else {
+                break;
+            }
+        }
+        offset += line.len();
+    }
+    match (start, end) {
+        (Some(s), Some(e)) if e >= s => Some((s, e)),
+        _ => None,
     }
 }
 
@@ -192,5 +302,43 @@ mod tests {
             Settings::load(&d.path().join("nope.yml")).unwrap(),
             Settings::default()
         );
+    }
+
+    #[test]
+    fn parses_skills_list() {
+        let s = Settings::parse("skills:\n  - jasenmichael/stackr\n  - vercel-labs/agent-skills\n")
+            .unwrap();
+        assert_eq!(
+            s.skills,
+            vec![
+                "jasenmichael/stackr".to_string(),
+                "vercel-labs/agent-skills".to_string()
+            ]
+        );
+        assert!(Settings::default().skills.is_empty());
+    }
+
+    #[test]
+    fn set_skills_yaml_appends_and_preserves_other_keys() {
+        let text = "shell: zsh\njobs: 2\n";
+        let out = set_skills_yaml(text, &["jasenmichael/stackr".into()]);
+        assert!(out.contains("shell: zsh\n"));
+        assert!(out.contains("jobs: 2\n"));
+        assert!(out.contains("skills:\n  - jasenmichael/stackr\n"));
+        let s = Settings::parse(&out).unwrap();
+        assert_eq!(s.shell, "zsh");
+        assert_eq!(s.skills, vec!["jasenmichael/stackr".to_string()]);
+    }
+
+    #[test]
+    fn add_and_remove_skill_yaml_round_trip() {
+        let text = "shell: bash\n";
+        let added = add_skill_yaml(text, "jasenmichael/stackr");
+        let again = add_skill_yaml(&added, "jasenmichael/stackr");
+        assert_eq!(added, again);
+        let removed = remove_skill_yaml(&added, "jasenmichael/stackr");
+        let s = Settings::parse(&removed).unwrap();
+        assert!(s.skills.is_empty());
+        assert!(removed.contains("shell: bash"));
     }
 }

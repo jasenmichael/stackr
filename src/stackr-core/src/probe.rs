@@ -20,16 +20,31 @@ pub struct ProbeCtx {
 
 /// Resolve a command on a PATH string.
 pub fn which_in(cmd: &str, path: &str) -> Option<PathBuf> {
-    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
-    which::which_in(cmd, Some(path), cwd).ok()
+    which_all(cmd, path).into_iter().next()
 }
 
-/// (command, resolved path) for every `exposes` entry.
+/// Every PATH hit for `cmd`, in PATH order (first wins for shells).
+pub fn which_all(cmd: &str, path: &str) -> Vec<PathBuf> {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
+    let Ok(iter) = which::which_in_all(cmd, Some(path), cwd) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for p in iter {
+        if seen.insert(p.clone()) {
+            out.push(p);
+        }
+    }
+    out
+}
+
+/// (command, resolved path) for every PATH `exposes` entry (`cli`/`gui` / bare name).
 pub fn locate_exposes(app: &App, path: &str) -> Vec<(String, Option<PathBuf>)> {
     app.def
-        .exposes
-        .iter()
-        .map(|c| (c.clone(), which_in(c, path)))
+        .path_commands()
+        .into_iter()
+        .map(|c| (c.to_string(), which_in(c, path)))
         .collect()
 }
 
@@ -139,16 +154,27 @@ pub fn parse_cargo_list(out: &str, package: &str) -> Option<String> {
         })
 }
 
-/// Installed check: all `exposes` resolve; apps without `exposes` need a
-/// successful version command that prints a version.
+/// Installed check (§6.4):
+/// - No PATH `exposes`: `version` must exit 0 and print a version.
+/// - With PATH `exposes`: every name must resolve on PATH. When a version probe
+///   exists, it must also succeed — so a shim on PATH (e.g. rustup's `cargo`
+///   proxy before a toolchain) does not count as installed.
 pub fn is_installed(app: &App, resolved: &Resolved, ctx: &ProbeCtx) -> bool {
-    if app.def.exposes.is_empty() {
+    if app.def.path_commands().is_empty() {
         let v = probe_version(app, resolved, ctx);
         return v.ok && v.version.is_some();
     }
-    locate_exposes(app, &ctx.path)
+    let paths_ok = locate_exposes(app, &ctx.path)
         .iter()
-        .all(|(_, p)| p.is_some())
+        .all(|(_, p)| p.is_some());
+    if !paths_ok {
+        return false;
+    }
+    if resolved.version.is_none() {
+        return true;
+    }
+    let v = probe_version(app, resolved, ctx);
+    v.ok && v.version.is_some()
 }
 
 /// First missing `exposes` command, if any.

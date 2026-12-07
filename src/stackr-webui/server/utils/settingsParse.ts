@@ -11,39 +11,58 @@ export const SETTINGS_DEFAULTS: Record<string, string | number | boolean | null>
 
 const KNOWN = new Set(Object.keys(SETTINGS_DEFAULTS))
 
-/** Tiny key: value YAML for stackr.yml (no nested objects). */
+/** Tiny key: value YAML for stackr.yml (scalars + top-level `skills:` list). */
 export function parseStackrYml(text: string): {
   values: Record<string, string | number | boolean | null>
   unknown: string[]
+  skills: string[]
 } {
   const values: Record<string, string | number | boolean | null> = { ...SETTINGS_DEFAULTS }
   const unknown: string[] = []
+  const skills: string[] = []
+  let inSkills = false
   for (const raw of text.split('\n')) {
-    const line = raw.replace(/#.*$/, '').trim()
+    const trimmed = raw.replace(/#.*$/, '')
+    const indent = trimmed.match(/^ */)?.[0].length ?? 0
+    const line = trimmed.trim()
     if (!line) continue
-    const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
-    if (!m) continue
-    const key = m[1]
-    let val = m[2].trim()
-    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-      val = val.slice(1, -1)
-    }
-    if (!KNOWN.has(key)) {
-      unknown.push(key)
+
+    if (indent === 0) {
+      inSkills = false
+      const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
+      if (!m) continue
+      const key = m[1]
+      let val = m[2].trim()
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1)
+      }
+      if (key === 'skills') {
+        inSkills = true
+        continue
+      }
+      if (!KNOWN.has(key)) {
+        unknown.push(key)
+        continue
+      }
+      if (key === 'jobs') {
+        const n = Number.parseInt(val, 10)
+        values.jobs = Number.isFinite(n) ? Math.max(1, n) : SETTINGS_DEFAULTS.jobs
+      }
+      else if (key === 'require_checksum') {
+        values.require_checksum = val === 'true' ? true : val === 'false' ? false : null
+      }
+      else {
+        values[key] = val || SETTINGS_DEFAULTS[key]
+      }
       continue
     }
-    if (key === 'jobs') {
-      const n = Number.parseInt(val, 10)
-      values.jobs = Number.isFinite(n) ? Math.max(1, n) : SETTINGS_DEFAULTS.jobs
-    }
-    else if (key === 'require_checksum') {
-      values.require_checksum = val === 'true' ? true : val === 'false' ? false : null
-    }
-    else {
-      values[key] = val || SETTINGS_DEFAULTS[key]
+
+    if (inSkills && indent >= 2 && line.startsWith('- ')) {
+      const item = unquote(line.slice(2).trim())
+      if (item) skills.push(item)
     }
   }
-  return { values, unknown }
+  return { values, unknown, skills }
 }
 
 /** Allowlisted shape for config/apps/<id>.yml. */

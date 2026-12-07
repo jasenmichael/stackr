@@ -1953,7 +1953,7 @@ impl StackrWindow {
             .flex_shrink_0()
             .items_center()
             .justify_between()
-            .px(px(32.))
+            .px(px(24.))
             .pt(px(28.))
             .pb(px(8.))
             .gap(px(16.))
@@ -2150,7 +2150,7 @@ impl StackrWindow {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .px(px(32.))
+            .px(px(24.))
             .py(px(8.))
             .gap(px(8.))
             .child(buttons);
@@ -2209,7 +2209,7 @@ impl StackrWindow {
             .flex_col()
             .flex_shrink_0()
             .gap(px(8.))
-            .mx(px(32.))
+            .mx(px(24.))
             .p(px(12.))
             .bg(rgb(c_card()))
             .border_1()
@@ -2260,7 +2260,7 @@ impl StackrWindow {
                 .flex_col()
                 .flex_shrink_0()
                 .gap(px(4.))
-                .mx(px(32.))
+                .mx(px(24.))
                 .p(px(12.))
                 .bg(rgb(c_red_c_bg()))
                 .rounded(px(10.))
@@ -2306,7 +2306,7 @@ impl StackrWindow {
                 .relative()
                 .flex_1()
                 .min_h_0()
-                .mx(px(32.))
+                .mx(px(24.))
                 .bg(rgb(c_panel()))
                 .border_1()
                 .border_color(rgb(c_border()))
@@ -2332,7 +2332,7 @@ impl StackrWindow {
             .flex_col()
             .flex_shrink_0()
             .gap(px(8.))
-            .mx(px(32.))
+            .mx(px(24.))
             .p(px(12.))
             .bg(rgb(c_turquoise_c_bg()))
             .border_1()
@@ -2447,7 +2447,7 @@ impl StackrWindow {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .px(px(32.))
+            .px(px(24.))
             .gap(px(8.))
             .pb(px(16.));
         if let Some(state) = self.list_state(cx) {
@@ -2553,11 +2553,11 @@ impl StackrWindow {
         let n = shown.len();
         let mut list = div().flex().flex_col();
         if let Some(state) = self.list_state(cx) {
-            list = list.child(div().px(px(32.)).py(px(8.)).child(state));
+            list = list.child(div().px(px(24.)).py(px(8.)).child(state));
         } else if self.rows.is_empty() {
             list = list.child(
                 div()
-                    .px(px(32.))
+                    .px(px(24.))
                     .py(px(16.))
                     .text_color(rgb(c_muted()))
                     .child(
@@ -2577,7 +2577,7 @@ impl StackrWindow {
             };
             list = list.child(
                 div()
-                    .px(px(32.))
+                    .px(px(24.))
                     .py(px(16.))
                     .text_color(rgb(c_muted()))
                     .child(msg),
@@ -2707,7 +2707,7 @@ impl StackrWindow {
             .flex_col()
             .flex_shrink_0()
             .gap(px(8.))
-            .px(px(32.))
+            .px(px(24.))
             .pt(px(4.))
             .pb(px(8.))
             .child(filters)
@@ -2816,7 +2816,7 @@ impl StackrWindow {
         let fresh = update_available(row);
         let show = card_actions(row, self.has_purge.get(&row.id).copied().unwrap_or(false));
         let mut card = div()
-            .mx(px(32.))
+            .mx(px(24.))
             .mb(px(8.))
             .p(px(16.))
             .bg(rgb(c_card()))
@@ -3336,7 +3336,7 @@ impl StackrWindow {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .px(px(32.))
+            .px(px(24.))
             .gap(px(8.))
             .pb(px(16.))
             .child(
@@ -3491,7 +3491,7 @@ impl StackrWindow {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .px(px(32.))
+            .px(px(24.))
             .gap(px(12.))
             .pb(px(16.));
         if let Some(state) = self.list_state(cx) {
@@ -3679,7 +3679,7 @@ impl StackrWindow {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .px(px(32.))
+            .px(px(24.))
             .gap(px(12.))
             .pb(px(16.))
             .child(
@@ -4032,7 +4032,7 @@ impl StackrWindow {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .px(px(32.))
+            .px(px(24.))
             .gap(px(12.))
             .pb(px(16.))
             .child(self.add_stack_card(cx));
@@ -4404,7 +4404,7 @@ impl StackrWindow {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .px(px(32.))
+            .px(px(24.))
             .pt(px(8.))
             .child(
                 div()
@@ -4424,10 +4424,19 @@ impl StackrWindow {
                 div()
                     .text_sm()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Entry points"),
+            )
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
+                "CLI launches: stackr webui · stackr gui · stackr mcp. MCP HTTP Start/Stop is on this page.",
+            ))
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child("Global settings (stackr.yml)"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "CLI never auto-writes this file. Save here (or Open in Editor) is your intentional edit. Same file as webui Settings.",
+                "CLI never auto-writes this file except surgical skills: edits. Save here (or Open in Editor) is your intentional edit. Same file as webui Settings.",
             ))
             .child(
                 div()
@@ -4510,7 +4519,7 @@ impl StackrWindow {
                     .child("MCP HTTP server"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "mcp-server.yml — loopback host/port only. Built-in — Start/Stop and Save here (not on Services). Skills: stackr skills install.",
+                "mcp-server.yml — loopback host/port only. Built-in — Start/Stop and Save here (not on Services). Skills: stackr skills sync (npx + stackr.yml).",
             ))
             .child(
                 div()
@@ -4571,8 +4580,8 @@ impl StackrWindow {
                                 })
                                 .into_any_element()
                             })
-                            .child(outline_btn("Install skills", cx, |this, cx| {
-                                this.ask(vec!["skills".into(), "install".into()]);
+                            .child(outline_btn("Sync skills", cx, |this, cx| {
+                                this.ask(vec!["skills".into(), "sync".into()]);
                                 cx.notify();
                             })),
                     ),
@@ -4602,7 +4611,7 @@ impl StackrWindow {
                     .child("Appearance"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "Dark is default. Brand: pink #F3C6B6, turquoise #2EC4B6, ginger #D9621C (same as the app mark and website).",
+                "Dark is default. Brand mark: pink, turquoise, ginger.",
             ))
             .child(div().flex().child(outline_btn(
                 if self.settings.light() {
@@ -4676,7 +4685,7 @@ impl StackrWindow {
             .flex_shrink_0()
             .items_center()
             .gap(px(8.))
-            .px(px(32.))
+            .px(px(24.))
             .py(px(16.))
             .border_t_1()
             .border_color(rgb(c_border()));
@@ -4734,7 +4743,9 @@ impl StackrWindow {
                     "Uninstall removes the tool. Purge also deletes its data. Both show a plan first."
                 }
                 Page::Settings => "Enter saves the editor.",
-                Page::Dashboard => "Attention is enabled-but-missing, or an invalid app file.",
+                Page::Dashboard => {
+                    "Needs attention means enabled but not installed, or a broken app file."
+                }
                 Page::Doctor => "Check reloads issues. A fix asks before it runs.",
                 Page::Setup => "Nothing changes until you run the plan.",
                 Page::Stacks => {
@@ -4765,7 +4776,7 @@ impl StackrWindow {
             .flex()
             .items_start()
             .gap(px(12.))
-            .mx(px(32.))
+            .mx(px(24.))
             .mb(px(4.))
             .px(px(12.))
             .py(px(8.))

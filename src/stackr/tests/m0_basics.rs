@@ -20,7 +20,6 @@ fn first_run_copies_core_apps_disabled_and_they_validate() {
         "cargo",
         "ripgrep",
         "claude-code",
-        "devbox",
         "nix",
         "docker",
         "python",

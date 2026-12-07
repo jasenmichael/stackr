@@ -35,22 +35,35 @@ Doctor → Settings.
 
 | Page | Notes |
 | --- | --- |
-| **Dashboard** | Same tiles and Versions controls as desktop |
+| **Dashboard** | Same tiles and Versions controls as desktop; attention = enabled but not installed, or a broken app file |
 | **Apps** | Same as desktop: search/Refresh; status chips; Refresh versions / Update all; Category; Sort; Stack; always-visible card actions; expand for info / Validate / Enable+install / Diff/Reset / pin / user-config form |
 | **Services** | Add service (form → Save); standalone Config form; Start/Stop; app → User config. MCP on Settings only |
-| **Settings** | Edit/save `stackr.yml`; MCP host/port save + **Start/Stop mcp-server**; skills install; path inventory (`webui.yml` reserved/unused); appearance note (theme toggle in sidebar). Same contract as desktop (gui also offers Open in editor) |
+| **Settings** | Edit/save `stackr.yml`; MCP host/port save + **Start/Stop mcp-server**; skills list/add/remove/update/sync (`stackr.yml` `skills:` + npx); path inventory (`webui.yml` reserved/unused); appearance note (theme toggle in sidebar). Same contract as desktop (gui also offers Open in editor) |
 
 ### APIs
 
 | Endpoint | Role |
 | --- | --- |
-| `POST /api/run` | Allowlisted CLI argv + dry-run |
+| `POST /api/run` | Allowlisted CLI argv + dry-run; mutating runs may send `sudoPassword` (loopback only; never logged). Still used for plan/simple runs. |
+| `WS /ws/run` | Live mutate stream: client sends `{type:"run",args,sudoPassword?}`; server emits JSON `{type:"line"\|"done"\|"error",…}` (stdout/stderr lines). |
+| `GET /api/run-stream` | SSE fallback when WebSocket is blocked (`?args=` JSON array; optional `x-stackr-sudo` header). |
 | `GET /api/settings` | dir, bin, effective stackr.yml, paths |
 | `PUT /api/config/stackr-yml` | save user-edited stackr.yml |
 | `GET/PUT /api/config/mcp-server` | mcp-server.yml |
 | `POST /api/mcp-server` | start/stop HTTP MCP |
 | `GET/PUT /api/apps/:id` (+ `user-config`) | info + overrides |
 | `GET/PUT /api/services/:id` | service.yml + status |
+
+Mutating actions (`stackrRun`) stream CLI output into a fixed **Run log** panel (WebSocket
+first, then SSE, then POST). Dry-run plans stay on `POST /api/run`.
+
+### Sudo
+
+Same contract as the desktop window. After you confirm a plan that lists `sudo_apps`, the
+UI asks for your sudo password (`type=password`). The server runs the CLI with
+`STACKR_SUDO_PASSWORD_STDIN=1` and feeds that one line when stderr shows `sudo needed:`.
+The password is not stored and is scrubbed from captured output (never written to the live
+log). Over WebSocket it is sent once in the `run` message; over SSE it uses `x-stackr-sudo`.
 
 ## Related
 

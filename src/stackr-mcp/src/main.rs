@@ -62,6 +62,79 @@ fn handle(req: &Value, dir: Option<&std::path::Path>) -> Option<Value> {
                         "properties": { "id": { "type": "string" } },
                         "required": ["id"]
                     }
+                },
+                {
+                    "name": "doctor",
+                    "description": "Run stackr doctor (read-only JSON issues)",
+                    "inputSchema": { "type": "object", "properties": {} }
+                },
+                {
+                    "name": "check",
+                    "description": "Check installed vs latest (stackr --json check [ids…])",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "ids": {
+                                "type": "array",
+                                "items": { "type": "string" },
+                                "description": "Optional app ids; omit for all enabled"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "status",
+                    "description": "Installed/enabled status (stackr --json status [ids…])",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "ids": {
+                                "type": "array",
+                                "items": { "type": "string" }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "skills_list",
+                    "description": "List desired skills from stackr.yml (stackr --json skills list)",
+                    "inputSchema": { "type": "object", "properties": {} }
+                },
+                {
+                    "name": "skills_sync",
+                    "description": "Reconcile skills: via npx skills (stackr --json --yes skills sync)",
+                    "inputSchema": { "type": "object", "properties": {} }
+                },
+                {
+                    "name": "skills_add",
+                    "description": "Add a skill package to stackr.yml and install it",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": { "package": { "type": "string" } },
+                        "required": ["package"]
+                    }
+                },
+                {
+                    "name": "skills_remove",
+                    "description": "Remove a skill package from stackr.yml and uninstall it",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": { "package": { "type": "string" } },
+                        "required": ["package"]
+                    }
+                },
+                {
+                    "name": "skills_update",
+                    "description": "Update installed skills (optional names)",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "names": {
+                                "type": "array",
+                                "items": { "type": "string" }
+                            }
+                        }
+                    }
                 }
             ]
         })),
@@ -96,11 +169,86 @@ fn tools_call(req: &Value, dir: Option<&std::path::Path>) -> Result<Value, Value
                 Err(e) => Ok(tool_err(&e.to_string())),
             }
         }
+        "doctor" => match stackr_core::cliwrap::doctor(dir) {
+            Ok(v) => Ok(tool_text(&v)),
+            Err(e) => Ok(tool_err(&e.to_string())),
+        },
+        "check" | "status" => {
+            let ids = id_list(&args);
+            let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+            let res = if name == "check" {
+                stackr_core::cliwrap::check(dir, &refs)
+            } else {
+                stackr_core::cliwrap::status(dir, &refs)
+            };
+            match res {
+                Ok(v) => Ok(tool_text(&v)),
+                Err(e) => Ok(tool_err(&e.to_string())),
+            }
+        }
+        "skills_list" => match stackr_core::cliwrap::skills_list(dir) {
+            Ok(v) => Ok(tool_text(&v)),
+            Err(e) => Ok(tool_err(&e.to_string())),
+        },
+        "skills_sync" => match stackr_core::cliwrap::skills_sync(dir) {
+            Ok(v) => Ok(tool_text(&v)),
+            Err(e) => Ok(tool_err(&e.to_string())),
+        },
+        "skills_add" => {
+            let package = args
+                .get("package")
+                .and_then(|x| x.as_str())
+                .ok_or_else(|| json!({"code": -32602, "message": "package required"}))?;
+            match stackr_core::cliwrap::skills_add(dir, package) {
+                Ok(v) => Ok(tool_text(&v)),
+                Err(e) => Ok(tool_err(&e.to_string())),
+            }
+        }
+        "skills_remove" => {
+            let package = args
+                .get("package")
+                .and_then(|x| x.as_str())
+                .ok_or_else(|| json!({"code": -32602, "message": "package required"}))?;
+            match stackr_core::cliwrap::skills_remove(dir, package) {
+                Ok(v) => Ok(tool_text(&v)),
+                Err(e) => Ok(tool_err(&e.to_string())),
+            }
+        }
+        "skills_update" => {
+            let names = id_list_names(&args);
+            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+            match stackr_core::cliwrap::skills_update(dir, &refs) {
+                Ok(v) => Ok(tool_text(&v)),
+                Err(e) => Ok(tool_err(&e.to_string())),
+            }
+        }
         other => Err(json!({
             "code": -32602,
             "message": format!("unknown tool: {other}")
         })),
     }
+}
+
+fn id_list_names(args: &Value) -> Vec<String> {
+    args.get("names")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn id_list(args: &Value) -> Vec<String> {
+    args.get("ids")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn tool_text(v: &Value) -> Value {
@@ -136,7 +284,19 @@ mod tests {
             .iter()
             .map(|t| t["name"].as_str().unwrap())
             .collect();
-        assert!(names.contains(&"list_apps"));
-        assert!(names.contains(&"info_app"));
+        for want in [
+            "list_apps",
+            "info_app",
+            "doctor",
+            "check",
+            "status",
+            "skills_list",
+            "skills_sync",
+            "skills_add",
+            "skills_remove",
+            "skills_update",
+        ] {
+            assert!(names.contains(&want), "missing {want} in {names:?}");
+        }
     }
 }

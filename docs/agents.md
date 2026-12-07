@@ -11,16 +11,22 @@ Agent  ──skills──►  writes/edits app md, runs stackr …
        ──CLI────►  stackr services …     (lifecycle)
 ```
 
-## 1. Skills (app authoring)
+## 1. Skills (agents using stackr)
 
 ```sh
-stackr skills install                 # ~/.claude/skills + ~/.agents/skills
-# one directory only:
-stackr skills install --dir ~/.cursor/skills
+stackr skills sync                    # stackr.yml skills: + npx skills (needs Node)
+# or: stackr skills add jasenmichael/stackr
 ```
 
-Ask in plain language (“add ripgrep to stackr”, “improve the jq app”). Skills run
-`stackr app new|validate|…` for you. Details: [skills.md](skills.md).
+Ask in plain language (“add ripgrep to stackr”, “improve the jq app”, “apps broke
+after update”, “file an upstream issue for this error”). stackr’s skills cover
+authoring (**new-app** / **app-improve**), diagnosis (**troubleshoot**), upgrade
+repair (**migrate-apps**), and consented GitHub escalation (**create-issue**).
+Details: [skills.md](skills.md).
+
+When MCP or CLI returns a hard error: investigate → tell the session → offer
+ignore / local fix / migrate / create issue. Do **not** open GitHub issues or
+rewrite `$STACKR_DIR` without consent.
 
 ## 2. Plain CLI (any agent with a shell)
 
@@ -69,12 +75,24 @@ Example MCP config (Cursor / Claude-style):
 
 Or `"command": "stackr-mcp"` if that binary is on `PATH` / `STACKR_MCP`.
 
-**Today’s tools** (scaffold; grows over time):
+**Tools** (CLI wrappers; prefer `--json` / `--yes` / `--dry-run`):
 
 | Tool | Behavior |
 | --- | --- |
 | `list_apps` | `stackr --json list` |
 | `info_app` | `stackr --json info <id>` |
+| `doctor` | `stackr --json doctor` |
+| `check` | `stackr --json check [ids…]` |
+| `status` | `stackr --json status [ids…]` |
+| `skills_list` | `stackr skills list` |
+| `skills_add` | `stackr skills add <package>` (writes `skills:` + `npx skills`) |
+| `skills_remove` | `stackr skills remove <package>` |
+| `skills_update` | `stackr skills update [names…]` |
+| `skills_sync` | `stackr skills sync` (alias of install) |
+
+Skills tools need Node on PATH. MCP does **not** collect sudo passwords or run general
+install/update/uninstall for apps. For `sudo: true` apps, tell the user to use the CLI,
+`stackr gui`, or `stackr webui` (those surfaces handle sudo safely).
 
 The process speaks MCP JSON-RPC on stdin/stdout. No long-lived port.
 
@@ -114,9 +132,11 @@ stackr services --dir ~/.stackr stop <id>
 ```
 
 Stopping the **manager** does not stop managed processes; they re-attach on the next
-`start` / status. Recipe-declared services use app md + optional
-`config/apps/<id>.yml`. Host-only services live under `$STACKR_DIR/services/<id>/`.
-See [services.md](services.md).
+`start` / status. Read each app’s **`exposes`** catalog for CLIs/GUIs and which
+service kinds exist; start/stop details live under `services:` (linked by
+`{ kind: webui|…, service: <id> }`) plus optional `config/apps/<id>.yml`. Host-only
+services live under `$STACKR_DIR/services/<id>/`. See [services.md](services.md) and
+[apps.md](apps.md).
 
 ## 6. Web UI + agents
 
@@ -127,10 +147,12 @@ unattended agent loops; use webui when a human is watching. [webui.md](webui.md)
 ## Checklist
 
 1. `curl …/install.sh | sh` (or cargo/npm) so `stackr` exists  
-2. `stackr skills install` for authoring  
+2. `stackr skills sync` for authoring  
+
 3. Add `stackr mcp` to the agent’s MCP config **or** run `stackr mcp-server` for HTTP  
 4. Teach the agent to use `--json` / `--yes` / `--dry-run`  
 5. For long-running app processes, use `stackr services`  
+6. Recipe `check:` = latest version (shorthand or shell); `version` / PATH = installed — [apps.md](apps.md#check-latest-version)
 
 Packages and binaries overview: [packages.md](packages.md). Library crate for
 embedding logic in Rust tools: `stackr-core` (CLI already depends on it; UIs should not

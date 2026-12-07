@@ -19,6 +19,24 @@ pub enum Cmd {
     },
     /// Remove files placed by a GitHub release install.
     GithubUninstall { bins: Vec<String> },
+    /// Built-in AppImage download + link into ~/.local/bin.
+    AppImageInstall {
+        url: AssetSpec,
+        bins: Vec<String>,
+        force: bool,
+        checksum: Option<String>,
+    },
+    /// Remove AppImage links from ~/.local/bin.
+    AppImageUninstall { bins: Vec<String> },
+    /// Built-in .deb download + `dpkg-deb -x` + link bins.
+    DebInstall {
+        url: AssetSpec,
+        bins: Vec<String>,
+        force: bool,
+        checksum: Option<String>,
+    },
+    /// Remove deb-placed bins and extract tree.
+    DebUninstall { bins: Vec<String> },
 }
 
 impl Cmd {
@@ -42,6 +60,26 @@ impl Cmd {
             ),
             Cmd::GithubUninstall { bins } => {
                 format!("(built-in) remove {} from ~/.local/bin", bins.join(", "))
+            }
+            Cmd::AppImageInstall { bins, .. } => format!(
+                "(built-in) download AppImage, link {} in ~/.local/bin",
+                bins.join(", ")
+            ),
+            Cmd::AppImageUninstall { bins } => {
+                format!(
+                    "(built-in) remove AppImage link {} from ~/.local/bin",
+                    bins.join(", ")
+                )
+            }
+            Cmd::DebInstall { bins, .. } => format!(
+                "(built-in) download .deb, extract and link {} in ~/.local/bin",
+                bins.join(", ")
+            ),
+            Cmd::DebUninstall { bins } => {
+                format!(
+                    "(built-in) remove deb bins {} from ~/.local/bin",
+                    bins.join(", ")
+                )
             }
         }
     }
@@ -78,7 +116,7 @@ pub enum CheckSpec {
     Github(String),
     Npm(String),
     Crates(String),
-    /// nixhub.io (`nixhub:pkg`), the index `devbox` resolves packages from.
+    /// nixhub.io (`nixhub:pkg`), index of nixpkgs package versions.
     Nixhub(String),
     Shell(String),
 }
@@ -228,14 +266,53 @@ pub fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
-/// The implicit `env:` line of every `source: devbox` app: Devbox's global profile
-/// on PATH. `~/.local/bin` comes first because that's where the `devbox` app puts it.
-pub const DEVBOX_ENV: &str = r#"case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
-if command -v devbox >/dev/null 2>&1; then eval "$(devbox global shellenv)"; fi"#;
+/// Default PATH shim name for a Flatpak id (`org.gimp.GIMP` → `gimp`).
+pub fn flatpak_default_bin(id: &str) -> String {
+    id.rsplit('.').next().unwrap_or(id).to_ascii_lowercase()
+}
 
-/// Devbox 0.23's `global add`/`update`/`rm` only edit the global `devbox.json`; the
-/// profile (what's on PATH) is rebuilt when the environment is recomputed.
-pub const DEVBOX_RECOMPUTE: &str = "devbox global shellenv --recompute >/dev/null";
+fn flatpak_ref(id: &str, branch: Option<&str>) -> String {
+    match branch {
+        Some(b) if !b.is_empty() => format!("{id}//{b}"),
+        _ => id.to_string(),
+    }
+}
+
+fn flatpak_shim_install(id: &str, bins: &[String]) -> String {
+    let idq = sh_quote(id);
+    let mut s = String::from(
+        r#"bin_dir="${HOME}/.local/bin"
+mkdir -p "$bin_dir"
+"#,
+    );
+    for b in bins {
+        let bq = sh_quote(b);
+        s.push_str(&format!(
+            r#"cat >"$bin_dir"/{bq} <<'EOF'
+#!/bin/sh
+exec flatpak run {idq} "$@"
+EOF
+chmod 755 "$bin_dir"/{bq}
+"#
+        ));
+    }
+    s
+}
+
+fn flatpak_shim_uninstall(bins: &[String]) -> String {
+    let mut s = String::from(
+        r#"bin_dir="${HOME}/.local/bin"
+"#,
+    );
+    for b in bins {
+        let bq = sh_quote(b);
+        s.push_str(&format!("rm -f \"$bin_dir\"/{bq}\n"));
+    }
+    s
+}
+
+/// `nix` with flakes + nix-command enabled (needed for `nix profile`).
+pub const NIX: &str = r#"nix --extra-experimental-features "nix-command flakes""#;
 
 /// Resolve commands for an app definition.
 pub fn resolve(def: &AppDef) -> Resolved {
@@ -283,24 +360,19 @@ pub fn resolve(def: &AppDef) -> Resolved {
             });
             r.check = Some(CheckSpec::Crates(package.clone()));
         }
-        Source::Devbox { package } => {
-            let p = sh_quote(package);
-            let add = match pin {
-                Some(v) => format!("devbox global add {}", sh_quote(&format!("{package}@{v}"))),
-                None => format!("devbox global add {p}"),
-            };
-            r.install = Some(Cmd::shell(format!("{add}\n{DEVBOX_RECOMPUTE}")));
-            r.env.push(DEVBOX_ENV.to_string());
-            // A pin is re-applied on update (`add` replaces the entry's version).
-            let update = match pin {
-                Some(_) => add,
-                None => format!("devbox global update {p}"),
-            };
-            r.update = Some(Cmd::shell(format!("{update}\n{DEVBOX_RECOMPUTE}")));
-            r.uninstall = Some(Cmd::shell(format!(
-                "devbox global rm {p}\n{DEVBOX_RECOMPUTE}"
+        Source::Nix { package } => {
+            let flake = sh_quote(&format!("nixpkgs#{package}"));
+            let re = sh_quote(package);
+            let install = format!("{NIX} profile add {flake}");
+            // pin skips update when current == pin; install always takes current nixpkgs#attr.
+            let _ = pin;
+            r.install = Some(Cmd::shell(install.clone()));
+            // Remove matching profile entries then reinstall (upgrade-by-name varies by Nix).
+            r.update = Some(Cmd::shell(format!(
+                "{NIX} profile remove --regex {re} || true\n{install}"
             )));
-            if let Some(b) = def.exposes.first() {
+            r.uninstall = Some(Cmd::shell(format!("{NIX} profile remove --regex {re}")));
+            if let Some(b) = def.path_commands().first() {
                 r.version = Some(VersionProbe::Shell {
                     script: format!("{} --version", sh_quote(b)),
                 });
@@ -329,6 +401,50 @@ pub fn resolve(def: &AppDef) -> Resolved {
             }
             r.check = Some(CheckSpec::Github(repo.clone()));
         }
+        Source::Appimage { url, bin, checksum } => {
+            let bins = bin.names();
+            r.install = Some(Cmd::AppImageInstall {
+                url: url.clone(),
+                bins: bins.clone(),
+                force: false,
+                checksum: checksum.clone(),
+            });
+            r.update = Some(Cmd::AppImageInstall {
+                url: url.clone(),
+                bins: bins.clone(),
+                force: true,
+                checksum: checksum.clone(),
+            });
+            r.uninstall = Some(Cmd::AppImageUninstall { bins: bins.clone() });
+            if let Some(b) = bins.first() {
+                r.version = Some(VersionProbe::Shell {
+                    script: format!("{} --version", sh_quote(b)),
+                });
+            }
+            let _ = pin;
+        }
+        Source::Deb { url, bin, checksum } => {
+            let bins = bin.names();
+            r.install = Some(Cmd::DebInstall {
+                url: url.clone(),
+                bins: bins.clone(),
+                force: false,
+                checksum: checksum.clone(),
+            });
+            r.update = Some(Cmd::DebInstall {
+                url: url.clone(),
+                bins: bins.clone(),
+                force: true,
+                checksum: checksum.clone(),
+            });
+            r.uninstall = Some(Cmd::DebUninstall { bins: bins.clone() });
+            if let Some(b) = bins.first() {
+                r.version = Some(VersionProbe::Shell {
+                    script: format!("{} --version", sh_quote(b)),
+                });
+            }
+            let _ = pin;
+        }
         Source::Repo { url, git_ref, path } => {
             if let Some(u) = repo_clone_url(def, url) {
                 let dest = repo_dest_shell(path);
@@ -347,6 +463,54 @@ pub fn resolve(def: &AppDef) -> Resolved {
                     r.check = Some(CheckSpec::Github(gh));
                 }
             }
+        }
+        Source::Flatpak {
+            id,
+            remote,
+            branch,
+            bin,
+        } => {
+            let remote = remote.as_deref().unwrap_or("flathub");
+            let remote_q = sh_quote(remote);
+            let id_q = sh_quote(id);
+            let pref = flatpak_ref(id, branch.as_deref());
+            let pref_q = sh_quote(&pref);
+            let bins = match bin {
+                Some(b) => b.names(),
+                None => vec![flatpak_default_bin(id)],
+            };
+            let ensure_remote = format!(
+                r#"flatpak remote-add --user --if-not-exists {remote_q} https://dl.flathub.org/repo/flathub.flatpakrepo"#
+            );
+            let shim_i = flatpak_shim_install(id, &bins);
+            let shim_u = flatpak_shim_uninstall(&bins);
+            r.install = Some(Cmd::shell(format!(
+                "{ensure_remote}\nflatpak install -y --user {remote_q} {pref_q}\n{shim_i}"
+            )));
+            r.update = Some(Cmd::shell(format!(
+                "flatpak update -y --user {id_q}\n{shim_i}"
+            )));
+            r.uninstall = Some(Cmd::shell(format!(
+                "flatpak uninstall -y --user {id_q}\n{shim_u}"
+            )));
+            r.version = Some(VersionProbe::Shell {
+                script: format!(
+                    r#"flatpak info --user {id_q} 2>/dev/null | sed -n 's/^Version: //p' | head -n1"#
+                ),
+            });
+            let _ = pin;
+        }
+        Source::Apt { package } => {
+            let p = sh_quote(package);
+            r.install = Some(Cmd::shell(format!("sudo apt-get install -y {p}")));
+            r.update = Some(Cmd::shell(format!(
+                "sudo apt-get install -y --only-upgrade {p}"
+            )));
+            r.uninstall = Some(Cmd::shell(format!("sudo apt-get remove -y {p}")));
+            r.version = Some(VersionProbe::Shell {
+                script: format!(r#"dpkg-query -W -f='${{Version}}\n' {p} 2>/dev/null | head -n1"#),
+            });
+            let _ = pin;
         }
     }
     // Explicit fields override defaults.
@@ -386,6 +550,44 @@ mod tests {
             "---\nschema: 1\nlabel: x\nenabled: true\ndescription: d\nsource: {src}\n{extra}---\n"
         );
         parse_app_text(&t).unwrap().0
+    }
+
+    #[test]
+    fn flatpak_defaults_and_shim() {
+        let r = resolve(&def(
+            "{ type: flatpak, id: org.gimp.GIMP }",
+            "exposes: [gimp]\n",
+        ));
+        let install = r.install.unwrap().display();
+        assert!(install.contains("flatpak remote-add --user"), "{install}");
+        assert!(
+            install.contains("flatpak install -y --user flathub org.gimp.GIMP"),
+            "{install}"
+        );
+        assert!(install.contains("flatpak run org.gimp.GIMP"), "{install}");
+        assert!(install.contains("/.local/bin"), "{install}");
+        let uninstall = r.uninstall.unwrap().display();
+        assert!(
+            uninstall.contains("flatpak uninstall -y --user org.gimp.GIMP"),
+            "{uninstall}"
+        );
+        assert_eq!(super::flatpak_default_bin("org.gimp.GIMP"), "gimp");
+    }
+
+    #[test]
+    fn apt_defaults_need_sudo_flag_on_recipe() {
+        let r = resolve(&def(
+            "{ type: apt, package: docker.io }",
+            "exposes: [docker]\nsudo: true\n",
+        ));
+        assert_eq!(
+            r.install,
+            Some(Cmd::shell("sudo apt-get install -y docker.io"))
+        );
+        assert_eq!(
+            r.uninstall,
+            Some(Cmd::shell("sudo apt-get remove -y docker.io"))
+        );
     }
 
     #[test]
@@ -478,28 +680,26 @@ mod tests {
     }
 
     #[test]
-    fn devbox_defaults() {
-        let r = resolve(&def("{ type: devbox, package: yq-go }", "exposes: [yq]\n"));
+    fn nix_profile_defaults() {
+        let r = resolve(&def("{ type: nix, package: yq-go }", "exposes: [yq]\n"));
         let Some(Cmd::Shell { script }) = &r.install else {
             panic!("{:?}", r.install)
         };
-        assert!(script.starts_with("devbox global add yq-go\n"), "{script}");
-        assert!(
-            script.ends_with(&format!("\n{DEVBOX_RECOMPUTE}")),
+        assert_eq!(
+            script,
+            &format!("{NIX} profile add 'nixpkgs#yq-go'"),
             "{script}"
         );
-        assert_eq!(r.env, [DEVBOX_ENV]);
+        assert!(r.env.is_empty(), "{:?}", r.env);
         assert_eq!(
             r.update,
             Some(Cmd::shell(format!(
-                "devbox global update yq-go\n{DEVBOX_RECOMPUTE}"
+                "{NIX} profile remove --regex yq-go || true\n{NIX} profile add 'nixpkgs#yq-go'"
             )))
         );
         assert_eq!(
             r.uninstall,
-            Some(Cmd::shell(format!(
-                "devbox global rm yq-go\n{DEVBOX_RECOMPUTE}"
-            )))
+            Some(Cmd::shell(format!("{NIX} profile remove --regex yq-go")))
         );
         assert_eq!(r.check, Some(CheckSpec::Nixhub("yq-go".into())));
         assert_eq!(
@@ -508,22 +708,16 @@ mod tests {
                 script: "yq --version".into()
             })
         );
+        // pin does not change install command (update-skip only); node uses custom install
         let r = resolve(&def(
-            "{ type: devbox, package: nodejs }",
+            "{ type: nix, package: nodejs }",
             "exposes: [node]\npin: \"24\"\n",
         ));
-        let Some(Cmd::Shell { script }) = &r.install else {
-            panic!()
-        };
-        assert!(script.starts_with("devbox global add nodejs@24\n"));
         assert_eq!(
-            r.update,
-            Some(Cmd::shell(format!(
-                "devbox global add nodejs@24\n{DEVBOX_RECOMPUTE}"
-            )))
+            r.install,
+            Some(Cmd::shell(format!("{NIX} profile add 'nixpkgs#nodejs'")))
         );
-        // no exposes: no default version
-        let r = resolve(&def("{ type: devbox, package: x }", ""));
+        let r = resolve(&def("{ type: nix, package: x }", ""));
         assert_eq!(r.version, None);
     }
 
