@@ -35,7 +35,6 @@ export default defineEventHandler(() => {
   let raw: string | null = null
   let effective = { ...SETTINGS_DEFAULTS }
   let unknown: string[] = []
-  let skills: string[] = []
   let fromFile = false
   if (existsSync(settingsPath)) {
     try {
@@ -43,7 +42,6 @@ export default defineEventHandler(() => {
       const parsed = parseStackrYml(raw)
       effective = parsed.values
       unknown = parsed.unknown
-      skills = parsed.skills
       fromFile = true
     }
     catch (e) {
@@ -66,10 +64,9 @@ export default defineEventHandler(() => {
       exists: fromFile,
       raw,
       effective,
-      skills,
       unknown,
       defaults: SETTINGS_DEFAULTS,
-      note: 'CLI never auto-writes stackr.yml except surgical skills: edits (add/remove/sync). Save below is your intentional edit (same as Save stackr.yml on desktop).',
+      note: 'CLI never auto-writes stackr.yml. Save below is your intentional edit (same as Save stackr.yml on desktop).',
     },
     paths: [
       pathInfo(dir, 'stackr.yml'),

@@ -61,11 +61,9 @@ pub struct AppDef {
     /// Other stackr apps needed first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub depends: Vec<String>,
-    /// What the app exposes: PATH commands (`cli`/`gui`) and/or service links
-    /// (`webui`/`api`/`openapi`/`mcp`). Bare strings are shorthand for `{ kind: cli, name: … }`.
-    /// Service-kind entries must link to (or inline-define) a `services:` entry.
+    /// Commands that must be on PATH once installed (the installed check).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub exposes: Vec<Expose>,
+    pub exposes: Vec<String>,
     /// Install source; determines default commands.
     pub source: Source,
     /// Shell command printing the installed version.
@@ -113,222 +111,13 @@ pub struct AppDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeout: Option<String>,
     /// Long-running services this app can expose (webui/api/openapi/mcp).
-    /// Linked from service-kind `exposes` entries; `stackr-services` starts/stops them.
-    /// User settings may override port/url/cwd.
+    /// Source of truth in the app md; user settings may override port/url/cwd.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub services: Vec<ServiceDef>,
 }
 
-impl AppDef {
-    /// PATH command names from `exposes` (`cli`/`gui` and bare-string shorthand).
-    /// Service-kind exposes are not included — those are managed via `services`.
-    pub fn path_commands(&self) -> Vec<&str> {
-        self.exposes
-            .iter()
-            .filter_map(|e| match e {
-                Expose::Name(n) => Some(n.as_str()),
-                Expose::Item(i) if i.kind.is_path() => i.name.as_deref(),
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// Human-readable expose summary for tables / info.
-    pub fn format_exposes(&self) -> String {
-        self.exposes
-            .iter()
-            .map(|e| match e {
-                Expose::Name(n) => n.clone(),
-                Expose::Item(i) if i.kind.is_path() => {
-                    let name = i.name.as_deref().unwrap_or("?");
-                    match i.kind {
-                        ExposeKind::Cli => name.to_string(),
-                        ExposeKind::Gui => format!("{name} (gui)"),
-                        _ => name.to_string(),
-                    }
-                }
-                Expose::Item(i) => {
-                    let svc = i.service.as_deref().unwrap_or("?");
-                    let mark = if i.synthesized { " (synthesized)" } else { "" };
-                    format!("{}:{svc}{mark}", i.kind.as_str())
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(", ")
-    }
-
-    /// Service ids whose expose link was synthesized (migration shim).
-    pub fn synthesized_service_links(&self) -> Vec<&str> {
-        self.exposes
-            .iter()
-            .filter_map(|e| match e {
-                Expose::Item(i) if i.synthesized => i.service.as_deref(),
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// Migration shim: for each `services:` entry with no matching service-kind
-    /// expose, append `{ kind, service: id }` marked `synthesized`.
-    /// `services:` stays the only place a service is defined; exposes are link-only.
-    pub fn synthesize_service_exposes(&mut self) {
-        let mut linked: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-        for exp in &self.exposes {
-            if let Expose::Item(item) = exp
-                && let Some(id) = item.service.as_ref()
-            {
-                linked.insert(id.clone());
-            }
-        }
-        for svc in &self.services {
-            if linked.contains(&svc.id) {
-                continue;
-            }
-            self.exposes.push(Expose::Item(ExposeItem {
-                kind: ExposeKind::from_service_type(svc.kind),
-                name: None,
-                service: Some(svc.id.clone()),
-                synthesized: true,
-            }));
-        }
-    }
-}
-
-/// One `exposes` entry: bare PATH name or structured item.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
-#[serde(untagged)]
-pub enum Expose {
-    /// Shorthand for `{ kind: cli, name: … }` — PATH install check.
-    Name(String),
-    /// Structured expose (PATH kind or service link).
-    Item(ExposeItem),
-}
-
-impl<'de> Deserialize<'de> for Expose {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        // YAML 1.1 turns bare `n`/`y`/`yes`/`on`/`off` into bools and bare
-        // numbers into numerics. Those must not become PATH names (`false` is
-        // always on PATH). Authors must quote: `exposes: ["n"]`.
-        struct V;
-        impl<'de> serde::de::Visitor<'de> for V {
-            type Value = Expose;
-            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str("a command name string or an expose object")
-            }
-            fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Expose, E> {
-                Ok(Expose::Name(v.to_string()))
-            }
-            fn visit_string<E: serde::de::Error>(self, v: String) -> Result<Expose, E> {
-                Ok(Expose::Name(v))
-            }
-            fn visit_map<A: serde::de::MapAccess<'de>>(self, map: A) -> Result<Expose, A::Error> {
-                let item =
-                    ExposeItem::deserialize(serde::de::value::MapAccessDeserializer::new(map))?;
-                Ok(Expose::Item(item))
-            }
-            fn visit_bool<E: serde::de::Error>(self, _v: bool) -> Result<Expose, E> {
-                Err(E::custom(
-                    "exposes entry was read as a boolean; quote YAML-ambiguous names (e.g. \"n\", \"y\", \"on\", \"off\")",
-                ))
-            }
-            fn visit_i64<E: serde::de::Error>(self, _v: i64) -> Result<Expose, E> {
-                Err(E::custom(
-                    "exposes entry was read as a number; quote the command name as a string",
-                ))
-            }
-            fn visit_u64<E: serde::de::Error>(self, _v: u64) -> Result<Expose, E> {
-                Err(E::custom(
-                    "exposes entry was read as a number; quote the command name as a string",
-                ))
-            }
-            fn visit_f64<E: serde::de::Error>(self, _v: f64) -> Result<Expose, E> {
-                Err(E::custom(
-                    "exposes entry was read as a number; quote the command name as a string",
-                ))
-            }
-        }
-        d.deserialize_any(V)
-    }
-}
-
-/// Kind of thing an app exposes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum ExposeKind {
-    /// CLI binary on PATH.
-    Cli,
-    /// Desktop / GUI binary on PATH.
-    Gui,
-    /// HTTP UI (links to `services` with `type: webui`).
-    Webui,
-    /// HTTP API (links to `services` with `type: api`).
-    Api,
-    /// OpenAPI document endpoint.
-    Openapi,
-    /// MCP over HTTP.
-    Mcp,
-}
-
-impl ExposeKind {
-    /// PATH-probe kinds (`cli` / `gui`).
-    pub fn is_path(self) -> bool {
-        matches!(self, Self::Cli | Self::Gui)
-    }
-
-    /// Matching `services[].type`, if this kind is service-managed.
-    pub fn as_service_type(self) -> Option<ServiceType> {
-        match self {
-            Self::Webui => Some(ServiceType::Webui),
-            Self::Api => Some(ServiceType::Api),
-            Self::Openapi => Some(ServiceType::Openapi),
-            Self::Mcp => Some(ServiceType::Mcp),
-            Self::Cli | Self::Gui => None,
-        }
-    }
-
-    fn from_service_type(t: ServiceType) -> Self {
-        match t {
-            ServiceType::Webui => Self::Webui,
-            ServiceType::Api => Self::Api,
-            ServiceType::Openapi => Self::Openapi,
-            ServiceType::Mcp => Self::Mcp,
-        }
-    }
-
-    /// Stable kebab-case name.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Cli => "cli",
-            Self::Gui => "gui",
-            Self::Webui => "webui",
-            Self::Api => "api",
-            Self::Openapi => "openapi",
-            Self::Mcp => "mcp",
-        }
-    }
-}
-
-/// Structured `exposes` entry (PATH probe or link to `services:`).
-/// Service definitions live only under `services:`; service-kind exposes are link-only.
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ExposeItem {
-    /// What this entry exposes.
-    pub kind: ExposeKind,
-    /// PATH command name when `kind` is `cli` or `gui`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    /// Link to `services[].id` when `kind` is a service type (required).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service: Option<String>,
-    /// Set when load synthesized this link for an orphan `services:` entry.
-    #[serde(skip)]
-    #[schemars(skip)]
-    pub synthesized: bool,
-}
-
 /// What a service exposes to clients.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum ServiceType {
     /// HTTP UI.
@@ -341,21 +130,10 @@ pub enum ServiceType {
     Mcp,
 }
 
-impl ServiceType {
-    /// Stable kebab-case name matching recipe YAML.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Webui => "webui",
-            Self::Api => "api",
-            Self::Openapi => "openapi",
-            Self::Mcp => "mcp",
-        }
-    }
-}
-
 /// One service declared on an app recipe (`services:` in frontmatter).
 /// An app may declare several (different ports / processes).
-/// Linked from service-kind `exposes`; what `stackr-services` starts/stops.
+/// These are what `stackr-services` manages (webui/api/… today) — not PATH
+/// commands (`exposes`).
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ServiceDef {
@@ -390,9 +168,6 @@ pub struct ServiceDef {
     /// Default working directory (`~` allowed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
-    /// Optional health URL (HTTP GET; 2xx = healthy). Polled after start and by `status`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub health: Option<String>,
 }
 
 /// `source` (§4.3).
@@ -414,10 +189,10 @@ pub enum Source {
         #[serde(default = "default_true")]
         locked: bool,
     },
-    /// A nixpkgs package in the user Nix profile (`nix profile add nixpkgs#…`).
-    /// Implicitly depends on the `nix` app when it exists.
-    Nix {
-        /// nixpkgs attribute name, e.g. `ripgrep`, `yq-go`, `nodejs`.
+    /// A nixpkgs package in the Devbox global profile (`devbox global add`).
+    /// Implicitly depends on the `devbox` and `nix` apps, whichever exist.
+    Devbox {
+        /// nixpkgs package name as nixhub.io lists it, e.g. `ripgrep`, `yq-go`.
         package: String,
     },
     /// Download a GitHub release asset and place `bin` in ~/.local/bin.
@@ -428,26 +203,6 @@ pub enum Source {
         asset: AssetSpec,
         /// Binary name(s) inside the asset to place in ~/.local/bin.
         bin: BinSpec,
-    },
-    /// Download an AppImage URL (cached beside the app md) and link `bin` in ~/.local/bin.
-    Appimage {
-        /// Download URL, or per-platform map (`{os}` / `{arch}` placeholders ok).
-        url: AssetSpec,
-        /// Command name(s) on PATH (symlink to the cached AppImage).
-        bin: BinSpec,
-        /// Optional digest: `sha256:<hex>`, `sha512:<hex>`, or bare hex (len picks algo).
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        checksum: Option<String>,
-    },
-    /// Download a `.deb` URL, extract with `dpkg-deb -x` (no `dpkg -i`), place `bin`.
-    Deb {
-        /// Download URL, or per-platform map.
-        url: AssetSpec,
-        /// Binary name(s) to find inside the extracted tree and place in ~/.local/bin.
-        bin: BinSpec,
-        /// Optional digest: `sha256:<hex>`, `sha512:<hex>`, or bare hex (len picks algo).
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        checksum: Option<String>,
     },
     /// Clone a git repository (then optional `setup:` / `post_install:`).
     Repo {
@@ -460,25 +215,6 @@ pub enum Source {
         /// Clone destination. Default: `$STACKR_DIR/repos/$STACKR_APP_ID`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         path: Option<String>,
-    },
-    /// Flatpak app (`flatpak install --user`). Optional PATH shims in `~/.local/bin`.
-    Flatpak {
-        /// Flatpak application id (e.g. `org.gimp.GIMP`).
-        id: String,
-        /// Remote name (default `flathub`).
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        remote: Option<String>,
-        /// Optional branch (e.g. `stable`).
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        branch: Option<String>,
-        /// PATH shim name(s). Default: last id segment lowercased.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        bin: Option<BinSpec>,
-    },
-    /// Debian/Ubuntu apt package (`apt-get`). Requires recipe `sudo: true`.
-    Apt {
-        /// Package name (e.g. `docker.io`).
-        package: String,
     },
 }
 
@@ -493,13 +229,9 @@ impl Source {
             Source::Script => "script",
             Source::Npm { .. } => "npm",
             Source::Cargo { .. } => "cargo",
-            Source::Nix { .. } => "nix",
+            Source::Devbox { .. } => "devbox",
             Source::GithubRelease { .. } => "github-release",
-            Source::Appimage { .. } => "appimage",
-            Source::Deb { .. } => "deb",
             Source::Repo { .. } => "repo",
-            Source::Flatpak { .. } => "flatpak",
-            Source::Apt { .. } => "apt",
         }
     }
 }
@@ -601,19 +333,10 @@ pub struct App {
     pub body: String,
 }
 
-/// Parse app file text (applies the service-expose synthesize shim).
+/// Parse app file text.
 pub fn parse_app_text(text: &str) -> Result<(AppDef, String), String> {
-    parse_app_text_opts(text, true)
-}
-
-/// Parse app frontmatter; when `synthesize` is false, orphan `services:` stay unlinked
-/// (used to assert core recipes declare explicit expose links).
-pub fn parse_app_text_opts(text: &str, synthesize: bool) -> Result<(AppDef, String), String> {
     let sp = frontmatter::split(text)?;
-    let mut def: AppDef = serde_saphyr::from_str(sp.yaml).map_err(|e| e.to_string())?;
-    if synthesize {
-        def.synthesize_service_exposes();
-    }
+    let def: AppDef = serde_saphyr::from_str(sp.yaml).map_err(|e| e.to_string())?;
     Ok((def, sp.body.to_string()))
 }
 
@@ -680,44 +403,10 @@ mod tests {
         assert!(d.services[1].label.is_none());
         assert_eq!(d.services[1].pre_start.as_deref(), Some("echo ready"));
         assert_eq!(d.services[1].post_stop.as_deref(), Some("echo stopped"));
-        // Orphan services get synthesized exposes so services ↔ exposes stay linked.
-        assert_eq!(d.path_commands(), vec!["opencode"]);
-        assert!(d.exposes.iter().any(|e| matches!(
-            e,
-            Expose::Item(i) if i.kind == ExposeKind::Webui && i.service.as_deref() == Some("default")
-        )));
-        assert!(d.exposes.iter().any(|e| matches!(
-            e,
-            Expose::Item(i) if i.kind == ExposeKind::Api && i.service.as_deref() == Some("api")
-        )));
         assert!(parse_app_text(
             "---\nschema: 1\nlabel: x\nenabled: true\ndescription: d\nsource: { type: script }\nservices:\n  - id: default\n    type: no-such\n    start: x\n---\n"
         )
         .is_err());
-    }
-
-    #[test]
-    fn bare_yaml_boolish_expose_names_are_rejected() {
-        let t = "---\nschema: 1\nlabel: N\nenabled: false\ndescription: d\nexposes: [n]\nsource: { type: script }\nversion: x\ninstall: x\nuninstall: x\n---\n";
-        let err = parse_app_text(t).unwrap_err();
-        assert!(err.contains("boolean") || err.contains("quote"), "{err}");
-        let t2 = "---\nschema: 1\nlabel: N\nenabled: false\ndescription: d\nexposes: [\"n\"]\nsource: { type: script }\nversion: x\ninstall: x\nuninstall: x\n---\n";
-        let (d2, _) = parse_app_text(t2).unwrap();
-        assert_eq!(d2.path_commands(), vec!["n"]);
-    }
-
-    #[test]
-    fn structured_exposes_link_services() {
-        let t = "---\nschema: 1\nlabel: Demo\nenabled: false\ndescription: d\nsource: { type: script }\nversion: x\ninstall: x\nuninstall: x\nexposes:\n  - { name: demo, kind: cli }\n  - { name: demo-gui, kind: gui }\n  - { kind: webui, service: default }\nservices:\n  - id: default\n    type: webui\n    start: demo ui --port 9\n    port: 9\n---\n";
-        let (d, _) = parse_app_text_opts(t, false).unwrap();
-        assert_eq!(d.path_commands(), vec!["demo", "demo-gui"]);
-        assert_eq!(d.services.len(), 1);
-        assert_eq!(d.services[0].id, "default");
-        assert!(d.synthesized_service_links().is_empty());
-        assert!(d.exposes.iter().any(|e| matches!(
-            e,
-            Expose::Item(i) if i.kind == ExposeKind::Webui && i.service.as_deref() == Some("default") && !i.synthesized
-        )));
     }
 
     #[test]
@@ -804,24 +493,12 @@ mod tests {
         assert!(parse_app_text(&format!("{base}source: {{ type: deb }}\n---\n")).is_err());
         assert!(parse_app_text(&format!("{base}source: {{ type: npm }}\n---\n")).is_err());
         assert!(parse_app_text(&format!("{base}---\n")).is_err());
-        let (d, _) = parse_app_text(&format!(
-            "{base}exposes: [x]\nsource: {{ type: deb, url: \"https://example.com/x.deb\", bin: x }}\n---\n"
-        ))
-        .unwrap();
-        assert!(matches!(d.source, Source::Deb { .. }));
-        let (d, _) = parse_app_text(&format!(
-            "{base}exposes: [x]\nsource: {{ type: appimage, url: \"https://example.com/x.AppImage\", bin: x }}\n---\n"
-        ))
-        .unwrap();
-        assert!(matches!(d.source, Source::Appimage { .. }));
     }
 
     #[test]
     fn schema_generates() {
         let s = json_schema();
         assert!(s.to_string().contains("github-release"));
-        assert!(s.to_string().contains("appimage"));
-        assert!(s.to_string().contains("\"deb\"") || s.to_string().contains("deb"));
         assert!(s.to_string().contains("pre_install"));
         assert!(s.to_string().contains("\"repo\""));
     }
@@ -874,27 +551,19 @@ mod core_app_recipe_tests {
 
     #[test]
     fn vendor_installers_download_before_running() {
-        for id in ["docker", "ollama", "tailscale", "hermes", "brew"] {
+        for id in ["docker", "ollama", "tailscale", "hermes"] {
             let d = core(id);
-            for s in [
-                d.install.as_deref(),
-                d.update.as_deref(),
-                d.uninstall.as_deref(),
-            ]
-            .into_iter()
-            .flatten()
+            for s in [d.install.as_deref(), d.update.as_deref()]
+                .into_iter()
+                .flatten()
             {
                 if !s.contains("curl") {
                     continue;
                 }
+                assert!(!s.contains("| sh") && !s.contains("| bash"), "{id}: {s}");
                 assert!(
-                    !s.contains("| sh") && !s.contains("| bash"),
-                    "{id}: pipe to shell: {s}"
-                );
-                assert!(
-                    s.contains("--proto '=https' --tlsv1.2")
-                        && (s.contains("-o \"$tmp/") || s.contains("-o '$tmp/")),
-                    "{id}: download to temp file first: {s}"
+                    s.contains("--proto '=https' --tlsv1.2 -fsSL -o \"$tmp/i.sh\""),
+                    "{id}: {s}"
                 );
             }
         }

@@ -11,50 +11,18 @@ const hasUpdate = inject('hasUpdate') as (a: Record<string, unknown>) => boolean
 const { data: stacksData } = await useFetch('/api/stacks')
 
 const route = useRoute()
-const filterIds = ['all', 'installed', 'enabled', 'off', 'updates', 'pinned'] as const
-type FilterId = typeof filterIds[number]
-function parseFilter(v: unknown): FilterId {
-  return typeof v === 'string' && (filterIds as readonly string[]).includes(v)
-    ? (v as FilterId)
-    : 'all'
-}
 const q = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const filter = ref<FilterId>(parseFilter(route.query.filter))
 watch(
   () => route.query.q,
   (v) => {
     if (typeof v === 'string') q.value = v
   },
 )
-watch(
-  () => route.query.filter,
-  (v) => {
-    filter.value = parseFilter(v)
-  },
-)
-
+const filter = ref<'all' | 'installed' | 'enabled' | 'off' | 'updates' | 'pinned'>('all')
 const sort = ref<'name' | 'status' | 'version'>('name')
 const category = ref<string | null>(null)
 const stackFilter = ref<'all' | 'user' | string>('all')
 const expanded = ref<string | null>(null)
-const router = useRouter()
-function setFilter(id: FilterId) {
-  filter.value = id
-  const query = { ...route.query } as Record<string, string | string[] | undefined>
-  if (id === 'all') delete query.filter
-  else query.filter = id
-  void router.replace({ query })
-}
-function clearFilters() {
-  filter.value = 'all'
-  category.value = null
-  stackFilter.value = 'all'
-  q.value = ''
-  const query = { ...route.query } as Record<string, string | string[] | undefined>
-  delete query.filter
-  delete query.q
-  void router.replace({ query })
-}
 const busy = ref<string | null>(null)
 const note = ref('')
 const plan = ref('')
@@ -358,9 +326,16 @@ async function runAction(a: Record<string, unknown>, act: Action) {
   note.value = ''
   plan.value = ''
   try {
-    const res = act.plan
-      ? await stackrRun(act.args)
-      : await stackrRun(act.args, { withPlan: false })
+    if (act.plan) {
+      const preview = await stackrAction(act.args, { dryRun: true })
+      if (!preview) return
+      plan.value = preview.output || '(empty plan)'
+      if (!window.confirm(`Plan for stackr ${act.args.join(' ')}:\n\n${plan.value.slice(0, 1500)}\n\nRun it?`)) return
+    }
+    else if (!window.confirm(`Run stackr ${act.args.join(' ')}?`)) {
+      return
+    }
+    const res = await stackrAction(act.args)
     if (!res) return
     note.value = res.output || `${act.label} ok`
     await refresh()
@@ -463,7 +438,11 @@ async function updateAll() {
   note.value = ''
   plan.value = ''
   try {
-    const res = await stackrRun(['update', '--refresh'])
+    const preview = await stackrAction(['update', '--refresh'], { dryRun: true })
+    if (!preview) return
+    plan.value = preview.output || '(empty plan)'
+    if (!window.confirm(`Plan for stackr update --refresh:\n\n${plan.value.slice(0, 1500)}\n\nRun it?`)) return
+    const res = await stackrAction(['update', '--refresh', '--yes'])
     if (!res) return
     note.value = res.output || 'update all ok'
     await refresh()
@@ -533,7 +512,7 @@ const emptyMsg = computed(() => {
           type="button"
           class="chip"
           :class="{ active: filter === f.id }"
-          @click="setFilter(f.id)"
+          @click="filter = f.id"
         >
           {{ f.label }}
         </button>
@@ -608,27 +587,11 @@ const emptyMsg = computed(() => {
       <div v-if="appsPayload && appsPayload.ok === false" class="err">
         {{ appsPayload.error }}
       </div>
-      <div v-else-if="!(appsPayload?.apps?.length)" class="card empty-card">
-        <p class="muted">No app files yet. Add a stack, or create an app with the CLI.</p>
-        <div class="toolbar">
-          <NuxtLink class="btn primary" to="/stacks">
-            Open Stacks
-          </NuxtLink>
-          <NuxtLink class="btn" to="/setup">
-            Open Setup
-          </NuxtLink>
-        </div>
+      <div v-else-if="!(appsPayload?.apps?.length)" class="card muted">
+        No app files yet. Add a stack on the Stacks page, or run stackr app new.
       </div>
-      <div v-else-if="!apps.length" class="card empty-card">
-        <p class="muted">{{ emptyMsg }}</p>
-        <button
-          v-if="filter !== 'all' || category || stackFilter !== 'all' || q.trim()"
-          type="button"
-          class="btn"
-          @click="clearFilters"
-        >
-          Clear filters
-        </button>
+      <div v-else-if="!apps.length" class="card muted">
+        {{ emptyMsg }}
       </div>
       <div v-else class="app-list">
         <div
@@ -773,25 +736,10 @@ const emptyMsg = computed(() => {
   align-items: center;
   gap: 0.5rem;
   flex-shrink: 0;
-  flex-wrap: wrap;
 }
 .header-actions .search {
   width: 14rem;
-  max-width: min(40vw, 16rem);
-}
-@media (max-width: 640px) {
-  .header-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .header-actions {
-    width: 100%;
-  }
-  .header-actions .search {
-    width: 100%;
-    max-width: none;
-    flex: 1;
-  }
+  max-width: 40vw;
 }
 .apps-content {
   flex: 1;
@@ -824,7 +772,6 @@ const emptyMsg = computed(() => {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
-  flex-wrap: wrap;
 }
 .app-card-text {
   flex: 1;

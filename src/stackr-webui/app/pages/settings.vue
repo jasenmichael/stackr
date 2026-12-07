@@ -9,7 +9,7 @@ const note = ref('')
 const ymlDraft = ref('')
 const mcpHost = ref('127.0.0.1')
 const mcpPort = ref(3921)
-const skillPackage = ref('jasenmichael/stackr')
+const skillsDir = ref('')
 
 watch(
   () => data.value?.settings?.raw,
@@ -32,7 +32,15 @@ async function act(label: string, args: string[], withPlan = false) {
   busy.value = label
   note.value = ''
   try {
-    const res = await stackrRun(args, { withPlan })
+    if (withPlan) {
+      const preview = await stackrAction(args, { dryRun: true })
+      if (!preview) return
+      if (!window.confirm(`Plan for stackr ${args.join(' ')}:\n\n${(preview.output || '').slice(0, 1500)}\n\nRun it?`)) return
+    }
+    else if (!window.confirm(`Run stackr ${args.join(' ')}?`)) {
+      return
+    }
+    const res = await stackrAction(args)
     if (!res) return
     note.value = res.output || `${label} ok`
     await Promise.all([refresh(), refreshAll(), refreshMcpCfg(), refreshMcpRun()])
@@ -96,36 +104,20 @@ async function mcpAction(action: 'start' | 'stop') {
   }
 }
 
-async function syncSkills() {
-  await act('skills', ['skills', 'sync'], false)
-}
-
-async function updateSkills() {
-  await act('skills', ['skills', 'update'], false)
-}
-
-async function addSkillPackage() {
-  const pkg = skillPackage.value.trim()
-  if (!pkg) {
-    note.value = 'Enter a skill package (e.g. jasenmichael/stackr)'
-    return
-  }
-  await act('skills', ['skills', 'add', pkg], false)
-}
-
-async function removeSkillPackage(pkg: string) {
-  await act('skills', ['skills', 'remove', pkg], false)
+async function installSkills() {
+  const args = ['skills', 'install']
+  if (skillsDir.value.trim()) args.push('--dir', skillsDir.value.trim())
+  await act('skills', args, false)
 }
 
 const effective = computed(() => data.value?.settings?.effective ?? {})
-const skillPackages = computed(() => (data.value?.settings?.skills as string[] | undefined) ?? [])
 </script>
 
 <template>
   <div>
     <header class="header">
       <h1>Settings</h1>
-      <p>stackr.yml, MCP, skills, paths, and CLI. Same surfaces as the desktop window.</p>
+      <p>Every config surface: stackr.yml, MCP, skills, paths, CLI. Same contract as desktop — see .agents/docs/spec-ui.md.</p>
     </header>
     <div class="content">
       <div class="toolbar">
@@ -142,32 +134,9 @@ const skillPackages = computed(() => (data.value?.settings?.skills as string[] |
       <div class="card">
         <strong>Appearance</strong>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          Dark is default. Use Light/Dark in the sidebar. Brand mark: pink, turquoise, ginger.
-        </div>
-      </div>
-
-      <div class="card">
-        <strong>Entry points</strong>
-        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          Launch surfaces from the CLI. This page configures them; it does not replace them.
-        </div>
-        <div class="settings-grid" style="margin-top: 0.75rem">
-          <div class="settings-row">
-            <span class="muted">Web UI</span>
-            <code translate="no">stackr webui</code>
-          </div>
-          <div class="settings-row">
-            <span class="muted">Desktop</span>
-            <code translate="no">stackr gui</code>
-          </div>
-          <div class="settings-row">
-            <span class="muted">MCP stdio</span>
-            <code translate="no">stackr mcp</code>
-          </div>
-          <div class="settings-row">
-            <span class="muted">MCP HTTP</span>
-            <span class="muted">Start/Stop in the card below</span>
-          </div>
+          Dark is default. Brand: pink <code>#F3C6B6</code>, turquoise <code>#2EC4B6</code>, ginger
+          <code>#D9621C</code>
+          (same as the app mark). Use the Light/Dark control in the sidebar footer.
         </div>
       </div>
 
@@ -199,7 +168,7 @@ const skillPackages = computed(() => (data.value?.settings?.skills as string[] |
         <strong>Global settings</strong>
         <span class="pill" style="margin-left: 0.5rem">{{ data?.settings?.exists ? 'stackr.yml' : 'defaults' }}</span>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          {{ data?.settings?.note || 'CLI never auto-writes stackr.yml except surgical skills: edits. Save here is your intentional edit.' }}
+          {{ data?.settings?.note || 'CLI never auto-writes stackr.yml. Save here is your intentional edit.' }}
         </div>
         <div class="settings-grid" style="margin-top: 0.75rem">
           <div v-for="(val, key) in effective" :key="String(key)" class="settings-row">
@@ -298,50 +267,22 @@ const skillPackages = computed(() => (data.value?.settings?.skills as string[] |
       <div class="card">
         <strong>Skills</strong>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          Managed via <code>stackr.yml</code> <code>skills:</code> and <code>npx skills</code>.
-          Needs Node on PATH (<code>stackr install node</code> if missing).
+          Install bundled agent skills (<code>stackr skills install</code>).
         </div>
-        <div v-if="!skillPackages.length" class="muted" style="margin-top: 0.65rem; font-size: 0.85rem">
-          No packages yet. Add <code>jasenmichael/stackr</code> (or Sync) to install stackr’s skills.
-        </div>
-        <ul v-else style="list-style: none; margin: 0.65rem 0 0; padding: 0">
-          <li
-            v-for="pkg in skillPackages"
-            :key="pkg"
-            class="settings-row"
-            style="margin-top: 0.45rem"
-          >
-            <code>{{ pkg }}</code>
-            <button
-              type="button"
-              class="btn"
-              :disabled="!!busy"
-              @click="removeSkillPackage(pkg)"
-            >
-              Remove
-            </button>
-          </li>
-        </ul>
-        <div class="toolbar" style="margin-top: 0.75rem; flex-wrap: wrap">
-          <label class="sr-only" for="skill-package">Skill package</label>
+        <div class="toolbar" style="margin-top: 0.75rem">
+          <label class="sr-only" for="skills-dir">Skills directory</label>
           <input
-            id="skill-package"
-            v-model="skillPackage"
+            id="skills-dir"
+            v-model="skillsDir"
             class="input"
-            name="skill-package"
-            placeholder="jasenmichael/stackr"
+            name="skills-dir"
+            placeholder="~/.cursor/skills…"
             autocomplete="off"
             spellcheck="false"
             translate="no"
           >
-          <button type="button" class="btn" :disabled="!!busy" @click="addSkillPackage">
-            Add package
-          </button>
-          <button type="button" class="btn" :disabled="!!busy" @click="updateSkills">
-            Update
-          </button>
-          <button type="button" class="btn primary" :disabled="!!busy" @click="syncSkills">
-            Sync skills
+          <button type="button" class="btn primary" :disabled="!!busy" @click="installSkills">
+            Install Skills
           </button>
         </div>
       </div>

@@ -1,87 +1,24 @@
 ---
 schema: 1
-label: Cursor
+label: Cursor CLI
 enabled: false
-description: Cursor desktop (cursor) and terminal agent CLI (agent)
+description: Cursor's coding agent in the terminal (cursor-agent)
 category: ai
 tags: [agents, editor]
 website: https://cursor.com
-docs: [https://cursor.com/download, https://cursor.com/docs/cli/overview]
+docs: [https://cursor.com/docs/cli/overview, https://www.nixhub.io/packages/cursor-cli]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes:
-  - { kind: gui, name: cursor }
-  - { kind: cli, name: agent }
-source: { type: script }
-# Probe the agent CLI — the desktop AppImage is a full Electron GUI and does not
-# reliably answer `--version` in headless/Docker (hangs / non-zero).
-version: agent --version
-version_regex: (?m)^([0-9]{4}\.[0-9]{2}\.[0-9]{2}(?:-[0-9a-f]+)?)
-install: |
-  set -euo pipefail
-  mkdir -p "$HOME/.local/bin"
-  pin="${STACKR_PIN:-latest}"
-  case "$STACKR_ARCH" in aarch64) a=arm64 ;; *) a=x64 ;; esac
-  # Desktop → `cursor` on PATH (cached next to this .md via stackr download).
-  case "$STACKR_OS" in
-    linux)
-      app="$("$STACKR_BIN" download "https://api2.cursor.sh/updates/download/golden/linux-${a}/cursor/${pin}")"
-      chmod 755 "$app" && ln -sfn "$app" "$HOME/.local/bin/cursor"
-      ;;
-    macos)
-      dmg="$("$STACKR_BIN" download "https://api2.cursor.sh/updates/download/golden/darwin-${a}/cursor/${pin}")"
-      vol="$(hdiutil attach -nobrowse -readonly "$dmg" | awk 'END{print $NF}')"
-      app="$(find "$vol" -maxdepth 1 -name '*.app' -print -quit)"
-      mkdir -p "$HOME/Applications"
-      dest="$HOME/Applications/$(basename "$app")"
-      rm -rf "$dest" && cp -R "$app" "$dest"
-      hdiutil detach "$vol" >/dev/null
-      ln -sfn "$(find "$dest/Contents" -type f -name cursor | head -1)" "$HOME/.local/bin/cursor"
-      ;;
-    *) echo "unsupported OS: $STACKR_OS" >&2; exit 1 ;;
-  esac
-  # Agent CLI → `agent` on PATH (https://cursor.com/docs/cli/overview).
-  curl -fsSL https://cursor.com/install | bash
-update: |
-  set -euo pipefail
-  mkdir -p "$HOME/.local/bin"
-  pin="${STACKR_PIN:-latest}"
-  case "$STACKR_ARCH" in aarch64) a=arm64 ;; *) a=x64 ;; esac
-  case "$STACKR_OS" in
-    linux)
-      app="$("$STACKR_BIN" download --force "https://api2.cursor.sh/updates/download/golden/linux-${a}/cursor/${pin}")"
-      chmod 755 "$app" && ln -sfn "$app" "$HOME/.local/bin/cursor"
-      ;;
-    macos)
-      dmg="$("$STACKR_BIN" download --force "https://api2.cursor.sh/updates/download/golden/darwin-${a}/cursor/${pin}")"
-      vol="$(hdiutil attach -nobrowse -readonly "$dmg" | awk 'END{print $NF}')"
-      app="$(find "$vol" -maxdepth 1 -name '*.app' -print -quit)"
-      mkdir -p "$HOME/Applications"
-      dest="$HOME/Applications/$(basename "$app")"
-      rm -rf "$dest" && cp -R "$app" "$dest"
-      hdiutil detach "$vol" >/dev/null
-      ln -sfn "$(find "$dest/Contents" -type f -name cursor | head -1)" "$HOME/.local/bin/cursor"
-      ;;
-  esac
-  if command -v agent >/dev/null 2>&1; then
-    agent update || curl -fsSL https://cursor.com/install | bash
-  else
-    curl -fsSL https://cursor.com/install | bash
-  fi
-uninstall: |
-  set -euo pipefail
-  rm -f "$HOME/.local/bin/cursor" "$HOME/.local/bin/agent" "$HOME/.local/bin/cursor-agent"
-  rm -rf "$HOME/Applications/Cursor.app"
-  rm -rf "$HOME/.local/share/cursor-agent"
-purge: |
-  set -euo pipefail
-  rm -rf "$HOME/.cursor" "$HOME/.config/Cursor" "$HOME/.local/share/cursor-agent"
-  find "${STACKR_APP_DIR:?}" -maxdepth 1 -type f \( -name 'Cursor-*.AppImage' -o -name 'Cursor-*.dmg' \) -delete
+exposes: [cursor-agent]
+source: { type: devbox, package: cursor-cli }
+version: cursor-agent --version
 ---
-# Cursor
+# Cursor CLI
 
-- **Desktop** → command `cursor` (AppImage on Linux, `.app` on macOS). Cached beside this
-  file with `stackr download`; skipped when that filename already exists.
-- **Agent CLI** → command `agent` via `https://cursor.com/install` (also `cursor-agent`).
+Installed from nixpkgs into your Devbox global profile (`devbox global add cursor-cli`),
+as your user. It needs the `nix` app (sudo once, to create `/nix`); after that, no sudo.
 
-`STACKR_OS` / `STACKR_ARCH` / `STACKR_PIN` / `STACKR_BIN` are injected by stackr for every
-app recipe (see SPEC §6.2). Pin picks the desktop channel (`latest`, `3.32`, …).
+This is Cursor's terminal agent, not the desktop editor. The editor ships as an AppImage/.deb
+from cursor.com/download; installing the .deb needs sudo, so it isn't a core app.
+
+The nixpkgs package is unfree (Devbox allows unfree packages). Its version is date-based,
+so `check` compares nixhub dates. Settings live in `~/.cursor`.

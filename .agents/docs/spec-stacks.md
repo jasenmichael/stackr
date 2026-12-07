@@ -1,7 +1,6 @@
 # stackr: Specification addendum, Stacks (M3b)
 
-> Detail for SPEC.md §17. Human summary: [docs/stacks.md](../../docs/stacks.md).
-> **SPEC.md wins** if this file disagrees.
+> Extends SPEC.md v1.1. Section numbers continue from it (§17). Where this addendum and SPEC.md disagree about stacks, this addendum wins.
 
 ---
 

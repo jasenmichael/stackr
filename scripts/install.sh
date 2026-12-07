@@ -28,8 +28,8 @@ say() { printf 'stackr-install: %s\n' "$*" >&2; }
 die() { say "error: $*"; exit 1; }
 
 case "$(uname -s)" in
-  Linux) os=linux ;;
-  Darwin) os=darwin ;;
+  Linux) os=unknown-linux-musl ;;
+  Darwin) os=apple-darwin ;;
   *) die "unsupported OS: $(uname -s) (stackr supports Linux and macOS)" ;;
 esac
 case "$(uname -m)" in
@@ -38,11 +38,11 @@ case "$(uname -m)" in
   *) die "unsupported CPU architecture: $(uname -m) (stackr supports x86_64 and aarch64)" ;;
 esac
 # Rosetta: prefer the native arm64 build on Apple Silicon.
-if [ "$os" = darwin ] && [ "$arch" = x86_64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then
+if [ "$os" = apple-darwin ] && [ "$arch" = x86_64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then
   arch=aarch64
 fi
 target="$arch-$os"
-archive="stackr-$target.tar.gz"
+archive="stackr-cli-$target.tar.gz"
 
 # file:// is allowed only for a custom base URL (tests, local mirrors).
 if [ -n "${STACKR_INSTALL_BASE_URL:-}" ]; then
@@ -138,7 +138,7 @@ say "$verified"
 
 mkdir "$tmp/x"
 tar -xzf "$tmp/$archive" -C "$tmp/x"
-bin="$tmp/x/stackr-$target/stackr"
+bin="$tmp/x/stackr-cli-$target/stackr"
 [ -f "$bin" ] || bin="$tmp/x/stackr"
 [ -f "$bin" ] || die "'stackr' not found inside $archive"
 
@@ -151,7 +151,7 @@ say "installed $INSTALL_DIR/stackr ($("$INSTALL_DIR/stackr" --version 2>/dev/nul
 
 # The window ships in the same release, Linux only. Same checksum rules as the CLI.
 # Local/file mirrors used by Docker E2E may ship CLI-only — warn and continue.
-if [ "$os" = linux ]; then
+if [ "$os" = unknown-linux-musl ]; then
   gui_archive="stackr-gui-$arch-unknown-linux-gnu.tar.gz"
   say "downloading $gui_archive ($VERSION)"
   if fetch "$base/$gui_archive" "$tmp/$gui_archive"; then

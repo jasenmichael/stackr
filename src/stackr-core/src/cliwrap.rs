@@ -53,52 +53,6 @@ pub fn info_app(dir: Option<&Path>, id: impl AsRef<OsStr>) -> Result<Value> {
     run_json(dir, &["info", id.as_ref()])
 }
 
-/// `stackr --json doctor` (read-only).
-pub fn doctor(dir: Option<&Path>) -> Result<Value> {
-    run_json(dir, &["doctor"])
-}
-
-/// `stackr --json check` (optional app ids).
-pub fn check(dir: Option<&Path>, ids: &[&str]) -> Result<Value> {
-    let mut args = vec!["check"];
-    args.extend_from_slice(ids);
-    run_json(dir, &args)
-}
-
-/// `stackr --json status` (optional app ids).
-pub fn status(dir: Option<&Path>, ids: &[&str]) -> Result<Value> {
-    let mut args = vec!["status"];
-    args.extend_from_slice(ids);
-    run_json(dir, &args)
-}
-
-/// `stackr --json skills list` (desired packages + notes).
-pub fn skills_list(dir: Option<&Path>) -> Result<Value> {
-    run_json(dir, &["skills", "list"])
-}
-
-/// `stackr --json --yes skills sync` (reconcile config → npx).
-pub fn skills_sync(dir: Option<&Path>) -> Result<Value> {
-    run_json(dir, &["--yes", "skills", "sync"])
-}
-
-/// `stackr --json --yes skills add <package>`.
-pub fn skills_add(dir: Option<&Path>, package: &str) -> Result<Value> {
-    run_json(dir, &["--yes", "skills", "add", package])
-}
-
-/// `stackr --json --yes skills remove <package>`.
-pub fn skills_remove(dir: Option<&Path>, package: &str) -> Result<Value> {
-    run_json(dir, &["--yes", "skills", "remove", package])
-}
-
-/// `stackr --json --yes skills update [names…]`.
-pub fn skills_update(dir: Option<&Path>, names: &[&str]) -> Result<Value> {
-    let mut args = vec!["--yes", "skills", "update"];
-    args.extend_from_slice(names);
-    run_json(dir, &args)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

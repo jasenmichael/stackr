@@ -10,9 +10,7 @@ website: https://omniroute.online
 docs: [https://github.com/cheaper-inference/OmniRoute#readme]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 depends: [node]
-exposes:
-  - { kind: cli, name: omniroute }
-  - { kind: webui, service: default }
+exposes: [omniroute]
 source: { type: npm, package: "omniroute" }
 purge: rm -rf "$HOME/.omniroute"
 services:

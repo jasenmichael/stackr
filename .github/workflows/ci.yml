@@ -1,16 +1,11 @@
 name: CI
 
-# Long CI (fmt, clippy, cargo test Linux+macOS, MSRV) only when ready for main:
-#   - non-draft pull_request into main
-#   - push to main
-#   - workflow_dispatch
-# Pushes to development / feature branches do NOT start CI.
-# Draft PRs into main do NOT start CI (mark Ready for review when you want the run).
-# Docker E2E is local-only (docs/release.md). Release still builds all cargo-dist arches.
+# Pull request and push to main: lint, clippy, cargo test (one Linux + one macOS host),
+# MSRV. Docker core-apps / stack-example E2E is local-only (see docs/release.md) — not CI.
+# Pushes to other branches do not start CI.
+# Release still builds all cargo-dist arches (linux musl + both apple-darwin).
 on:
   pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -22,9 +17,7 @@ env:
 
 jobs:
   lint:
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      (github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release '))
+    if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -43,9 +36,7 @@ jobs:
       - run: cargo clippy --manifest-path src/Cargo.toml --all-targets -- -D warnings
 
   test:
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      (github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release '))
+    if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     strategy:
       fail-fast: false
       matrix:
@@ -72,9 +63,7 @@ jobs:
           ! grep -rL '^enabled: false$' src/stackr-core/core-apps/*/*.md | grep .
 
   msrv:
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      (github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release '))
+    if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message || '', 'chore: release ')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

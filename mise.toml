@@ -18,11 +18,8 @@ description = "Check the repo against the workspace layout"
 run = "node scripts/workspace/doctor.mjs"
 
 [tasks.setup]
-description = "Link agent skills and install the pre-push lint/test hook"
-run = [
-  "node scripts/workspace/skills-sync.mjs sync",
-  "git config core.hooksPath .githooks",
-]
+description = "Install and link this project's agent skills"
+run = "node scripts/workspace/skills-sync.mjs sync"
 
 [tasks.lint]
 description = "rustfmt and clippy, as CI runs them"

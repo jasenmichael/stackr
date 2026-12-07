@@ -24,18 +24,6 @@ version = "0.0.1"
 [[package]]
 name = "stackr-gui"
 version = "0.0.1"
-
-[[package]]
-name = "stackr-mcp"
-version = "0.0.1"
-
-[[package]]
-name = "stackr-mcp-server"
-version = "0.0.1"
-
-[[package]]
-name = "stackr-services"
-version = "0.0.1"
 "#;
 
 const VERSION: &str = "# Do not edit by hand.\n0.0.1\n";

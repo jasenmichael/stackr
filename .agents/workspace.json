@@ -104,7 +104,6 @@
           "workspace-adopt",
           "workspace-skills",
           "workspace-changes",
-          "workspace-continue",
           "workspace-git",
           "workspace-release"
         ],
@@ -198,9 +197,7 @@
   "root": {
     "allow": [
       "dist-workspace.toml",
-      "core-apps",
-      "assets",
-      ".githooks"
+      "core-apps"
     ]
   }
 }

@@ -31,20 +31,6 @@ describe('parseStackrYml', () => {
     assert.equal(parseStackrYml('require_checksum: true\n').values.require_checksum, true)
     assert.equal(parseStackrYml('require_checksum: false\n').values.require_checksum, false)
   })
-
-  it('parses skills list and does not mark skills unknown', () => {
-    const { values, unknown, skills } = parseStackrYml(
-      'shell: bash\nskills:\n  - jasenmichael/stackr\n  - vercel-labs/agent-skills\n',
-    )
-    assert.equal(values.shell, 'bash')
-    assert.deepEqual(skills, ['jasenmichael/stackr', 'vercel-labs/agent-skills'])
-    assert.ok(!unknown.includes('skills'))
-  })
-
-  it('defaults skills to empty', () => {
-    const { skills } = parseStackrYml('shell: bash\n')
-    assert.deepEqual(skills, [])
-  })
 })
 
 describe('mcp-server.yml shape', () => {

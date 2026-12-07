@@ -9,8 +9,7 @@ repo: https://github.com/tailscale/tailscale
 website: https://tailscale.com
 docs: [https://tailscale.com/kb/1031/install-linux, https://tailscale.com/kb/1069/uninstall]
 platforms: [linux-x86_64, linux-aarch64]
-exposes:
-  - { kind: cli, name: tailscale }
+exposes: [tailscale]
 source: { type: script }
 version: tailscale version
 check: github:tailscale/tailscale

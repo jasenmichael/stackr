@@ -21,12 +21,11 @@ impl Platform {
         }
     }
 
-    /// Short platform id used in CLI release asset names
-    /// (`stackr-<arch>-linux|darwin.tar.gz`). Build triples stay musl / apple-darwin.
+    /// Rust target triple used for stackr's own release assets.
     pub fn release_target(&self) -> String {
         match self.os {
-            "macos" => format!("{}-darwin", self.arch),
-            _ => format!("{}-linux", self.arch),
+            "macos" => format!("{}-apple-darwin", self.arch),
+            _ => format!("{}-unknown-linux-musl", self.arch),
         }
     }
 
@@ -63,6 +62,6 @@ mod tests {
         assert!(p.allowed_by(&[]));
         assert!(p.allowed_by(&["linux-x86_64".into()]));
         assert!(!p.allowed_by(&["macos-aarch64".into()]));
-        assert_eq!(p.release_target(), "x86_64-linux");
+        assert_eq!(p.release_target(), "x86_64-unknown-linux-musl");
     }
 }

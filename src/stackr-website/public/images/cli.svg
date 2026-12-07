@@ -5,14 +5,14 @@
   <text x="124" y="57" fill="#71717a" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="13">~/dev — stackr</text>
   <text x="48" y="110" fill="#d9621c" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">$</text>
   <text x="72" y="110" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">stackr install jq --yes</text>
-  <text x="48" y="150" fill="#a1a1aa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">plan: enable nix, jq</text>
+  <text x="48" y="150" fill="#a1a1aa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">plan: enable nix, devbox, jq</text>
   <text x="48" y="178" fill="#a1a1aa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">install nix … ok</text>
-  <text x="48" y="206" fill="#a1a1aa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">install nix … ok</text>
+  <text x="48" y="206" fill="#a1a1aa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">install devbox … ok</text>
   <text x="48" y="234" fill="#a1a1aa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">install jq … ok</text>
   <text x="48" y="278" fill="#d9621c" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">$</text>
   <text x="72" y="278" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">stackr list --installed</text>
   <text x="48" y="318" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">jq          1.7.1    installed</text>
-  <text x="48" y="346" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">jq          1.7.x    installed</text>
+  <text x="48" y="346" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">devbox      0.14.x   installed</text>
   <text x="48" y="374" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="15">nix         2.x      installed</text>
   <text x="48" y="430" fill="#d9621c" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">$</text>
   <text x="72" y="430" fill="#fafafa" font-family="IBM Plex Mono,ui-monospace,monospace" font-size="17">stackr mcp</text>

@@ -54,9 +54,6 @@ struct ServiceYml {
     pre_stop: Option<String>,
     #[serde(default)]
     post_stop: Option<String>,
-    /// Optional health URL (HTTP GET; 2xx = healthy).
-    #[serde(default)]
-    health: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -293,13 +290,7 @@ fn find_mcp_server_bin() -> Result<PathBuf> {
     bail!("stackr-mcp-server not found (set STACKR_MCP_SERVER, build the package, or install it)")
 }
 
-type ResolvedStart = (
-    String,
-    Option<PathBuf>,
-    Vec<(String, String)>,
-    Hooks,
-    Option<String>,
-);
+type ResolvedStart = (String, Option<PathBuf>, Vec<(String, String)>, Hooks);
 
 fn resolve_app_service(
     layout: &stackr_core::dirs::Layout,
@@ -327,29 +318,7 @@ fn resolve_app_service(
         pre_stop: svc.pre_stop,
         post_stop: svc.post_stop,
     };
-    Ok((svc.start, cwd, env, hooks, svc.health))
-}
-
-/// HTTP GET health URL via curl (2xx = ok). No network in unit tests that skip this.
-fn health_ok(url: &str) -> bool {
-    Command::new("curl")
-        .args(["-sf", "--max-time", "2", "--connect-timeout", "2", url])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
-}
-
-fn wait_for_health(url: &str) -> Result<()> {
-    for _ in 0..15 {
-        if health_ok(url) {
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    bail!("health check failed for {url}")
+    Ok((svc.start, cwd, env, hooks))
 }
 
 fn run_hook(name: &str, script: &str, cwd: Option<&Path>, env: &[(String, String)]) -> Result<()> {
@@ -396,27 +365,11 @@ fn start_of(layout: &stackr_core::dirs::Layout, r: &ServiceRef) -> Result<()> {
                 pre_stop: svc.pre_stop,
                 post_stop: svc.post_stop,
             };
-            start_command(
-                layout,
-                r,
-                &start,
-                cwd.as_deref(),
-                &[],
-                &hooks,
-                svc.health.as_deref(),
-            )
+            start_command(layout, r, &start, cwd.as_deref(), &[], &hooks)
         }
         ServiceRef::App { app, svc } => {
-            let (start, cwd, env, hooks, health) = resolve_app_service(layout, app, svc)?;
-            start_command(
-                layout,
-                r,
-                &start,
-                cwd.as_deref(),
-                &env,
-                &hooks,
-                health.as_deref(),
-            )
+            let (start, cwd, env, hooks) = resolve_app_service(layout, app, svc)?;
+            start_command(layout, r, &start, cwd.as_deref(), &env, &hooks)
         }
     }
 }
@@ -428,7 +381,6 @@ fn start_command(
     cwd: Option<&Path>,
     env: &[(String, String)],
     hooks: &Hooks,
-    health: Option<&str>,
 ) -> Result<()> {
     if let Some(pre) = &hooks.pre_start {
         run_hook("pre_start", pre, cwd, env)?;
@@ -455,13 +407,6 @@ fn start_command(
     fs::write(pid_path(layout, r), serde_json::to_string_pretty(&pf)?)?;
     if let Some(post) = &hooks.post_start
         && let Err(e) = run_hook("post_start", post, cwd, env)
-    {
-        let _ = Command::new("kill").arg(pid.to_string()).status();
-        let _ = fs::remove_file(pid_path(layout, r));
-        return Err(e);
-    }
-    if let Some(url) = health
-        && let Err(e) = wait_for_health(url)
     {
         let _ = Command::new("kill").arg(pid.to_string()).status();
         let _ = fs::remove_file(pid_path(layout, r));
@@ -525,7 +470,7 @@ fn stop_of(layout: &stackr_core::dirs::Layout, r: &ServiceRef) -> Result<()> {
         ServiceRef::App { app, svc } => {
             let resolved = resolve_app_service(layout, app, svc).ok();
             let (cwd, env, hooks) = match resolved {
-                Some((_, cwd, env, hooks, _)) => (cwd, env, hooks),
+                Some((_, cwd, env, hooks)) => (cwd, env, hooks),
                 None => (None, Vec::new(), Hooks::default()),
             };
             stop_tracked(layout, r, cwd.as_deref(), &env, &hooks)
@@ -564,16 +509,6 @@ fn stop_mcp_server(layout: &stackr_core::dirs::Layout) -> Result<()> {
     Ok(())
 }
 
-fn health_for(layout: &stackr_core::dirs::Layout, r: &ServiceRef) -> Option<String> {
-    match r {
-        ServiceRef::Host(id) => load_service(layout, id).ok().and_then(|s| s.health),
-        ServiceRef::App { app, svc } => resolve_app_service(layout, app, svc)
-            .ok()
-            .and_then(|(_, _, _, _, h)| h),
-        ServiceRef::Core(_) => None,
-    }
-}
-
 fn status_of(layout: &stackr_core::dirs::Layout, r: &ServiceRef) -> Result<String> {
     if let ServiceRef::Core(id) = r
         && id == "mcp-server"
@@ -590,16 +525,12 @@ fn status_of(layout: &stackr_core::dirs::Layout, r: &ServiceRef) -> Result<Strin
         return Ok("stopped".into());
     };
     let pf: PidFile = serde_json::from_str(&text)?;
-    if !alive(pf.pid) {
+    if alive(pf.pid) {
+        Ok("running".into())
+    } else {
         let _ = fs::remove_file(path);
-        return Ok("stopped".into());
+        Ok("stopped".into())
     }
-    if let Some(url) = health_for(layout, r)
-        && !health_ok(&url)
-    {
-        return Ok("unhealthy".into());
-    }
-    Ok("running".into())
 }
 
 fn alive(pid: u32) -> bool {
@@ -645,32 +576,6 @@ mod tests {
         assert_eq!(status_of(&layout, &r).unwrap(), "running");
         stop_of(&layout, &r).unwrap();
         assert_eq!(status_of(&layout, &r).unwrap(), "stopped");
-    }
-
-    #[test]
-    fn status_unhealthy_when_health_url_down() {
-        let tmp = tempfile::tempdir().unwrap();
-        let layout = stackr_core::dirs::Layout::new(tmp.path());
-        let id = "sick";
-        let dir = layout.service_dir(id);
-        fs::create_dir_all(&dir).unwrap();
-        // Port 1 should refuse connections on loopback.
-        fs::write(
-            dir.join("service.yml"),
-            "start: sleep 60\nhealth: http://127.0.0.1:1/\n",
-        )
-        .unwrap();
-        let r = ServiceRef::Host(id.into());
-        // Start without waiting forever: temporarily clear health for spawn, then restore.
-        fs::write(dir.join("service.yml"), "start: sleep 60\n").unwrap();
-        start_of(&layout, &r).unwrap();
-        fs::write(
-            dir.join("service.yml"),
-            "start: sleep 60\nhealth: http://127.0.0.1:1/\n",
-        )
-        .unwrap();
-        assert_eq!(status_of(&layout, &r).unwrap(), "unhealthy");
-        stop_of(&layout, &r).unwrap();
     }
 
     #[test]

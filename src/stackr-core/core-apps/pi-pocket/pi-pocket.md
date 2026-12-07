@@ -10,9 +10,7 @@ website: https://tannermidd.github.io/pi-pocket/
 docs: [https://github.com/TannerMidd/pi-pocket#readme]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 depends: [node]
-exposes:
-  - { kind: cli, name: pi-pocket }
-  - { kind: webui, service: default }
+exposes: [pi-pocket]
 source: { type: npm, package: "pi-pocket" }
 purge: rm -rf "$HOME/.pi-pocket"
 services:
@@ -29,9 +27,8 @@ Installed as a global npm package with the `node` app's Node.js. The `node` app
 sets npm's prefix to `~/.npm-global`, so the command lands in `~/.npm-global/bin` and no
 sudo is needed.
 
-PATH expose `pi-pocket` is the installed check. The web UI is linked as
-`{ kind: webui, service: default }` and defined under `services:`
-(`stackr services start pi-pocket/default`) on port 8787.
+`exposes: [pi-pocket]` is the CLI on PATH (installed check). The web UI is the
+`services:` entry (`stackr services start pi-pocket/default`) on port 8787.
 
 An independent project (not by Earendil) built on Pi Durable; this is its documented
 `npm install -g pi-pocket` route. Needs Node.js 22.19+. Desktop installers are on the

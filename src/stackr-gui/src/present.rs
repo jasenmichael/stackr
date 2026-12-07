@@ -350,7 +350,7 @@ pub fn parse_info(json: &str) -> Result<AppInfo> {
         file: v["file"].as_str().unwrap_or("").to_string(),
         source: source_label(&fm["source"]),
         depends: join_strings(&fm["depends"]),
-        exposes: format_exposes_json(&fm["exposes"]),
+        exposes: join_strings(&fm["exposes"]),
         services: format_services(&service_list),
         service_list,
         sudo: fm["sudo"].as_bool().unwrap_or(false),
@@ -671,40 +671,6 @@ fn join_strings(v: &serde_json::Value) -> String {
         })
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "—".into())
-}
-
-fn format_exposes_json(v: &serde_json::Value) -> String {
-    let Some(a) = v.as_array() else {
-        return "—".into();
-    };
-    let parts: Vec<String> = a
-        .iter()
-        .filter_map(|x| {
-            if let Some(s) = x.as_str() {
-                return Some(s.to_string());
-            }
-            let kind = x.get("kind")?.as_str()?;
-            if kind == "cli" || kind == "gui" {
-                let name = x.get("name").and_then(|n| n.as_str()).unwrap_or("?");
-                return Some(if kind == "gui" {
-                    format!("{name} (gui)")
-                } else {
-                    name.to_string()
-                });
-            }
-            let svc = x
-                .get("service")
-                .and_then(|s| s.as_str())
-                .or_else(|| x.get("id").and_then(|s| s.as_str()))
-                .unwrap_or("?");
-            Some(format!("{kind}:{svc}"))
-        })
-        .collect();
-    if parts.is_empty() {
-        "—".into()
-    } else {
-        parts.join(", ")
-    }
 }
 
 fn cmd_text(v: &serde_json::Value) -> Option<String> {
@@ -1277,7 +1243,7 @@ impl GuiSettings {
     }
 }
 
-/// Editable `$STACKR_DIR/stackr.yml` fields (SPEC §3). UI may write; CLI only surgical `skills:`.
+/// Editable `$STACKR_DIR/stackr.yml` fields (SPEC §3). UI may write; CLI never auto-writes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StackrYmlDraft {
     pub shell: String,
@@ -2123,24 +2089,21 @@ mod tests {
     #[test]
     fn info_json_becomes_config_lines() {
         let info = parse_info(
-            r#"{"file":"/tmp/jq.md","frontmatter":{"source":{"type":"nix","package":"jq"},
+            r#"{"file":"/tmp/jq.md","frontmatter":{"source":{"type":"devbox","package":"jq"},
             "depends":["nix"],"exposes":["jq"],
             "services":[{"id":"default","label":"Demo UI","type":"webui","port":8787}],
             "sudo":true,"post_install":"jq --version",
-            "env":["export A=1"]},"resolved":{"install":{"kind":"shell","script":"nix profile add 'nixpkgs#jq'"},
+            "env":["export A=1"]},"resolved":{"install":{"kind":"shell","script":"devbox global add jq"},
             "update":{"kind":"github-install","repo":"jqlang/jq","version":null},"uninstall":null}}"#,
         )
         .unwrap();
-        assert_eq!(info.source, "nix jq");
+        assert_eq!(info.source, "devbox jq");
         assert_eq!(info.depends, "nix");
         assert_eq!(info.services, "Demo UI (:8787)");
         assert_eq!(info.service_list.len(), 1);
         assert_eq!(info.service_list[0].id, "default");
         assert!(info.sudo);
-        assert_eq!(
-            info.install.as_deref(),
-            Some("nix profile add 'nixpkgs#jq'")
-        );
+        assert_eq!(info.install.as_deref(), Some("devbox global add jq"));
         assert!(info.uninstall.is_none());
         let lines = info_lines(&info);
         assert!(lines.iter().any(|(k, v)| k == "file" && v == "/tmp/jq.md"));

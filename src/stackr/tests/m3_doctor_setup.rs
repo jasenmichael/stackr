@@ -118,11 +118,7 @@ fn doctor_reports_each_issue_read_only() {
     );
     assert!(
         e.bin().join("stackr-fx-external").exists(),
-        "external adopt keeps the binary"
-    );
-    assert!(
-        e.read(e.app_file("external")).contains("enabled: true"),
-        "external default fix adopts (enables + claims)"
+        "external is report-only"
     );
     assert!(
         e.bin().join("stackr-fx-vanished").exists(),
@@ -140,10 +136,7 @@ fn doctor_reports_each_issue_read_only() {
     let v = issues(&e);
     assert!(!has(&v, Some("missing"), "enabled-not-installed"));
     assert!(!has(&v, Some("leftover"), "disabled-installed-by-stackr"));
-    assert!(
-        !has(&v, Some("external"), "disabled-installed-external"),
-        "adopted external is no longer an issue"
-    );
+    assert!(has(&v, Some("external"), "disabled-installed-external"));
 }
 
 #[test]

@@ -35,7 +35,17 @@ async function runFix(key: string, args: string[]) {
   try {
     const wantsPlan = ['enable', 'disable', 'install', 'uninstall', 'update', 'setup', 'core'].includes(args[0] || '')
       || (args[0] === 'stack')
-    const res = await stackrRun(args, { withPlan: wantsPlan })
+    if (wantsPlan) {
+      const preview = await stackrAction(args, { dryRun: true })
+      if (!preview) return
+      if (!window.confirm(`Plan for stackr ${args.join(' ')}:\n\n${(preview.output || '').slice(0, 1500)}\n\nRun it?`)) {
+        return
+      }
+    }
+    else if (!window.confirm(`Run stackr ${args.join(' ')}?`)) {
+      return
+    }
+    const res = await stackrAction(args)
     if (!res) return
     note.value = res.output || 'ok'
     await refresh()
@@ -77,11 +87,8 @@ function detailOf(issue: Record<string, unknown>): string {
       <div v-if="doctorPayload && doctorPayload.ok === false" class="err">
         {{ doctorPayload.error }}
       </div>
-      <div v-else-if="!issues.length" class="card empty-card">
-        <p class="muted">No issues found. Enabled apps look healthy.</p>
-        <NuxtLink class="btn" to="/">
-          Back to Dashboard
-        </NuxtLink>
+      <div v-else-if="!issues.length" class="muted">
+        No issues found.
       </div>
       <div
         v-for="(issue, i) in issues"

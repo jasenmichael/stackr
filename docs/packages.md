@@ -37,8 +37,7 @@ for CLI, services, MCP). Contract: [.agents/docs/spec-ui.md](../.agents/docs/spe
 Guides: [desktop.md](desktop.md), [webui.md](webui.md).
 
 Release archives (Linux gnu packages): `<bin>-<arch>-unknown-linux-gnu.tar.gz`.
-CLI archives (musl on Linux): `stackr-<arch>-linux.tar.gz` /
-`stackr-<arch>-darwin.tar.gz` (crates.io package remains `stackr-cli`).
+CLI archives stay musl: `stackr-cli-<arch>-unknown-linux-musl.tar.gz`.
 
 Reserved app ids: `stackr`, `gui`, `webui`, `mcp`, `mcp-server`, `services`.
 
@@ -71,6 +70,5 @@ Rule: packages **call the CLI**; they do not link `stackr-core` for install/upda
 npm i -g @jasenmichael/stackr
 ```
 
-Package version matches the GitHub release tag (`0.x.y` → download `v0.x.y`). On Linux
-the installer can also fetch gui. Does not replace other packages; run
-`stackr webui|mcp|…` afterward so those archives install too.
+Downloads the GitHub release CLI for the package version (and on Linux, can install gui).
+Does not replace packages; run `stackr webui|mcp|…` afterward so those archives install too.

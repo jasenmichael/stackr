@@ -124,23 +124,28 @@ fn app_diff_and_reset() {
 }
 
 #[test]
-fn skills_sync_dry_run_plans_default_package() {
+fn skills_install_to_dir_and_default() {
     let e = Env::new();
+    let target = e.tmp.path().join("skills-out");
     e.cmd()
-        .args(["skills", "sync", "--dry-run", "--json"])
+        .args(["skills", "install", "--dir", target.to_str().unwrap()])
         .assert()
-        .success()
-        .stdout(predicate::str::contains("jasenmichael/stackr"));
-}
-
-#[test]
-fn skills_list_shows_config() {
-    let e = Env::new();
-    e.cmd()
-        .args(["skills", "list"])
-        .assert()
-        .success()
-        .stderr(predicate::str::contains("skills:"));
+        .success();
+    assert!(target.join("stackr-new-app/SKILL.md").exists());
+    assert!(target.join("stackr-app-improve/SKILL.md").exists());
+    assert!(!e.dir().exists() || !e.dir().join("skills-out").exists());
+    e.cmd().args(["skills", "install"]).assert().success();
+    assert!(
+        e.home()
+            .join(".claude/skills/stackr-new-app/SKILL.md")
+            .exists()
+    );
+    assert!(
+        e.home()
+            .join(".agents/skills/stackr-new-app/SKILL.md")
+            .exists(),
+        "default install also writes ~/.agents/skills (Cursor / agents)"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

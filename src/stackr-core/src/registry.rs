@@ -17,7 +17,7 @@ static ID_RE: LazyLock<Regex> =
 static REPO_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").expect("valid regex"));
 
-// Package names end up in npm/cargo/nix argv: no leading `-` (option injection).
+// Package names end up in npm/cargo/devbox argv: no leading `-` (option injection).
 static NPM_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(@[a-z0-9][A-Za-z0-9_.-]*/)?[a-z0-9][A-Za-z0-9_.-]*$").expect("valid regex")
 });
@@ -28,31 +28,15 @@ static NIX_ATTR_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[A-Za-z0-9_][A-Za-z0-9_+'-]*(\.[A-Za-z0-9_][A-Za-z0-9_+'-]*)*$")
         .expect("valid regex")
 });
-// Flatpak reverse-DNS id, e.g. org.gimp.GIMP
-static FLATPAK_ID_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[A-Za-z0-9_][A-Za-z0-9_-]*(\.[A-Za-z0-9_][A-Za-z0-9_-]*)+$").expect("valid regex")
-});
-// Debian package name
-static APT_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9+.-]*$").expect("valid regex"));
 
 /// Whether `package` is a valid name for this source type (None = not a package source).
 pub fn valid_package(source: &Source, package: &str) -> bool {
     match source {
         Source::Npm { .. } => NPM_RE.is_match(package),
         Source::Cargo { .. } => CARGO_RE.is_match(package),
-        Source::Nix { .. } => NIX_ATTR_RE.is_match(package),
-        Source::Apt { .. } => APT_RE.is_match(package),
+        Source::Devbox { .. } => NIX_ATTR_RE.is_match(package),
         _ => true,
     }
-}
-
-pub fn valid_flatpak_id(id: &str) -> bool {
-    FLATPAK_ID_RE.is_match(id)
-}
-
-pub fn valid_apt_package(package: &str) -> bool {
-    APT_RE.is_match(package)
 }
 
 /// Whether `pin` can be passed to an installer: non-empty, no leading `-`, no whitespace.
@@ -87,9 +71,6 @@ pub struct Validation {
     pub file: PathBuf,
     pub valid: bool,
     pub errors: Vec<String>,
-    /// Non-fatal (e.g. synthesized expose links). Empty when none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub warnings: Vec<String>,
 }
 
 /// All apps found in `apps/`.
@@ -141,15 +122,16 @@ impl Registry {
             .collect()
     }
 
-    /// `depends`, plus the implicit dependency of `source: nix` apps: the `nix` app
-    /// when it exists (missing ones may come from the system).
+    /// `depends`, plus the implicit dependencies of `source: devbox` apps: the `devbox`
+    /// and `nix` apps, whichever exist (missing ones may come from the system).
     pub fn depends_of(&self, app: &App) -> Vec<String> {
         let mut d = app.def.depends.clone();
-        if matches!(app.def.source, Source::Nix { .. }) {
-            let x = "nix";
-            let known = self.apps.contains_key(x) || self.broken.contains_key(x);
-            if known && x != app.id && !d.iter().any(|e| e == x) {
-                d.push(x.to_string());
+        if matches!(app.def.source, Source::Devbox { .. }) {
+            for x in ["devbox", "nix"] {
+                let known = self.apps.contains_key(x) || self.broken.contains_key(x);
+                if known && x != app.id && !d.iter().any(|e| e == x) {
+                    d.push(x.to_string());
+                }
             }
         }
         d
@@ -192,13 +174,12 @@ impl Registry {
                 file: b.file.clone(),
                 valid: false,
                 errors: b.errors.clone(),
-                warnings: vec![],
             })
             .collect();
         let g = self.graph();
         let cycle = graph::find_cycle(&g);
         for app in self.apps.values() {
-            let (mut errors, warnings) = validate_app(app, self);
+            let mut errors = validate_app(app, self);
             if let Some(c) = &cycle
                 && c.contains(&app.id)
             {
@@ -209,7 +190,6 @@ impl Registry {
                 file: app.file.clone(),
                 valid: errors.is_empty(),
                 errors,
-                warnings,
             });
         }
         out.sort_by(|a, b| a.id.cmp(&b.id));
@@ -230,11 +210,10 @@ fn is_url(s: &str) -> bool {
     s.starts_with("http://") || s.starts_with("https://")
 }
 
-/// Semantic checks for one parsed app. Returns `(errors, warnings)`.
-pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
+/// Semantic checks for one parsed app.
+pub fn validate_app(app: &App, reg: &Registry) -> Vec<String> {
     let d = &app.def;
     let mut e = Vec::new();
-    let mut w = Vec::new();
     if !valid_id(&app.id) {
         e.push(format!("id '{}' must match ^[a-z0-9][a-z0-9-]*$", app.id));
     }
@@ -269,14 +248,14 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
         ));
     }
     match &d.source {
-        Source::Npm { package } | Source::Cargo { package, .. } | Source::Nix { package }
+        Source::Npm { package } | Source::Cargo { package, .. } | Source::Devbox { package }
             if package.trim().is_empty() =>
         {
             e.push("source.package must not be empty".into())
         }
         src @ (Source::Npm { package }
         | Source::Cargo { package, .. }
-        | Source::Nix { package })
+        | Source::Devbox { package })
             if !valid_package(src, package) =>
         {
             e.push(format!(
@@ -299,87 +278,6 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
                         "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.'), and not sudo/su/doas"
                     ));
                 }
-            }
-        }
-        Source::Appimage {
-            url,
-            bin,
-            checksum,
-        }
-        | Source::Deb {
-            url,
-            bin,
-            checksum,
-        } => {
-            let empty_url = match url {
-                crate::app::AssetSpec::One(u) => u.trim().is_empty(),
-                crate::app::AssetSpec::PerPlatform(m) => {
-                    m.is_empty() || m.values().all(|u| u.trim().is_empty())
-                }
-            };
-            if empty_url {
-                e.push("source.url must not be empty".into());
-            }
-            if let Some(c) = checksum
-                && let Err(err) = crate::github::parse_checksum(c)
-            {
-                e.push(format!("source.checksum: {err}"));
-            }
-            if bin.names().is_empty() {
-                e.push("source.bin must name at least one binary".into());
-            }
-            for b in bin.names() {
-                if !crate::github::valid_bin_name(&b) {
-                    e.push(format!(
-                        "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.'), and not sudo/su/doas"
-                    ));
-                }
-            }
-        }
-        Source::Flatpak {
-            id,
-            remote,
-            branch,
-            bin,
-        } => {
-            if !valid_flatpak_id(id) {
-                e.push(format!(
-                    "source.id '{id}' must look like a Flatpak id (e.g. org.gimp.GIMP)"
-                ));
-            }
-            if let Some(r) = remote
-                && r.trim().is_empty()
-            {
-                e.push("source.remote must not be empty when set".into());
-            }
-            if let Some(b) = branch
-                && b.trim().is_empty()
-            {
-                e.push("source.branch must not be empty when set".into());
-            }
-            let bins = match bin {
-                Some(b) => b.names(),
-                None => vec![crate::source::flatpak_default_bin(id)],
-            };
-            if bins.is_empty() {
-                e.push("source.bin must name at least one binary when set".into());
-            }
-            for b in bins {
-                if !crate::github::valid_bin_name(&b) {
-                    e.push(format!(
-                        "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.'), and not sudo/su/doas"
-                    ));
-                }
-            }
-        }
-        Source::Apt { package } => {
-            if package.trim().is_empty() || !valid_apt_package(package) {
-                e.push(format!(
-                    "source.package '{package}' is not a valid apt package name"
-                ));
-            }
-            if !d.sudo {
-                e.push("source type 'apt' requires sudo: true (system package)".into());
             }
         }
         Source::Repo { url, path, .. } => {
@@ -422,74 +320,11 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
     if d.exposes.is_empty() && r.version.is_none() {
         e.push("either exposes or version is required".into());
     }
-    for (i, exp) in d.exposes.iter().enumerate() {
-        match exp {
-            crate::app::Expose::Name(name) => {
-                if name.trim().is_empty() || name.contains('/') {
-                    e.push(format!(
-                        "exposes[{i}]: bare entries must be bare command names"
-                    ));
-                }
-            }
-            crate::app::Expose::Item(item) => {
-                if item.kind.is_path() {
-                    if item.service.is_some() {
-                        e.push(format!(
-                            "exposes[{i}]: kind '{}' must not set service: (PATH kinds use name:)",
-                            item.kind.as_str()
-                        ));
-                    }
-                    match item.name.as_deref() {
-                        None | Some("") => e.push(format!(
-                            "exposes[{i}]: kind '{}' needs a name (PATH command)",
-                            item.kind.as_str()
-                        )),
-                        Some(name) if name.contains('/') => {
-                            e.push(format!("exposes[{i}]: name must be a bare command name"))
-                        }
-                        _ => {}
-                    }
-                } else {
-                    let Some(want) = item.kind.as_service_type() else {
-                        continue;
-                    };
-                    if item.name.is_some() {
-                        e.push(format!(
-                            "exposes[{i}]: kind '{}' must not set name: (use service: to link services:)",
-                            item.kind.as_str()
-                        ));
-                    }
-                    match item.service.as_deref() {
-                        None | Some("") => e.push(format!(
-                            "exposes[{i}]: kind '{}' must set service: to link a services: entry",
-                            item.kind.as_str()
-                        )),
-                        Some(id) => match d.services.iter().find(|s| s.id == id) {
-                            None => e.push(format!(
-                                "exposes[{i}]: service '{id}' not found in services:"
-                            )),
-                            Some(svc) if svc.kind != want => e.push(format!(
-                                "exposes[{i}]: service '{id}' has type {}, expected {}",
-                                svc.kind.as_str(),
-                                want.as_str()
-                            )),
-                            Some(svc) if svc.start.trim().is_empty() => e.push(format!(
-                                "exposes[{i}]: linked service '{id}' has empty start"
-                            )),
-                            _ => {}
-                        },
-                    }
-                    if item.synthesized {
-                        w.push(format!(
-                            "services '{}' isn't declared in exposes; add `{{ kind: {}, service: {} }}`",
-                            item.service.as_deref().unwrap_or("?"),
-                            item.kind.as_str(),
-                            item.service.as_deref().unwrap_or("?"),
-                        ));
-                    }
-                }
-            }
-        }
+    if d.exposes
+        .iter()
+        .any(|x| x.trim().is_empty() || x.contains('/'))
+    {
+        e.push("exposes entries must be bare command names".into());
     }
     {
         let mut seen = std::collections::BTreeSet::new();
@@ -505,17 +340,6 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
             }
             if svc.start.trim().is_empty() {
                 e.push(format!("services '{}' start must not be empty", svc.id));
-            }
-            let linked = d.exposes.iter().any(|exp| match exp {
-                crate::app::Expose::Item(item) => item.service.as_deref() == Some(svc.id.as_str()),
-                crate::app::Expose::Name(_) => false,
-            });
-            if !linked {
-                e.push(format!(
-                    "services '{}' must be linked from exposes (kind matching type {})",
-                    svc.id,
-                    svc.kind.as_str()
-                ));
             }
         }
     }
@@ -571,7 +395,7 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
             e.push(format!("{k} must be an http(s) URL"));
         }
     }
-    (e, w)
+    e
 }
 
 #[cfg(test)]
@@ -676,7 +500,7 @@ mod tests {
             package: String::new(),
             locked: true,
         };
-        let nix = Source::Nix {
+        let nix = Source::Devbox {
             package: String::new(),
         };
         for ok in [
@@ -729,7 +553,7 @@ mod tests {
         write_app(
             t.path(),
             "n",
-            "schema: 1\nlabel: N\nenabled: false\ndescription: d\nexposes: [\"n\"]\nsource: { type: npm, package: \"--prefix=/tmp\" }\npin: \"-x\"\n",
+            "schema: 1\nlabel: N\nenabled: false\ndescription: d\nexposes: [n]\nsource: { type: npm, package: \"--prefix=/tmp\" }\npin: \"-x\"\n",
         );
         let errs = Registry::load(t.path()).unwrap().errors_for("n");
         assert!(
@@ -759,7 +583,7 @@ mod tests {
 
     #[test]
     fn repo_strings_validated() {
-        for ok in ["o/r", "owner-name/repo.name", "a_b/c.d"] {
+        for ok in ["o/r", "jetify-com/devbox", "a_b/c.d"] {
             assert!(valid_repo(ok), "{ok}");
         }
         for bad in ["o", "o/r/x", "../r", "o/..", "o/r?x=1", "o r/x", "/r", "o/"] {

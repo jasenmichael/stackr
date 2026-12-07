@@ -1,7 +1,7 @@
 # stackr in Docker images
 
 stackr installs user-level tools, which works well in containers. Because
-"installed" is probed (PATH `exposes` or `version`), never stored in `state.json`; a cached image layer or a persisted
+"installed" is probed, never stored, a cached image layer or a persisted
 `$HOME` is enough for stackr to see the tools on the next run. Only what's
 missing gets installed.
 
@@ -32,8 +32,8 @@ RUN useradd -m -s /bin/bash dev && mkdir -m 0755 /nix && chown dev /nix
 USER dev
 ENV HOME=/home/dev STACKR_DIR=/home/dev/.stackr SHELL=/bin/bash
 
-# Install stackr into ~/.local/bin. Default latest; pin e.g. v0.4.2 for reproducible images.
-ARG STACKR_VERSION=latest
+# Install stackr into ~/.local/bin. Pin a version for reproducible images.
+ARG STACKR_VERSION=v0.3.0
 RUN curl -fsSL https://jasenmichael.github.io/stackr/install.sh \
     | STACKR_VERSION="$STACKR_VERSION" sh
 # The PATH refresh reads a *login* shell's PATH, so put user bin dirs in ~/.profile.
@@ -74,19 +74,19 @@ Notes:
   instead of waiting for a password. `nix` only needs it to create `/nix`; pre-create it as
   above and it needs none.
 - **No systemd.** The `nix` app installs single-user Nix, which needs no daemon. Don't use
-  the Determinate multi-user installer in a container: it sets up a
+  `devbox setup nix` or the Determinate installer in a container: both set up a multi-user
   `nix-daemon` that nothing starts there.
 
 ## Persisting tools across containers and VMs (SPEC §12)
 
-Most core apps are Nix packages in your user Nix profile (`source: nix`) or global
+Most core apps are Nix packages in your Devbox global profile (`source: devbox`) or global
 npm packages on that profile's Node.js (`source: npm`). Both live in two places:
 
 - **`/nix`**: the Nix store, where every package's files are.
 - **`$HOME`**: `~/.stackr` (app files, `enabled` choices), `~/.nix-profile` and
-  `~/.local/state/nix` (profile links into the store), `~/.local/bin`, `~/.npm-global`
-  (npm globals: the `node` app sets npm's prefix there), and `~/.stackr/env.sh`, the one
-  file stackr's rc line sources.
+  `~/.local/state/nix` (profile links into the store), `~/.local/share/devbox/global`
+  (the Devbox global profile), `~/.local/bin`, `~/.npm-global` (npm globals: the `node` app sets npm's prefix
+  there), and `~/.stackr/env.sh`, the one file stackr's rc line sources.
 
 **Mount both `/nix` and `$HOME`** and a fresh container sees every tool as installed:
 
@@ -106,15 +106,15 @@ breaks; it's just a full download again.
 
 | Source | In an image layer | `$HOME` only persisted | `/nix` + `$HOME` persisted |
 |---|---|---|---|
-| `nix` (nixpkgs profile) | ✅ | ❌ reinstall | ✅ |
+| `devbox` (nixpkgs) | ✅ | ❌ reinstall | ✅ |
 | `npm` on the `node` app | ✅ | ❌ (node is a Nix package) | ✅ |
-| `github-release` / `appimage` / `deb` (→ `~/.local/bin`) | ✅ | ✅ | ✅ |
+| `github-release` (→ `~/.local/bin`) | ✅ | ✅ | ✅ |
 | `cargo` apps (→ `~/.cargo/bin`) | ✅ | ✅ | ✅ |
 | apt/deb, `sudo` system services (docker, ollama, tailscale) | ✅ | ❌ | ❌ |
 
 `tests/e2e/core-apps/run.sh` proves the last column. Its image is only the base OS and a user;
 `/home/dev` and `/nix` are bind-mounted host directories. It installs stackr (with
-`install.sh`) and a set of nix-profile and npm apps, then runs `down`, rebuilds the image, and starts a
+`install.sh`) and a set of devbox and npm apps, then runs `down`, rebuilds the image, and starts a
 new container on the same directories. stackr and every app must still work there without
 being reinstalled.
 

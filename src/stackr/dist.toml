@@ -1,7 +1,0 @@
-# Overrides Cargo package name (`stackr-cli`) for cargo-dist only.
-# Archives start as stackr-<rust-triple>.tar.gz; scripts/rename-cli-archives.sh
-# shortens them to stackr-<arch>-linux|darwin.tar.gz before signing.
-# crates.io stays stackr-cli; the binary inside stays stackr.
-[package]
-name = "stackr"
-binaries = ["stackr"]

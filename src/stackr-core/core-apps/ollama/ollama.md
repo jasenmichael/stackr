@@ -9,9 +9,7 @@ repo: https://github.com/ollama/ollama
 website: https://ollama.com
 docs: [https://docs.ollama.com/linux, https://github.com/ollama/ollama/blob/main/docs/linux.mdx]
 platforms: [linux-x86_64, linux-aarch64]
-exposes:
-  - { kind: cli, name: ollama }
-  - { kind: api, service: default }
+exposes: [ollama]
 source: { type: script }
 version: ollama --version
 check: github:ollama/ollama

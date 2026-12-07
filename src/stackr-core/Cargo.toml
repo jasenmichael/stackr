@@ -11,7 +11,7 @@ authors.workspace = true
 readme = "README.md"
 keywords = ["tool-manager", "installer", "dotfiles", "cli", "devtools"]
 categories = ["command-line-utilities", "development-tools"]
-include = ["src/**", "core-apps/**", "build.rs", "Cargo.toml", "README.md", "minisign.pub"]
+include = ["src/**", "core-apps/**", "skills/**", "build.rs", "Cargo.toml", "README.md", "minisign.pub"]
 
 [dependencies]
 thiserror.workspace = true

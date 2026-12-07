@@ -2,15 +2,14 @@
 schema: 1
 label: Nix
 enabled: false
-description: "Nix package manager, single-user on Linux (store behind source: nix apps)"
+description: Nix package manager, single-user on Linux (the store behind devbox global)
 category: runtime
 tags: [nix]
 repo: https://github.com/NixOS/nix
 website: https://nixos.org
 docs: [https://nix.dev/manual/nix/latest/installation/installing-binary, https://nix.dev/manual/nix/latest/installation/uninstall]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
-exposes:
-  - { kind: cli, name: nix }
+exposes: [nix]
 source: { type: script }
 version: nix --version
 check: github:NixOS/nix
@@ -42,16 +41,18 @@ sudo: true
 ---
 # Nix
 
-The package store behind every `source: nix` core app (`nix profile add nixpkgs#…`
-links into `~/.nix-profile`). Installed with the official Nix installer.
+The package store behind every `source: devbox` core app (`devbox global add` installs
+nixpkgs packages). Installed with the official Nix installer.
 
 **Needs sudo, once.** On Linux this is a single-user install: Nix keeps its store in
 `/nix`, and creating that directory needs root (the installer runs `sudo mkdir /nix`
 and hands it to you). After that, no sudo. macOS only supports the multi-user (daemon)
 install, which needs sudo throughout; stackr's `uninstall` doesn't automate that one.
 
-Linux uses `--no-daemon` so the store persists with only `/nix` + `$HOME` mounted
-(no nix-daemon / `/etc/nix` requirement).
+Why not `devbox setup nix`: Devbox 0.23 switched to the multi-user nix-installer, which
+needs a running `nix-daemon` (systemd) and writes `/etc/nix`, build users and service
+files. That breaks in containers and doesn't persist with only `/nix` + `$HOME`
+mounted. Devbox uses whatever Nix it finds, so installing Nix first avoids it.
 
 In a `--yes` or non-interactive run, stackr first checks `sudo -n true` and fails with a
 clear error instead of hanging at a password prompt. Run `sudo -v` beforehand.

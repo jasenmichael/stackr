@@ -44,9 +44,8 @@ override form + Save; gui also Open recipe + Open in editor).
 1. **Versions** card — copy + **Refresh versions** + **Update all** + **Reload**
 2. **Metric tiles** (clickable): **Apps**, **Enabled**, **Installed**, **Missing**,
    **Updates**, **Doctor**, **Services up**
-3. Attention line (+ **Install missing** when Missing > 0). **Needs attention** means
-   enabled but not installed, or a broken (invalid) app file — not CLI jargon.
-4. Attention rows (invalid / enabled-but-not-installed) with Open / Install
+3. Attention line (+ **Install missing** when Missing > 0)
+4. Attention rows (invalid / enabled-missing) with Open / Install
 
 Counts come from `list --json`, `doctor --json`, and `services list`. PATH probes use
 the fresh-shell baseline so both UIs agree on installed / doctor totals.
@@ -82,12 +81,12 @@ the fresh-shell baseline so both UIs agree on installed / doctor totals.
 | | Create standalone service | write `services/<id>/service.yml` | required (both: Add service → form → Save; nothing on disk until Save) |
 | **Doctor** | List issues; one-click fixes with plan | `doctor --json` + fix argv | required |
 | **Settings** | Stack directory; CLI binary | `dir`, process env | required |
-| | Effective global settings; edit/save `stackr.yml` | `$STACKR_DIR/stackr.yml` (CLI: only surgical `skills:`; both UIs Save intentional edits; gui also Open in editor) | required |
+| | Effective global settings; edit/save `stackr.yml` | `$STACKR_DIR/stackr.yml` (CLI never auto-writes; both UIs Save intentional edits; gui also Open in editor) | required |
 | | Config path inventory | layout paths (present/missing + open/copy; `webui.yml` reserved unused) | required |
 | | Check / Update stackr | `check stackr` / `update stackr` | required |
 | | MCP HTTP: host/port config | `mcp-server.yml` (both UIs Save) | required |
 | | MCP HTTP: start / stop / show URL | `services start\|stop mcp-server` + `run/mcp-server.yml` (**Settings only** both UIs) | required |
-| | Skills list/add/remove/update/sync | `skills list|add|remove|update|sync` | required |
+| | Skills install | `skills install` (+ optional `--dir`) | required |
 | | Prod vs dev note | — | required |
 
 ### Mutate contract (both)

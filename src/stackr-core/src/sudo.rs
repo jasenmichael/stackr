@@ -1,5 +1,5 @@
 //! Find the real `sudo`. Never from stackr's augmented PATH: that PATH includes user
-//! dirs (`~/.local/bin`, nix profile, npm, cargo bins) that installers write to, so a planted
+//! dirs (`~/.local/bin`, devbox, npm, cargo bins) that installers write to, so a planted
 //! `sudo` there would receive the user's password.
 
 use std::path::{Path, PathBuf};

@@ -10,8 +10,7 @@ website: https://github.com/earendil-works/pi
 docs: [https://github.com/earendil-works/pi/tree/main/packages/coding-agent#readme]
 platforms: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64]
 depends: [node]
-exposes:
-  - { kind: cli, name: pi }
+exposes: [pi]
 source: { type: npm, package: "@earendil-works/pi-coding-agent" }
 install: npm i -g --ignore-scripts "@earendil-works/pi-coding-agent${STACKR_PIN:+@$STACKR_PIN}"
 purge: rm -rf "$HOME/.pi"

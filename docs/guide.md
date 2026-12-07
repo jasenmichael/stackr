@@ -29,7 +29,7 @@ Put `~/.local/bin` on your `PATH` if the shell installer says so. Then
 ```sh
 stackr list                     # core apps appear on first run, all disabled
 stackr info jq
-stackr install jq --yes         # enables jq + deps (nix), then installs
+stackr install jq --yes         # enables jq + deps (nix, devbox), then installs
 stackr check
 stackr doctor
 ```
@@ -48,14 +48,14 @@ That is enough to use stackr day to day. Everything else is optional.
 | Services | `stackr services …` | [services.md](services.md) |
 | App files | `~/.stackr/apps/…` | [apps.md](apps.md) |
 | Stacks | `stackr stack …` | [stacks.md](stacks.md) |
-| Agent skills | `stackr skills sync` | [skills.md](skills.md) |
+| Agent skills | `stackr skills install` | [skills.md](skills.md) |
 
 Packages download from the **same GitHub Release** as the CLI when missing.
 Overview: [packages.md](packages.md).
 
 ## Drive stackr with an agent
 
-1. Sync skills: `stackr skills sync` (or `add jasenmichael/stackr`). Needs Node; drives `npx skills` from `stackr.yml` `skills:`. Includes new-app, improve, troubleshoot, migrate-apps, create-issue — see [skills.md](skills.md).
+1. Install skills: `stackr skills install` (writes `~/.claude/skills` and `~/.agents/skills`; or `--dir` for one place).
 2. Put `stackr` on `PATH`.
 3. For tool calling, add MCP — stdio (`stackr mcp`) or HTTP (`stackr mcp-server`).
 
@@ -67,7 +67,7 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
 
 ```text
 ~/.stackr/
-  stackr.yml              # optional settings (CLI: only surgical skills:; UIs may save)
+  stackr.yml              # optional settings (CLI never auto-writes; UIs may save)
   state.json              # what stackr installed (not “is it on PATH”)
   apps/<id>/<id>.md       # recipes (core sync + your apps)
   config/apps/<id>.yml    # optional user overrides (cwd, service_env, ports)
@@ -79,21 +79,8 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
   cache/  logs/  .lock
 ```
 
-**`exposes`** is the catalog of what an app offers (PATH CLIs/GUIs and/or links to
-long-running services). **“Installed”** is always **probed**, never taken from
-`state.json`:
-
-- If it has **no** PATH exposes, a successful `version` command counts as installed.
-- If it lists PATH `exposes` (`cli` / `gui`, or a bare name), each must resolve on
-  a **fresh login-shell PATH**, and `version` must also succeed when a version
-  probe exists (so rustup’s `cargo` proxy alone is not “installed”).
-- Service-kind exposes (`webui` / `api` / …) are not part of that probe; they
-  select what `stackr-services` starts/stops.
-
-If a tool is already on PATH from the same kind of install the recipe uses,
-`stackr adopt <id>` claims it (writes `state.json`, enables, refreshes `env.sh`).
-Foreign layouts need `stackr adopt <id> --reinstall`. `stackr info <id> --json`
-shows `provenance` and `installed_by_stackr` for audits. Terms: [apps.md](apps.md).
+“Installed” always means the app’s `exposes` commands are on a **fresh login-shell
+PATH**. stackr does not trust `state.json` for that.
 
 **Settings in the UIs:** `stackr gui` and `stackr webui` match — same pages; both
 edit/save `stackr.yml` and `mcp-server.yml`; MCP Start/Stop on Settings; Apps chrome

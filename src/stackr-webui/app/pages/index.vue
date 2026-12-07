@@ -39,7 +39,17 @@ async function act(label: string, args: string[], withPlan = true) {
   busy.value = label
   note.value = ''
   try {
-    const res = await stackrRun(args, { withPlan })
+    if (withPlan) {
+      const preview = await stackrAction(args, { dryRun: true })
+      if (!preview) return
+      if (!window.confirm(`Plan for stackr ${args.join(' ')}:\n\n${(preview.output || '').slice(0, 1500)}\n\nRun it?`)) {
+        return
+      }
+    }
+    else if (!window.confirm(`Run stackr ${args.join(' ')}?`)) {
+      return
+    }
+    const res = await stackrAction(args)
     if (!res) return
     note.value = res.output || `${label} ok`
     await refresh()
@@ -58,7 +68,7 @@ async function act(label: string, args: string[], withPlan = true) {
     <header class="header header-row">
       <div>
         <h1>Dashboard</h1>
-        <p>Counts, versions, and what needs attention.</p>
+        <p>Overview of this machine.</p>
       </div>
       <button type="button" class="btn primary" :disabled="!!busy" @click="refresh()">
         Refresh
@@ -71,7 +81,7 @@ async function act(label: string, args: string[], withPlan = true) {
       <div class="card">
         <strong>Versions</strong>
         <p class="muted" style="margin: 0.35rem 0 0.75rem; font-size: 0.9rem">
-          Refresh versions looks up every enabled app and does not install. Update all installs the ones that are behind, after you confirm the plan.
+          Refresh versions looks up every enabled app and does not install. Update all installs the ones that are behind, after the plan.
         </p>
         <div class="toolbar">
           <button type="button" class="btn" :disabled="!!busy" @click="act('check', ['check', '--refresh'], false)">
@@ -93,7 +103,7 @@ async function act(label: string, args: string[], withPlan = true) {
         </div>
       </div>
       <div class="metrics">
-        <NuxtLink to="/apps" class="metric" title="Open Apps">
+        <NuxtLink to="/apps" class="metric">
           <div class="n">
             {{ total }}
           </div>
@@ -101,7 +111,7 @@ async function act(label: string, args: string[], withPlan = true) {
             Apps
           </div>
         </NuxtLink>
-        <NuxtLink to="/apps?filter=enabled" class="metric" title="Enabled apps">
+        <NuxtLink to="/apps" class="metric">
           <div class="n">
             {{ enabled }}
           </div>
@@ -109,7 +119,7 @@ async function act(label: string, args: string[], withPlan = true) {
             Enabled
           </div>
         </NuxtLink>
-        <NuxtLink to="/apps?filter=installed" class="metric" title="Installed apps">
+        <NuxtLink to="/apps" class="metric">
           <div class="n">
             {{ installed }}
           </div>
@@ -117,7 +127,7 @@ async function act(label: string, args: string[], withPlan = true) {
             Installed
           </div>
         </NuxtLink>
-        <NuxtLink to="/apps?filter=enabled" class="metric" :class="{ alert: missing > 0 }" title="Enabled apps (includes missing)">
+        <NuxtLink to="/apps" class="metric" :class="{ alert: missing > 0 }">
           <div class="n" :class="{ alert: missing > 0 }">
             {{ missing }}
           </div>
@@ -125,7 +135,7 @@ async function act(label: string, args: string[], withPlan = true) {
             Missing
           </div>
         </NuxtLink>
-        <NuxtLink to="/apps?filter=updates" class="metric" :class="{ alert: updates > 0 }" title="Apps with updates">
+        <NuxtLink to="/apps" class="metric" :class="{ alert: updates > 0 }">
           <div class="n" :class="{ alert: updates > 0 }">
             {{ updates }}
           </div>
@@ -133,7 +143,7 @@ async function act(label: string, args: string[], withPlan = true) {
             Updates
           </div>
         </NuxtLink>
-        <NuxtLink to="/doctor" class="metric" :class="{ alert: issues > 0 }" title="Doctor">
+        <NuxtLink to="/doctor" class="metric" :class="{ alert: issues > 0 }">
           <div class="n" :class="{ alert: issues > 0 }">
             {{ issues }}
           </div>
@@ -141,7 +151,7 @@ async function act(label: string, args: string[], withPlan = true) {
             Doctor
           </div>
         </NuxtLink>
-        <NuxtLink to="/services" class="metric" title="Services">
+        <NuxtLink to="/services" class="metric">
           <div class="n">
             {{ running }}
           </div>
@@ -184,7 +194,7 @@ async function act(label: string, args: string[], withPlan = true) {
             </div>
           </div>
           <div class="toolbar">
-            <NuxtLink class="btn" :to="{ path: '/apps', query: { q: String(a.id) } }">
+            <NuxtLink class="btn" to="/apps">
               Open
             </NuxtLink>
             <button

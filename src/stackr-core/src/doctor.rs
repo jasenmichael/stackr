@@ -3,9 +3,8 @@
 use crate::error::Result;
 use crate::plan::Plan;
 use crate::planner::{InstallOpts, UninstallOpts};
-use crate::{Stackr, coresync, probe, provenance, source};
+use crate::{Stackr, coresync, probe, source};
 use serde::Serialize;
-use std::path::PathBuf;
 
 /// What's wrong.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -17,8 +16,6 @@ pub enum IssueKind {
     DisabledInstalledByStackr,
     /// Disabled, installed, not by stackr.
     DisabledInstalledExternal,
-    /// Enabled, installed on PATH, but not recorded in state.json.
-    EnabledInstalledExternal,
     /// state.json says stackr installed it, but `exposes` aren't found.
     RecordedButMissing { enabled: bool },
     /// Enabled app whose dependency is disabled.
@@ -34,12 +31,6 @@ pub enum IssueKind {
     CoreVersionBehind {
         synced: Option<String>,
         running: String,
-    },
-    /// PATH expose resolves first to a foreign hit; a later hit is stackr-managed.
-    CommandShadowed {
-        command: String,
-        winner: PathBuf,
-        shadowed: PathBuf,
     },
 }
 
@@ -65,8 +56,6 @@ pub enum FixChoice {
     UninstallAnyway,
     Enable,
     EnableDependency,
-    /// Claim ownership without reinstall (`stackr adopt`).
-    Adopt,
     ForgetRecord,
     CoreSync,
     Leave,
@@ -81,7 +70,6 @@ impl FixChoice {
             FixChoice::UninstallAnyway => "run uninstall anyway",
             FixChoice::Enable => "enable it",
             FixChoice::EnableDependency => "enable the dependency",
-            FixChoice::Adopt => "adopt (claim without reinstall)",
             FixChoice::ForgetRecord => "forget stackr's install record",
             FixChoice::CoreSync => "run core sync",
             FixChoice::Leave => "leave it",
@@ -96,7 +84,6 @@ pub enum Fix {
     Plan { plan: Plan },
     CoreSync,
     ForgetRecord { app: String },
-    Adopt { app: String },
     Nothing,
 }
 
@@ -188,21 +175,12 @@ impl Stackr {
                 (false, true, false) => v.push(Issue {
                     app: Some(id.clone()),
                     kind: IssueKind::DisabledInstalledExternal,
-                    message: format!("{id}: disabled, installed outside stackr"),
+                    message: format!("{id}: disabled, installed outside stackr (report only)"),
                     choices: vec![
-                        FixChoice::Adopt,
-                        FixChoice::Reinstall,
-                        FixChoice::UninstallAnyway,
                         FixChoice::Leave,
+                        FixChoice::Enable,
+                        FixChoice::UninstallAnyway,
                     ],
-                }),
-                (true, true, false) => v.push(Issue {
-                    app: Some(id.clone()),
-                    kind: IssueKind::EnabledInstalledExternal,
-                    message: format!(
-                        "{id}: enabled and on PATH, but not recorded as installed by stackr"
-                    ),
-                    choices: vec![FixChoice::Adopt, FixChoice::Reinstall, FixChoice::Leave],
                 }),
                 _ => {}
             }
@@ -220,42 +198,6 @@ impl Stackr {
                             choices: vec![FixChoice::EnableDependency, FixChoice::Leave],
                         });
                     }
-                }
-            }
-            if enabled
-                && installed
-                && let Some(home) = std::env::var_os("HOME").map(PathBuf::from)
-            {
-                for cmd in app.def.path_commands() {
-                    let hits = probe::which_all(cmd, &ctx.path);
-                    if hits.len() < 2 {
-                        continue;
-                    }
-                    let winner = &hits[0];
-                    if provenance::path_is_managed(&app.def.source, &home, winner) {
-                        continue;
-                    }
-                    let Some(shadowed) = hits
-                        .iter()
-                        .skip(1)
-                        .find(|p| provenance::path_is_managed(&app.def.source, &home, p))
-                    else {
-                        continue;
-                    };
-                    v.push(Issue {
-                        app: Some(id.clone()),
-                        kind: IssueKind::CommandShadowed {
-                            command: cmd.to_string(),
-                            winner: winner.clone(),
-                            shadowed: shadowed.clone(),
-                        },
-                        message: format!(
-                            "{id}: '{cmd}' on PATH is {} (shadows stackr's {})",
-                            winner.display(),
-                            shadowed.display()
-                        ),
-                        choices: vec![FixChoice::Leave],
-                    });
                 }
             }
             v
@@ -292,25 +234,9 @@ impl Stackr {
             FixChoice::Install => Fix::Plan {
                 plan: self.plan_install(one, &InstallOpts::default())?,
             },
-            FixChoice::Reinstall => {
-                let mut plan = match &issue.kind {
-                    IssueKind::EnabledInstalledExternal | IssueKind::DisabledInstalledExternal => {
-                        self.plan_uninstall(
-                            one,
-                            &UninstallOpts {
-                                force: true,
-                                ..Default::default()
-                            },
-                        )?
-                    }
-                    _ => Plan::default(),
-                };
-                let install = self.plan_install(one, &InstallOpts { force: true })?;
-                plan.steps.extend(install.steps);
-                plan.notes.extend(install.notes);
-                plan.sudo_apps.extend(install.sudo_apps);
-                Fix::Plan { plan }
-            }
+            FixChoice::Reinstall => Fix::Plan {
+                plan: self.plan_install(one, &InstallOpts { force: true })?,
+            },
             FixChoice::Uninstall => Fix::Plan {
                 plan: self.plan_uninstall(one, &UninstallOpts::default())?,
             },
@@ -332,37 +258,9 @@ impl Stackr {
                 },
                 _ => Fix::Nothing,
             },
-            FixChoice::Adopt => {
-                // Claim runs outside a Step plan; doctor --fix applies via apply_adopt.
-                Fix::Adopt { app: id }
-            }
             FixChoice::ForgetRecord => Fix::ForgetRecord { app: id },
             FixChoice::CoreSync => Fix::CoreSync,
         })
-    }
-
-    /// Apply adopt claim for doctor `--fix`.
-    pub fn apply_adopt(&mut self, id: &str) -> Result<()> {
-        let results = self.adopt(&[id.to_string()], false)?;
-        let r = results.into_iter().next().ok_or_else(|| {
-            crate::error::Error::Other(format!("adopt produced no result for {id}"))
-        })?;
-        match r.action {
-            crate::adopt::AdoptAction::Claimed { .. }
-            | crate::adopt::AdoptAction::AlreadyManaged { .. } => Ok(()),
-            crate::adopt::AdoptAction::RefusedForeign { provenance } => {
-                Err(crate::error::Error::Other(format!(
-                    "{id}: foreign install ({}); use adopt --reinstall",
-                    provenance.reason
-                )))
-            }
-            crate::adopt::AdoptAction::NotInstalled => {
-                Err(crate::error::Error::Other(format!("{id}: not installed")))
-            }
-            crate::adopt::AdoptAction::Reinstall { .. } => Err(crate::error::Error::Other(
-                format!("{id}: unexpected reinstall plan from claim-only adopt"),
-            )),
-        }
     }
 
     /// Drop an app's install record from state.json.
@@ -382,54 +280,6 @@ mod tests {
             .into_iter()
             .map(|i| (i.app, i.kind))
             .collect()
-    }
-
-    #[test]
-    fn command_shadowed_when_foreign_wins() {
-        let fx = Fx::new();
-        let home = fx.tmp.path().join("home");
-        let local = home.join(".local/bin");
-        let foreign = fx.tmp.path().join("foreign");
-        std::fs::create_dir_all(&local).unwrap();
-        std::fs::create_dir_all(&foreign).unwrap();
-        for dir in [&local, &foreign] {
-            let p = dir.join("tool");
-            std::fs::write(&p, "#!/bin/sh\necho 1.0.0\n").unwrap();
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
-            }
-        }
-        let d = fx.tmp.path().join("s/apps/tool");
-        std::fs::create_dir_all(&d).unwrap();
-        std::fs::write(
-            d.join("tool.md"),
-            "---\nschema: 1\nlabel: tool\nenabled: true\ndescription: d\nexposes: [tool]\nsource: { type: github-release, repo: o/r, asset: \"*.tgz\", bin: tool }\nversion: tool\n---\n",
-        )
-        .unwrap();
-        fx.record("tool");
-        let path = format!("{}:{}:/usr/bin:/bin", foreign.display(), local.display());
-        let hits = probe::which_all("tool", &path);
-        assert!(
-            hits.len() >= 2,
-            "expected ≥2 PATH hits for tool, got {hits:?}"
-        );
-        let mut sx = Stackr::open(fx.tmp.path().join("s")).unwrap();
-        sx.set_path(path);
-        let old_home = std::env::var_os("HOME");
-        unsafe { std::env::set_var("HOME", &home) };
-        let issues = sx.doctor_issues();
-        let shadowed = issues.iter().any(|i| {
-            i.app.as_deref() == Some("tool")
-                && matches!(&i.kind, IssueKind::CommandShadowed { command, .. } if command == "tool")
-        });
-        if let Some(h) = old_home {
-            unsafe { std::env::set_var("HOME", h) };
-        } else {
-            unsafe { std::env::remove_var("HOME") };
-        }
-        assert!(shadowed, "{issues:?}");
     }
 
     #[test]
@@ -526,15 +376,13 @@ mod tests {
             f => panic!("{f:?}"),
         }
         let ext = find("disabled-ext", &|_| true);
-        assert_eq!(
-            fix(&ext),
-            Fix::Adopt {
-                app: "disabled-ext".into()
-            },
-            "default fix is adopt"
-        );
+        assert_eq!(fix(&ext), Fix::Nothing, "report only by default");
         match sx.fix_plan(&ext, Some(FixChoice::UninstallAnyway)).unwrap() {
             Fix::Plan { plan } => assert_eq!(plan.steps[0].action, crate::plan::Action::Uninstall),
+            f => panic!("{f:?}"),
+        }
+        match sx.fix_plan(&ext, Some(FixChoice::Enable)).unwrap() {
+            Fix::Plan { plan } => assert_eq!(plan.enable, vec!["disabled-ext"]),
             f => panic!("{f:?}"),
         }
         assert_eq!(
