@@ -93,30 +93,16 @@ scope_enabled_apps() {
 }
 
 # Prior failed installs can leave tools on PATH without state.json ownership.
+# Prefer doctor wording over list --json (nested provenance breaks naive JSON splits).
 claim_unowned_apps() {
   load_env_sh
-  local id claim=()
-  for id in "${APPS[@]}"; do
-    # Pretty JSON: walk objects; match this id then read the two booleans in that block.
-    local block installed by
-    block=$(
-      stackr list --json | awk -v id="$id" '
-        BEGIN { obj="" }
-        /{/ { obj=$0; next }
-        { obj=obj"\n"$0 }
-        /}/ {
-          if (obj ~ "\"id\": \""id"\"" || obj ~ "\"id\":\""id"\"") print obj
-          obj=""
-        }
-      '
-    )
-    [ -n "$block" ] || continue
-    installed=$(echo "$block" | grep -oE '"installed"[[:space:]]*:[[:space:]]*(true|false)' | head -1 | grep -oE 'true|false')
-    by=$(echo "$block" | grep -oE '"installed_by_stackr"[[:space:]]*:[[:space:]]*(true|false)' | head -1 | grep -oE 'true|false')
-    if [ "${installed:-false}" = true ] && [ "${by:-false}" = false ]; then
-      claim+=("$id")
-    fi
-  done
+  local line id claim=()
+  while IFS= read -r line; do
+    echo "$line" | grep -Fq 'enabled and on PATH, but not recorded as installed by stackr' || continue
+    id=${line#- }
+    id=${id%%:*}
+    in_keep "$id" && claim+=("$id")
+  done < <(stackr doctor 2>&1 | grep -E '^- ' || true)
   if [ ${#claim[@]} -eq 0 ]; then
     echo "nothing to adopt"
     return 0
