@@ -259,7 +259,10 @@ mod tests {
     fn install_points_at_skills_sync() {
         let t = tempfile::tempdir().unwrap();
         let err = install(t.path()).unwrap_err().to_string();
-        assert!(err.contains("stackr skills sync"), "unexpected error: {err}");
+        assert!(
+            err.contains("stackr skills sync"),
+            "unexpected error: {err}"
+        );
         assert!(!t.path().join("stackr-new-app/SKILL.md").exists());
     }
 
@@ -275,12 +278,16 @@ mod tests {
         );
         assert!(plan.need_node);
         assert!(plan.stackr_yml.is_some());
+        assert!(plan.commands.iter().any(|c| {
+            c.argv
+                .windows(2)
+                .any(|w| w == ["add", DEFAULT_STACKR_PACKAGE])
+        }));
         assert!(
             plan.commands
                 .iter()
-                .any(|c| c.argv.windows(2).any(|w| w == ["add", DEFAULT_STACKR_PACKAGE]))
+                .any(|c| c.argv.contains(&"sync".into()))
         );
-        assert!(plan.commands.iter().any(|c| c.argv.contains(&"sync".into())));
     }
 
     #[test]
@@ -296,11 +303,11 @@ mod tests {
         let write = plan.stackr_yml.expect("config write");
         assert!(write.text.contains("vercel-labs/agent-skills"));
         assert!(write.text.contains("shell: bash"));
-        assert!(
-            plan.commands
-                .iter()
-                .any(|c| c.argv.windows(2).any(|w| w == ["add", "vercel-labs/agent-skills"]))
-        );
+        assert!(plan.commands.iter().any(|c| {
+            c.argv
+                .windows(2)
+                .any(|w| w == ["add", "vercel-labs/agent-skills"])
+        }));
     }
 
     #[test]

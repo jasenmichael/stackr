@@ -715,9 +715,7 @@ mod tests {
         ));
         assert_eq!(
             r.install,
-            Some(Cmd::shell(format!(
-                "{NIX} profile add 'nixpkgs#nodejs'"
-            )))
+            Some(Cmd::shell(format!("{NIX} profile add 'nixpkgs#nodejs'")))
         );
         let r = resolve(&def("{ type: nix, package: x }", ""));
         assert_eq!(r.version, None);

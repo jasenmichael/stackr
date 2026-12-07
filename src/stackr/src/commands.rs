@@ -2283,9 +2283,7 @@ fn skills_cmd(ui: &Ui, g: &Global, cmd: &SkillsCmd) -> Result<i32> {
         return Ok(0);
     }
     if plan.need_node && !plan.commands.is_empty() {
-        ui.warn(
-            "node/npx not on PATH. Install Node (`stackr install node --yes`) then re-run.",
-        );
+        ui.warn("node/npx not on PATH. Install Node (`stackr install node --yes`) then re-run.");
         return Ok(2);
     }
     if let Some(w) = &plan.stackr_yml {
