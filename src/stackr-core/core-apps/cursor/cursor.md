@@ -12,9 +12,10 @@ exposes:
   - { kind: gui, name: cursor }
   - { kind: cli, name: agent }
 source: { type: script }
-# AppImage needs extract-and-run in containers without FUSE (E2E Docker).
-version: APPIMAGE_EXTRACT_AND_RUN=1 cursor --version
-version_regex: (?m)^([0-9]+\.[0-9]+\.[0-9]+)
+# Probe the agent CLI — the desktop AppImage is a full Electron GUI and does not
+# reliably answer `--version` in headless/Docker (hangs / non-zero).
+version: agent --version
+version_regex: (?m)^([0-9]{4}\.[0-9]{2}\.[0-9]{2}(?:-[0-9a-f]+)?)
 install: |
   set -euo pipefail
   mkdir -p "$HOME/.local/bin"

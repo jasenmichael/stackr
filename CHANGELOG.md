@@ -40,8 +40,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Fixed
 
-- Core app `cursor`: agent CLI via `https://cursor.com/install` (was wrongly x.ai Grok
-  unified installer). Version probe sets `APPIMAGE_EXTRACT_AND_RUN=1` for headless/Docker.
+- Core app `cursor`: version probe is `agent --version` (desktop AppImage does not answer
+  `--version` reliably in headless/Docker). Agent CLI via `https://cursor.com/install`
+  (was wrongly x.ai Grok unified installer).
 
 ### Removed
 
