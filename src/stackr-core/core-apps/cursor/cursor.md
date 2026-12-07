@@ -12,7 +12,8 @@ exposes:
   - { kind: gui, name: cursor }
   - { kind: cli, name: agent }
 source: { type: script }
-version: cursor --version
+# AppImage needs extract-and-run in containers without FUSE (E2E Docker).
+version: APPIMAGE_EXTRACT_AND_RUN=1 cursor --version
 version_regex: (?m)^([0-9]+\.[0-9]+\.[0-9]+)
 install: |
   set -euo pipefail
@@ -37,8 +38,8 @@ install: |
       ;;
     *) echo "unsupported OS: $STACKR_OS" >&2; exit 1 ;;
   esac
-  # Agent CLI → `agent` on PATH (official installer).
-  curl -fsSL https://x.ai/cli/unified/install.sh | bash
+  # Agent CLI → `agent` on PATH (https://cursor.com/docs/cli/overview).
+  curl -fsSL https://cursor.com/install | bash
 update: |
   set -euo pipefail
   mkdir -p "$HOME/.local/bin"
@@ -61,26 +62,25 @@ update: |
       ;;
   esac
   if command -v agent >/dev/null 2>&1; then
-    # unified build answers `agent`; `grok update` refreshes the same feed when present
-    command -v grok >/dev/null 2>&1 && grok update || curl -fsSL https://x.ai/cli/unified/install.sh | bash
+    agent update || curl -fsSL https://cursor.com/install | bash
   else
-    curl -fsSL https://x.ai/cli/unified/install.sh | bash
+    curl -fsSL https://cursor.com/install | bash
   fi
 uninstall: |
   set -euo pipefail
-  rm -f "$HOME/.local/bin/cursor" "$HOME/.local/bin/agent" "$HOME/.local/bin/agent-host" "$HOME/.local/bin/grok"
-  rm -rf "$HOME/.grok/bin" "$HOME/.grok/downloads"
-  rm -rf "$HOME/Applications/Cursor.app" "$HOME/Applications/Grok Build.app"
+  rm -f "$HOME/.local/bin/cursor" "$HOME/.local/bin/agent" "$HOME/.local/bin/cursor-agent"
+  rm -rf "$HOME/Applications/Cursor.app"
+  rm -rf "$HOME/.local/share/cursor-agent"
 purge: |
   set -euo pipefail
-  rm -rf "$HOME/.cursor" "$HOME/.config/Cursor" "$HOME/.local/share/cursor-agent" "$HOME/.grok"
-  find "${STACKR_APP_DIR:?}" -maxdepth 1 -type f \( -name 'Cursor-*.AppImage' -o -name 'GrokBuild-*.dmg' -o -name 'Cursor-*.dmg' \) -delete
+  rm -rf "$HOME/.cursor" "$HOME/.config/Cursor" "$HOME/.local/share/cursor-agent"
+  find "${STACKR_APP_DIR:?}" -maxdepth 1 -type f \( -name 'Cursor-*.AppImage' -o -name 'Cursor-*.dmg' \) -delete
 ---
 # Cursor
 
 - **Desktop** → command `cursor` (AppImage on Linux, `.app` on macOS). Cached beside this
   file with `stackr download`; skipped when that filename already exists.
-- **Agent CLI** → command `agent` (official `https://x.ai/cli/unified/install.sh`).
+- **Agent CLI** → command `agent` via `https://cursor.com/install` (also `cursor-agent`).
 
 `STACKR_OS` / `STACKR_ARCH` / `STACKR_PIN` / `STACKR_BIN` are injected by stackr for every
 app recipe (see SPEC §6.2). Pin picks the desktop channel (`latest`, `3.32`, …).

@@ -58,7 +58,7 @@ declare -A RUN=(
   [uv]="uv --version" [python]="python3 --version && python --version" [bun]="bun --version"
   [deno]="deno --version" [mise]="mise --version" [herdr]="herdr --version"
   [cloudflared]="cloudflared --version" [rustup]="rustup --version"
-  [cursor]="cursor-agent --version" [cargo]="cargo --version" [claude-code]="claude --version"
+  [cursor]="agent --version" [cargo]="cargo --version" [claude-code]="claude --version"
   [codex]="codex --version" [gemini-cli]="gemini --version" [opencode]="opencode --version"
   [pnpm]="pnpm --version" [pi]="pi --version"
 )

@@ -38,6 +38,11 @@ A merge to `main` creates the next tag from the commits. Signing is in
 - Structured `exposes`: PATH kinds (`cli`/`gui` or bare name) plus service-kind links (`webui`/`api`/`openapi`/`mcp` → `services:`). Core apps with services declare both sides.
 - `stackr adopt <id>… [--reinstall]`: claim a PATH install into `state.json` when provenance matches the recipe (or unknown), or remove+reinstall with stackr; doctor offers adopt/reinstall for external installs.
 
+### Fixed
+
+- Core app `cursor`: agent CLI via `https://cursor.com/install` (was wrongly x.ai Grok
+  unified installer). Version probe sets `APPIMAGE_EXTRACT_AND_RUN=1` for headless/Docker.
+
 ### Changed
 
 - `source: nix`: use `nix profile add` (not deprecated `install` alias).
