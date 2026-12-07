@@ -19,13 +19,29 @@ pub enum Bump {
 }
 
 /// The bump one commit message asks for. The highest one in a range wins.
+///
+/// Scans every line, not only the subject. GitHub squash merges often keep
+/// `feat:` / `fix:` / `perf:` lines as `* …` bullets under a title like
+/// `release vX.Y.Z (#N)`; those must still publish.
 pub fn commit_bump(message: &str) -> Bump {
-    let subject = message.lines().next().unwrap_or("").trim();
-    let mut bump = subject_bump(subject);
-    if message.lines().skip(1).any(is_breaking_footer) {
-        bump = Bump::Major;
+    let mut bump = Bump::None;
+    for line in message.lines() {
+        let trimmed = line.trim();
+        if is_breaking_footer(trimmed) {
+            bump = Bump::Major;
+            continue;
+        }
+        bump = bump.max(subject_bump(strip_list_marker(trimmed)));
     }
     bump
+}
+
+/// Drop a leading markdown/GitHub list marker (`*`, `-`) so squash bodies match.
+fn strip_list_marker(line: &str) -> &str {
+    match line.as_bytes().first().copied() {
+        Some(b'*' | b'-') => line[1..].trim_start(),
+        _ => line,
+    }
 }
 
 /// `Some(version)` when a commit since the last release asks for a release.
@@ -330,6 +346,18 @@ mod tests {
         assert_eq!(commit_bump("ci: shorter"), Bump::None);
         assert_eq!(commit_bump("chore: release v0.0.2"), Bump::None);
         assert_eq!(commit_bump("Merge pull request #1 from x"), Bump::None);
+        assert_eq!(
+            commit_bump("release v0.5.0 (#23)\n\n* fix(webui): bind\n* feat: window\n"),
+            Bump::Minor
+        );
+        assert_eq!(
+            commit_bump("release v0.5.0 (#23)\n\n* docs: only\n* ci: hooks\n"),
+            Bump::None
+        );
+        assert_eq!(
+            commit_bump("release v0.5.0 (#1)\n\n- fix: crash\n"),
+            Bump::Patch
+        );
     }
 
     #[test]

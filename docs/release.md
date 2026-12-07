@@ -13,8 +13,12 @@ and `src/npm/package.json`, commits
 `chore: release vX.Y.Z`, pushes that tag, and starts `.github/workflows/release.yml`.
 
 That push must still contain conventional `feat:` / `fix:` / `perf:` subjects in
-`git log <last-v-tag>..HEAD` (a **merge commit**, like release PR #11, or a squash that
-keeps those subject lines). A title-only `release vX.Y.Z` squash does **not** publish.
+`git log <last-v-tag>..HEAD`. A **merge commit** (like release PR #11) keeps each
+subject as its own commit. A **squash** whose body lists those subjects as lines or
+GitHub bullets (`* feat: …` / `* fix: …`) also publishes — `stackr release` and
+`version.yml` scan every line, not only the squash title. A title-only
+`release vX.Y.Z` squash with no conventional subjects in the body does **not**
+publish.
 
 ### Before the first (or any high-risk) release
 

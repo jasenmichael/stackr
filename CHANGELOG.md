@@ -40,6 +40,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Fixed
 
+- Release detection: GitHub squash merges titled `release vX.Y.Z` with body bullets
+  (`* feat:` / `* fix:` / `* perf:`) now bump and publish. `commit_bump` and
+  `version.yml` scan every line, not only the first-line subject.
 - Core app `cursor`: version probe is `agent --version` (desktop AppImage does not answer
   `--version` reliably in headless/Docker). Agent CLI via `https://cursor.com/install`
   (was wrongly x.ai Grok unified installer).

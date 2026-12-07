@@ -138,3 +138,15 @@ fn docs_commits_do_not_release() {
         VERSION
     );
 }
+
+#[test]
+fn github_squash_release_title_with_feat_bullets_publishes() {
+    let msg = "release v0.5.0 (#23)\n\n* fix(webui): bind localhost\n* feat: add a window\n";
+    let (e, repo) = repo_with(msg);
+    e.cmd()
+        .current_dir(&repo)
+        .args(["release"])
+        .assert()
+        .success()
+        .stdout("0.1.0\n");
+}

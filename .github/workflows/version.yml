@@ -36,7 +36,9 @@ jobs:
         run: |
           set -euo pipefail
           tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*')"
-          if git log "${tag}..HEAD" --format=%B | grep -Eq '^(feat|fix|perf)(\([^)]*\))?(!)?: |^[a-z]+(\([^)]*\))?!: |^BREAKING CHANGE:|^BREAKING-CHANGE:'; then
+          # Match subjects and GitHub squash bullets (`* feat: …` under a release title).
+          # Must stay aligned with stackr_core::release_version::commit_bump.
+          if git log "${tag}..HEAD" --format=%B | grep -Eq '^(\* |- )?(feat|fix|perf)(\([^)]*\))?(!)?: |^(\* |- )?[a-z]+(\([^)]*\))?!: |^BREAKING CHANGE:|^BREAKING-CHANGE:'; then
             echo "version=release" >> "$GITHUB_OUTPUT"
           else
             echo "version=none" >> "$GITHUB_OUTPUT"
