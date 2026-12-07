@@ -3,16 +3,31 @@
 #   e2e.sh install   install stackr (scripts/install.sh) and the app set; skips what's there
 #   e2e.sh persist   new container, same /home/dev + /nix: all still there?
 #                    E2E_UNINSTALL=1: then uninstall everything (optional; default off)
-# Every phase is checked; the script prints a summary and exits non-zero if any
-# required phase failed. Informational phases (`0`) only warn.
+# Required phases abort the rest on failure (no cascade of false FAILED lines).
 set -uo pipefail
 mode="${1:-install}"
 export PATH="$HOME/.local/bin:$PATH"
 
 results=()
 failed=0
+abort=0
+
+dump_last_install_log() {
+  local log
+  log=$(ls -1t "$HOME/.stackr/logs/"*-install.log 2>/dev/null | head -1 || true)
+  [ -n "$log" ] || return 0
+  echo
+  echo "----- last install log (tail): $log -----"
+  tail -n 40 "$log" || true
+  echo "----- end log -----"
+}
+
 phase() { # phase <name> <required:1|0> <cmd...>
   local name=$1 req=$2; shift 2
+  if [ "$abort" = 1 ]; then
+    results+=("skipped $name (after earlier failure)")
+    return 0
+  fi
   echo
   echo "=================== $name ==================="
   local t0=$SECONDS
@@ -20,7 +35,18 @@ phase() { # phase <name> <required:1|0> <cmd...>
     results+=("ok      $name ($((SECONDS - t0))s)")
   else
     local rc=$?
-    if [ "$req" = 1 ]; then failed=1; results+=("FAILED  $name (exit $rc)"); else results+=("warn    $name (exit $rc)"); fi
+    if [ "$req" = 1 ]; then
+      failed=1
+      abort=1
+      results+=("FAILED  $name (exit $rc)")
+      case "$name" in
+        *install*) dump_last_install_log ;;
+      esac
+      echo
+      echo "aborting remaining phases after required failure"
+    else
+      results+=("warn    $name (exit $rc)")
+    fi
   fi
 }
 
@@ -73,8 +99,8 @@ if [ "$mode" = install ]; then
   phase "seed home from /etc/skel"  1 bash -c 'cp -rn /etc/skel/. "$HOME"/'
   phase "install stackr (install.sh)" 1 env STACKR_INSTALL_BASE_URL=file:///release STACKR_VERSION=local sh /opt/install.sh
   phase "version"                  1 stackr --version
-  # Reused .data may carry an older .core-version; non-interactive CLI only notices.
-  phase "core sync"                1 stackr core sync --yes
+  # Reused .data keeps old app files; --replace-all applies tip core recipes (enabled/pin kept).
+  phase "core sync --replace-all"  1 stackr core sync --yes --replace-all
   phase "core apps validate"       1 stackr app validate
   # /nix is a host dir owned by dev, so the single-user installer needs no sudo for it;
   # stackr still preflights sudo for the nix app (`sudo -n true`).

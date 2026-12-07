@@ -212,6 +212,10 @@ fn recipe_changed(user: &str, core: &str) -> bool {
                 || u.pre_install != c.pre_install
                 || u.setup != c.setup
                 || u.post_install != c.post_install
+                // Version probe is how "installed" is decided after install; treating a
+                // probe change as a recipe change surfaces reinstall / --replace-all.
+                || u.version != c.version
+                || u.version_regex != c.version_regex
         }
         _ => true,
     }
@@ -605,6 +609,40 @@ mod tests {
                 .version
                 .as_deref(),
             Some(STACKR_VERSION)
+        );
+    }
+
+    #[test]
+    fn version_probe_change_is_recipe_changed() {
+        let t = tempfile::tempdir().unwrap();
+        let layout = Layout::new(t.path());
+        apply(&layout, &CoreSyncChoices::default()).unwrap();
+        let id = "cursor";
+        let file = layout.app_file(id);
+        assert!(file.exists(), "cursor core app missing from embed");
+        let txt = std::fs::read_to_string(&file).unwrap();
+        let edited = txt.replacen(
+            "version: agent --version",
+            "version: APPIMAGE_EXTRACT_AND_RUN=1 cursor --version",
+            1,
+        );
+        assert_ne!(edited, txt, "fixture must change the version probe line");
+        std::fs::write(&file, &edited).unwrap();
+        let p = preview(&layout);
+        let changed = p.changed();
+        let entry = changed
+            .iter()
+            .find(|e| e.id == id)
+            .expect("cursor should be Changed");
+        assert!(
+            matches!(
+                entry.status,
+                CoreStatus::Changed {
+                    recipe_changed: true,
+                    ..
+                }
+            ),
+            "version probe change must count as recipe_changed"
         );
     }
 

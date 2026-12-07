@@ -35,15 +35,19 @@ fi
 # Created here (not by Docker) so they're owned by the host user, i.e. by `dev`.
 mkdir -p "$DATA/home" "$DATA/nix" "$RELEASE"
 
+echo "==> build local stackr release"
 dc --profile build run --rm build
 
 rc=0
-dc build stackr
-dc up -d stackr
+echo "==> image + install phase"
+# Quiet image rebuilds; install/persist logs stay loud on purpose.
+dc build -q stackr
+dc up -d --quiet-pull stackr
 dc exec -T stackr bash /opt/e2e.sh install || rc=$?
-dc down
+dc down >/dev/null
 
-dc build stackr
-dc up -d stackr
+echo "==> persist phase (new container, same mounts)"
+dc build -q stackr
+dc up -d --quiet-pull stackr
 dc exec -T stackr bash /opt/e2e.sh persist || rc=$?
 exit $rc

@@ -43,6 +43,10 @@ A merge to `main` creates the next tag from the commits. Signing is in
 - Core app `cursor`: version probe is `agent --version` (desktop AppImage does not answer
   `--version` reliably in headless/Docker). Agent CLI via `https://cursor.com/install`
   (was wrongly x.ai Grok unified installer).
+- Core sync: a changed `version` / `version_regex` counts as a recipe change (so
+  `--replace-all` / reinstall offers apply). Docker E2E uses `core sync --yes --replace-all`
+  so reused `.data` picks up tip recipes; required-phase failure aborts later phases and
+  tails the install log; image rebuilds are quiet.
 
 ### Removed
 
