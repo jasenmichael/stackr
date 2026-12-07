@@ -46,9 +46,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 - Core sync: a changed `version` / `version_regex` counts as a recipe change (so
   `--replace-all` / reinstall offers apply). Docker E2E uses `core sync --yes --replace-all`
   so reused `.data` picks up tip recipes; required-phase failure aborts later phases and
-  tails the install log; image rebuilds are quiet. Quick E2E disables out-of-scope apps left
-  enabled from a prior full run, adopts PATH tools missing `state.json` ownership, and
-  ignores doctor noise for those disabled leftovers.
+  tails the install log; image rebuilds are quiet.   Quick E2E disables out-of-scope apps left enabled from a prior full run, installs
+  explicit app ids, adopts PATH tools missing `state.json` ownership (no jq required),
+  and doctor-clean only fails on issues for nix + apps under test.
 
 ### Removed
 

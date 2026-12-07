@@ -6,7 +6,8 @@
 # Required phases abort the rest on failure (no cascade of false FAILED lines).
 set -uo pipefail
 mode="${1:-install}"
-export PATH="$HOME/.local/bin:$PATH"
+# Nix / npm / cargo bins live outside ~/.local/bin; login shells get them via env.sh.
+export PATH="$HOME/.local/bin:$HOME/.nix-profile/bin:$HOME/.npm-global/bin:$HOME/.cargo/bin:$PATH"
 
 results=()
 failed=0
@@ -54,7 +55,17 @@ phase() { # phase <name> <required:1|0> <cmd...>
 # reads (`bash -lic`). Debian/Ubuntu's .bashrc returns early in non-interactive shells.
 login() { bash -lic "$*" </dev/null 2>/dev/null; }
 
-# Ids from `stackr list --json` / `--enabled --json` (no jq required in the image).
+load_env_sh() {
+  if [ -f "$HOME/.stackr/env.sh" ]; then
+    set +u
+    # shellcheck disable=SC1091
+    . "$HOME/.stackr/env.sh" || true
+    set -uo pipefail
+  fi
+  export PATH="$HOME/.local/bin:$HOME/.nix-profile/bin:$HOME/.npm-global/bin:$HOME/.cargo/bin:$PATH"
+}
+
+# Ids from `stackr list --json` / `--enabled --json` (no jq required).
 json_ids() {
   grep -oE '"id"[[:space:]]*:[[:space:]]*"[^"]+"' | sed 's/.*"\([^"]*\)"$/\1/'
 }
@@ -67,7 +78,7 @@ in_keep() {
   return 1
 }
 
-# Disable enabled apps outside this run's set so `install --yes` does not touch them.
+# Disable enabled apps outside this run's set so bare `install --yes` / doctor stay scoped.
 scope_enabled_apps() {
   local id extras=()
   while read -r id; do
@@ -82,46 +93,54 @@ scope_enabled_apps() {
 }
 
 # Prior failed installs can leave tools on PATH without state.json ownership.
-# Runs after install --yes, so jq (quick/full) is on PATH.
 claim_unowned_apps() {
-  local apps_json claim
-  apps_json=$(printf '%s\n' "${APPS[@]}" | jq -R . | jq -s .)
-  claim=$(
-    stackr list --json | jq -r --argjson apps "$apps_json" '
-      .[]
-      | select(.installed == true and .installed_by_stackr == false)
-      | select(.id as $i | $apps | index($i) != null)
-      | .id
-    '
-  )
-  if [ -z "$claim" ]; then
+  load_env_sh
+  local id claim=()
+  for id in "${APPS[@]}"; do
+    # Pretty JSON: walk objects; match this id then read the two booleans in that block.
+    local block installed by
+    block=$(
+      stackr list --json | awk -v id="$id" '
+        BEGIN { obj="" }
+        /{/ { obj=$0; next }
+        { obj=obj"\n"$0 }
+        /}/ {
+          if (obj ~ "\"id\": \""id"\"" || obj ~ "\"id\":\""id"\"") print obj
+          obj=""
+        }
+      '
+    )
+    [ -n "$block" ] || continue
+    installed=$(echo "$block" | grep -oE '"installed"[[:space:]]*:[[:space:]]*(true|false)' | head -1 | grep -oE 'true|false')
+    by=$(echo "$block" | grep -oE '"installed_by_stackr"[[:space:]]*:[[:space:]]*(true|false)' | head -1 | grep -oE 'true|false')
+    if [ "${installed:-false}" = true ] && [ "${by:-false}" = false ]; then
+      claim+=("$id")
+    fi
+  done
+  if [ ${#claim[@]} -eq 0 ]; then
     echo "nothing to adopt"
     return 0
   fi
-  # shellcheck disable=SC2086
-  echo "adopting into state.json: "$claim
-  # shellcheck disable=SC2086
-  stackr adopt --yes $claim
+  echo "adopting into state.json: ${claim[*]}"
+  stackr adopt --yes "${claim[@]}"
 }
 
+# Doctor must only fail on issues for apps this run cares about (nix + APPS).
+# Reused .data from a full run leaves many disabled-but-still-installed apps.
 doctor_clean() {
-  local out line id other=""
-  out=$(stackr doctor 2>&1); echo "$out"
+  local out line id bad=0
+  out=$(stackr doctor 2>&1)
+  echo "$out"
   echo "$out" | grep -q "no issues found" && return 0
-  # Image git; plus disabled leftovers from a prior full run (outside this APPS set).
   while IFS= read -r line; do
     [ -z "$line" ] && continue
-    if [ "$line" = "- git: disabled, installed outside stackr" ]; then
-      continue
-    fi
-    if [[ "$line" == "- "*:disabled,* ]]; then
-      id=${line#- }
-      id=${id%%:*}
-      in_keep "$id" || continue
-    fi
-    other+="$line"$'\n'
+    id=${line#- }
+    id=${id%%:*}
+    in_keep "$id" || continue
+    echo "in-scope doctor issue: $line"
+    bad=1
   done < <(echo "$out" | grep -E '^- ' || true)
-  [ -z "$other" ]
+  [ "$bad" = 0 ]
 }
 
 # Quick set (default, a few minutes): one app per path that matters. jq = plain nix profile,
@@ -154,9 +173,10 @@ TOOLS=$(for a in "${APPS[@]}"; do printf '%s && ' "${RUN[$a]}"; done)true
 GONE='! command -v jq && ! command -v node && ! command -v claude && ! command -v nix'
 # git is preinstalled in the image; the nix profile must not need it.
 expected_count() { echo $(( ${#APPS[@]} + 1 )); }  # + nix
-installed_count() { stackr list --installed --json | grep -c '"installed": true'; }
 
 if [ "$mode" = install ]; then
+  # Drop lock/timeout fixtures left by an aborted prior run (they are not core apps).
+  rm -rf "$HOME/.stackr/apps/e2e-slow" "$HOME/.stackr/apps/e2e-hang"
   # An empty bind-mounted home has no dotfiles; give it the distro's defaults, like a new user.
   phase "seed home from /etc/skel"  1 bash -c 'cp -rn /etc/skel/. "$HOME"/'
   phase "install stackr (install.sh)" 1 env STACKR_INSTALL_BASE_URL=file:///release STACKR_VERSION=local sh /opt/install.sh
@@ -168,8 +188,10 @@ if [ "$mode" = install ]; then
   # stackr still preflights sudo for the nix app (`sudo -n true`).
   phase "nix (sudo)"               1 stackr install nix --yes
   phase "nix on fresh-shell PATH"  1 login 'nix --version'
+  phase "load env.sh into PATH"    0 load_env_sh
   phase "enable apps (scoped)"     1 scope_enabled_apps
-  phase "install --yes (one run)"  1 stackr install --yes
+  # Explicit ids — never rely on "all enabled" when .data is dirty.
+  phase "install --yes (one run)"  1 stackr install --yes "${APPS[@]}"
   phase "adopt unowned PATH apps"  1 claim_unowned_apps
   # Claude Code's npm package can land a stub without its optional native binary.
   # Reinstall once if `claude --version` fails (common on a reused .data).
@@ -184,7 +206,7 @@ if [ "$mode" = install ]; then
   phase "list"                     1 stackr list
   phase "doctor clean"             1 doctor_clean
   phase "tools on fresh-shell PATH" 1 login "$TOOLS"
-  phase "installed count"          1 bash -c "n=\$(stackr list --installed --json | grep -c '\"installed\": true'); echo \"\$n installed, want $(expected_count)\"; [ \"\$n\" -ge $(expected_count) ]"
+  phase "installed count"          1 bash -c "n=\$(stackr list --installed --json | grep -c '\"installed\": true'); echo \"\$n installed, want >= $(expected_count) (scoped $(( ${#APPS[@]} + 1 )))\"; [ \"\$n\" -ge $(expected_count) ]"
   phase "npm globals in \$HOME"    1 bash -c 'ls ~/.npm-global/lib/node_modules && [ -x ~/.npm-global/bin/claude ]'
   # claude's bin comes from its install script: it ran, and stackr named the package in
   # --allow-scripts (npm >= 11.?; older npm ignores the flag with a warning).
@@ -240,7 +262,7 @@ APP
   phase "doctor clean at end"      1 doctor_clean
 else
   phase "new container: stackr on PATH"    1 login 'stackr --version'
-  phase "new container: apps installed"    1 bash -c "n=\$(stackr list --installed --json | grep -c '\"installed\": true'); echo \"\$n installed, want $(expected_count)\"; [ \"\$n\" -ge $(expected_count) ]"
+  phase "new container: apps installed"    1 bash -c "n=\$(stackr list --installed --json | grep -c '\"installed\": true'); echo \"\$n installed, want >= $(expected_count)\"; [ \"\$n\" -ge $(expected_count) ]"
   phase "new container: doctor clean"      1 doctor_clean
   phase "new container: tools on PATH"     1 login "$TOOLS"
   phase "install --yes is a no-op"         1 bash -c 'out=$(stackr install --yes 2>&1); echo "$out"; ! echo "$out" | grep -q "==> install"'
