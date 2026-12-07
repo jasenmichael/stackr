@@ -126,8 +126,9 @@ Details: `spec-gui.md`.
   stays draft until the owner wants CI. Title is always `release vX.Y.Z` (planned tag).
   Body always has Summary, Merge when, local E2E copy-paste + checkboxes, Changelog.
   Lives in `AGENTS.md`, not `docs/release.md` (that file is how artifacts ship). **Merge:**
-  merge commit (like #11) or squash that retains `feat:`/`fix:`/`perf:` subjects so
-  `version.yml` publishes; title alone is not enough. Owner, 2026-12-02.
+  prefer merge commit (like #11). Squash bodies with `feat:`/`fix:`/`perf:` lines or
+  `* feat:` bullets also publish (`version-bump.mjs` scans every line). Title alone is
+  not enough. Version bump is Node CI tooling, not the stackr CLI. Owner, 2026-12-07.
 - **Locking:** `std::fs::File::try_lock` (stable since Rust 1.89) instead of `fs4`/`fd-lock`.
 - **Embedded assets:** core apps live in `src/stackr-core/core-apps` (root `core-apps/`
   symlink). Agent skills live at repo-root `skills/` (ADR 0005).

@@ -40,6 +40,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Fixed
 
+- Version bump runs in Node (`scripts/workspace/version-bump.mjs` + `version.yml`), not
+  `stackr release` / stackr-core. Squash bodies with `* feat:` / `* fix:` / `* perf:`
+  bullets publish; title-only `release vX.Y.Z` still does not.
 - Core app `cursor`: version probe is `agent --version` (desktop AppImage does not answer
   `--version` reliably in headless/Docker). Agent CLI via `https://cursor.com/install`
   (was wrongly x.ai Grok unified installer).
@@ -52,6 +55,8 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Removed
 
+- CLI `stackr release` / `stackr-core` `release_version` module. Maintainers and CI use
+  `node scripts/workspace/version-bump.mjs` instead.
 - Core apps `fzf`, `lazygit`, `neovim`, `tmux` (nix). SPEC §10.6, decisions catalog, and
   full E2E `NIX_APPS` updated. Existing `$STACKR_DIR/apps` copies are not deleted.
 

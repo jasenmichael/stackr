@@ -141,13 +141,6 @@ Missing binaries download from the matching release (same as CLI version). These
 `mcp-server.yml`, MCP Start/Stop on Settings, config paths, app user overrides,
 `service.yml`) — [desktop.md](desktop.md), [webui.md](webui.md).
 
-### Release helpers (maintainers)
-
-```sh
-stackr release                      # print next version from commits
-stackr release --write              # write VERSION + Cargo/npm lockstep
-```
-
 ## JSON for agents
 
 Prefer `--json` so an agent can parse plans and lists without scraping TTY tables:

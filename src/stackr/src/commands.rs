@@ -122,7 +122,6 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         Command::Services { args } => {
             return launch_package_bin("stackr-services", g.dir.as_deref(), args, g.dry_run);
         }
-        Command::Release { write } => return release_version(*write, g.dry_run),
         Command::Download {
             url,
             app_dir,
@@ -240,7 +239,6 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         | Command::Mcp { .. }
         | Command::McpServer { .. }
         | Command::Services { .. }
-        | Command::Release { .. }
         | Command::Download { .. } => Ok(0),
     }
 }
@@ -617,81 +615,6 @@ fn webui_source_dir() -> Result<PathBuf> {
         "no stackr-webui binary and no src/stackr-webui checkout found; \
          set STACKR_WEBUI_DIR or install the release binary"
     )
-}
-
-/// Print the next version, or write it into the workspace manifest and lockfile.
-fn release_version(write: bool, dry_run: bool) -> Result<i32> {
-    let cwd = std::env::current_dir().context("current directory")?;
-    let root = PathBuf::from(
-        git_stdout(&cwd, &["rev-parse", "--show-toplevel"])?
-            .trim()
-            .to_string(),
-    );
-    let tag = git_stdout(
-        &root,
-        &["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"],
-    )
-    .context(
-        "no release tag. The first vX.Y.Z tag is created once; later versions come from commits",
-    )?;
-    let tag = tag.trim();
-    let tag_version = tag
-        .strip_prefix('v')
-        .ok_or_else(|| anyhow::anyhow!("release tag '{tag}' does not start with v"))?;
-    let log = git_stdout(
-        &root,
-        &["log", &format!("{tag}..HEAD"), "--pretty=format:%x1e%B"],
-    )?;
-    let messages = stackr_core::release_version::split_commits(&log);
-    let next = stackr_core::release_version::next_version(tag_version, &messages)?;
-    let Some(next) = next else {
-        println!("none");
-        return Ok(0);
-    };
-    if write && !dry_run {
-        use stackr_core::release_version as rv;
-        edit_file(&root.join("VERSION"), |t| {
-            rv::rewrite_version_file(t, &next)
-        })?;
-        let version = rv::version_file_value(&read_file(&root.join("VERSION"))?)?;
-        edit_file(&root.join("src/Cargo.toml"), |t| {
-            rv::rewrite_workspace_version(t, &version)
-        })?;
-        edit_file(&root.join("src/Cargo.lock"), |t| {
-            rv::rewrite_lock_versions(t, &version)
-        })?;
-        edit_file(&root.join("src/npm/package.json"), |t| {
-            rv::rewrite_package_version(t, &version)
-        })?;
-    }
-    println!("{next}");
-    Ok(0)
-}
-
-fn read_file(path: &Path) -> Result<String> {
-    std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))
-}
-
-fn edit_file(path: &Path, f: impl FnOnce(&str) -> stackr_core::Result<String>) -> Result<()> {
-    let text = f(&read_file(path)?)?;
-    std::fs::write(path, text).with_context(|| format!("writing {}", path.display()))
-}
-
-fn git_stdout(root: &Path, args: &[&str]) -> Result<String> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .output()
-        .context("running git")?;
-    if !out.status.success() {
-        bail!(
-            "git {} failed: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&out.stderr).trim()
-        );
-    }
-    String::from_utf8(out.stdout).context("git output")
 }
 
 const GUI_BIN: &str = "stackr-gui";

@@ -5,6 +5,7 @@ name: Version
 # the major, or the minor while the version is 0.x. docs, ci, chore, test,
 # style, and refactor do not publish.
 #
+# Bump + file writes: scripts/workspace/version-bump.mjs (Node). Not the Rust CLI.
 # A pull request does not run this. A push to any branch other than main does not
 # run this. The release commit itself does not run this.
 on:
@@ -19,9 +20,6 @@ concurrency:
   group: version
   cancel-in-progress: false
 
-env:
-  CARGO_TARGET_DIR: build/stackr
-
 jobs:
   bump:
     if: "!startsWith(github.event.head_commit.message || '', 'chore: release ')"
@@ -32,27 +30,14 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - id: plan
-        run: |
-          set -euo pipefail
-          tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*')"
-          if git log "${tag}..HEAD" --format=%B | grep -Eq '^(feat|fix|perf)(\([^)]*\))?(!)?: |^[a-z]+(\([^)]*\))?!: |^BREAKING CHANGE:|^BREAKING-CHANGE:'; then
-            echo "version=release" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=none" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: dtolnay/rust-toolchain@stable
-        if: steps.plan.outputs.version == 'release'
-
-      - uses: Swatinem/rust-cache@v2.9.3
-        if: steps.plan.outputs.version == 'release'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
 
       - id: decide
-        if: steps.plan.outputs.version == 'release'
         run: |
           set -euo pipefail
-          v="$(cargo run -q --manifest-path src/Cargo.toml -p stackr-cli --locked -- release)"
+          v="$(node scripts/workspace/version-bump.mjs)"
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Write the version, tag it, and start the release build
@@ -66,7 +51,7 @@ jobs:
             exit 0
           fi
           if ! git rev-parse "v${VERSION}" >/dev/null 2>&1; then
-            cargo run -q --manifest-path src/Cargo.toml -p stackr-cli --locked -- release --write
+            node scripts/workspace/version-bump.mjs --write
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add VERSION src/Cargo.toml src/Cargo.lock src/npm/package.json

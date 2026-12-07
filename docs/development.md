@@ -200,7 +200,9 @@ Package pack script: `scripts/pack-webui-release.sh`. Signing: [release.md](rele
 6. Squash-merge is the workspace default; version bumps come from conventional commits
    via `.github/workflows/version.yml` on merge to `main`.
 
-Do not commit secrets. Do not edit `VERSION` by hand. Definition of done: AGENTS.md.
+Do not commit secrets. Do not edit `VERSION` by hand. Version bumps are
+`node scripts/workspace/version-bump.mjs` (CI Version job), not the CLI. Definition of
+done: AGENTS.md.
 Contributions are under the same **GPL-3.0-only** license as the project.
 
 ## Package quick reference

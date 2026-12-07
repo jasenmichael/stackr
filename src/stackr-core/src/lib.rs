@@ -26,7 +26,6 @@ pub mod platform;
 pub mod probe;
 pub mod provenance;
 pub mod registry;
-pub mod release_version;
 pub mod runner;
 pub mod selfupdate;
 pub mod settings;

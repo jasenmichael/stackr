@@ -101,10 +101,11 @@ includes Summary, Merge when, copy-paste local E2E commands, Test plan checkboxe
 Do not mark Ready (and do not burn CI minutes) unless asked. Product release mechanics
 live in `docs/release.md`; this PR naming/body rule is for agents managing `development`.
 
-**Merge for the release cut (overrides Ship-phase “squash-merged” default below):** use a
-**merge commit** (same as PR #11) **or** a squash whose message still contains raw
-`feat:` / `fix:` / `perf:` subject lines. Title-only `release vX.Y.Z` does **not** satisfy
-`.github/workflows/version.yml`. Feature PRs may still squash.
+**Merge for the release cut (overrides Ship-phase “squash-merged” default below):** prefer a
+**merge commit** (same as PR #11). A squash is OK when the body keeps `feat:` /
+`fix:` / `perf:` lines (plain or GitHub `* …` bullets) —
+`scripts/workspace/version-bump.mjs` (Version workflow) scans those. Title-only
+`release vX.Y.Z` with no such body lines does **not** publish. Feature PRs may still squash.
 
 ## Definition of done
 

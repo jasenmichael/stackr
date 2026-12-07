@@ -2,8 +2,8 @@
 # releases are curl / cargo / npm, and mise itself is an optional core app stackr can install.
 # Tasks wrap what CI runs (.github/workflows/ci.yml); CI still calls cargo with
 # --manifest-path src/Cargo.toml. Rust builds go to build/stackr (src/.cargo/config.toml).
-# Versions are written by `stackr release --write` (.github/workflows/version.yml),
-# not by a mise task: see docs/release.md.
+# Versions are written by scripts/workspace/version-bump.mjs (.github/workflows/version.yml),
+# not by the stackr CLI: see docs/release.md.
 
 [env]
 # Workspace is src/; src/.cargo is not read when cwd is the git root.
@@ -25,10 +25,11 @@ run = [
 ]
 
 [tasks.lint]
-description = "rustfmt and clippy, as CI runs them"
+description = "rustfmt, clippy, and version-bump unit tests (as CI gates)"
 run = [
   "cargo fmt --check --manifest-path src/Cargo.toml",
   "cargo clippy --manifest-path src/Cargo.toml --all-targets -- -D warnings",
+  "node --test scripts/workspace/version-bump.test.mjs",
 ]
 
 [tasks.test]

@@ -202,17 +202,6 @@ pub enum Command {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
-    /// Print the next release version from commits since the last `v*` tag.
-    ///
-    /// `--write` sets that version in VERSION, then copies it into the files VERSION
-    /// lists. A merge to main does this, then tags and publishes. `fix:` is a patch,
-    /// `feat:` is a minor, and a breaking commit is a major (a minor while the
-    /// version is `0.x`).
-    Release {
-        /// Write VERSION, then src/Cargo.toml, src/Cargo.lock, and src/npm/package.json.
-        #[arg(long)]
-        write: bool,
-    },
 }
 
 #[derive(Debug, Subcommand)]

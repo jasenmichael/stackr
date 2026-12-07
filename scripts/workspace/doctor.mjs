@@ -100,6 +100,17 @@ export function doctor(root) {
   // --- VERSION & CHANGELOG
   const version = readText(path.join(root, 'VERSION'));
   if (version !== null && !parseSemver(version)) add('error', 'version.format', `VERSION is not a semantic version: "${version.trim()}"`);
+  if (version && parseSemver(version.trim())) {
+    const v = version.trim();
+    const cargo = readText(path.join(root, 'src', 'Cargo.toml'), '');
+    const npm = readText(path.join(root, 'src', 'npm', 'package.json'), '');
+    if (!cargo.includes(`version = "${v}"`) || !cargo.includes(`version = "=${v}"`)) {
+      add('error', 'version.cargo', `src/Cargo.toml workspace / stackr-core pin does not match VERSION ${v}`, 'node scripts/workspace/version-bump.mjs --write (CI Version job)');
+    }
+    if (!npm.includes(`"version": "${v}"`)) {
+      add('error', 'version.npm', `src/npm/package.json does not match VERSION ${v}`, 'node scripts/workspace/version-bump.mjs --write');
+    }
+  }
   const clText = readText(path.join(root, 'CHANGELOG.md'));
   if (clText !== null) {
     const cl = parseChangelog(clText);

@@ -7,8 +7,10 @@ Thanks for helping. The full guide is [docs/development.md](../docs/development.
    `mise run lint` and `mise run test` (fmt, clippy, unit/integration). Docker E2E is not in that hook.
 2. Open or pick an issue. Larger changes get a spec in `.agents/docs/changes/<issue>-<slug>/` before code.
 3. Day-to-day work lands on **`development`** (staging). Release is a **draft** PR
-   `development` → `main` (long CI when the PR is marked ready). Hotfixes from `main`
-   are rare while the product is still heavily in development — prefer `development`.
+   `development` → `main` (long CI when the PR is marked ready). Prefer a **merge
+   commit** for that cut; a squash is OK when the body keeps `feat:` / `fix:` /
+   `perf:` lines (including GitHub `* …` bullets). Hotfixes from `main` are rare —
+   prefer `development`.
 4. Commit with [Conventional Commits](https://www.conventionalcommits.org), and add a
    line to `CHANGELOG.md` under `[Unreleased]` for anything user-facing.
 5. `git push` already runs lint and unit tests. Run `mise run ci` before asking for review when you also want the workspace doctor.
