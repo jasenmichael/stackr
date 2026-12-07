@@ -53,12 +53,74 @@ phase() { # phase <name> <required:1|0> <cmd...>
 # A new terminal is an interactive login shell, and that's what stackr's PATH refresh
 # reads (`bash -lic`). Debian/Ubuntu's .bashrc returns early in non-interactive shells.
 login() { bash -lic "$*" </dev/null 2>/dev/null; }
+
+# Ids from `stackr list --json` / `--enabled --json` (no jq required in the image).
+json_ids() {
+  grep -oE '"id"[[:space:]]*:[[:space:]]*"[^"]+"' | sed 's/.*"\([^"]*\)"$/\1/'
+}
+
+# Keep set for this run: nix + APPS. Reused .data from a full run leaves other apps enabled.
+in_keep() {
+  local id=$1 a
+  [ "$id" = nix ] && return 0
+  for a in "${APPS[@]}"; do [ "$id" = "$a" ] && return 0; done
+  return 1
+}
+
+# Disable enabled apps outside this run's set so `install --yes` does not touch them.
+scope_enabled_apps() {
+  local id extras=()
+  while read -r id; do
+    [ -z "$id" ] && continue
+    in_keep "$id" || extras+=("$id")
+  done < <(stackr list --enabled --json | json_ids)
+  if [ ${#extras[@]} -gt 0 ]; then
+    echo "disabling out-of-scope enabled apps: ${extras[*]}"
+    stackr disable "${extras[@]}"
+  fi
+  stackr enable "${APPS[@]}"
+}
+
+# Prior failed installs can leave tools on PATH without state.json ownership.
+# Runs after install --yes, so jq (quick/full) is on PATH.
+claim_unowned_apps() {
+  local apps_json claim
+  apps_json=$(printf '%s\n' "${APPS[@]}" | jq -R . | jq -s .)
+  claim=$(
+    stackr list --json | jq -r --argjson apps "$apps_json" '
+      .[]
+      | select(.installed == true and .installed_by_stackr == false)
+      | select(.id as $i | $apps | index($i) != null)
+      | .id
+    '
+  )
+  if [ -z "$claim" ]; then
+    echo "nothing to adopt"
+    return 0
+  fi
+  # shellcheck disable=SC2086
+  echo "adopting into state.json: "$claim
+  # shellcheck disable=SC2086
+  stackr adopt --yes $claim
+}
+
 doctor_clean() {
-  local out; out=$(stackr doctor 2>&1); echo "$out"
+  local out line id other=""
+  out=$(stackr doctor 2>&1); echo "$out"
   echo "$out" | grep -q "no issues found" && return 0
-  # The image installs git. Doctor reports that disabled core app and nothing else.
-  local other
-  other=$(echo "$out" | grep -E '^- ' | grep -v '^- git: disabled, installed outside stackr')
+  # Image git; plus disabled leftovers from a prior full run (outside this APPS set).
+  while IFS= read -r line; do
+    [ -z "$line" ] && continue
+    if [ "$line" = "- git: disabled, installed outside stackr" ]; then
+      continue
+    fi
+    if [[ "$line" == "- "*:disabled,* ]]; then
+      id=${line#- }
+      id=${id%%:*}
+      in_keep "$id" || continue
+    fi
+    other+="$line"$'\n'
+  done < <(echo "$out" | grep -E '^- ' || true)
   [ -z "$other" ]
 }
 
@@ -106,8 +168,9 @@ if [ "$mode" = install ]; then
   # stackr still preflights sudo for the nix app (`sudo -n true`).
   phase "nix (sudo)"               1 stackr install nix --yes
   phase "nix on fresh-shell PATH"  1 login 'nix --version'
-  phase "enable apps"              1 stackr enable "${APPS[@]}"
+  phase "enable apps (scoped)"     1 scope_enabled_apps
   phase "install --yes (one run)"  1 stackr install --yes
+  phase "adopt unowned PATH apps"  1 claim_unowned_apps
   # Claude Code's npm package can land a stub without its optional native binary.
   # Reinstall once if `claude --version` fails (common on a reused .data).
   if printf '%s\n' "${APPS[@]}" | grep -qx claude-code; then

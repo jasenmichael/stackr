@@ -87,8 +87,11 @@ Two sizes (stage them: quick first, then full — same `.data` unless `--fresh`)
   **CI never starts this.** Optional `E2E_UNINSTALL=1` adds purge after persist.
   Optional `--fresh` wipes `.data` first (clean-room).
   Install phase runs `stackr core sync --yes --replace-all` so tip core recipes overwrite
-  stale copies in reused `.data` (enabled/pin kept). First required failure aborts the
-  remaining phases and prints the tail of the last install log.
+  stale copies in reused `.data` (enabled/pin kept). It also scopes `enabled` to the apps
+  under test (disables leftovers from a prior full run), adopts probed installs missing
+  `state.json` ownership, and treats doctor lines for those disabled leftovers as noise.
+  First required failure aborts the remaining phases and prints the tail of the last
+  install log.
 
 ```sh
 tests/e2e/core-apps/run.sh                                      # 1) quick; keeps .data
