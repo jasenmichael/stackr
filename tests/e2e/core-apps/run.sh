@@ -50,4 +50,11 @@ echo "==> persist phase (new container, same mounts)"
 dc build -q stackr
 dc up -d --quiet-pull stackr
 dc exec -T stackr bash /opt/e2e.sh persist || rc=$?
+
+echo
+if [ "$rc" -eq 0 ]; then
+  echo "E2E RESULT: PASS (base=$BASE full=${E2E_FULL:-0})"
+else
+  echo "E2E RESULT: FAIL (exit $rc, base=$BASE full=${E2E_FULL:-0})"
+fi
 exit $rc

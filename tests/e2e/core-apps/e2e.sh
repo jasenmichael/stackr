@@ -279,4 +279,9 @@ fi
 echo
 echo "=================== summary ($mode) ==================="
 printf '%s\n' "${results[@]}"
+if [ "$failed" -eq 0 ]; then
+  echo "PHASE RESULT: PASS ($mode)"
+else
+  echo "PHASE RESULT: FAIL ($mode)"
+fi
 exit $failed
