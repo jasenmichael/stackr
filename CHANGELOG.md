@@ -44,11 +44,11 @@ A merge to `main` creates the next tag from the commits. Signing is in
   `--version` reliably in headless/Docker). Agent CLI via `https://cursor.com/install`
   (was wrongly x.ai Grok unified installer).
 - Core sync: a changed `version` / `version_regex` counts as a recipe change (so
-  `--replace-all` / reinstall offers apply). Docker E2E uses `core sync --yes --replace-all`
-  so reused `.data` picks up tip recipes; required-phase failure aborts later phases and
-  tails the install log; image rebuilds are quiet.   Quick E2E disables out-of-scope apps left enabled from a prior full run, installs
-  explicit app ids, adopts PATH tools missing `state.json` ownership (no jq required),
-  and doctor-clean only fails on issues for nix + apps under test.
+  `--replace-all` / reinstall offers apply). Docker E2E: `core sync --yes --replace-all`;
+  scopes enabled apps; installs explicit ids; adopts unowned PATH apps from **doctor**
+  wording (not fragile `list --json` splits); doctor-clean only fails on nix + apps under
+  test; aborts after first required fail + tails install log; quiet image rebuilds; prints
+  `PHASE RESULT` / `E2E RESULT: PASS|FAIL`.
 
 ### Removed
 

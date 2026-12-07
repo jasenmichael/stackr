@@ -88,10 +88,11 @@ Two sizes (stage them: quick first, then full — same `.data` unless `--fresh`)
   Optional `--fresh` wipes `.data` first (clean-room).
   Install phase runs `stackr core sync --yes --replace-all` so tip core recipes overwrite
   stale copies in reused `.data` (enabled/pin kept). It scopes `enabled` to the apps under
-  test, installs those ids explicitly, adopts probed installs missing `state.json`
-  ownership, and **doctor-clean only fails on issues for nix + that app set** (full-run
-  leftovers in reused `.data` are ignored). First required failure aborts later phases and
-  tails the install log.
+  test, installs those ids explicitly, adopts PATH installs that doctor reports as
+  “enabled and on PATH, but not recorded as installed by stackr”, and **doctor-clean only
+  fails on issues for nix + that app set** (full-run leftovers ignored). First required
+  failure aborts later phases and tails the install log. `run.sh` / `e2e.sh` end with
+  `E2E RESULT: PASS|FAIL` and `PHASE RESULT: PASS|FAIL`.
 
 ```sh
 tests/e2e/core-apps/run.sh                                      # 1) quick; keeps .data
