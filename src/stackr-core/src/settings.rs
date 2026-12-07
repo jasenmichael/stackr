@@ -198,9 +198,8 @@ fn skills_block_span(text: &str) -> Option<(usize, usize)> {
         } else {
             let indent = trimmed.len() - trimmed.trim_start().len();
             let empty = content.is_empty() || content.starts_with('#');
-            if empty {
-                end = Some(offset + line.len());
-            } else if indent > 0
+            if empty
+                || indent > 0
                 || content == "[]"
                 || content.starts_with('-')
                 || content.starts_with('[')
