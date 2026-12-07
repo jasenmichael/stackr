@@ -57,6 +57,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Changed
 
+- Contributor `pre-push` hook (`.githooks/pre-push`): `mise run setup` sets
+  `core.hooksPath`. A push runs `mise run lint` (rustfmt + clippy) and `mise run test`
+  (unit + integration). Docker E2E stays out of the hook.
 - `source: nix`: use `nix profile add` (not deprecated `install` alias).
 - **Skills:** repo-root `skills/`; `stackr.yml` `skills:` lists packages; `npx skills` or
   `stackr skills` (CLI/MCP/UI) installs them. CLI may surgically edit only `skills:`.

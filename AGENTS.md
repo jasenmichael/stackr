@@ -69,7 +69,7 @@ Use `stackr app validate [<id>]` as the feedback loop.
 ## Commands
 
 ```sh
-mise run setup                  # once per clone: links agent skills into .agents/skills (incl. skills/ here)
+mise run setup                  # once per clone: link skills + core.hooksPath=.githooks
 mise run doctor                 # workspace layout check (scripts/workspace/doctor.mjs)
 cargo fmt --check --manifest-path src/Cargo.toml
 cargo clippy --manifest-path src/Cargo.toml --all-targets -- -D warnings
@@ -79,6 +79,8 @@ cargo run -q --manifest-path src/Cargo.toml -p stackr-cli -- --dir "$(mktemp -d)
 ```
 
 Day-to-day loop is `mise run test` (or cargo with `--manifest-path src/Cargo.toml`).
+After `mise run setup`, `git push` runs `mise run lint` and `mise run test` and refuses
+the push on failure. Docker E2E is not part of that hook.
 From the git root set `CARGO_TARGET_DIR=build/stackr` (mise does this) so output does
 not land in `src/target/`. It uses fixture apps and does not touch the network.
 Do not run `tests/e2e/core-apps/run.sh` or the `tests/e2e/stack-example` Docker build while iterating.

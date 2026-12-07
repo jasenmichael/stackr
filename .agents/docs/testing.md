@@ -14,6 +14,10 @@ start CI. Draft PRs into `main` skip CI until marked ready. **Docker E2E is loca
 (not in Actions). Stage quick then full before a release so a cheap failure stops you
 before the long run; `.data` mounts reuse Nix between runs.
 
+After `mise run setup`, `.githooks/pre-push` runs `mise run lint` and `mise run test`
+before `git push`. That is fmt, clippy, and the unit/integration suite. Docker E2E is
+not in the hook.
+
 ## 1. `cargo test` (unit + integration)
 
 What it needs on the host:

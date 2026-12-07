@@ -3,13 +3,15 @@
 Thanks for helping. The full guide is [docs/development.md](../docs/development.md); the short version:
 
 1. Install [mise](https://mise.jdx.dev), then run `mise install` and `mise run setup`.
+   Setup links skills and sets `core.hooksPath` to `.githooks`. `git push` then runs
+   `mise run lint` and `mise run test` (fmt, clippy, unit/integration). Docker E2E is not in that hook.
 2. Open or pick an issue. Larger changes get a spec in `.agents/docs/changes/<issue>-<slug>/` before code.
 3. Day-to-day work lands on **`development`** (staging). Release is a **draft** PR
    `development` → `main` (long CI when the PR is marked ready). Hotfixes from `main`
    are rare while the product is still heavily in development — prefer `development`.
 4. Commit with [Conventional Commits](https://www.conventionalcommits.org), and add a
    line to `CHANGELOG.md` under `[Unreleased]` for anything user-facing.
-5. Run `mise run test` / `mise run ci` as appropriate before asking for review.
+5. `git push` already runs lint and unit tests. Run `mise run ci` before asking for review when you also want the workspace doctor.
 
 Coding agents working **on this repo**: start from [AGENTS.md](../AGENTS.md).
 

@@ -90,6 +90,13 @@ export function doctor(root) {
   const ga = readText(path.join(root, '.gitattributes'), '');
   if (config.changelog.conflicts === 'union' && !/^CHANGELOG\.md\s+.*merge=union/m.test(ga)) add('warn', 'gitattributes.union', '.gitattributes should contain `CHANGELOG.md merge=union` so parallel PRs do not conflict on the changelog');
 
+  if (gitRepo) {
+    const hooks = (git(root, ['config', '--get', 'core.hooksPath'], { allowFail: true }) || '').trim();
+    if (hooks !== '.githooks') add('warn', 'git.hooks', `core.hooksPath is "${hooks || '(unset)'}", expected .githooks (pre-push runs fmt, clippy, and unit tests)`, 'mise run setup');
+    const hook = path.join(root, '.githooks', 'pre-push');
+    if (!fs.existsSync(hook)) add('error', 'git.hooks.missing', '.githooks/pre-push is missing');
+  }
+
   // --- VERSION & CHANGELOG
   const version = readText(path.join(root, 'VERSION'));
   if (version !== null && !parseSemver(version)) add('error', 'version.format', `VERSION is not a semantic version: "${version.trim()}"`);

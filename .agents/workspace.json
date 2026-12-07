@@ -199,7 +199,8 @@
     "allow": [
       "dist-workspace.toml",
       "core-apps",
-      "assets"
+      "assets",
+      ".githooks"
     ]
   }
 }
