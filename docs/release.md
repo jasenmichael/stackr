@@ -87,7 +87,9 @@ the desktop headers first, because `cargo publish` compiles `stackr-gui`. The `n
 The npm package downloads `stackr-<arch>-linux|darwin.tar.gz` for its own version
 (same asset name as `install.sh` / self-update; Cargo package on crates.io is still
 `stackr-cli`). Linux builds remain musl; `scripts/rename-cli-archives.sh` shortens the
-cargo-dist triple before signing.
+cargo-dist triple before signing, and `scripts/rewrite-cli-release-notes.sh` rewrites the
+GitHub Release download table so links match those short names (not `*-unknown-linux-musl`
+/ `*-apple-darwin`).
 A missing `CARGO_REGISTRY_TOKEN`
 fails the crates job. A trusted publisher that does not match `release.yml`
 fails the npm job. The GitHub Release is already created either way.
