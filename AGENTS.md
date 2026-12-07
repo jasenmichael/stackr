@@ -103,9 +103,9 @@ live in `docs/release.md`; this PR naming/body rule is for agents managing `deve
 
 **Merge for the release cut (overrides Ship-phase “squash-merged” default below):** prefer a
 **merge commit** (same as PR #11). A squash is OK when the body keeps `feat:` /
-`fix:` / `perf:` lines (plain or GitHub `* …` bullets) — `version.yml` / `stackr release`
-scan those. Title-only `release vX.Y.Z` with no such body lines does **not** publish.
-Feature PRs may still squash.
+`fix:` / `perf:` lines (plain or GitHub `* …` bullets) —
+`scripts/workspace/version-bump.mjs` (Version workflow) scans those. Title-only
+`release vX.Y.Z` with no such body lines does **not** publish. Feature PRs may still squash.
 
 ## Definition of done
 
