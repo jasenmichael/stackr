@@ -304,11 +304,15 @@ are mounted. **Devbox is removed** (no core app, no `source: devbox`).
 
 | Kind | Apps |
 |---|---|
-| nix (nixpkgs profile) | age, bun, cloudflared, deno, direnv, fd, ffmpeg, fzf, gh, git, go, herdr, jq, just, lazygit, mise, neovim, node (`nodejs_*`), python (`python313`), ripgrep, rustup, sops, tmux, uv, yq (`yq-go`) |
+| nix (nixpkgs profile) | age, bun, cloudflared, deno, direnv, fd, ffmpeg, gh, git, go, herdr, jq, just, mise, node (`nodejs_*`), python (`python313`), ripgrep, rustup, sops, uv, yq (`yq-go`) |
 | appimage (typed; orca keeps sha512 in explicit install) | `orca` |
 | script (official download + `stackr download` cache) | `cursor` (desktop AppImage/`.deb`/`.dmg` + agent CLI installer) |
 | npm | claude-code, codex, gemini-cli, omniroute, openclaw, opencode, paperclip (`paperclipai`), pi, pi-pocket, pnpm |
 | exceptions | nix (official script: bootstrap), brew (Homebrew official script; Linux home `--path` without root), docker / ollama / tailscale (official scripts, `sudo: true`), cargo (rustup toolchain), hermes (official script), orca (`source: appimage` + sha512 install override) |
+
+**Removed from core** (owner trimmed the catalog; local copies under `$STACKR_DIR/apps`
+are untouched — delete or keep as user apps):
+- `fzf`, `lazygit`, `neovim`, `tmux` (were `source: nix`).
 
 **Researched but not added** (no official source the owner can be confident in):
 - `pi-durable`: `@earendil-works/pi-durable` is a runtime library with no CLI; `pi-pocket`

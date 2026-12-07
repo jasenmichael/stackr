@@ -43,6 +43,11 @@ A merge to `main` creates the next tag from the commits. Signing is in
 - Core app `cursor`: agent CLI via `https://cursor.com/install` (was wrongly x.ai Grok
   unified installer). Version probe sets `APPIMAGE_EXTRACT_AND_RUN=1` for headless/Docker.
 
+### Removed
+
+- Core apps `fzf`, `lazygit`, `neovim`, `tmux` (nix). SPEC §10.6, decisions catalog, and
+  full E2E `NIX_APPS` updated. Existing `$STACKR_DIR/apps` copies are not deleted.
+
 ### Changed
 
 - `source: nix`: use `nix profile add` (not deprecated `install` alias).

@@ -549,8 +549,8 @@ global npm packages, so they persist when `/nix` and `$HOME` are mounted (§12).
   `flatpak` (CLI via `source: nix`; apps use typed `source: flatpak` with `--user`).
 - **Runtimes and toolchains (`source: nix`):** `node`, `bun`, `deno`, `go`, `python`, `uv`, `mise`,
   `rustup`; plus `cargo` (script: stable toolchain via rustup).
-- **CLI tools (`source: nix`):** `git`, `gh`, `ripgrep`, `fd`, `fzf`, `jq`, `yq`, `just`, `direnv`,
-  `tmux`, `lazygit`, `neovim`, `cloudflared`, `age`, `sops`, `ffmpeg`, `herdr`.
+- **CLI tools (`source: nix`):** `git`, `gh`, `ripgrep`, `fd`, `jq`, `yq`, `just`, `direnv`,
+  `cloudflared`, `age`, `sops`, `ffmpeg`, `herdr`.
 - **AI agents:** `claude-code`, `codex`, `gemini-cli`, `opencode`, `openclaw`, `pi`,
   `pi-pocket`, `omniroute`, `paperclip`, `pnpm` (npm); `cursor` (script: official
   desktop AppImage/`.deb`/`.dmg` via `stackr download` beside the app file, plus

@@ -40,7 +40,7 @@ doctor_clean() {
 # node = nix + post_install + env.sh, claude-code = npm on Nix's node.
 # E2E_FULL=1: the full sudo-free set (reuses host .data unless run.sh --fresh).
 if [ "${E2E_FULL:-0}" = 1 ]; then
-  NIX_APPS=(node jq yq ripgrep fd fzf just gh age sops direnv lazygit tmux neovim go uv python bun deno mise herdr cloudflared rustup cursor)
+  NIX_APPS=(node jq yq ripgrep fd just gh age sops direnv go uv python bun deno mise herdr cloudflared rustup cursor)
   NPM_APPS=(claude-code codex gemini-cli opencode pnpm pi)
   OTHER_APPS=(cargo)   # rustup toolchain (script)
 else
@@ -52,9 +52,9 @@ APPS=("${NIX_APPS[@]}" "${NPM_APPS[@]}" "${OTHER_APPS[@]}")
 # How to call each app's tool in a fresh login shell.
 declare -A RUN=(
   [node]="node --version && npm --version" [jq]="jq --version" [yq]="yq --version"
-  [ripgrep]="rg --version" [fd]="fd --version" [fzf]="fzf --version" [just]="just --version"
+  [ripgrep]="rg --version" [fd]="fd --version" [just]="just --version"
   [gh]="gh --version" [age]="age --version" [sops]="sops --version" [direnv]="direnv version"
-  [lazygit]="lazygit --version" [tmux]="tmux -V" [neovim]="nvim --version" [go]="go version"
+  [go]="go version"
   [uv]="uv --version" [python]="python3 --version && python --version" [bun]="bun --version"
   [deno]="deno --version" [mise]="mise --version" [herdr]="herdr --version"
   [cloudflared]="cloudflared --version" [rustup]="rustup --version"
