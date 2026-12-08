@@ -528,8 +528,10 @@ stubs where noted. Frontmatter `enabled`/`pin` edits are hand-written (no YAML r
   apt `minisign` on the runner.
 - CLI targets: `x86_64`/`aarch64` Linux **musl** and `x86_64`/`aarch64` macOS. Published
   asset names are short: `stackr-<arch>-linux.tar.gz` /
-  `stackr-<arch>-darwin.tar.gz` (no `-cli` in the asset; rename after cargo-dist; see
-  docs/release.md).
+  `stackr-<arch>-darwin.tar.gz` (no `-cli`, `unknown`, or `musl` in the asset name;
+  rename after cargo-dist; leftover check is CLI-name-only so package archives keep
+  cargo-dist names; all four short CLI archives required before publish; install.sh /
+  npm / self-update share that contract; see docs/release.md).
 - Package archives (job `build-packages`): `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`,
   `stackr-services`, `stackr-webui` as `<bin>-<arch>-unknown-linux-gnu.tar.gz` on the **same tag**.
   `stackr gui|webui|mcp|mcp-server|services` install like self-update when the binary is missing.
@@ -578,7 +580,7 @@ stackr’s own skills are package `jasenmichael/stackr`. After sync, agents find
 
 - **`stackr-new-app`** — Input: an app name, plus optional docs URL or instructions. Steps: run `stackr list --json` to avoid duplicates → research the official install method → pick the simplest `source` type (prefer npm/cargo/nix/github-release/appimage/deb/flatpak over script; `apt` only with `sudo: true`) → `stackr app new <id>` → fill in the frontmatter (full `exposes` catalog: prefer `{ kind: cli|gui, name }` and service-kind links; `services:` when needed) and a concise body → loop `stackr app validate <id>` until it's clean → `stackr info <id>` → tell the user the file path and the command (`stackr install <id>`), or install it if the user asked. Rules: never use `curl | bash` from unofficial sources, use the official installer URL only, and always fill in `uninstall`.
 - **`stackr-app-improve`** — Input: an id. Reads the app file and its `docs`/`repo`/`website`, fills in missing fields (`check`, `purge`, `exposes` catalog, `docs`, `platforms`), tightens the version regex by actually running `version`, and validates. Never changes `enabled` or `pin`.
-- **`stackr-troubleshoot`** — Input: optional app id / symptom. Steps: `stackr doctor --json` → read newest `$STACKR_DIR/logs/*` → `info`/`status`/`validate` when an id is known → explain each issue with evidence and the smallest fix → mutate only with user consent (`--dry-run` first). Never send sudo passwords through MCP.
+- **`stackr-troubleshoot`** — Input: optional app id / symptom. Steps: `stackr doctor --json` → read newest `$STACKR_DIR/logs/*` → `info` / `app validate` when an id is known → explain each issue with evidence and the smallest fix → mutate only with user consent (`--dry-run` first). Never send sudo passwords through MCP.
 - **`stackr-migrate-apps`** — After a stackr upgrade (or newer binary vs disk): preview/apply `stackr core sync` (typically `--replace-all`) so core recipes match the running binary; validate; leave removed-upstream apps in place unless asked. Consent before writes. Hand off residual upstream bugs to `stackr-create-issue`.
 - **`stackr-create-issue`** — When an agent hits a **real** error/bug/misconfiguration while using stackr (CLI/MCP/UI→CLI): investigate → explain in-session → offer ignore / local fix / file issue (optional local workaround). Open `jasenmichael/stackr` issues only with consent, with repro + **proposed fix in code**. Not for vague features. Prefer migrate/troubleshoot first. Requires `gh` for create.
 
@@ -649,7 +651,7 @@ Doctor and Services up). Contract: [spec-ui.md](.agents/docs/spec-ui.md).
 Bun+Elysia over a Rust API. That is **superseded** by §12b (split packages, no `stackr-api`).
 
 ### 13.2 Desktop GUI (`stackr gui`)
-`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io,
+`stackr-gui` is in the repo (`cargo run --manifest-path src/Cargo.toml -p stackr-gui`). It is a gpui 0.2.2 window from crates.io,
 not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run
 `sudo` itself. Same UI contract as webui ([spec-ui.md](.agents/docs/spec-ui.md)); window
 mechanics: [spec-gui.md](.agents/docs/spec-gui.md). Brand icon: pink/turquoise/ginger stack on navy

@@ -4,7 +4,8 @@ Thanks for helping. The full guide is [docs/development.md](../docs/development.
 
 1. Install [mise](https://mise.jdx.dev), then run `mise install` and `mise run setup`.
    Setup links skills and sets `core.hooksPath` to `.githooks`. `git push` then runs
-   `mise run lint` and `mise run test` (fmt, clippy, unit/integration). Docker E2E is not in that hook.
+   `mise run lint` and `mise run test` (fmt, clippy, node + release-script tests incl.
+   `check-cli-archive-contract.sh`, unit/integration). Docker E2E is not in that hook.
 2. Open or pick an issue. Larger changes get a spec in `.agents/docs/changes/<issue>-<slug>/` before code.
 3. Day-to-day work lands on **`development`** (staging). Release is a **draft** PR
    `development` → `main` (long CI when the PR is marked ready). Prefer a **merge

@@ -1,6 +1,6 @@
 # Spec: stackr-gui
 
-The window is in `src/stackr-gui` (`cargo run -p stackr-gui`). This file started as the M5+ draft SPEC §14 asked for. SPEC.md stays the source of truth for the CLI and for `stackr-core`. The CLI behavior this window depends on is shipped: the window sets `STACKR_SUDO_PASSWORD_STDIN=1`. When that is set, stdin is a FIFO, and a plan needs sudo, the CLI prints `sudo needed: <id>` on stderr, reads one password line, passes it to the system `sudo -S -v`, and continues that same run. An empty read falls through to the old non-interactive preflight. Without the variable a pipe is never a password.
+The window is in `src/stackr-gui` (`cargo run --manifest-path src/Cargo.toml -p stackr-gui`). This file started as the M5+ draft SPEC §14 asked for. SPEC.md stays the source of truth for the CLI and for `stackr-core`. The CLI behavior this window depends on is shipped: the window sets `STACKR_SUDO_PASSWORD_STDIN=1`. When that is set, stdin is a FIFO, and a plan needs sudo, the CLI prints `sudo needed: <id>` on stderr, reads one password line, passes it to the system `sudo -S -v`, and continues that same run. An empty read falls through to the old non-interactive preflight. Without the variable a pipe is never a password.
 
 Checked against crates.io and the Zed repo on 2026-11-28. The crate links crates.io `gpui` 0.2.2, not Zed `main`.
 
@@ -87,14 +87,14 @@ Sudo, for both UIs:
 ## Commands
 
 ```sh
-cargo build -p stackr-gui
-cargo run -p stackr-gui
-cargo run -p stackr-gui -- --dir /path/to/stackr-dir
-cargo test -p stackr-gui
+cargo build --manifest-path src/Cargo.toml -p stackr-gui
+cargo run --manifest-path src/Cargo.toml -p stackr-gui
+cargo run --manifest-path src/Cargo.toml -p stackr-gui -- --dir /path/to/stackr-dir
+cargo test --manifest-path src/Cargo.toml -p stackr-gui
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo run -q -p stackr-cli -- --dir "$(mktemp -d)" app validate
+cargo run -q --manifest-path src/Cargo.toml -p stackr-cli -- --dir "$(mktemp -d)" app validate
 ```
 
 `--dir` is the only argument. It is the same flag the CLI already understands. The window has no `--json`, `--yes`, or `--dry-run` of its own. Closing the plan without accepting starts nothing.
@@ -138,7 +138,7 @@ The snippet is the stdin reply, not a widget tree. Window bootstrap is published
 - Presenter tests parse `sudo needed:` and assert the id. They do not open a window. The password field is drawn when that line arrives on stderr.
 - A CLI test in `m1_lifecycle` runs `stackr install` with a piped stdin against a fixture app marked `sudo: true`. Without `STACKR_SUDO_PASSWORD_STDIN=1` it does not print `sudo needed:` and does not pass `-S` to sudo. With the variable set, stderr contains `sudo needed:`, stdout stays JSON, and the password is not in the log. Debug builds use `STACKR_TEST_SUDO` instead of the system sudo. No real sudo password and no real installer.
 - `cargo test` and clippy must pass with no `DISPLAY` and no `WAYLAND_DISPLAY`. Do not depend on gpui `test-support` for the default suite until someone proves that feature works headless for this crate. The published README points that macro at Zed's own tests and says docs are incomplete.
-- One manual check, on a Linux session where `WAYLAND_DISPLAY` or `DISPLAY` is set: `cargo run -p stackr-gui` opens a window, the list matches `stackr list` for that dir, and one fixture or already-enabled app streams step output while it runs. Record the session type (Wayland or X11) in the PR.
+- One manual check, on a Linux session where `WAYLAND_DISPLAY` or `DISPLAY` is set: `cargo run --manifest-path src/Cargo.toml -p stackr-gui` opens a window, the list matches `stackr list` for that dir, and one fixture or already-enabled app streams step output while it runs. Record the session type (Wayland or X11) in the PR.
 - Coverage bar: every success criterion below has either an automated test or that manual window check. No percentage gate.
 
 ## Boundaries
@@ -149,7 +149,7 @@ The snippet is the stdin reply, not a widget tree. Window bootstrap is published
 
 ## Success Criteria
 
-1. `cargo build -p stackr-gui` produces `stackr-gui` on Linux against crates.io `gpui` 0.2.2 with its default features.
+1. `cargo build --manifest-path src/Cargo.toml -p stackr-gui` produces `stackr-gui` on Linux against crates.io `gpui` 0.2.2 with its default features.
 2. On a Linux desktop with `WAYLAND_DISPLAY` or `DISPLAY` set, that binary opens one window. With neither variable set, the process must not pretend a window opened; exiting with a clear error is enough.
 3. The window lists the apps `stackr list --json` returns for the resolved dir. The manual check agrees with `stackr list` on the same dir.
 4. Enable, disable, install, uninstall, and update show the CLI's plan and do nothing until the user accepts. Accept starts that `stackr` command. Cancel does not start it.

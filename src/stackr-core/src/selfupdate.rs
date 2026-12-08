@@ -30,10 +30,10 @@ pub fn cargo_command(krate: &str, tag: &str) -> Result<String> {
         "cargo install {krate} --locked --force --version {version}"
     ))
 }
-/// Release archives are `<ARCHIVE_PREFIX>-<arch>-linux|darwin.tar.gz` (short names;
-/// Linux builds are still musl). The Cargo package is `stackr-cli`; GitHub assets drop
-/// the `-cli` so users see `stackr-…`. The binary inside is `stackr`.
-/// See `scripts/rename-cli-archives.sh`.
+/// Prefix for published CLI GitHub assets (`stackr-<arch>-linux|darwin.tar.gz`).
+/// Prefer [`crate::platform::Platform::cli_archive_name`]. Linux builds are still musl;
+/// the Cargo package is `stackr-cli`. `install.sh` / npm use the same short names —
+/// see `scripts/rename-cli-archives.sh` and `scripts/check-cli-archive-contract.sh`.
 pub const ARCHIVE_PREFIX: &str = "stackr";
 /// Release asset listing the sha256 of every archive (`<hex>  <name>` lines).
 pub const CHECKSUMS_ASSET: &str = "SHA256SUMS";
@@ -153,7 +153,7 @@ pub fn update_release_binary_with_key(
     let release = client
         .github_release(STACKR_REPO, None)
         .map_err(Error::Network)?;
-    let glob = format!("{ARCHIVE_PREFIX}-{}.tar.gz", platform.release_target());
+    let glob = platform.cli_archive_name();
     let asset = github::select_asset(&release, &glob)?;
     let expected = verified_checksum(&key, current_version, client, &release, &asset.name)?;
     out(&format!(
@@ -727,7 +727,17 @@ mod tests {
     };
 
     fn archive_name() -> String {
-        format!("{ARCHIVE_PREFIX}-{}.tar.gz", P.release_target())
+        P.cli_archive_name()
+    }
+
+    #[test]
+    fn cli_self_update_requests_short_archive_name() {
+        assert_eq!(archive_name(), "stackr-x86_64-linux.tar.gz");
+        assert!(
+            !archive_name().contains("musl")
+                && !archive_name().contains("unknown")
+                && !archive_name().contains("stackr-cli")
+        );
     }
 
     /// A throwaway keypair, generated per test. Returns (minisign.pub text, secret key).

@@ -87,9 +87,18 @@ the desktop headers first, because `cargo publish` compiles `stackr-gui`. The `n
 The npm package downloads `stackr-<arch>-linux|darwin.tar.gz` for its own version
 (same asset name as `install.sh` / self-update; Cargo package on crates.io is still
 `stackr-cli`). Linux builds remain musl; `scripts/rename-cli-archives.sh` shortens the
-cargo-dist triple before signing, and `scripts/rewrite-cli-release-notes.sh` rewrites the
-GitHub Release download table so links match those short names (not `*-unknown-linux-musl`
-/ `*-apple-darwin`).
+cargo-dist triple to `stackr-<arch>-linux|darwin.tar.gz` before signing. Leftover detection
+matches **CLI** names only (`stackr-{x86_64,aarch64}-<triple>` / `stackr-cli-*`) so package
+archives that keep cargo-dist names are left alone; rename then requires every name in
+`scripts/cli-archive-names.sh` (all four short CLI archives) before signing. `install.sh`,
+`src/npm/install.js`, and `stackr update stackr` all request those short names
+(`Platform::cli_archive_name`). `scripts/rewrite-cli-release-notes.sh` rewrites the
+GitHub Release download table to match. `scripts/check-cli-archive-contract.sh` (in
+`mise run lint`; sources the same `cli-archive-names.sh`) locks the consumer/publisher
+contract. Releases on the short-name line publish `stackr-<arch>-linux|darwin.tar.gz`;
+v0.4.x and older binaries look for `stackr-cli-*` / rust-triple names and must reinstall
+once via `install.sh` / npm / cargo. Pin `STACKR_VERSION` to `v0.6.1` or `latest` — the
+v0.5.0 and v0.6.0 GitHub releases/tags were withdrawn and 404.
 A missing `CARGO_REGISTRY_TOKEN`
 fails the crates job. A trusted publisher that does not match `release.yml`
 fails the npm job. The GitHub Release is already created either way.

@@ -30,7 +30,10 @@ run = [
   "cargo fmt --check --manifest-path src/Cargo.toml",
   "cargo clippy --manifest-path src/Cargo.toml --all-targets -- -D warnings",
   "node --test scripts/workspace/version-bump.test.mjs",
+  "node --test src/npm/install.test.js",
   "bash scripts/rewrite-cli-release-notes.test.sh",
+  "bash scripts/rename-cli-archives.test.sh",
+  "bash scripts/check-cli-archive-contract.sh",
 ]
 
 [tasks.test]

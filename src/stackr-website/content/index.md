@@ -9,7 +9,7 @@ seo:
 stackr
 
 #description
-Install, update, and remove the tools on your machine from a folder of Markdown files. One CLI. Packages for a window, a local web UI, and agents over MCP.
+Install, update, and remove the tools on your machine from a folder of Markdown files. One CLI. Packages for a window, a local web UI, and agents over MCP. Current cut: **v0.6.1**.
 
 #links
   :::u-button
@@ -32,13 +32,25 @@ Install, update, and remove the tools on your machine from a folder of Markdown 
   Agents & MCP
   :::
 
+  :::u-button
+  ---
+  color: neutral
+  size: xl
+  to: /docs/guide/changelog
+  variant: outline
+  ---
+  v0.6.1 changelog
+  :::
+
 #default
+:::div{class="w-fit max-w-full mx-auto text-left"}
 ```bash
 curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh
 ```
+:::
 ::
 
-::div{class="px-4 sm:px-6 lg:px-8 -mt-4 mb-16 max-w-5xl mx-auto"}
+::div{class="px-4 sm:px-6 lg:px-8 -mt-4 mb-12 max-w-3xl mx-auto"}
   :::div
   :shot{src="/images/cli.svg" alt="stackr CLI installing jq"}
   :::
@@ -104,7 +116,7 @@ See it
 #description
 CLI and desktop. Agents attach through MCP the same way.
 
-:::div{class="grid gap-8 md:grid-cols-2 max-w-5xl mx-auto"}
+:::div{class="grid gap-6 md:grid-cols-2 max-w-4xl mx-auto items-stretch"}
   :::div
   :shot{src="/images/gui.svg" alt="stackr desktop window"}
   :::
@@ -231,12 +243,25 @@ Also
   :::u-page-feature
   ---
   icon: i-lucide-file-text
+  to: /docs/guide/apps
   ---
   #title
   One file per tool
 
   #description
-  Markdown + YAML frontmatter. Enable a line; stackr installs into your home directory.
+  Markdown + YAML frontmatter with a structured `exposes` catalog. Enable a line; stackr installs into your home directory.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-boxes
+  to: /docs/guide/apps
+  ---
+  #title
+  Sources that fit the tool
+
+  #description
+  `nix`, `npm`, `cargo`, `github-release`, `appimage`, `deb`, `flatpak`, and `apt` when the recipe needs them — see app files.
   :::
 
   :::u-page-feature
@@ -248,6 +273,18 @@ Also
 
   #description
   Fresh login shell. No trusting a state file to pretend a tool is there.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: i-lucide-package
+  to: /docs/guide/release
+  ---
+  #title
+  Short CLI archives
+
+  #description
+  Releases publish `stackr-<arch>-linux|darwin.tar.gz` (since v0.5.0). `install.sh`, npm, and self-update share the same names.
   :::
 
   :::u-page-feature
