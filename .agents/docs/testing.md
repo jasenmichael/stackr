@@ -6,7 +6,7 @@ There are three tiers. Only the first runs on every `cargo test`.
 |---|---|---|---|---|
 | Unit + integration | `cargo test` | no (loopback only) | no, fixture apps in a temp HOME | your machine, CI |
 | Fixture-stack Docker E2E | `docker build -f docker/stack-example/Dockerfile --ignorefile docker/.dockerignore -t stackr-stack-example . && docker run --rm stackr-stack-example` | build only (base images, crates) | no, fixture stack | Docker |
-| Real core-apps E2E | `tests/e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, every sudo-free app with `E2E_FULL=1` | Docker only (`/home/dev` and `/nix` under `tests/e2e/.data/`) |
+| Real core-apps E2E | `tests/e2e/core-apps/run.sh debian:bookworm` (or `ubuntu:24.04`) | yes | **yes**: a quick set by default, the listed sudo-free set with `E2E_FULL=1` | Docker only (`/home/dev` and `/nix` under `tests/e2e/.data/`) |
 
 A **non-draft** pull request into `main` runs `cargo test` on **one Linux + one macOS**
 host (plus fmt/clippy/MSRV on Linux). Pushes to `development` / other branches do not
@@ -86,7 +86,11 @@ Two sizes (stage them: quick first, then full — same `.data` unless `--fresh`)
 - **Quick (default):** `nix`, `jq`, `node` and `claude-code`. Covers a plain
   nix profile app, `post_install` + `env.sh`, npm on Nix's node, PATH refresh and persistence.
   Lock + step-timeout fixture checks too.
-- **Full (`E2E_FULL=1`):** every sudo-free core app. Reuses `.data` (skips already-installed
+- **Full (`E2E_FULL=1`):** the sudo-free set listed in `tests/e2e/core-apps/e2e.sh`
+  (nix: node jq yq ripgrep fd just gh age sops direnv go uv python bun deno mise herdr
+  cloudflared rustup cursor; npm: claude-code codex gemini-cli opencode pnpm pi; plus
+  cargo). Not exercised: brew, ffmpeg, flatpak, git, hermes, omniroute, openclaw, orca,
+  paperclip, pi-pocket, and the sudo apps (docker, ollama, tailscale). Reuses `.data` (skips already-installed
   apps). From empty: ~20–40 min; after a successful quick run: mostly the remaining apps.
   **CI never starts this.** Optional `E2E_UNINSTALL=1` adds purge after persist.
   Optional `--fresh` wipes `.data` first (clean-room).
