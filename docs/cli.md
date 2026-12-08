@@ -108,9 +108,11 @@ stackr app pin <id> --clear
 ### Stacks
 
 ```sh
-stackr stack add <dir|git-url> [--enable …] [--install] [--yes]
+stackr stack add <dir|git-url> [--ref <ref>] [--subdir <dir>] [--name <name>]
+                 [--enable all|default|<ids>] [--install]
+                 [--on-conflict refuse|keep|replace] [--replace-all|--keep-all]
 stackr stack list
-stackr stack sync [--replace|--keep|…]
+stackr stack sync [<name>…] [--on-conflict refuse|keep|replace] [--replace-all|--keep-all]
 stackr stack remove <name> [--purge-files]
 ```
 
