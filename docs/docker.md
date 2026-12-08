@@ -32,9 +32,9 @@ RUN useradd -m -s /bin/bash dev && mkdir -m 0755 /nix && chown dev /nix
 USER dev
 ENV HOME=/home/dev STACKR_DIR=/home/dev/.stackr SHELL=/bin/bash
 
-# Install stackr into ~/.local/bin. Default latest; pin e.g. v0.6.1 for reproducible images.
+# Install stackr into ~/.local/bin. Default latest; pin e.g. v0.6.2 for reproducible images.
 # v0.5.0 and v0.6.0 tags/releases were withdrawn — do not pin them (404).
-# Current install.sh expects short CLI archives (published since the v0.5 line; use v0.6.1 or latest).
+# Current install.sh expects short CLI archives (published since the v0.5 line; use v0.6.2 or latest).
 ARG STACKR_VERSION=latest
 RUN curl -fsSL https://jasenmichael.github.io/stackr/install.sh \
     | STACKR_VERSION="$STACKR_VERSION" sh

@@ -9,7 +9,7 @@ seo:
 stackr
 
 #description
-Install, update, and remove the tools on your machine from a folder of Markdown files. One CLI. Packages for a window, a local web UI, and agents over MCP. Current cut: **v0.6.1**.
+Install, update, and remove the tools on your machine from a folder of Markdown files. One CLI. Packages for a window, a local web UI, and agents over MCP. Current cut: **v0.6.2**.
 
 #links
   :::u-button
@@ -39,7 +39,7 @@ Install, update, and remove the tools on your machine from a folder of Markdown 
   to: /docs/guide/changelog
   variant: outline
   ---
-  v0.6.1 changelog
+  v0.6.2 changelog
   :::
 
 #default
