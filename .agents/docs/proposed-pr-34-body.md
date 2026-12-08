@@ -89,8 +89,9 @@ E2E_FULL=1 ./tests/e2e/core-apps/run.sh
 - 1b594c9c fix(release): require all four short CLI archives after rename
 - e96a8506 fix(release): anchor leftover CLI archive check to CLI names
 
-**Docs `docs/v0.6.1-doc-audit` (tip `8f59ece0`):**
+**Docs `docs/v0.6.1-doc-audit` (refresh with `git log origin/development..HEAD --oneline`; last listed tip may lag by one bookkeeping commit):**
 
+- c34147b5 docs(release): refresh proposed PR #34 docs commit list
 - 8f59ece0 docs(release): Flint M1/M2 changelog + tip PR #34 body
 - 58fa5426 docs(development): say what mise run lint runs and that CI lint is fmt+clippy only
 - 684c03fc docs(change): archive shipped flint interface pass as 0025
