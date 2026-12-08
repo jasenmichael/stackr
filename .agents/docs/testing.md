@@ -40,7 +40,7 @@ What it needs on the host:
   `STACKR_NPM_REGISTRY` and `STACKR_CRATES_API`.
 - **Not needed:** Docker, network, npm, cargo-installed tools, sudo, a display. The sudo test
   uses a fake `sudo` script. A piped password is read only when `STACKR_SUDO_PASSWORD_STDIN=1`.
-  Debug builds can point that sudo at `STACKR_TEST_SUDO`. `cargo test -p stackr-gui` does not
+  Debug builds can point that sudo at `STACKR_TEST_SUDO`. `cargo test --manifest-path src/Cargo.toml -p stackr-gui` does not
   open a window.
 
 Tests never execute a real tool from your machine. The first-run tests use `app validate`, which
@@ -119,7 +119,7 @@ store is read-only.
 
 ## 4. `stackr-gui` window checks (manual, no desktop needed)
 
-`cargo test -p stackr-gui` covers the presenters only. To see the real window without
+`cargo test --manifest-path src/Cargo.toml -p stackr-gui` covers the presenters only. To see the real window without
 touching your desktop session, run it in a nested Wayland compositor inside Xvfb:
 
 - Xvfb alone gives black frames (no Vulkan present path), and gpui needs a `wl_seat`, so

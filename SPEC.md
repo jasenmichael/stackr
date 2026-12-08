@@ -650,7 +650,7 @@ Doctor and Services up). Contract: [spec-ui.md](.agents/docs/spec-ui.md).
 Bun+Elysia over a Rust API. That is **superseded** by §12b (split packages, no `stackr-api`).
 
 ### 13.2 Desktop GUI (`stackr gui`)
-`stackr-gui` is in the repo (`cargo run -p stackr-gui`). It is a gpui 0.2.2 window from crates.io,
+`stackr-gui` is in the repo (`cargo run --manifest-path src/Cargo.toml -p stackr-gui`). It is a gpui 0.2.2 window from crates.io,
 not a checkout of Zed. It runs the `stackr` CLI and does not link `stackr-core`. It does not run
 `sudo` itself. Same UI contract as webui ([spec-ui.md](.agents/docs/spec-ui.md)); window
 mechanics: [spec-gui.md](.agents/docs/spec-gui.md). Brand icon: pink/turquoise/ginger stack on navy

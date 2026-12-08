@@ -46,7 +46,7 @@ desktop entry + icons above. You can also open **stackr** from the app menu.
 **Development** (project dir only — never puts package bins on `PATH`):
 
 ```sh
-cargo run -p stackr-cli -- gui
+cargo run --manifest-path src/Cargo.toml -p stackr-cli -- gui
 ```
 
 ## Pages
