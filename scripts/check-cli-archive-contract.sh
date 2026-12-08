@@ -6,12 +6,8 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 fail=0
 
-expect_cli=(
-  stackr-x86_64-linux.tar.gz
-  stackr-aarch64-linux.tar.gz
-  stackr-x86_64-darwin.tar.gz
-  stackr-aarch64-darwin.tar.gz
-)
+# shellcheck source=scripts/cli-archive-names.sh
+. "$root/scripts/cli-archive-names.sh"
 
 say() { printf 'check-cli-archive-contract: %s\n' "$*"; }
 bad() { printf 'check-cli-archive-contract: FAIL: %s\n' "$*" >&2; fail=1; }
