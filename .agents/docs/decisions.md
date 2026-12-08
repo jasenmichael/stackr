@@ -308,7 +308,7 @@ are mounted. **Devbox is removed** (no core app, no `source: devbox`).
 
 | Kind | Apps |
 |---|---|
-| nix (nixpkgs profile) | age, bun, cloudflared, deno, direnv, fd, ffmpeg, gh, git, go, herdr, jq, just, mise, node (`nodejs_*`), python (`python313`), ripgrep, rustup, sops, uv, yq (`yq-go`) |
+| nix (nixpkgs profile) | age, bun, cloudflared, deno, direnv, fd, ffmpeg, flatpak, gh, git, go, herdr, jq, just, mise, node (`nodejs_*`), python (`python313`), ripgrep, rustup, sops, uv, yq (`yq-go`) |
 | appimage (typed; orca keeps sha512 in explicit install) | `orca` |
 | script (official download + `stackr download` cache) | `cursor` (desktop AppImage/`.deb`/`.dmg` + agent CLI installer) |
 | npm | claude-code, codex, gemini-cli, omniroute, openclaw, opencode, paperclip (`paperclipai`), pi, pi-pocket, pnpm |
