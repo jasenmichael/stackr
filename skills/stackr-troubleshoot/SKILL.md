@@ -16,7 +16,7 @@ Read-only diagnosis first. Propose fixes; only mutate when the user agrees.
 2. **Logs.** List `$STACKR_DIR/logs/` (default `~/.stackr/logs`). Read the newest
    `*-install.log` / `*-update.log` / `*-uninstall.log` / `*-setup.log` that matches the
    symptom (or the newest file if unclear). Quote the failing step and last ~40 lines.
-3. **Narrow.** If an app id is known: `stackr info <id> --json`, `stackr status <id> --json`,
+3. **Narrow.** If an app id is known: `stackr info <id> --json` (installed, provenance, enabled),
    and `stackr app validate <id>`. Check `exposes`, `depends`, `sudo`, and whether the
    binary is shadowed (`CommandShadowed` from doctor).
 4. **Explain.** For each issue, say: what is wrong, evidence (doctor kind / log line), and
