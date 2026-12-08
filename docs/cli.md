@@ -65,6 +65,12 @@ stackr update stackr                # self-update (signed release or cargo)
 app’s `check:` field (registry shorthand or a shell command). Recipe details:
 [apps.md](apps.md#check-latest-version). Cache applies unless `--refresh`.
 
+Release self-update downloads `stackr-<arch>-linux|darwin.tar.gz` (same names as
+`install.sh` / npm). Builds that still look for `*-unknown-linux-musl` /
+`stackr-cli-*` must reinstall once with
+[install.sh](https://jasenmichael.github.io/stackr/install.sh), npm, or cargo —
+see [release.md](release.md).
+
 ### Maintain
 
 ```sh

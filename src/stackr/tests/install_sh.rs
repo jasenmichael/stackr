@@ -28,6 +28,21 @@ fn archive() -> String {
     format!("stackr-{}.tar.gz", target())
 }
 
+#[test]
+fn install_sh_cli_archive_name_is_short() {
+    let name = archive();
+    assert!(
+        name.ends_with("-linux.tar.gz") || name.ends_with("-darwin.tar.gz"),
+        "{name}"
+    );
+    assert!(!name.contains("musl"), "{name}");
+    assert!(!name.contains("unknown"), "{name}");
+    assert!(!name.contains("stackr-cli"), "{name}");
+    let src = std::fs::read_to_string(repo().join("scripts/install.sh")).unwrap();
+    assert!(src.contains(r#"archive="stackr-$target.tar.gz""#));
+    assert!(!src.contains("unknown-linux-musl"));
+}
+
 fn sha256(b: &[u8]) -> String {
     sha2::Sha256::digest(b)
         .iter()

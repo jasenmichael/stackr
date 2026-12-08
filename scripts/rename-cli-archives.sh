@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # cargo-dist builds CLI archives as <pkg>-<rust-triple>.tar.gz (musl / apple-darwin).
 # Publish them as stackr-<arch>-linux|darwin.tar.gz with a matching inner dir.
-# Run from the release host job before scripts/sign-release.sh.
+# Only short names are published. Do not leave rust-triple or stackr-cli-* CLI
+# archives in the artifact dir — install.sh, npm, and `stackr update stackr`
+# all request the short names. Run before scripts/sign-release.sh.
 # Pair with scripts/rewrite-cli-release-notes.sh so the GitHub Release body matches.
 #
 #   scripts/rename-cli-archives.sh <artifacts-dir>
@@ -32,7 +34,7 @@ repack() {
   echo "rename-cli-archives: $old -> stackr-$short.tar.gz"
 }
 
-# Only the CLI archives. Package archives keep their own names
+# Only the CLI archives. Package archives keep cargo-dist names
 # (stackr-gui-*-unknown-linux-gnu, stackr-mcp-*-apple-darwin, …).
 for arch in x86_64 aarch64; do
   for candidate in \
@@ -54,3 +56,17 @@ for arch in x86_64 aarch64; do
     fi
   done
 done
+
+# Refuse to ship if a rust-triple / stackr-cli CLI archive is still present.
+leftover=0
+for f in stackr-*-unknown-linux-musl.tar.gz stackr-cli-*-unknown-linux-musl.tar.gz \
+  stackr-*-apple-darwin.tar.gz stackr-cli-*-apple-darwin.tar.gz; do
+  for match in $f; do
+    [ -e "$match" ] || continue
+    echo "rename-cli-archives: refusing leftover CLI archive $match (want stackr-<arch>-linux|darwin.tar.gz only)" >&2
+    leftover=1
+  done
+done
+if [ "$leftover" -ne 0 ]; then
+  exit 1
+fi

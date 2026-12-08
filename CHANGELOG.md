@@ -40,6 +40,11 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Fixed
 
+- CLI release assets are short names only (`stackr-<arch>-linux|darwin.tar.gz`):
+  `rename-cli-archives.sh` refuses leftover musl / `stackr-cli-*` CLI archives;
+  `install.sh`, npm, and `stackr update stackr` share `Platform::cli_archive_name` /
+  matching helpers; `check-cli-archive-contract.sh` + npm/Rust tests lock the contract.
+  Pre-short-name binaries must reinstall once via `install.sh` / npm / cargo.
 - GitHub Release notes: after renaming CLI archives to `stackr-<arch>-linux|darwin.tar.gz`,
   rewrite cargo-dist announcement links/labels (`scripts/rewrite-cli-release-notes.sh`) so
   the download table matches published assets (not dead `*-unknown-linux-musl` /
