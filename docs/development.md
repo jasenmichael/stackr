@@ -165,10 +165,11 @@ Published by the release job. Version locksteps with `VERSION`. Local changes: e
 
 ## Tests
 
-PR checks (also the local `pre-push` hook after `mise run setup`):
+Local gate (the `pre-push` hook after `mise run setup`; PR CI runs the cargo parts):
 
 ```sh
-mise run lint   # cargo fmt --check + clippy -D warnings
+mise run lint   # fmt + clippy, plus version-bump / npm / release-script tests and
+                #   check-cli-archive-contract.sh (CI's lint job runs fmt + clippy only)
 mise run test   # unit + integration; no network, no Docker E2E
 # or:
 cargo fmt --check --manifest-path src/Cargo.toml

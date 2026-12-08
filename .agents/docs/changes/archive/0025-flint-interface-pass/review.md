@@ -2,7 +2,8 @@
 
 **Branch:** `ui/flint-interface-pass` (from `origin/development`)  
 **Scope:** Dashboard, Apps, Services, Doctor, Settings + shell/nav.  
-**Out of scope:** Skills sync / Add package (change 0024 T6). Do not merge to `main`.
+**Out of scope:** Skills sync / Add package (change 0024 T6).  
+**Status:** shipped — merged to `development` in #26, released in v0.5.0.
 
 **Stack:** Nuxt 4 + Vue 3 custom CSS (`.card`, `.btn`, `.toolbar`, `.metric`); no shadcn-vue. Gui: gpui.  
 **Conventions:** `AGENTS.md`, `.agents/docs/spec-ui.md`.
