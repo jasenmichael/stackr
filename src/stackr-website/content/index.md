@@ -43,7 +43,7 @@ Install, update, and remove the tools on your machine from a folder of Markdown 
   :::
 
 #default
-:::div{class="max-w-xl mx-auto w-full text-left"}
+:::div{class="w-fit max-w-full mx-auto text-left"}
 ```bash
 curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh
 ```
@@ -116,7 +116,7 @@ See it
 #description
 CLI and desktop. Agents attach through MCP the same way.
 
-:::div{class="grid gap-6 md:grid-cols-2 max-w-3xl mx-auto"}
+:::div{class="grid gap-6 md:grid-cols-2 max-w-4xl mx-auto items-stretch"}
   :::div
   :shot{src="/images/gui.svg" alt="stackr desktop window"}
   :::

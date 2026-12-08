@@ -95,9 +95,10 @@ archives that keep cargo-dist names are left alone; rename then requires every n
 (`Platform::cli_archive_name`). `scripts/rewrite-cli-release-notes.sh` rewrites the
 GitHub Release download table to match. `scripts/check-cli-archive-contract.sh` (in
 `mise run lint`; sources the same `cli-archive-names.sh`) locks the consumer/publisher
-contract. Releases since v0.5.0 publish short names; v0.4.x and older binaries look for
-`stackr-cli-<rust-triple>.tar.gz` and must reinstall once via `install.sh` / npm / cargo.
-`STACKR_VERSION` pins on the current `install.sh` need `v0.5.0` or newer.
+contract. Releases on the short-name line publish `stackr-<arch>-linux|darwin.tar.gz`;
+v0.4.x and older binaries look for `stackr-cli-*` / rust-triple names and must reinstall
+once via `install.sh` / npm / cargo. Pin `STACKR_VERSION` to `v0.6.1` or `latest` — the
+v0.5.0 and v0.6.0 GitHub releases/tags were withdrawn and 404.
 A missing `CARGO_REGISTRY_TOKEN`
 fails the crates job. A trusted publisher that does not match `release.yml`
 fails the npm job. The GitHub Release is already created either way.
