@@ -22,12 +22,19 @@ impl Platform {
     }
 
     /// Short platform id used in CLI release asset names
-    /// (`stackr-<arch>-linux|darwin.tar.gz`). Build triples stay musl / apple-darwin.
+    /// (`stackr-<arch>-linux|darwin.tar.gz`). Build triples stay musl / apple-darwin;
+    /// published GitHub CLI assets never include `unknown`, `musl`, or `stackr-cli-`.
     pub fn release_target(&self) -> String {
         match self.os {
             "macos" => format!("{}-darwin", self.arch),
             _ => format!("{}-linux", self.arch),
         }
+    }
+
+    /// Published CLI archive for this platform: `stackr-<arch>-linux|darwin.tar.gz`.
+    /// Same string as `scripts/install.sh` and `src/npm/install.js`.
+    pub fn cli_archive_name(&self) -> String {
+        format!("stackr-{}.tar.gz", self.release_target())
     }
 
     /// Whether an app's `platforms` list allows this platform (empty = any).
@@ -64,5 +71,47 @@ mod tests {
         assert!(p.allowed_by(&["linux-x86_64".into()]));
         assert!(!p.allowed_by(&["macos-aarch64".into()]));
         assert_eq!(p.release_target(), "x86_64-linux");
+    }
+
+    /// Contract with install.sh / npm / rename-cli-archives: short names only.
+    #[test]
+    fn cli_archive_names_are_short_for_every_supported_platform() {
+        let cases = [
+            (
+                "linux",
+                "x86_64",
+                "x86_64-linux",
+                "stackr-x86_64-linux.tar.gz",
+            ),
+            (
+                "linux",
+                "aarch64",
+                "aarch64-linux",
+                "stackr-aarch64-linux.tar.gz",
+            ),
+            (
+                "macos",
+                "x86_64",
+                "x86_64-darwin",
+                "stackr-x86_64-darwin.tar.gz",
+            ),
+            (
+                "macos",
+                "aarch64",
+                "aarch64-darwin",
+                "stackr-aarch64-darwin.tar.gz",
+            ),
+        ];
+        for (os, arch, target, archive) in cases {
+            let p = Platform { os, arch };
+            assert_eq!(p.release_target(), target);
+            assert_eq!(p.cli_archive_name(), archive);
+            assert!(
+                !archive.contains("musl")
+                    && !archive.contains("unknown")
+                    && !archive.contains("stackr-cli"),
+                "CLI archive must be short: {archive}"
+            );
+        }
     }
 }

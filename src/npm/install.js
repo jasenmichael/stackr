@@ -8,26 +8,39 @@ const { spawnSync } = require("child_process");
 const version = require("./package.json").version;
 const release = "https://github.com/jasenmichael/stackr/releases/download";
 
-function targetTriple() {
-  const arch = { x64: "x86_64", arm64: "aarch64" }[process.arch];
-  const os = { linux: "linux", darwin: "darwin" }[process.platform];
+function targetTripleFor(platform, nodeArch) {
+  const arch = { x64: "x86_64", arm64: "aarch64" }[nodeArch];
+  const os = { linux: "linux", darwin: "darwin" }[platform];
   if (!arch || !os) {
     throw new Error(
-      `stackr supports Linux and macOS (this is ${process.platform} ${process.arch})`,
+      `stackr supports Linux and macOS (this is ${platform} ${nodeArch})`,
     );
   }
   return `${arch}-${os}`;
 }
 
+function targetTriple() {
+  return targetTripleFor(process.platform, process.arch);
+}
+
+/** Published CLI asset: `stackr-<arch>-linux|darwin.tar.gz` (no musl / unknown / stackr-cli). */
+function archiveNameFor(platform, nodeArch) {
+  return `stackr-${targetTripleFor(platform, nodeArch)}.tar.gz`;
+}
+
 function archiveName() {
-  return `stackr-${targetTriple()}.tar.gz`;
+  return archiveNameFor(process.platform, process.arch);
+}
+
+function guiArchiveNameFor(platform, nodeArch) {
+  if (platform !== "linux") return null;
+  const arch = { x64: "x86_64", arm64: "aarch64" }[nodeArch];
+  if (!arch) return null;
+  return `stackr-gui-${arch}-unknown-linux-gnu.tar.gz`;
 }
 
 function guiArchiveName() {
-  if (process.platform !== "linux") return null;
-  const arch = { x64: "x86_64", arm64: "aarch64" }[process.arch];
-  if (!arch) return null;
-  return `stackr-gui-${arch}-unknown-linux-gnu.tar.gz`;
+  return guiArchiveNameFor(process.platform, process.arch);
 }
 
 function download(url, dest) {
@@ -90,4 +103,11 @@ if (require.main === module) {
   });
 }
 
-module.exports = { targetTriple, archiveName, guiArchiveName };
+module.exports = {
+  targetTriple,
+  targetTripleFor,
+  archiveName,
+  archiveNameFor,
+  guiArchiveName,
+  guiArchiveNameFor,
+};
