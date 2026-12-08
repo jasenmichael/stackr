@@ -58,14 +58,18 @@ for arch in x86_64 aarch64; do
 done
 
 # Refuse to ship if a rust-triple / stackr-cli CLI archive is still present.
+# Anchor to CLI names only: stackr-<arch>-<triple> with a literal arch, or
+# stackr-cli-*. A bare stackr-*-<triple> glob also matches package archives
+# (stackr-mcp-x86_64-apple-darwin.tar.gz), which keep cargo-dist names by design.
 leftover=0
-for f in stackr-*-unknown-linux-musl.tar.gz stackr-cli-*-unknown-linux-musl.tar.gz \
-  stackr-*-apple-darwin.tar.gz stackr-cli-*-apple-darwin.tar.gz; do
-  for match in $f; do
-    [ -e "$match" ] || continue
-    echo "rename-cli-archives: refusing leftover CLI archive $match (want stackr-<arch>-linux|darwin.tar.gz only)" >&2
-    leftover=1
-  done
+for match in \
+  stackr-{x86_64,aarch64}-unknown-linux-musl.tar.gz \
+  stackr-{x86_64,aarch64}-apple-darwin.tar.gz \
+  stackr-cli-*.tar.gz
+do
+  [ -e "$match" ] || continue
+  echo "rename-cli-archives: refusing leftover CLI archive $match (want stackr-<arch>-linux|darwin.tar.gz only)" >&2
+  leftover=1
 done
 if [ "$leftover" -ne 0 ]; then
   exit 1
