@@ -40,6 +40,10 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Fixed
 
+- GitHub Release notes: after renaming CLI archives to `stackr-<arch>-linux|darwin.tar.gz`,
+  rewrite cargo-dist announcement links/labels (`scripts/rewrite-cli-release-notes.sh`) so
+  the download table matches published assets (not dead `*-unknown-linux-musl` /
+  `*-apple-darwin` URLs).
 - Version bump runs in Node (`scripts/workspace/version-bump.mjs` + `version.yml`), not
   `stackr release` / stackr-core. Squash bodies with `* feat:` / `* fix:` / `* perf:`
   bullets publish; title-only `release vX.Y.Z` still does not.

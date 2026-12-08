@@ -2,6 +2,7 @@
 # cargo-dist builds CLI archives as <pkg>-<rust-triple>.tar.gz (musl / apple-darwin).
 # Publish them as stackr-<arch>-linux|darwin.tar.gz with a matching inner dir.
 # Run from the release host job before scripts/sign-release.sh.
+# Pair with scripts/rewrite-cli-release-notes.sh so the GitHub Release body matches.
 #
 #   scripts/rename-cli-archives.sh <artifacts-dir>
 set -euo pipefail
