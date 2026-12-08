@@ -11,7 +11,7 @@ const url = computed(() => {
   <img
     :src="url"
     :alt="alt || ''"
-    class="w-full rounded-xl border border-default shadow-lg"
+    class="mx-auto w-full max-w-full rounded-xl border border-default shadow-md"
     loading="lazy"
   >
 </template>
