@@ -1,6 +1,6 @@
 # Body for release PR #34 (`development` → `main`, title `release v0.6.1`)
 
-Tip: `614c49ea4f5b90d8c2c1d1b144a4d514e8937ba5`. Compare: [v0.6.0...development](https://github.com/jasenmichael/stackr/compare/v0.6.0...development).
+Tip: `b33c4bf3015709e159fce8344e40686bcb056f28` (includes this bookkeeping commit). Compare: [v0.6.0...development](https://github.com/jasenmichael/stackr/compare/v0.6.0...development).
 
 ## Summary
 
@@ -51,6 +51,7 @@ E2E_FULL=1 ./tests/e2e/core-apps/run.sh
 
 ### On `origin/development` since `v0.6.0` (`550136cd`)
 
+- b33c4bf docs(release): refresh PR #34 body after docs land
 - 614c49e merge: land docs/v0.6.1-doc-audit onto development
 - 002fe59 docs(website): signal v0.6.1 and surface post-0.4.2 guide topics
 - e4770aa docs(changelog): mark M1/M2 archive-guard fixes as landed on development
