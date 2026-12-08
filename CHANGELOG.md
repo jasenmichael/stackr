@@ -11,6 +11,10 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
+### Fixed
+
+- GitHub release titles now match the tag (e.g. `v0.6.2`) instead of the changelog heading.
+
 ### Commits
 
 Commits since `v0.6.2` will be listed on the next release PR.
