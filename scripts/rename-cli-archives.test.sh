@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fixture test: rename publishes short CLI names only (no musl / apple-darwin / stackr-cli-),
-# and leaves package archives alone.
+# leaves package archives alone, and refuses to finish unless all four CLI archives exist.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 script="$root/scripts/rename-cli-archives.sh"
@@ -73,7 +73,23 @@ tar -xzf "$c1/stackr-x86_64-linux.tar.gz" -C "$stage"
 [ -f "$stage/stackr-x86_64-linux/stackr" ] || fail "bad inner dir in stackr-x86_64-linux.tar.gz"
 rm -rf "$stage"
 
-# --- Case 2: a stray stackr-cli- triple next to an already-renamed archive is refused.
+# --- Case 2: one CLI archive missing (no aarch64 darwin) must fail and name it.
+c2="$tmp/missing"
+mkdir -p "$c2"
+make_fake "$c2" "stackr-x86_64-unknown-linux-musl"
+make_fake "$c2" "stackr-aarch64-unknown-linux-musl"
+make_fake "$c2" "stackr-x86_64-apple-darwin"
+make_pkg "$c2" stackr-mcp-aarch64-apple-darwin.tar.gz
+set +e
+out=$("$script" "$c2" 2>&1)
+rc=$?
+set -e
+[ "$rc" -ne 0 ] || fail "missing aarch64-darwin: expected non-zero exit, got 0"
+grep -q 'missing CLI archive stackr-aarch64-darwin.tar.gz' <<<"$out" ||
+  fail "missing aarch64-darwin: message does not name the archive:
+$out"
+
+# --- Case 3: a stray stackr-cli- triple next to an already-renamed archive is refused.
 c3="$tmp/leftover"
 mkdir -p "$c3"
 for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do

@@ -3,11 +3,15 @@
 # Publish them as stackr-<arch>-linux|darwin.tar.gz with a matching inner dir.
 # Only short names are published. Do not leave rust-triple or stackr-cli-* CLI
 # archives in the artifact dir — install.sh, npm, and `stackr update stackr`
-# all request the short names. Run before scripts/sign-release.sh.
+# all request the short names. Fails unless every name in expect_cli
+# (scripts/cli-archive-names.sh) exists afterwards. Run before scripts/sign-release.sh.
 # Pair with scripts/rewrite-cli-release-notes.sh so the GitHub Release body matches.
 #
 #   scripts/rename-cli-archives.sh <artifacts-dir>
 set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=scripts/cli-archive-names.sh
+. "$here/cli-archive-names.sh"
 dir=${1:?artifacts dir}
 cd "$dir"
 
@@ -72,5 +76,16 @@ do
   leftover=1
 done
 if [ "$leftover" -ne 0 ]; then
+  exit 1
+fi
+
+# Refuse to ship an incomplete CLI set: every consumer-requested name must exist.
+missing=0
+for name in "${expect_cli[@]}"; do
+  [ -f "$name" ] && continue
+  echo "rename-cli-archives: missing CLI archive $name (need all ${#expect_cli[@]}: ${expect_cli[*]})" >&2
+  missing=1
+done
+if [ "$missing" -ne 0 ]; then
   exit 1
 fi
