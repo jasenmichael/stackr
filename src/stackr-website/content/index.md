@@ -43,12 +43,14 @@ Install, update, and remove the tools on your machine from a folder of Markdown 
   :::
 
 #default
+:::div{class="max-w-xl mx-auto w-full text-left"}
 ```bash
 curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh
 ```
+:::
 ::
 
-::div{class="px-4 sm:px-6 lg:px-8 -mt-4 mb-16 max-w-5xl mx-auto"}
+::div{class="px-4 sm:px-6 lg:px-8 -mt-4 mb-12 max-w-3xl mx-auto"}
   :::div
   :shot{src="/images/cli.svg" alt="stackr CLI installing jq"}
   :::
@@ -114,7 +116,7 @@ See it
 #description
 CLI and desktop. Agents attach through MCP the same way.
 
-:::div{class="grid gap-8 md:grid-cols-2 max-w-5xl mx-auto"}
+:::div{class="grid gap-6 md:grid-cols-2 max-w-3xl mx-auto"}
   :::div
   :shot{src="/images/gui.svg" alt="stackr desktop window"}
   :::
