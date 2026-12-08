@@ -18,13 +18,12 @@ A merge to `main` creates the next tag from the commits. Signing is in
   `install.sh`, npm, and `stackr update stackr` share `Platform::cli_archive_name` /
   matching helpers; `check-cli-archive-contract.sh` + npm/Rust tests lock the contract.
   Pre-short-name binaries must reinstall once via `install.sh` / npm / cargo.
-- Release rename leftover check matches **CLI** names only
-  (`stackr-{x86_64,aarch64}-<triple>.tar.gz` / `stackr-cli-*`), so package archives that
-  keep cargo-dist names (`stackr-mcp-…-apple-darwin.tar.gz`, etc.) are not false leftovers
-  (`fix/cli-archive-guards` M1 — pending merge to `development`).
-- Release rename requires all four short CLI archives (`scripts/cli-archive-names.sh`
-  shared with `check-cli-archive-contract.sh`) before publish
-  (`fix/cli-archive-guards` M2 — pending merge to `development`).
+- Fixed leftover CLI archive rename globs that also matched package archives such as
+  `stackr-mcp-*.tar.gz` (leftover check is CLI names only:
+  `stackr-{x86_64,aarch64}-<triple>.tar.gz` / `stackr-cli-*`).
+- Require all four short CLI archives
+  (`stackr-{x86_64,aarch64}-{linux,darwin}.tar.gz`) before publish, via shared
+  `scripts/cli-archive-names.sh` (also sourced by `check-cli-archive-contract.sh`).
 
 ### Commits
 
