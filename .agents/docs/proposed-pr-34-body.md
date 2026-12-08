@@ -89,8 +89,9 @@ E2E_FULL=1 ./tests/e2e/core-apps/run.sh
 - 1b594c9c fix(release): require all four short CLI archives after rename
 - e96a8506 fix(release): anchor leftover CLI archive check to CLI names
 
-**Docs `docs/v0.6.1-doc-audit`:**
+**Docs `docs/v0.6.1-doc-audit` (tip `8f59ece0`):**
 
+- 8f59ece0 docs(release): Flint M1/M2 changelog + tip PR #34 body
 - 58fa5426 docs(development): say what mise run lint runs and that CI lint is fmt+clippy only
 - 684c03fc docs(change): archive shipped flint interface pass as 0025
 - 439540fb docs(agents): point the tip-accuracy rule at the current release PR, not #23
@@ -102,4 +103,3 @@ E2E_FULL=1 ./tests/e2e/core-apps/run.sh
 - 33b47d7d docs(roadmap): last tag v0.6.0; tip is the v0.6.1 cut
 - 0c01d179 docs(changelog): seal 0.5.0 and 0.6.0; Unreleased holds only v0.6.1 work
 - 597efc1e docs(cli): match stack add/sync flags to the CLI
-- *(plus tip commit from this docs audit pass — run `git log origin/development..docs/v0.6.1-doc-audit --oneline` after merge)*
