@@ -30,7 +30,7 @@ docker/                       Dockerfiles + compose + .dockerignore (docs/docker
 .agents/workspace.json        packages, skill profiles, root allowlist
 docs/                         human guide (website generates from these pages)
 ROADMAP.md / .agents/docs/    roadmap; decisions; ADRs; changes/; templates/
-scripts/                      install, sign-release, rename-cli-archives, check-cli-archive-contract, pack-webui, workspace tools
+scripts/                      install, sign-release, rename-cli-archives, cli-archive-names, check-cli-archive-contract, pack-webui, workspace tools
 mise.toml                     tool pins and tasks; lint runs CLI archive contract checks
 tests/e2e/                    Docker E2E (real core apps, needs network)
 build/                        git-ignored; mirrors src/ (stackr, stackr-website, stackr-webui, packages)
@@ -50,8 +50,9 @@ build/                        git-ignored; mirrors src/ (stackr, stackr-website,
   `stackr skills add|remove|sync` (ADR 0005). Gui and webui Settings may Save intentional
   full-file edits. Do not claim “stackr never edits config” in UI copy.
 - **Docs stay tip-accurate.** Every user-facing commit updates `CHANGELOG.md` `[Unreleased]`,
-  human `docs/` / SPEC / ADR / ROADMAP as needed, and refreshes open draft release PR #23
-  (summary, changelog bullets, commit list through tip). Do not leave bookkeeping for “later.”
+  human `docs/` / SPEC / ADR / ROADMAP as needed, and refreshes the open draft release PR
+  (`development` → `main`, `release vX.Y.Z`; v0.6.1 is #34): summary, changelog bullets,
+  commit list through tip. Do not leave bookkeeping for “later.”
 - "Installed" is always probed (PATH `exposes` on fresh-shell PATH **and** `version` when a version probe exists; or `version` alone when no PATH exposes), never read from `state.json`. `exposes` is the catalog (PATH + service-kind links); see SPEC §1.1 / §4.2.1 / §6.4.
 - Never hard-code binary locations. The exception: `github-release` / `appimage` / `deb` place bins in `~/.local/bin`.
 - Core apps stay user-level: no `sudo` in any core app recipe.

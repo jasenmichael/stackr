@@ -66,8 +66,8 @@ app’s `check:` field (registry shorthand or a shell command). Recipe details:
 [apps.md](apps.md#check-latest-version). Cache applies unless `--refresh`.
 
 Release self-update downloads `stackr-<arch>-linux|darwin.tar.gz` (same names as
-`install.sh` / npm). Builds that still look for `*-unknown-linux-musl` /
-`stackr-cli-*` must reinstall once with
+`install.sh` / npm; published since v0.5.0). v0.4.x and older binaries look for
+`stackr-cli-<arch>-unknown-linux-musl` / `-apple-darwin` and must reinstall once with
 [install.sh](https://jasenmichael.github.io/stackr/install.sh), npm, or cargo —
 see [release.md](release.md).
 
@@ -108,9 +108,11 @@ stackr app pin <id> --clear
 ### Stacks
 
 ```sh
-stackr stack add <dir|git-url> [--enable …] [--install] [--yes]
+stackr stack add <dir|git-url> [--ref <ref>] [--subdir <dir>] [--name <name>]
+                 [--enable all|default|<ids>] [--install]
+                 [--on-conflict refuse|keep|replace] [--replace-all|--keep-all]
 stackr stack list
-stackr stack sync [--replace|--keep|…]
+stackr stack sync [<name>…] [--on-conflict refuse|keep|replace] [--replace-all|--keep-all]
 stackr stack remove <name> [--purge-files]
 ```
 

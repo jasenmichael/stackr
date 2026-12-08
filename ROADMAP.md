@@ -3,7 +3,7 @@
 Where stackr is headed. [SPEC.md](SPEC.md) is the source of truth;
 [decisions.md](.agents/docs/decisions.md) records why things are the way they are.
 
-## Done (development tip → next tag v0.5.0; last tag v0.4.2)
+## Done (last tag v0.6.0; development tip → release v0.6.1)
 
 Milestones M0–M4 from SPEC §14: app files and core sync, the runner with PATH refresh,
 plans and locking, version checks and pins, `github-release`, `doctor` and `setup`, external
@@ -23,9 +23,13 @@ sudo password handshake (`STACKR_SUDO_PASSWORD_STDIN`, same as gui; MCP read-onl
 webui release requires Bun `--compile` in CI; webui live run log (WebSocket `/ws/run` + SSE fallback); typed `flatpak` / `apt` sources +
 core app `flatpak`; root `skills/` + `stackr.yml` `skills:` / `npx skills` (ADR 0005);
 webui/gui Flint interface pass (mobile nav, density, entry points); core apps dropped
-`fzf` / `lazygit` / `neovim` / `tmux`. Last published tag `v0.4.2`. Tip on `development`
-is the draft cut **release v0.5.0**. Day-to-day staging on `development`; release via
-draft PR → `main`.
+`fzf` / `lazygit` / `neovim` / `tmux`; Node version bump (`version-bump.mjs`); GitHub
+Release notes rewritten for short CLI archive names (v0.6.0); CLI archive names locked to
+`stackr-<arch>-linux|darwin.tar.gz` across rename / install.sh / npm / self-update
+(`check-cli-archive-contract.sh`); pending on `fix/cli-archive-guards`: leftover globs
+CLI-only + require all four short archives (`cli-archive-names.sh`). Last published tag
+`v0.6.0`. Tip on `development` is the draft cut **release v0.6.1** (PR #34). Day-to-day
+staging on `development`; release via draft PR → `main`.
 
 ## Next
 

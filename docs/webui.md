@@ -20,7 +20,7 @@ toggle + Settings + GitHub footer; dir + app counts. Dark default; brand pink / 
 **Development:**
 
 ```sh
-cargo run -p stackr-cli -- webui
+cargo run --manifest-path src/Cargo.toml -p stackr-cli -- webui
 # or: cd src/stackr-webui && pnpm install && pnpm run dev
 ```
 

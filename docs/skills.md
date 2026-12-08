@@ -98,7 +98,7 @@ Validates with `stackr app validate <id>`.
 ### stackr-troubleshoot
 
 Diagnose install/PATH/doctor problems. Runs `stackr doctor --json`, reads
-`$STACKR_DIR/logs/`, narrows with `info` / `status` / `validate`, explains each issue with
+`$STACKR_DIR/logs/`, narrows with `info` / `app validate`, explains each issue with
 evidence, and **mutates only with consent** (`--dry-run` first). Never sends sudo passwords
 through MCP.
 

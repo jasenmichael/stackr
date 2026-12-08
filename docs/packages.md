@@ -14,7 +14,7 @@ signed archive into `~/.local/bin` when the binary is missing (same idea as `sta
 | | Production | Development |
 | --- | --- | --- |
 | Install | curl script, `cargo install stackr-cli`, or `npm i -g @jasenmichael/stackr` | git checkout |
-| CLI on `PATH` | Yes | No — `cargo run -p stackr-cli -- …` from the project dir |
+| CLI on `PATH` | Yes | No — `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- …` from the repo root |
 | `stackr gui\|webui\|mcp\|…` | Downloads matching release bin into `~/.local/bin` (on `PATH`) | Cargo-builds under `build/stackr/` or runs `src/stackr-webui` with bun/pnpm. Never installs those onto `PATH` |
 
 ## Matrix

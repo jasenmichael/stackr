@@ -20,8 +20,8 @@ cargo install stackr-cli   # crates.io name; the command is still `stackr`
 Put `~/.local/bin` on your `PATH` if the shell installer says so. Then
 `stackr gui` / `stackr webui` / `stackr mcp` download into that dir when missing.
 
-**Development** is different: clone the repo and run from the project dir with
-`cargo run -p stackr-cli -- …`. Dev never puts package bins on `PATH`. Details:
+**Development** is different: clone the repo and run from the repo root with
+`cargo run --manifest-path src/Cargo.toml -p stackr-cli -- …`. Dev never puts package bins on `PATH`. Details:
 [development.md](development.md).
 
 ## First five minutes

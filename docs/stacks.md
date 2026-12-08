@@ -14,7 +14,8 @@ stackr stack remove <name>
 ```
 
 Provenance lives in `$STACKR_DIR/stacks.json` (machine JSON), not inside your apps git
-repo. Collisions with core or another stack: refuse / keep / replace (flags and prompts).
+repo. Collisions with core or another stack: `--on-conflict refuse|keep|replace`
+(default `refuse`); changed files on sync: `--replace-all` / `--keep-all` or prompts.
 
 Fixture example used in Docker E2E: `tests/e2e/stack-example/stack` with
 `docker/stack-example/Dockerfile`. See [docker.md](docker.md).

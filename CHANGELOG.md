@@ -2,14 +2,50 @@
 
 All notable changes to stackr. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/). Unreleased lists each commit since the last
-tag, newest first, then the behavior those commits leave in place. A tagged version
-links to that tag's commit history.
+[Semantic Versioning](https://semver.org/). Unreleased lists the behavior merged since
+the last tag; the open release PR lists each commit. A tagged version links to that
+tag's release and commit history.
 
 A merge to `main` creates the next tag from the commits. Signing is in
 [docs/release.md](docs/release.md).
 
 ## [Unreleased]
+
+### Fixed
+
+- CLI release assets are short names only (`stackr-<arch>-linux|darwin.tar.gz`):
+  `rename-cli-archives.sh` refuses leftover musl / `stackr-cli-*` CLI archives;
+  `install.sh`, npm, and `stackr update stackr` share `Platform::cli_archive_name` /
+  matching helpers; `check-cli-archive-contract.sh` + npm/Rust tests lock the contract.
+  Pre-short-name binaries must reinstall once via `install.sh` / npm / cargo.
+- Fixed leftover CLI archive rename globs that also matched package archives such as
+  `stackr-mcp-*.tar.gz` (leftover check is CLI names only:
+  `stackr-{x86_64,aarch64}-<triple>.tar.gz` / `stackr-cli-*`).
+- Require all four short CLI archives
+  (`stackr-{x86_64,aarch64}-{linux,darwin}.tar.gz`) before publish, via shared
+  `scripts/cli-archive-names.sh` (also sourced by `check-cli-archive-contract.sh`).
+
+### Commits
+
+Commits since `v0.6.0` are listed on [release PR #34](https://github.com/jasenmichael/stackr/pull/34).
+Compare: [v0.6.0...development](https://github.com/jasenmichael/stackr/compare/v0.6.0...development).
+
+## [0.6.0] - 2026-12-08
+
+Release [v0.6.0](https://github.com/jasenmichael/stackr/releases/tag/v0.6.0) (PR #32).
+Compare [v0.5.0...v0.6.0](https://github.com/jasenmichael/stackr/compare/v0.5.0...v0.6.0).
+
+### Fixed
+
+- GitHub Release notes: after renaming CLI archives to `stackr-<arch>-linux|darwin.tar.gz`,
+  rewrite cargo-dist announcement links/labels (`scripts/rewrite-cli-release-notes.sh`) so
+  the download table matches published assets (not dead `*-unknown-linux-musl` /
+  `*-apple-darwin` URLs).
+
+## [0.5.0] - 2026-12-07
+
+Release [v0.5.0](https://github.com/jasenmichael/stackr/releases/tag/v0.5.0) (PRs #23, #31).
+Compare [v0.4.2...v0.5.0](https://github.com/jasenmichael/stackr/compare/v0.4.2...v0.5.0).
 
 ### Added
 
@@ -40,15 +76,6 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Fixed
 
-- CLI release assets are short names only (`stackr-<arch>-linux|darwin.tar.gz`):
-  `rename-cli-archives.sh` refuses leftover musl / `stackr-cli-*` CLI archives;
-  `install.sh`, npm, and `stackr update stackr` share `Platform::cli_archive_name` /
-  matching helpers; `check-cli-archive-contract.sh` + npm/Rust tests lock the contract.
-  Pre-short-name binaries must reinstall once via `install.sh` / npm / cargo.
-- GitHub Release notes: after renaming CLI archives to `stackr-<arch>-linux|darwin.tar.gz`,
-  rewrite cargo-dist announcement links/labels (`scripts/rewrite-cli-release-notes.sh`) so
-  the download table matches published assets (not dead `*-unknown-linux-musl` /
-  `*-apple-darwin` URLs).
 - Version bump runs in Node (`scripts/workspace/version-bump.mjs` + `version.yml`), not
   `stackr release` / stackr-core. Squash bodies with `* feat:` / `* fix:` / `* perf:`
   bullets publish; title-only `release vX.Y.Z` still does not.
@@ -97,10 +124,6 @@ A merge to `main` creates the next tag from the commits. Signing is in
 - `services:` is the only place a long-running process is defined; service-kind exposes are link-only. Orphan `services:` get a synthesized expose with a validate warning (migration shim).
 - Bare YAML-boolish/`number` `exposes` entries are parse errors (quote names like `"n"`).
 
-### Commits
-
-All commits since `v0.4.2` are on `development`, linked on [draft PR #23](https://github.com/jasenmichael/stackr/pull/23) (always refreshed to tip). Compare: [v0.4.2...development](https://github.com/jasenmichael/stackr/compare/v0.4.2...development).
-
 ## [0.4.2] - 2026-12-02
 
 Patch on the 0.4 line (signing / release packaging). Details:
@@ -113,8 +136,8 @@ Patch on the 0.4 line. Details:
 
 ## [0.4.0] - 2026-12-01
 
-gui ≡ webui, Services UI, brand theme, packages on the same tag. Behavior since v0.3.0
-is listed under [Unreleased] until the next main cut seals it. Details:
+gui ≡ webui, Services UI, brand theme, packages on the same tag. Behavior added
+after the 0.4 line is listed under [0.5.0]. Details:
 [v0.4.0](https://github.com/jasenmichael/stackr/releases/tag/v0.4.0).
 
 ## [0.3.0] - 2026-12-01
