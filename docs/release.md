@@ -87,15 +87,17 @@ the desktop headers first, because `cargo publish` compiles `stackr-gui`. The `n
 The npm package downloads `stackr-<arch>-linux|darwin.tar.gz` for its own version
 (same asset name as `install.sh` / self-update; Cargo package on crates.io is still
 `stackr-cli`). Linux builds remain musl; `scripts/rename-cli-archives.sh` shortens the
-cargo-dist triple to `stackr-<arch>-linux|darwin.tar.gz` before signing and refuses to
-leave rust-triple / `stackr-cli-*` CLI archives in the artifact dir. `install.sh`,
+cargo-dist triple to `stackr-<arch>-linux|darwin.tar.gz` before signing. Leftover detection
+matches **CLI** names only (`stackr-{x86_64,aarch64}-<triple>` / `stackr-cli-*`) so package
+archives that keep cargo-dist names are left alone; rename then requires every name in
+`scripts/cli-archive-names.sh` (all four short CLI archives) before signing. `install.sh`,
 `src/npm/install.js`, and `stackr update stackr` all request those short names
 (`Platform::cli_archive_name`). `scripts/rewrite-cli-release-notes.sh` rewrites the
 GitHub Release download table to match. `scripts/check-cli-archive-contract.sh` (in
-`mise run lint`) locks the consumer/publisher contract. Releases since v0.5.0 publish
-short names; v0.4.x and older binaries look for `stackr-cli-<rust-triple>.tar.gz` and
-must reinstall once via `install.sh` / npm / cargo. `STACKR_VERSION` pins on the current
-`install.sh` need `v0.5.0` or newer.
+`mise run lint`; sources the same `cli-archive-names.sh`) locks the consumer/publisher
+contract. Releases since v0.5.0 publish short names; v0.4.x and older binaries look for
+`stackr-cli-<rust-triple>.tar.gz` and must reinstall once via `install.sh` / npm / cargo.
+`STACKR_VERSION` pins on the current `install.sh` need `v0.5.0` or newer.
 A missing `CARGO_REGISTRY_TOKEN`
 fails the crates job. A trusted publisher that does not match `release.yml`
 fails the npm job. The GitHub Release is already created either way.

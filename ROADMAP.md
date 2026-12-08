@@ -26,9 +26,10 @@ webui/gui Flint interface pass (mobile nav, density, entry points); core apps dr
 `fzf` / `lazygit` / `neovim` / `tmux`; Node version bump (`version-bump.mjs`); GitHub
 Release notes rewritten for short CLI archive names (v0.6.0); CLI archive names locked to
 `stackr-<arch>-linux|darwin.tar.gz` across rename / install.sh / npm / self-update
-(`check-cli-archive-contract.sh`). Last published tag `v0.6.0`. Tip on `development` is
-the draft cut **release v0.6.1** (PR #34). Day-to-day staging on `development`; release
-via draft PR → `main`.
+(`check-cli-archive-contract.sh`); pending on `fix/cli-archive-guards`: leftover globs
+CLI-only + require all four short archives (`cli-archive-names.sh`). Last published tag
+`v0.6.0`. Tip on `development` is the draft cut **release v0.6.1** (PR #34). Day-to-day
+staging on `development`; release via draft PR → `main`.
 
 ## Next
 

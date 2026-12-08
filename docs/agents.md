@@ -83,7 +83,7 @@ Or `"command": "stackr-mcp"` if that binary is on `PATH` / `STACKR_MCP`.
 | `info_app` | `stackr --json info <id>` |
 | `doctor` | `stackr --json doctor` |
 | `check` | `stackr --json check [ids…]` |
-| `status` | `stackr --json status [ids…]` |
+| `status` | Same AppStatus JSON as `stackr --json list` (MCP tool name; there is no `stackr status` CLI) |
 | `skills_list` | `stackr skills list` |
 | `skills_add` | `stackr skills add <package>` (writes `skills:` + `npx skills`) |
 | `skills_remove` | `stackr skills remove <package>` |

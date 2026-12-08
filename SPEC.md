@@ -529,8 +529,9 @@ stubs where noted. Frontmatter `enabled`/`pin` edits are hand-written (no YAML r
 - CLI targets: `x86_64`/`aarch64` Linux **musl** and `x86_64`/`aarch64` macOS. Published
   asset names are short: `stackr-<arch>-linux.tar.gz` /
   `stackr-<arch>-darwin.tar.gz` (no `-cli`, `unknown`, or `musl` in the asset name;
-  rename after cargo-dist; install.sh / npm / self-update share that contract; see
-  docs/release.md).
+  rename after cargo-dist; leftover check is CLI-name-only so package archives keep
+  cargo-dist names; all four short CLI archives required before publish; install.sh /
+  npm / self-update share that contract; see docs/release.md).
 - Package archives (job `build-packages`): `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`,
   `stackr-services`, `stackr-webui` as `<bin>-<arch>-unknown-linux-gnu.tar.gz` on the **same tag**.
   `stackr gui|webui|mcp|mcp-server|services` install like self-update when the binary is missing.

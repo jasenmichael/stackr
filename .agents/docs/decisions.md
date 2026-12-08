@@ -54,10 +54,12 @@ Details: `spec-gui.md`.
     The owner chose this on 2026-11-30. GitHub release CLI archives are named
     `stackr-<arch>-linux.tar.gz` / `stackr-<arch>-darwin.tar.gz` (no `-cli` in the
     GitHub asset; Linux is still musl; `scripts/rename-cli-archives.sh` shortens
-    cargo-dist triples to short names only before signing and fails if a rust-triple /
-    `stackr-cli-*` CLI archive remains; install.sh / npm / self-update share that
-    contract (`scripts/check-cli-archive-contract.sh`); `scripts/rewrite-cli-release-notes.sh`
-    rewrites the announcement table to match). crates.io stays `stackr-cli`. `stackr-core`,
+    cargo-dist triples to short names only before signing, refuses leftover **CLI**
+    rust-triple / `stackr-cli-*` names (not package archives), and requires all four
+    short CLI archives from `scripts/cli-archive-names.sh`; install.sh / npm /
+    self-update share that contract (`scripts/check-cli-archive-contract.sh`);
+    `scripts/rewrite-cli-release-notes.sh` rewrites the announcement table to match).
+    crates.io stays `stackr-cli`. `stackr-core`,
     `stackr-cli`, and `stackr-gui` are published at the same version. The workspace
     pins `stackr-core` with `=X.Y.Z`.
   - Versions stay matched per install path (owner, 2026-11-30). A cargo install gets

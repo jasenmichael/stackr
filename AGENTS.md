@@ -30,7 +30,7 @@ docker/                       Dockerfiles + compose + .dockerignore (docs/docker
 .agents/workspace.json        packages, skill profiles, root allowlist
 docs/                         human guide (website generates from these pages)
 ROADMAP.md / .agents/docs/    roadmap; decisions; ADRs; changes/; templates/
-scripts/                      install, sign-release, rename-cli-archives, check-cli-archive-contract, pack-webui, workspace tools
+scripts/                      install, sign-release, rename-cli-archives, cli-archive-names, check-cli-archive-contract, pack-webui, workspace tools
 mise.toml                     tool pins and tasks; lint runs CLI archive contract checks
 tests/e2e/                    Docker E2E (real core apps, needs network)
 build/                        git-ignored; mirrors src/ (stackr, stackr-website, stackr-webui, packages)
