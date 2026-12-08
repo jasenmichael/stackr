@@ -10,7 +10,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.6.2"
 edition = "2024"
 rust-version = "1.89"
 license = "GPL-3.0-only"
@@ -19,7 +19,7 @@ homepage = "https://jasenmichael.github.io/stackr"
 authors = ["jasenmichael"]
 
 [workspace.dependencies]
-stackr-core = { path = "stackr-core", version = "=0.5.0" }
+stackr-core = { path = "stackr-core", version = "=0.6.2" }
 anyhow = "1.0.105"
 thiserror = "2.0.21"
 serde = { version = "1.0", features = ["derive"] }

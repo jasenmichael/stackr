@@ -11,6 +11,21 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
+### Commits
+
+Commits since `v0.6.2` will be listed on the next release PR.
+Compare: [v0.6.2...development](https://github.com/jasenmichael/stackr/compare/v0.6.2...development).
+
+## [0.6.2] - 2026-12-08
+
+Release [v0.6.2](https://github.com/jasenmichael/stackr/releases/tag/v0.6.2).
+Compare [v0.4.2...v0.6.2](https://github.com/jasenmichael/stackr/compare/v0.4.2...v0.6.2).
+
+This is the real publish for the cut that landed via PR #34. After earlier tag deletions, an
+auto Version job briefly attempted `v0.5.0` (chore on `main`); that Release run was cancelled
+and the remote `v0.5.0` tag was removed. crates.io `0.5.0` / `0.6.0` stay yanked; npm keeps
+those versions published but this cut ships as **0.6.2**.
+
 ### Fixed
 
 - CLI release assets are short names only (`stackr-<arch>-linux|darwin.tar.gz`):
@@ -24,11 +39,15 @@ A merge to `main` creates the next tag from the commits. Signing is in
 - Require all four short CLI archives
   (`stackr-{x86_64,aarch64}-{linux,darwin}.tar.gz`) before publish, via shared
   `scripts/cli-archive-names.sh` (also sourced by `check-cli-archive-contract.sh`).
+- Pin docs: `STACKR_VERSION` examples use `v0.6.2` or `latest`; `v0.5.0` and `v0.6.0`
+  GitHub releases/tags were withdrawn and 404.
 
-### Commits
+### Added / docs / website
 
-Commits since `v0.6.0` are listed on [release PR #34](https://github.com/jasenmichael/stackr/pull/34).
-Compare: [v0.6.0...development](https://github.com/jasenmichael/stackr/compare/v0.6.0...development).
+- Docs audit for the cut (changelog/SPEC/ROADMAP/docs/agents/skills/AGENTS tip-accurate).
+- Website: v0.6.x cut signal, post-0.4.2 guide topics (skills via `npx`, short CLI archives,
+  structured `exposes`, nix/flatpak/apt), fit-content hero curl, equal See it shots
+  (`agents.svg` 960×560).
 
 ## [0.6.0] - 2026-12-08
 
@@ -194,7 +213,8 @@ Full tag history: [commits on `v0.0.1`](https://github.com/jasenmichael/stackr/c
 - **CLI core.** Declarative app files, core sync, plans, PATH probe, doctor, setup, stacks,
   self-update foundations.
 
-[Unreleased]: https://github.com/jasenmichael/stackr/compare/v0.4.2...development
+[Unreleased]: https://github.com/jasenmichael/stackr/compare/v0.6.2...development
+[0.6.2]: https://github.com/jasenmichael/stackr/compare/v0.4.2...v0.6.2
 [0.4.2]: https://github.com/jasenmichael/stackr/releases/tag/v0.4.2
 [0.4.1]: https://github.com/jasenmichael/stackr/releases/tag/v0.4.1
 [0.4.0]: https://github.com/jasenmichael/stackr/releases/tag/v0.4.0

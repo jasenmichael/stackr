@@ -3,7 +3,7 @@
 Where stackr is headed. [SPEC.md](SPEC.md) is the source of truth;
 [decisions.md](.agents/docs/decisions.md) records why things are the way they are.
 
-## Done (last tag v0.6.0; development tip → release v0.6.1)
+## Done (last tag v0.6.0; development tip → release v0.6.2)
 
 Milestones M0–M4 from SPEC §14: app files and core sync, the runner with PATH refresh,
 plans and locking, version checks and pins, `github-release`, `doctor` and `setup`, external
@@ -28,7 +28,7 @@ Release notes rewritten for short CLI archive names (v0.6.0); CLI archive names 
 `stackr-<arch>-linux|darwin.tar.gz` across rename / install.sh / npm / self-update
 (`check-cli-archive-contract.sh`); pending on `fix/cli-archive-guards`: leftover globs
 CLI-only + require all four short archives (`cli-archive-names.sh`). Last published tag
-`v0.6.0`. Tip on `development` is the draft cut **release v0.6.1** (PR #34). Day-to-day
+`v0.6.0`. Tip on `development` is the draft cut **release v0.6.2** (after PR #34 merge repair). Day-to-day
 staging on `development`; release via draft PR → `main`.
 
 ## Next
