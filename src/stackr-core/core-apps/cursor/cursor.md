@@ -26,6 +26,19 @@ install: |
     linux)
       app="$("$STACKR_BIN" download "https://api2.cursor.sh/updates/download/golden/linux-${a}/cursor/${pin}")"
       chmod 755 "$app" && ln -sfn "$app" "$HOME/.local/bin/cursor"
+      mkdir -p "$HOME/.local/share/applications"
+      {
+        printf '%s\n' \
+          '[Desktop Entry]' \
+          'Type=Application' \
+          'Name=Cursor' \
+          'Comment=Cursor editor' \
+          "Exec=$HOME/.local/bin/cursor %U" \
+          "TryExec=$HOME/.local/bin/cursor" \
+          'Terminal=false' \
+          'Categories=Development;IDE;' \
+          'StartupWMClass=Cursor'
+      } >"$HOME/.local/share/applications/cursor.desktop"
       ;;
     macos)
       dmg="$("$STACKR_BIN" download "https://api2.cursor.sh/updates/download/golden/darwin-${a}/cursor/${pin}")"
@@ -50,6 +63,19 @@ update: |
     linux)
       app="$("$STACKR_BIN" download --force "https://api2.cursor.sh/updates/download/golden/linux-${a}/cursor/${pin}")"
       chmod 755 "$app" && ln -sfn "$app" "$HOME/.local/bin/cursor"
+      mkdir -p "$HOME/.local/share/applications"
+      {
+        printf '%s\n' \
+          '[Desktop Entry]' \
+          'Type=Application' \
+          'Name=Cursor' \
+          'Comment=Cursor editor' \
+          "Exec=$HOME/.local/bin/cursor %U" \
+          "TryExec=$HOME/.local/bin/cursor" \
+          'Terminal=false' \
+          'Categories=Development;IDE;' \
+          'StartupWMClass=Cursor'
+      } >"$HOME/.local/share/applications/cursor.desktop"
       ;;
     macos)
       dmg="$("$STACKR_BIN" download --force "https://api2.cursor.sh/updates/download/golden/darwin-${a}/cursor/${pin}")"
@@ -70,6 +96,7 @@ update: |
 uninstall: |
   set -euo pipefail
   rm -f "$HOME/.local/bin/cursor" "$HOME/.local/bin/agent" "$HOME/.local/bin/cursor-agent"
+  rm -f "$HOME/.local/share/applications/cursor.desktop"
   rm -rf "$HOME/Applications/Cursor.app"
   rm -rf "$HOME/.local/share/cursor-agent"
 purge: |
@@ -80,7 +107,9 @@ purge: |
 # Cursor
 
 - **Desktop** → command `cursor` (AppImage on Linux, `.app` on macOS). Cached beside this
-  file with `stackr download`; skipped when that filename already exists.
+  file with `stackr download`; skipped when that filename already exists. On Linux the
+  install also writes `~/.local/share/applications/cursor.desktop` so the app menu can
+  launch it.
 - **Agent CLI** → command `agent` via `https://cursor.com/install` (also `cursor-agent`).
 
 `STACKR_OS` / `STACKR_ARCH` / `STACKR_PIN` / `STACKR_BIN` are injected by stackr for every
