@@ -11,6 +11,14 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
+### Fixed
+
+- Web UI release binary: public files (icon, `/_nuxt` scripts) are inlined into the
+  bundle. `bun --compile` was looking for them at `/$bunfs/public`, returning a short
+  JSON 404 with the real file's `Content-Length`, so the logo never loaded and filter
+  chips did nothing.
+- GitHub release titles now match the tag (e.g. `v0.6.2`) instead of the changelog heading.
+
 ### Commits
 
 Commits since `v0.6.2` will be listed on the next release PR.
