@@ -76,7 +76,9 @@ Packages ship on the same tag as the CLI: `stackr-gui`, `stackr-mcp`,
 `<bin>-<arch>-unknown-linux-gnu.tar.gz`. `stackr webui|mcp|mcp-server|services|gui`
 download the matching archive when the binary is missing (same signature check as
 self-update). Webui release pack (`scripts/pack-webui-release.sh`) prefers
-`bun build --compile` of the Nitro server; release CI sets
+`bun build --compile` of the Nitro server (`src/stackr-webui/nuxt.config.ts` sets
+`nitro.serveStatic: 'inline'` so compiled binaries serve `public/` assets such as
+`icon.png`, favicons, and `/_nuxt` without reading `/$bunfs/public`); release CI sets
 `STACKR_WEBUI_REQUIRE_COMPILE=1` so a compile failure fails the job instead of
 silently shipping a Bun/Node launcher + `stackr-webui.d`. Local packs still fall
 back unless that env is set. Host prefers a release binary, then Bun, then pnpm.
