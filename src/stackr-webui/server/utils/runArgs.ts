@@ -15,6 +15,11 @@ const ROOTS = new Set([
   'app',
   'doctor',
   'skills',
+  'host',
+  'cache',
+  'init',
+  'override',
+  'adopt',
 ])
 
 const SAFE = /^[A-Za-z0-9._@/:+=~,-]+$/
@@ -44,6 +49,11 @@ export function normalizeRunArgs(
       || root === 'uninstall'
       || root === 'update'
       || root === 'setup'
+      || root === 'init'
+      || root === 'override'
+      || root === 'adopt'
+      || (root === 'host' && args[1] === 'scan')
+      || (root === 'cache' && args[1] === 'prune')
       || (root === 'stack' && ['add', 'sync', 'remove'].includes(args[1] || ''))
       || (root === 'core' && args[1] === 'sync')
       || (root === 'app' && ['pin', 'reset'].includes(args[1] || ''))

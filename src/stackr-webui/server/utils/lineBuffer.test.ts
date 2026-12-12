@@ -59,6 +59,21 @@ describe('normalizeRunArgs', () => {
     assert.ok(args.includes('--dry-run'))
     assert.ok(!args.includes('--json'))
   })
+
+  it('allows host/cache/init/override/adopt', () => {
+    assert.equal(normalizeRunArgs(['host', 'scan'], false).mutate, true)
+    assert.ok(normalizeRunArgs(['host', 'scan'], false).args.includes('--yes'))
+    assert.equal(normalizeRunArgs(['cache', 'status'], false).mutate, false)
+    assert.equal(normalizeRunArgs(['cache', 'prune'], false).mutate, true)
+    assert.equal(normalizeRunArgs(['init'], false).mutate, true)
+    const ov = normalizeRunArgs(['override', 'jq', '--mode', 'provider', '--provider', 'nix'], false)
+    assert.equal(ov.mutate, true)
+    assert.ok(ov.args.includes('--yes'))
+    const ad = normalizeRunArgs(['adopt', 'jq', '--reinstall'], false)
+    assert.equal(ad.mutate, true)
+    assert.ok(ad.args.includes('--yes'))
+  })
+
 })
 
 describe('scrubSecret', () => {

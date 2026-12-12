@@ -59,6 +59,10 @@ const busy = ref<string | null>(null)
 const note = ref('')
 const plan = ref('')
 const pinDraft = ref('')
+const overrideMode = ref<'provider' | 'local' | 'external'>('provider')
+const overrideProvider = ref('')
+const overridePath = ref('')
+const overrideReason = ref('')
 const detail = ref<Record<string, unknown> | null>(null)
 const detailLoading = ref(false)
 const purgeById = reactive<Record<string, boolean>>({})
@@ -193,6 +197,38 @@ function runnable(a: Record<string, unknown>) {
   return a.valid !== false && a.platform_ok !== false
 }
 
+function overrideLabel(a: Record<string, unknown>): string | null {
+  const ov = a.override as Record<string, unknown> | undefined
+  if (!ov || typeof ov !== 'object') return null
+  const mode = String(ov.mode || '').toLowerCase()
+  if (!mode) return null
+  const detail = mode === 'provider'
+    ? (ov.provider != null ? String(ov.provider) : '')
+    : (ov.path != null ? String(ov.path) : '')
+  return detail ? `${mode} (${detail})` : mode
+}
+
+function howLabel(a: Record<string, unknown>): string | null {
+  const how = a.how
+  if (how == null || how === '') return null
+  return String(how)
+}
+
+function ownerLabel(a: Record<string, unknown>): string | null {
+  const owner = a.owner as Record<string, unknown> | undefined
+  if (!owner || typeof owner !== 'object') return null
+  const provider = owner.provider != null ? String(owner.provider) : ''
+  const pkg = owner.package != null ? String(owner.package) : ''
+  const ref = owner.ref != null ? String(owner.ref) : ''
+  if (!provider && !pkg) return null
+  const base = [provider, pkg].filter(Boolean).join('/')
+  return ref ? `${base}@${ref}` : base
+}
+
+function canAdopt(a: Record<string, unknown>) {
+  return a.installed === true && a.installed_by_stackr !== true && runnable(a)
+}
+
 /** Same primary row buttons as gui `card_actions`. */
 function cardActions(a: Record<string, unknown>) {
   const id = String(a.id)
@@ -211,6 +247,9 @@ function cardActions(a: Record<string, unknown>) {
       out.push({ key: `${id}-uninstall`, label: 'Uninstall', args: ['uninstall', id], danger: true, plan: true })
     }
     return out
+  }
+  if (canAdopt(a)) {
+    out.push({ key: `${id}-adopt`, label: 'Adopt', args: ['adopt', id], plan: true })
   }
   if (a.installed === true) {
     out.push({ key: `${id}-uninstall`, label: 'Uninstall', args: ['uninstall', id], danger: true, plan: true })
@@ -255,6 +294,15 @@ function expandActions(a: Record<string, unknown>): Action[] {
       label: 'Enable + install',
       args: ['enable', id, '--install'],
       plan: true,
+    })
+  }
+  if (canAdopt(a)) {
+    out.push({
+      key: `${id}-adopt-reinstall`,
+      label: 'Adopt + reinstall',
+      args: ['adopt', id, '--reinstall'],
+      plan: true,
+      danger: true,
     })
   }
   out.push({ key: `${id}-diff`, label: 'Diff core', args: ['app', 'diff', id] })
@@ -384,6 +432,39 @@ async function pinVersion(a: Record<string, unknown>) {
     key: `${a.id}-pin-ver`,
     label: 'Pin version',
     args: ['app', 'pin', String(a.id), v],
+  })
+}
+
+async function applyOverride(a: Record<string, unknown>) {
+  const id = String(a.id)
+  const args = ['override', id, '--mode', overrideMode.value]
+  if (overrideMode.value === 'provider') {
+    const provider = overrideProvider.value.trim()
+    if (!provider) {
+      note.value = 'Provider override needs a provider id (e.g. nix, npm).'
+      return
+    }
+    args.push('--provider', provider)
+  }
+  else if (overrideMode.value === 'local') {
+    const path = overridePath.value.trim()
+    if (!path) {
+      note.value = 'Local override needs a path.'
+      return
+    }
+    args.push('--path', path)
+  }
+  else if (overridePath.value.trim()) {
+    args.push('--path', overridePath.value.trim())
+  }
+  if (overrideReason.value.trim()) {
+    args.push('--reason', overrideReason.value.trim())
+  }
+  await runAction(a, {
+    key: `${id}-override`,
+    label: 'Set override',
+    args,
+    plan: true,
   })
 }
 
@@ -655,7 +736,13 @@ const emptyMsg = computed(() => {
                 not this platform
               </div>
             </div>
-            <span class="pill" :class="statusOf(a).cls">{{ statusOf(a).text }}</span>
+            <div class="app-card-badges">
+              <span class="pill" :class="statusOf(a).cls">{{ statusOf(a).text }}</span>
+              <span v-if="overrideLabel(a)" class="pill warn">override {{ overrideLabel(a) }}</span>
+              <span v-if="howLabel(a)" class="pill">
+                {{ howLabel(a) }}<template v-if="ownerLabel(a)"> · {{ ownerLabel(a) }}</template>
+              </span>
+            </div>
             <div class="app-card-ver" :class="{ warn: hasUpdate(a) }">
               <div>{{ versionLabel(a) }}</div>
               <div v-if="a.pin" class="pin-line">pin {{ a.pin }}</div>
@@ -680,6 +767,9 @@ const emptyMsg = computed(() => {
             <div class="kv">
               <div><span class="muted">enabled</span><span>{{ a.enabled ? 'yes' : 'no' }}</span></div>
               <div><span class="muted">installed</span><span>{{ a.installed ? 'yes' : 'no' }}</span></div>
+              <div v-if="howLabel(a)"><span class="muted">how</span><span>{{ howLabel(a) }}</span></div>
+              <div v-if="ownerLabel(a)"><span class="muted">owner</span><span>{{ ownerLabel(a) }}</span></div>
+              <div v-if="overrideLabel(a)"><span class="muted">override</span><span>{{ overrideLabel(a) }}</span></div>
               <div v-if="a.pin"><span class="muted">pin</span><span>{{ a.pin }}</span></div>
               <div v-if="a.latest"><span class="muted">latest</span><span>{{ a.latest }}</span></div>
               <div v-if="detail?.path">
@@ -691,6 +781,19 @@ const emptyMsg = computed(() => {
                   </button>
                 </span>
               </div>
+            </div>
+
+            <div class="section-label">Override</div>
+            <div class="toolbar" style="margin-top: 0.35rem; flex-wrap: wrap">
+              <select id="ov-mode" v-model="overrideMode" class="input" name="ov-mode" style="max-width: 8rem">
+                <option value="provider">provider</option>
+                <option value="local">local</option>
+                <option value="external">external</option>
+              </select>
+              <input v-if="overrideMode === 'provider'" v-model="overrideProvider" class="input" name="ov-provider" placeholder="nix, npm, apt…" autocomplete="off" spellcheck="false" translate="no">
+              <input v-if="overrideMode !== 'provider'" v-model="overridePath" class="input" name="ov-path" placeholder="path…" autocomplete="off" spellcheck="false" translate="no">
+              <input v-model="overrideReason" class="input" name="ov-reason" placeholder="reason (optional)…" autocomplete="off" spellcheck="false">
+              <button type="button" class="btn" :disabled="!!busy" @click="applyOverride(a)">Set override</button>
             </div>
 
             <div class="section-label">

@@ -4,9 +4,18 @@ const doctorPayload = inject('doctorPayload') as Ref<{ issues?: unknown[]; ok?: 
 const servicesPayload = inject('servicesPayload') as Ref<{ services?: Array<{ running?: boolean }>; ok?: boolean } | null>
 const refresh = inject('stackrRefresh') as () => Promise<void>
 const hasUpdate = inject('hasUpdate') as (a: Record<string, unknown>) => boolean
+const { data: settings } = await useFetch('/api/settings')
 
 const busy = ref('')
 const note = ref('')
+const host = computed(() => (settings.value?.host || null) as Record<string, unknown> | null)
+
+function hostLine(h: Record<string, unknown> | null) {
+  if (!h) return 'No host profile yet — open Settings to rescan or run init.'
+  const distro = (h.distro || {}) as Record<string, unknown>
+  const distroBit = distro.id ? `${distro.id}${distro.version_id ? ` ${distro.version_id}` : ''}` : ''
+  return [h.os, h.arch, distroBit, h.libc, h.env].filter(Boolean).join(' · ')
+}
 
 const apps = computed(() => appsPayload.value?.apps ?? [])
 const total = computed(() => apps.value.length)
@@ -67,6 +76,14 @@ async function act(label: string, args: string[], withPlan = true) {
     <div class="content">
       <div v-if="appsPayload && appsPayload.ok === false" class="err">
         {{ appsPayload.error || 'Could not list apps' }}
+      </div>
+      <div class="card">
+        <strong>Host</strong>
+        <p class="muted" style="margin: 0.35rem 0 0.75rem; font-size: 0.9rem">{{ hostLine(host) }}</p>
+        <div class="toolbar">
+          <NuxtLink class="btn" to="/settings">Settings / init</NuxtLink>
+          <NuxtLink class="btn" to="/doctor">Doctor</NuxtLink>
+        </div>
       </div>
       <div class="card">
         <strong>Versions</strong>

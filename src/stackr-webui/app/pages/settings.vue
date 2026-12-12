@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import type { ProvidersPrefs } from '../utils/providersYml'
+import { replaceProvidersBlock } from '../utils/providersYml'
+
 const refreshAll = inject('stackrRefresh') as () => Promise<void>
 const { data, refresh, pending } = await useFetch('/api/settings')
 const { data: mcpCfg, refresh: refreshMcpCfg } = await useFetch('/api/config/mcp-server')
@@ -10,11 +13,43 @@ const ymlDraft = ref('')
 const mcpHost = ref('127.0.0.1')
 const mcpPort = ref(3921)
 const skillPackage = ref('jasenmichael/stackr')
+const providersDraft = reactive<ProvidersPrefs>({
+  enabled: [],
+  prefer: [],
+  allow_sudo: [],
+  min_trust: 'untrusted',
+})
+const providersEnabledText = ref('')
+const providersPreferText = ref('')
+const providersSudoText = ref('')
+
+function listText(items: string[]) {
+  return items.join(', ')
+}
+function parseList(text: string) {
+  return text.split(/[,\s]+/).map(s => s.trim()).filter(Boolean)
+}
+function syncProvidersFromData() {
+  const p = (data.value?.settings?.providers || {
+    enabled: [],
+    prefer: [],
+    allow_sudo: [],
+    min_trust: 'untrusted',
+  }) as ProvidersPrefs
+  providersDraft.enabled = [...(p.enabled || [])]
+  providersDraft.prefer = [...(p.prefer || [])]
+  providersDraft.allow_sudo = [...(p.allow_sudo || [])]
+  providersDraft.min_trust = p.min_trust || 'untrusted'
+  providersEnabledText.value = listText(providersDraft.enabled)
+  providersPreferText.value = listText(providersDraft.prefer)
+  providersSudoText.value = listText(providersDraft.allow_sudo)
+}
 
 watch(
   () => data.value?.settings?.raw,
   (raw) => {
     ymlDraft.value = raw || `shell: bash\njobs: 8\ncheck_ttl: 6h\npath_refresh_timeout: 10s\nstep_timeout: 1h\n`
+    syncProvidersFromData()
   },
   { immediate: true },
 )
@@ -63,6 +98,36 @@ async function saveYml() {
   finally {
     busy.value = ''
   }
+}
+
+async function saveProviders() {
+  providersDraft.enabled = parseList(providersEnabledText.value)
+  providersDraft.prefer = parseList(providersPreferText.value)
+  providersDraft.allow_sudo = parseList(providersSudoText.value)
+  ymlDraft.value = replaceProvidersBlock(ymlDraft.value, { ...providersDraft })
+  await saveYml()
+}
+
+function hostManagers(h: Record<string, unknown> | null | undefined) {
+  const managers = (h?.managers || {}) as Record<string, { available?: boolean }>
+  return Object.entries(managers)
+    .filter(([, v]) => v?.available)
+    .map(([id]) => id)
+    .sort()
+}
+
+function hostLine(h: Record<string, unknown> | null | undefined) {
+  if (!h) return 'No host profile yet. Run Rescan or stackr init.'
+  const distro = (h.distro || {}) as Record<string, unknown>
+  const distroBit = distro.id
+    ? `${distro.id}${distro.version_id ? ` ${distro.version_id}` : ''}`
+    : ''
+  return [h.os, h.arch, distroBit, h.libc, h.env].filter(Boolean).join(' · ')
+}
+
+function cacheLine(c: Record<string, unknown> | null | undefined) {
+  if (!c) return 'Cache status unavailable (needs a stackr with cache status --json).'
+  return `${c.root || '—'} · ${c.blobs ?? '—'} blobs · ${c.blob_bytes ?? '—'} bytes`
 }
 
 async function saveMcp() {
@@ -128,13 +193,15 @@ async function removeSkillPackage(pkg: string) {
 
 const effective = computed(() => data.value?.settings?.effective ?? {})
 const skillPackages = computed(() => (data.value?.settings?.skills as string[] | undefined) ?? [])
+const host = computed(() => (data.value?.host || null) as Record<string, unknown> | null)
+const cache = computed(() => (data.value?.cache || null) as Record<string, unknown> | null)
 </script>
 
 <template>
   <div>
     <header class="header">
       <h1>Settings</h1>
-      <p>stackr.yml, MCP, skills, paths, and CLI. Same surfaces as the desktop window.</p>
+      <p>Host, providers, cache, stackr.yml, MCP, skills, and CLI. Same surfaces as the desktop window.</p>
     </header>
     <div class="content">
       <div class="toolbar">
@@ -186,6 +253,69 @@ const skillPackages = computed(() => (data.value?.settings?.skills as string[] |
         </div>
         <div style="margin-top: 0.35rem">
           <code>{{ data?.dir || '—' }}</code>
+        </div>
+      </div>
+
+
+      <div class="card">
+        <strong>Host profile</strong>
+        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
+          From <code>cache/host.json</code> (<code>stackr host scan --json</code>). Used for provider selection.
+        </div>
+        <div style="margin-top: 0.65rem">{{ hostLine(host) }}</div>
+        <div v-if="hostManagers(host).length" class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
+          Managers: {{ hostManagers(host).join(', ') }}
+        </div>
+        <div v-if="host?.scanned_at" class="muted" style="margin-top: 0.25rem; font-size: 0.8rem">
+          Scanned {{ host.scanned_at }}
+        </div>
+        <div class="toolbar" style="margin-top: 0.75rem">
+          <button type="button" class="btn" :disabled="!!busy" @click="act('host-scan', ['host', 'scan'], false)">
+            {{ busy === 'host-scan' ? '…' : 'Rescan host' }}
+          </button>
+          <button type="button" class="btn primary" :disabled="!!busy" @click="act('init', ['init'], true)">
+            {{ busy === 'init' ? '…' : 'Run stackr init' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Provider preferences</strong>
+        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
+          <code>providers:</code> in stackr.yml. Init writes a host-aware baseline; Save writes your edit.
+        </div>
+        <div class="settings-grid" style="margin-top: 0.75rem">
+          <label class="muted" for="prov-enabled">enabled</label>
+          <input id="prov-enabled" v-model="providersEnabledText" class="input" name="prov-enabled" placeholder="npm, nix, cargo…" autocomplete="off" spellcheck="false" translate="no">
+          <label class="muted" for="prov-prefer">prefer</label>
+          <input id="prov-prefer" v-model="providersPreferText" class="input" name="prov-prefer" placeholder="npm, nix…" autocomplete="off" spellcheck="false" translate="no">
+          <label class="muted" for="prov-sudo">allow_sudo</label>
+          <input id="prov-sudo" v-model="providersSudoText" class="input" name="prov-sudo" placeholder="apt…" autocomplete="off" spellcheck="false" translate="no">
+          <label class="muted" for="prov-trust">min_trust</label>
+          <select id="prov-trust" v-model="providersDraft.min_trust" class="input" name="prov-trust">
+            <option value="official">official</option>
+            <option value="community">community</option>
+            <option value="untrusted">untrusted</option>
+          </select>
+        </div>
+        <div class="toolbar" style="margin-top: 0.5rem">
+          <button type="button" class="btn primary" :disabled="!!busy" @click="saveProviders">
+            {{ busy === 'yml' ? 'Saving…' : 'Save providers' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Download cache</strong>
+        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
+          Content-addressed cache (<code>stackr cache status</code>).
+        </div>
+        <div style="margin-top: 0.65rem; font-size: 0.9rem">{{ cacheLine(cache) }}</div>
+        <div class="toolbar" style="margin-top: 0.75rem">
+          <button type="button" class="btn" :disabled="pending || !!busy" @click="refresh()">Refresh status</button>
+          <button type="button" class="btn" :disabled="!!busy" @click="act('cache-prune', ['cache', 'prune'], true)">
+            {{ busy === 'cache-prune' ? '…' : 'Prune cache' }}
+          </button>
         </div>
       </div>
 

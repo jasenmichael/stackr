@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { stackrBin, stackrDir } from '../utils/stackr'
+import { extractJson, stackr, stackrBin, stackrDir } from '../utils/stackr'
 import { parseStackrYml, SETTINGS_DEFAULTS } from '../utils/settingsParse'
 
 const PATH_BLURBS: Record<string, string> = {
-  'stackr.yml': 'global CLI settings (jobs, timeouts, shell)',
+  'stackr.yml': 'global CLI settings (jobs, timeouts, shell, providers)',
   'webui.yml': 'reserved — not consumed yet',
   'mcp-server.yml': 'HTTP MCP host/port (edit in MCP card above)',
   'env.sh': 'rewritten by installs — hand-edit only if you know why',
@@ -13,7 +13,8 @@ const PATH_BLURBS: Record<string, string> = {
   'config/apps': 'per-app overrides — edit on Apps',
   services: 'standalone service.yml — Add Service on Services',
   run: 'runtime pids / status (do not hand-edit)',
-  cache: 'version check cache',
+  cache: 'host profile + version check cache',
+  'cache/host.json': 'host scan profile (0600)',
   logs: 'command logs',
 }
 
@@ -28,7 +29,29 @@ function pathInfo(root: string, rel: string) {
   }
 }
 
-export default defineEventHandler(() => {
+function readHostProfile(dir: string): Record<string, unknown> | null {
+  const path = join(dir, 'cache', 'host.json')
+  if (!existsSync(path)) return null
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+  }
+  catch {
+    return null
+  }
+}
+
+async function cacheStatus(): Promise<Record<string, unknown> | null> {
+  try {
+    const r = await stackr(['cache', 'status', '--json'], { timeoutMs: 30_000 })
+    if (!r.ok) return null
+    return JSON.parse(extractJson(r.stdout)) as Record<string, unknown>
+  }
+  catch {
+    return null
+  }
+}
+
+export default defineEventHandler(async () => {
   const dir = stackrDir()
   const bin = stackrBin()
   const settingsPath = join(dir, 'stackr.yml')
@@ -36,6 +59,7 @@ export default defineEventHandler(() => {
   let effective = { ...SETTINGS_DEFAULTS }
   let unknown: string[] = []
   let skills: string[] = []
+  let providers = parseStackrYml('').providers
   let fromFile = false
   if (existsSync(settingsPath)) {
     try {
@@ -44,6 +68,7 @@ export default defineEventHandler(() => {
       effective = parsed.values
       unknown = parsed.unknown
       skills = parsed.skills
+      providers = parsed.providers
       fromFile = true
     }
     catch (e) {
@@ -56,17 +81,23 @@ export default defineEventHandler(() => {
     }
   }
 
+  const host = readHostProfile(dir)
+  const cache = await cacheStatus()
+
   return {
     ok: true,
     error: null,
     dir,
     bin,
+    host,
+    cache,
     settings: {
       path: settingsPath,
       exists: fromFile,
       raw,
       effective,
       skills,
+      providers,
       unknown,
       defaults: SETTINGS_DEFAULTS,
       note: 'CLI writes only surgical skills: edits and the providers: block from stackr init. Save below is your intentional edit (same as Save stackr.yml on desktop).',
@@ -82,6 +113,7 @@ export default defineEventHandler(() => {
       pathInfo(dir, 'services'),
       pathInfo(dir, 'run'),
       pathInfo(dir, 'cache'),
+      pathInfo(dir, 'cache/host.json'),
       pathInfo(dir, 'logs'),
     ],
   }

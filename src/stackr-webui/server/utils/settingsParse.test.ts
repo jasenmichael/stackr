@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseStackrYml, SETTINGS_DEFAULTS } from './settingsParse.ts'
+import { parseStackrYml, replaceProvidersBlock, SETTINGS_DEFAULTS } from './settingsParse.ts'
 
 function parseMcp(text: string) {
   const host = text.match(/^host:\s*(.+)$/m)?.[1]?.trim() || '127.0.0.1'
@@ -47,10 +47,28 @@ describe('parseStackrYml', () => {
   })
 
   it('accepts the providers block written by stackr init', () => {
-    const { unknown } = parseStackrYml(
+    const { unknown, providers } = parseStackrYml(
       'providers:\n  enabled: [npm, nix]\n  prefer: [npm, nix]\n  allow_sudo: []\n  min_trust: community\n',
     )
     assert.deepEqual(unknown, [])
+    assert.deepEqual(providers.enabled, ['npm', 'nix'])
+    assert.deepEqual(providers.prefer, ['npm', 'nix'])
+    assert.deepEqual(providers.allow_sudo, [])
+    assert.equal(providers.min_trust, 'community')
+  })
+
+  it('replaceProvidersBlock updates only providers', () => {
+    const raw = 'shell: zsh\nproviders:\n  enabled: [cargo]\n  allow_sudo: [apt]\n\nskills:\n  - example/skills\n'
+    const next = replaceProvidersBlock(raw, {
+      enabled: ['npm', 'nix'],
+      prefer: ['npm', 'nix'],
+      allow_sudo: [],
+      min_trust: 'community',
+    })
+    assert.match(next, /shell: zsh/)
+    assert.match(next, /skills:\n  - example\/skills/)
+    assert.match(next, /enabled: \[npm, nix\]/)
+    assert.match(next, /min_trust: community/)
   })
 })
 

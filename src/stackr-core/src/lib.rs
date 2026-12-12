@@ -91,6 +91,12 @@ pub struct AppStatus {
     pub enabled: bool,
     pub installed: bool,
     pub installed_by_stackr: bool,
+    /// Schema-2 ownership path when a state record exists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub how: Option<state::InstallHow>,
+    /// Detected package owner when recorded (adopted installs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<state::Owner>,
     pub version: Option<String>,
     pub pin: Option<String>,
     /// Latest version from the cache only (no network).
@@ -332,6 +338,10 @@ impl Stackr {
 
     /// Probe one app.
     pub fn status_of(&self, id: &str) -> Result<AppStatus> {
+        let (how, owner) = match self.state.apps.get(id) {
+            Some(record) => (Some(record.how), record.owner.clone()),
+            None => (None, None),
+        };
         if let Some(b) = self.registry.broken.get(id) {
             return Ok(AppStatus {
                 id: id.to_string(),
@@ -342,6 +352,8 @@ impl Stackr {
                 enabled: false,
                 installed: false,
                 installed_by_stackr: self.state.installed_by_stackr(id),
+                how,
+                owner: owner.clone(),
                 version: None,
                 pin: None,
                 latest: None,
@@ -366,6 +378,8 @@ impl Stackr {
                     enabled: app.def.enabled,
                     installed: false,
                     installed_by_stackr: self.state.installed_by_stackr(id),
+                    how,
+                    owner: owner.clone(),
                     version: None,
                     pin: app.def.pin.clone(),
                     latest: None,
@@ -413,6 +427,8 @@ impl Stackr {
             enabled: app.def.enabled,
             installed,
             installed_by_stackr: self.state.installed_by_stackr(id),
+            how,
+            owner,
             version,
             pin: app.def.pin.clone(),
             latest: self.cached_latest(id),

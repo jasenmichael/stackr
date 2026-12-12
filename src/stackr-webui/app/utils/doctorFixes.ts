@@ -23,6 +23,10 @@ export function choiceCommand(
       return { label: 'Uninstall anyway', args: ['uninstall', app, '--force', '--yes'] }
     case 'enable':
       return { label: 'Enable', args: ['enable', app, '--yes'] }
+    case 'adopt':
+      return { label: 'Adopt', args: ['adopt', app, '--yes'] }
+    case 'adopt-reinstall':
+      return { label: 'Adopt (reinstall)', args: ['adopt', app, '--reinstall', '--yes'] }
     default:
       return null
   }

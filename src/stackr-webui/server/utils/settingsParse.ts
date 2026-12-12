@@ -9,18 +9,53 @@ export const SETTINGS_DEFAULTS: Record<string, string | number | boolean | null>
   require_checksum: null,
 }
 
+/** Defaults match stackr-core `ProviderSettings::default` before host filtering. */
+export const PROVIDERS_DEFAULTS: ProvidersPrefs = {
+  enabled: [
+    'script',
+    'npm',
+    'cargo',
+    'github-release',
+    'nix',
+    'repo',
+    'appimage',
+    'deb',
+    'flatpak',
+  ],
+  prefer: [],
+  allow_sudo: [],
+  min_trust: 'untrusted',
+}
+
+export type ProvidersPrefs = {
+  enabled: string[]
+  prefer: string[]
+  allow_sudo: string[]
+  min_trust: string
+}
+
 const KNOWN = new Set(Object.keys(SETTINGS_DEFAULTS))
+const PROVIDER_KEYS = new Set(['enabled', 'prefer', 'allow_sudo', 'min_trust'])
 
 /** Tiny key: value YAML for stackr.yml (scalars plus `skills:` and `providers:` blocks). */
 export function parseStackrYml(text: string): {
   values: Record<string, string | number | boolean | null>
   unknown: string[]
   skills: string[]
+  providers: ProvidersPrefs
 } {
   const values: Record<string, string | number | boolean | null> = { ...SETTINGS_DEFAULTS }
   const unknown: string[] = []
   const skills: string[] = []
+  const providers: ProvidersPrefs = {
+    enabled: [...PROVIDERS_DEFAULTS.enabled],
+    prefer: [...PROVIDERS_DEFAULTS.prefer],
+    allow_sudo: [...PROVIDERS_DEFAULTS.allow_sudo],
+    min_trust: PROVIDERS_DEFAULTS.min_trust,
+  }
   let inSkills = false
+  let inProviders = false
+  let sawProviders = false
   for (const raw of text.split('\n')) {
     const trimmed = raw.replace(/#.*$/, '')
     const indent = trimmed.match(/^ */)?.[0].length ?? 0
@@ -29,6 +64,7 @@ export function parseStackrYml(text: string): {
 
     if (indent === 0) {
       inSkills = false
+      inProviders = false
       const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
       if (!m) continue
       const key = m[1]
@@ -41,6 +77,12 @@ export function parseStackrYml(text: string): {
         continue
       }
       if (key === 'providers') {
+        inProviders = true
+        sawProviders = true
+        providers.enabled = []
+        providers.prefer = []
+        providers.allow_sudo = []
+        providers.min_trust = PROVIDERS_DEFAULTS.min_trust
         continue
       }
       if (!KNOWN.has(key)) {
@@ -63,9 +105,90 @@ export function parseStackrYml(text: string): {
     if (inSkills && indent >= 2 && line.startsWith('- ')) {
       const item = unquote(line.slice(2).trim())
       if (item) skills.push(item)
+      continue
+    }
+
+    if (inProviders && indent >= 2) {
+      const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
+      if (!m) continue
+      const key = m[1]
+      if (!PROVIDER_KEYS.has(key)) {
+        unknown.push(`providers.${key}`)
+        continue
+      }
+      const rawVal = m[2].trim()
+      if (key === 'min_trust') {
+        providers.min_trust = unquote(rawVal) || PROVIDERS_DEFAULTS.min_trust
+        continue
+      }
+      const list = parseYamlList(rawVal)
+      if (key === 'enabled') providers.enabled = list
+      else if (key === 'prefer') providers.prefer = list
+      else if (key === 'allow_sudo') providers.allow_sudo = list
     }
   }
-  return { values, unknown, skills }
+  if (!sawProviders) {
+    providers.enabled = [...PROVIDERS_DEFAULTS.enabled]
+    providers.prefer = [...PROVIDERS_DEFAULTS.prefer]
+    providers.allow_sudo = [...PROVIDERS_DEFAULTS.allow_sudo]
+    providers.min_trust = PROVIDERS_DEFAULTS.min_trust
+  }
+  return { values, unknown, skills, providers }
+}
+
+/** Format the surgical `providers:` block (same shape as stackr init). */
+export function formatProvidersBlock(providers: ProvidersPrefs): string {
+  const list = (items: string[]) => `[${items.join(', ')}]`
+  return [
+    'providers:',
+    `  enabled: ${list(providers.enabled)}`,
+    `  prefer: ${list(providers.prefer)}`,
+    `  allow_sudo: ${list(providers.allow_sudo)}`,
+    `  min_trust: ${providers.min_trust || 'untrusted'}`,
+    '',
+  ].join('\n')
+}
+
+/** Replace or append the top-level `providers:` block; keep every other byte. */
+export function replaceProvidersBlock(raw: string, providers: ProvidersPrefs): string {
+  const block = formatProvidersBlock(providers).trimEnd()
+  const lines = raw.replace(/\r\n/g, '\n').split('\n')
+  let start = -1
+  let end = -1
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].replace(/#.*$/, '')
+    const indent = trimmed.match(/^ */)?.[0].length ?? 0
+    const line = trimmed.trim()
+    if (start < 0) {
+      if (indent === 0 && /^providers\s*:/.test(line)) start = i
+      continue
+    }
+    if (indent === 0 && line) {
+      end = i
+      break
+    }
+  }
+  if (start < 0) {
+    const base = raw.trimEnd()
+    return `${base}${base ? '\n\n' : ''}${block}\n`
+  }
+  if (end < 0) end = lines.length
+  while (end > start + 1 && !lines[end - 1].trim()) end--
+  const next = [...lines.slice(0, start), ...block.split('\n'), ...lines.slice(end)]
+  return `${next.join('\n').replace(/\n+$/, '\n')}`
+}
+
+function parseYamlList(raw: string): string[] {
+  const t = raw.trim()
+  if (!t || t === '[]') return []
+  if (t.startsWith('[') && t.endsWith(']')) {
+    return t
+      .slice(1, -1)
+      .split(',')
+      .map(s => unquote(s.trim()))
+      .filter(Boolean)
+  }
+  return [unquote(t)].filter(Boolean)
 }
 
 /** Allowlisted shape for config/apps/<id>.yml. */
