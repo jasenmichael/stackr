@@ -3,12 +3,25 @@
 use crate::app::{AppDef, AssetSpec};
 use serde::Serialize;
 
+/// Package-manager cache environment attached to an install command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum InstallCache {
+    Npm,
+    Cargo,
+    Nix,
+}
+
 /// A command stackr runs for a step.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Cmd {
     /// Run through the configured shell.
-    Shell { script: String },
+    Shell {
+        script: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        cache: Option<InstallCache>,
+    },
     /// Built-in GitHub release install (download, extract, place bins).
     GithubInstall {
         repo: String,
@@ -41,13 +54,30 @@ pub enum Cmd {
 
 impl Cmd {
     pub fn shell(s: impl Into<String>) -> Cmd {
-        Cmd::Shell { script: s.into() }
+        Cmd::Shell {
+            script: s.into(),
+            cache: None,
+        }
+    }
+
+    pub fn cached_shell(s: impl Into<String>, cache: InstallCache) -> Cmd {
+        Cmd::Shell {
+            script: s.into(),
+            cache: Some(cache),
+        }
+    }
+
+    pub fn cache_adapter(&self) -> Option<InstallCache> {
+        match self {
+            Cmd::Shell { cache, .. } => *cache,
+            _ => None,
+        }
     }
 
     /// Human-readable one-line-ish rendering.
     pub fn display(&self) -> String {
         match self {
-            Cmd::Shell { script } => script.trim_end().to_string(),
+            Cmd::Shell { script, .. } => script.trim_end().to_string(),
             Cmd::GithubInstall {
                 repo,
                 bins,
@@ -408,15 +438,25 @@ mod tests {
     fn npm_defaults() {
         let r = resolve(&def("{ type: npm, package: \"@a/b\" }", ""));
         assert_eq!(
+            r.install.as_ref().and_then(Cmd::cache_adapter),
+            Some(InstallCache::Npm)
+        );
+        assert_eq!(
+            r.update.as_ref().and_then(Cmd::cache_adapter),
+            Some(InstallCache::Npm)
+        );
+        assert_eq!(
             r.install,
-            Some(Cmd::shell(
-                "npm i -g --include=optional --foreground-scripts --allow-scripts=@a/b @a/b"
+            Some(Cmd::cached_shell(
+                "npm i -g --include=optional --foreground-scripts --allow-scripts=@a/b @a/b",
+                InstallCache::Npm
             ))
         );
         assert_eq!(
             r.update,
-            Some(Cmd::shell(
-                "npm i -g --include=optional --foreground-scripts --allow-scripts=@a/b @a/b@latest"
+            Some(Cmd::cached_shell(
+                "npm i -g --include=optional --foreground-scripts --allow-scripts=@a/b @a/b@latest",
+                InstallCache::Npm
             ))
         );
         assert_eq!(r.uninstall, Some(Cmd::shell("npm rm -g @a/b")));
@@ -430,8 +470,9 @@ mod tests {
         let r = resolve(&def("{ type: npm, package: \"@a/b\" }", "pin: \"1.2.3\"\n"));
         assert_eq!(
             r.install,
-            Some(Cmd::shell(
-                "npm i -g --include=optional --foreground-scripts --allow-scripts=@a/b @a/b@1.2.3"
+            Some(Cmd::cached_shell(
+                "npm i -g --include=optional --foreground-scripts --allow-scripts=@a/b @a/b@1.2.3",
+                InstallCache::Npm
             ))
         );
     }
@@ -440,12 +481,22 @@ mod tests {
     fn cargo_defaults() {
         let r = resolve(&def("{ type: cargo, package: ripgrep }", ""));
         assert_eq!(
+            r.install.as_ref().and_then(Cmd::cache_adapter),
+            Some(InstallCache::Cargo)
+        );
+        assert_eq!(
             r.install,
-            Some(Cmd::shell("cargo install --locked ripgrep"))
+            Some(Cmd::cached_shell(
+                "cargo install --locked ripgrep",
+                InstallCache::Cargo
+            ))
         );
         assert_eq!(
             r.update,
-            Some(Cmd::shell("cargo install --locked ripgrep --force"))
+            Some(Cmd::cached_shell(
+                "cargo install --locked ripgrep --force",
+                InstallCache::Cargo
+            ))
         );
         assert_eq!(r.uninstall, Some(Cmd::shell("cargo uninstall ripgrep")));
         let r = resolve(&def(
@@ -454,7 +505,10 @@ mod tests {
         ));
         assert_eq!(
             r.install,
-            Some(Cmd::shell("cargo install ripgrep --version 14.1.0"))
+            Some(Cmd::cached_shell(
+                "cargo install ripgrep --version 14.1.0",
+                InstallCache::Cargo
+            ))
         );
     }
 
@@ -471,8 +525,9 @@ mod tests {
         assert_eq!(r.uninstall, Some(Cmd::shell("custom")));
         assert_eq!(
             r.install,
-            Some(Cmd::shell(
-                "npm i -g --include=optional --foreground-scripts --allow-scripts=p p"
+            Some(Cmd::cached_shell(
+                "npm i -g --include=optional --foreground-scripts --allow-scripts=p p",
+                InstallCache::Npm
             ))
         );
     }
@@ -496,9 +551,10 @@ mod tests {
     #[test]
     fn nix_profile_defaults() {
         let r = resolve(&def("{ type: nix, package: yq-go }", "exposes: [yq]\n"));
-        let Some(Cmd::Shell { script }) = &r.install else {
+        let Some(Cmd::Shell { script, cache }) = &r.install else {
             panic!("{:?}", r.install)
         };
+        assert_eq!(*cache, Some(InstallCache::Nix));
         assert_eq!(
             script,
             &format!("{NIX} profile add 'nixpkgs#yq-go'"),
@@ -507,9 +563,12 @@ mod tests {
         assert!(r.env.is_empty(), "{:?}", r.env);
         assert_eq!(
             r.update,
-            Some(Cmd::shell(format!(
-                "{NIX} profile remove --regex yq-go || true\n{NIX} profile add 'nixpkgs#yq-go'"
-            )))
+            Some(Cmd::cached_shell(
+                format!(
+                    "{NIX} profile remove --regex yq-go || true\n{NIX} profile add 'nixpkgs#yq-go'"
+                ),
+                InstallCache::Nix
+            ))
         );
         assert_eq!(
             r.uninstall,
@@ -529,7 +588,10 @@ mod tests {
         ));
         assert_eq!(
             r.install,
-            Some(Cmd::shell(format!("{NIX} profile add 'nixpkgs#nodejs'")))
+            Some(Cmd::cached_shell(
+                format!("{NIX} profile add 'nixpkgs#nodejs'"),
+                InstallCache::Nix
+            ))
         );
         let r = resolve(&def("{ type: nix, package: x }", ""));
         assert_eq!(r.version, None);
@@ -560,7 +622,7 @@ mod tests {
             "repo: https://github.com/acme/demo.git\npin: \"v1.2.3\"\n",
         );
         let r = resolve(&d);
-        let Some(Cmd::Shell { script }) = &r.install else {
+        let Some(Cmd::Shell { script, .. }) = &r.install else {
             panic!("{:?}", r.install)
         };
         assert!(script.contains("git clone"), "{script}");
@@ -589,7 +651,7 @@ mod tests {
             "{ type: repo, url: \"https://github.com/x/y\", ref: develop, path: \"~/src/y\" }",
             "",
         ));
-        let Some(Cmd::Shell { script }) = &r.install else {
+        let Some(Cmd::Shell { script, .. }) = &r.install else {
             panic!()
         };
         assert!(script.contains("$HOME/src/y"), "{script}");

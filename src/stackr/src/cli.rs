@@ -149,6 +149,11 @@ pub enum Command {
         #[command(subcommand)]
         cmd: HostCmd,
     },
+    /// Inspect and maintain the shared download cache
+    Cache {
+        #[command(subcommand)]
+        cmd: CacheCmd,
+    },
     /// Core app management
     Core {
         #[command(subcommand)]
@@ -226,6 +231,16 @@ pub enum CoreCmd {
 pub enum HostCmd {
     /// Rescan the host and replace cache/host.json
     Scan,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CacheCmd {
+    /// Show CAS and package-manager mirror usage
+    Status,
+    /// Hash every CAS blob and validate every index
+    Verify,
+    /// Remove unreferenced local CAS blobs
+    Prune,
 }
 
 #[derive(Debug, Subcommand)]

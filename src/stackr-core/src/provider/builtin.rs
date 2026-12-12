@@ -4,7 +4,7 @@ use crate::check::RegistryClient;
 use crate::host::HostProfile;
 use crate::probe::{self, ProbeCtx};
 use crate::runner::Env;
-use crate::source::{self, CheckSpec, Cmd, Resolved, VersionProbe};
+use crate::source::{self, CheckSpec, Cmd, InstallCache, Resolved, VersionProbe};
 use crate::state::Owner;
 use std::path::Path;
 use std::time::Duration;
@@ -479,17 +479,23 @@ fn resolve_npm(source: &Source, def: &AppDef) -> Resolved {
     let allow = source::sh_quote(&format!("--allow-scripts={package}"));
     let install = format!("npm i -g --include=optional --foreground-scripts {allow}");
     Resolved {
-        install: Some(Cmd::shell(match def.pin.as_deref() {
-            Some(version) => format!(
+        install: Some(Cmd::cached_shell(
+            match def.pin.as_deref() {
+                Some(version) => format!(
+                    "{install} {}",
+                    source::sh_quote(&format!("{package}@{version}"))
+                ),
+                None => format!("{install} {package_q}"),
+            },
+            InstallCache::Npm,
+        )),
+        update: Some(Cmd::cached_shell(
+            format!(
                 "{install} {}",
-                source::sh_quote(&format!("{package}@{version}"))
+                source::sh_quote(&format!("{package}@latest"))
             ),
-            None => format!("{install} {package_q}"),
-        })),
-        update: Some(Cmd::shell(format!(
-            "{install} {}",
-            source::sh_quote(&format!("{package}@latest"))
-        ))),
+            InstallCache::Npm,
+        )),
         uninstall: Some(Cmd::shell(format!("npm rm -g {package_q}"))),
         version: Some(VersionProbe::NpmGlobal {
             package: package.clone(),
@@ -511,12 +517,14 @@ fn resolve_cargo(source: &Source, def: &AppDef) -> Resolved {
         .map(|version| format!(" --version {}", source::sh_quote(version)))
         .unwrap_or_default();
     Resolved {
-        install: Some(Cmd::shell(format!(
-            "cargo install{locked} {package_q}{version}"
-        ))),
-        update: Some(Cmd::shell(format!(
-            "cargo install{locked} {package_q} --force"
-        ))),
+        install: Some(Cmd::cached_shell(
+            format!("cargo install{locked} {package_q}{version}"),
+            InstallCache::Cargo,
+        )),
+        update: Some(Cmd::cached_shell(
+            format!("cargo install{locked} {package_q} --force"),
+            InstallCache::Cargo,
+        )),
         uninstall: Some(Cmd::shell(format!("cargo uninstall {package_q}"))),
         version: Some(VersionProbe::CargoList {
             package: package.clone(),
@@ -534,11 +542,14 @@ fn resolve_nix(source: &Source, def: &AppDef) -> Resolved {
     let package_q = source::sh_quote(package);
     let install = format!("{} profile add {flake}", source::NIX);
     Resolved {
-        install: Some(Cmd::shell(install.clone())),
-        update: Some(Cmd::shell(format!(
-            "{} profile remove --regex {package_q} || true\n{install}",
-            source::NIX
-        ))),
+        install: Some(Cmd::cached_shell(install.clone(), InstallCache::Nix)),
+        update: Some(Cmd::cached_shell(
+            format!(
+                "{} profile remove --regex {package_q} || true\n{install}",
+                source::NIX
+            ),
+            InstallCache::Nix,
+        )),
         uninstall: Some(Cmd::shell(format!(
             "{} profile remove --regex {package_q}",
             source::NIX

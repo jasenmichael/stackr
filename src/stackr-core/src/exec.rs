@@ -379,6 +379,18 @@ impl Stackr {
         if let Ok(exe) = std::env::current_exe() {
             vars.push(("STACKR_BIN".into(), exe.display().to_string()));
         }
+        if let Some(adapter) = step.command.cache_adapter() {
+            match crate::download::install_cache_env(adapter) {
+                Ok(cache_vars) => vars.extend(cache_vars),
+                Err(error) => {
+                    return (
+                        false,
+                        Some(format!("could not prepare install cache: {error}")),
+                        vec![],
+                    );
+                }
+            }
+        }
         let env = runner::Env { path, vars };
         let id = app.id.clone();
         if app.def.sudo && !is_root() {
@@ -402,7 +414,7 @@ impl Stackr {
             }
         }
         match &step.command {
-            Cmd::Shell { script } => {
+            Cmd::Shell { script, .. } => {
                 let mut on_line = |s: Stream, l: &str| {
                     log.line(&format!("[{id}] {l}"));
                     sink.event(&Event::Output {
