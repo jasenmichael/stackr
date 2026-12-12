@@ -2420,6 +2420,7 @@ mod tests {
         assert!(cache.line.contains("2 blobs"));
     }
 
+    #[test]
     fn only_the_sudo_line_asks_for_a_password() {
         assert_eq!(sudo_needed("sudo needed: nix"), Some("nix"));
         assert_eq!(sudo_needed("  sudo needed: docker  "), Some("docker"));
