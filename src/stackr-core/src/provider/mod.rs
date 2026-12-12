@@ -128,6 +128,7 @@ pub fn for_source(source: &Source) -> &'static dyn Provider {
         Source::GithubRelease { .. } => &builtin::GITHUB_RELEASE,
         Source::Nix { .. } => &builtin::NIX,
         Source::Repo { .. } => &builtin::REPO,
+        Source::Dir { .. } => &builtin::DIR,
         Source::Appimage { .. } => &builtin::APPIMAGE,
         Source::Deb { .. } => &builtin::DEB,
         Source::Flatpak { .. } => &builtin::FLATPAK,
@@ -349,6 +350,11 @@ mod tests {
                 url: Some("https://example.com/repo".into()),
                 git_ref: None,
                 path: None,
+                runtime: None,
+            },
+            Source::Dir {
+                path: "/opt/tool".into(),
+                link_bins: vec!["tool".into()],
             },
             Source::Appimage {
                 url: AssetSpec::One("https://example.com/tool.AppImage".into()),
@@ -383,6 +389,7 @@ mod tests {
                 "github-release",
                 "nix",
                 "repo",
+                "dir",
                 "appimage",
                 "deb",
                 "flatpak",

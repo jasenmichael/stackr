@@ -150,9 +150,7 @@ impl Provider for BuiltinProvider {
         match self.id {
             "apt" => {
                 if !allow_sudo.iter().any(|id| id == "apt") {
-                    return Err(
-                        "apt owner update needs 'apt' in providers.allow_sudo".into(),
-                    );
+                    return Err("apt owner update needs 'apt' in providers.allow_sudo".into());
                 }
                 let package = source::sh_quote(&owner.package);
                 Ok(Some(Cmd::shell(format!(
@@ -322,6 +320,7 @@ pub(super) static GITHUB_RELEASE: BuiltinProvider = BuiltinProvider::new(
 );
 pub(super) static NIX: BuiltinProvider = BuiltinProvider::new("nix", validate_package, resolve_nix);
 pub(super) static REPO: BuiltinProvider = BuiltinProvider::new("repo", validate_repo, resolve_repo);
+pub(super) static DIR: BuiltinProvider = BuiltinProvider::new("dir", validate_dir, resolve_dir);
 pub(super) static APPIMAGE: BuiltinProvider =
     BuiltinProvider::new("appimage", validate_download, resolve_appimage);
 pub(super) static DEB: BuiltinProvider =
@@ -330,13 +329,14 @@ pub(super) static FLATPAK: BuiltinProvider =
     BuiltinProvider::new("flatpak", validate_flatpak, resolve_flatpak);
 pub(super) static APT: BuiltinProvider = BuiltinProvider::new("apt", validate_apt, resolve_apt);
 
-pub(super) static ALL: [&'static dyn Provider; 10] = [
+pub(super) static ALL: [&'static dyn Provider; 11] = [
     &SCRIPT,
     &NPM,
     &CARGO,
     &GITHUB_RELEASE,
     &NIX,
     &REPO,
+    &DIR,
     &APPIMAGE,
     &DEB,
     &FLATPAK,
@@ -487,7 +487,10 @@ fn validate_apt(source: &Source, def: &AppDef) -> Vec<String> {
 }
 
 fn validate_repo(source: &Source, def: &AppDef) -> Vec<String> {
-    let Source::Repo { url, path, .. } = source else {
+    let Source::Repo {
+        url, path, runtime, ..
+    } = source
+    else {
         return Vec::new();
     };
     let mut errors = Vec::new();
@@ -498,6 +501,31 @@ fn validate_repo(source: &Source, def: &AppDef) -> Vec<String> {
     }
     if path.as_ref().is_some_and(|path| path.trim().is_empty()) {
         errors.push("source.path must not be empty when set".into());
+    }
+    if let Some(runtime) = runtime {
+        match runtime.as_str() {
+            "npm" => {}
+            other => errors.push(format!(
+                "source.runtime '{other}' is unsupported (allowed: npm)"
+            )),
+        }
+    }
+    errors
+}
+
+fn validate_dir(source: &Source, _def: &AppDef) -> Vec<String> {
+    let Source::Dir { path, link_bins } = source else {
+        return Vec::new();
+    };
+    let mut errors = Vec::new();
+    if path.trim().is_empty() {
+        errors.push("source.path must not be empty for type 'dir'".into());
+    }
+    if !link_bins.is_empty() {
+        errors.extend(validate_bins(
+            link_bins.clone(),
+            "source.link_bins must name at least one binary when set",
+        ));
     }
     errors
 }
@@ -681,7 +709,13 @@ fn resolve_deb(source: &Source, _def: &AppDef) -> Resolved {
 }
 
 fn resolve_repo(source: &Source, def: &AppDef) -> Resolved {
-    let Source::Repo { url, git_ref, path } = source else {
+    let Source::Repo {
+        url,
+        git_ref,
+        path,
+        runtime,
+    } = source
+    else {
         return Resolved::default();
     };
     let Some(url) = source::repo_clone_url(def, url) else {
@@ -692,18 +726,59 @@ fn resolve_repo(source: &Source, def: &AppDef) -> Resolved {
         .as_deref()
         .or(def.pin.as_deref())
         .unwrap_or_default();
+    let runtime_setup = match runtime.as_deref() {
+        Some("npm") => format!("\n(cd {dest} && npm ci --ignore-scripts)"),
+        _ => String::new(),
+    };
+    let install = format!(
+        "{}{runtime_setup}",
+        source::repo_clone_script(&url, &dest, git_ref, false)
+    );
+    let update = format!(
+        "{}{runtime_setup}",
+        source::repo_clone_script(&url, &dest, git_ref, true)
+    );
     Resolved {
-        install: Some(Cmd::shell(source::repo_clone_script(
-            &url, &dest, git_ref, false,
-        ))),
-        update: Some(Cmd::shell(source::repo_clone_script(
-            &url, &dest, git_ref, true,
-        ))),
+        install: Some(Cmd::shell(install)),
+        update: Some(Cmd::shell(update)),
         uninstall: Some(Cmd::shell(format!("rm -rf {dest}"))),
         version: Some(VersionProbe::Shell {
             script: format!("git -C {dest} describe --tags --always"),
         }),
         check: source::github_owner_repo_from_url(&url).map(CheckSpec::Github),
+        ..Resolved::default()
+    }
+}
+
+fn resolve_dir(source: &Source, _def: &AppDef) -> Resolved {
+    let Source::Dir { path, link_bins } = source else {
+        return Resolved::default();
+    };
+    let path_q = source::sh_quote(path);
+    let mut install = format!(
+        "src={path_q}\ntest -d \"$src\"\nbin_dir=\"${{HOME}}/.local/bin\"\nmkdir -p \"$bin_dir\"\n"
+    );
+    for bin in link_bins {
+        let bq = source::sh_quote(bin);
+        install.push_str(&format!("ln -sfn \"$src\"/{bq} \"$bin_dir\"/{bq}\n"));
+    }
+    let uninstall = if link_bins.is_empty() {
+        None
+    } else {
+        let mut script = String::from("bin_dir=\"${HOME}/.local/bin\"\n");
+        for bin in link_bins {
+            let bq = source::sh_quote(bin);
+            script.push_str(&format!("rm -f \"$bin_dir\"/{bq}\n"));
+        }
+        Some(Cmd::shell(script))
+    };
+    Resolved {
+        install: Some(Cmd::shell(install)),
+        update: Some(Cmd::shell(format!("test -d {path_q}"))),
+        uninstall,
+        version: Some(VersionProbe::Shell {
+            script: format!("test -d {path_q} && printf present\\n"),
+        }),
         ..Resolved::default()
     }
 }
@@ -995,6 +1070,81 @@ mod tests {
                 reference: None,
             })
             .is_err()
+        );
+    }
+
+    #[test]
+    fn dir_source_probes_path_and_skips_uninstall() {
+        let def = crate::app::parse_app_text(
+            "---\nschema: 1\nlabel: demo\nenabled: true\ndescription: d\nsource: { type: dir, path: /opt/demo }\nexposes: [demo]\n---\n",
+        )
+        .unwrap()
+        .0;
+        let resolved = DIR.resolve_defaults(def.source.as_ref().unwrap(), &def);
+        let install = resolved.install.as_ref().unwrap().display();
+        assert!(install.contains("test -d"), "{install}");
+        assert!(install.contains("/opt/demo"), "{install}");
+        assert!(resolved.uninstall.is_none());
+        assert!(
+            resolved
+                .version
+                .as_ref()
+                .is_some_and(|v| v.display().contains("/opt/demo"))
+        );
+        assert!(
+            DIR.validate(
+                &Source::Dir {
+                    path: String::new(),
+                    link_bins: Vec::new(),
+                },
+                &def
+            )
+            .iter()
+            .any(|e| e.contains("path"))
+        );
+    }
+
+    #[test]
+    fn dir_source_symlinks_link_bins_into_local_bin() {
+        let def = crate::app::parse_app_text(
+            "---\nschema: 1\nlabel: demo\nenabled: true\ndescription: d\nsource: { type: dir, path: /opt/demo, link_bins: [demo, helper] }\nexposes: [demo]\n---\n",
+        )
+        .unwrap()
+        .0;
+        let resolved = DIR.resolve_defaults(def.source.as_ref().unwrap(), &def);
+        let install = resolved.install.as_ref().unwrap().display();
+        assert!(install.contains("ln -sfn"), "{install}");
+        assert!(install.contains("\"$src\"/demo"), "{install}");
+        assert!(install.contains(".local/bin"), "{install}");
+        let uninstall = resolved.uninstall.as_ref().unwrap().display();
+        assert!(uninstall.contains("rm -f"), "{uninstall}");
+        assert!(uninstall.contains("demo"), "{uninstall}");
+        assert!(!uninstall.contains("rm -rf /opt/demo"), "{uninstall}");
+    }
+
+    #[test]
+    fn repo_runtime_node_appends_ci_ignore_scripts() {
+        let def = crate::app::parse_app_text(
+            "---\nschema: 1\nlabel: demo\nenabled: true\ndescription: d\nsource:\n  type: repo\n  url: https://github.com/acme/demo\n  runtime: node\n---\n",
+        )
+        .unwrap()
+        .0;
+        let resolved = REPO.resolve_defaults(def.source.as_ref().unwrap(), &def);
+        let install = resolved.install.as_ref().unwrap().display();
+        assert!(install.contains("git clone"), "{install}");
+        assert!(install.contains("npm ci --ignore-scripts"), "{install}");
+        assert!(
+            REPO.validate(
+                &Source::Repo {
+                    url: Some("https://example.com/a.git".into()),
+                    git_ref: None,
+                    path: None,
+                    runtime: Some("python".into()),
+                },
+                &def
+            )
+            .iter()
+            .any(|e| e.contains("unsupported"))
         );
     }
 }

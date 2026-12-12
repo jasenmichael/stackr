@@ -568,6 +568,17 @@ pub enum Source {
         /// Clone destination. Default: `$STACKR_DIR/repos/$STACKR_APP_ID`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         path: Option<String>,
+        /// Optional post-clone runtime preset (`node` → `npm ci --ignore-scripts`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        runtime: Option<String>,
+    },
+    /// Existing directory app: probe path exists; optionally link bins into `~/.local/bin`.
+    Dir {
+        /// Directory path. Supports `$STACKR_DIR` / `$HOME`.
+        path: String,
+        /// Binary names under `path` to symlink into `~/.local/bin`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        link_bins: Vec<String>,
     },
     /// Flatpak app (`flatpak install --user`). Optional PATH shims in `~/.local/bin`.
     Flatpak {
@@ -866,6 +877,7 @@ mod tests {
                 url: None,
                 git_ref: Some("main".into()),
                 path: Some("~/src/demo".into()),
+                runtime: None,
             })
         );
         assert_eq!(d.pre_install.as_deref(), Some("echo pre"));

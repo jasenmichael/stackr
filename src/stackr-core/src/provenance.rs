@@ -52,7 +52,8 @@ pub fn managed_prefixes(source: &Source, home: &Path) -> Vec<PathBuf> {
         Source::GithubRelease { .. }
         | Source::Appimage { .. }
         | Source::Deb { .. }
-        | Source::Flatpak { .. } => {
+        | Source::Flatpak { .. }
+        | Source::Dir { .. } => {
             vec![home.join(".local/bin")]
         }
         Source::Nix { .. } => vec![
@@ -117,6 +118,7 @@ pub fn classify_for(app: &App, source: &Source, path: &str) -> Provenance {
         Source::Flatpak { .. } => {
             classify_prefix(&locations, home.as_deref(), ".local/bin", "flatpak")
         }
+        Source::Dir { .. } => classify_prefix(&locations, home.as_deref(), ".local/bin", "dir"),
         Source::Nix { .. } => classify_nix_profile(&locations, home.as_deref()),
         Source::Script | Source::Repo { .. } | Source::Apt { .. } => (
             Kind::Unknown,
