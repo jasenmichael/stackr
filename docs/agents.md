@@ -116,7 +116,19 @@ port: 3921
 ```
 
 Non-loopback hosts are refused. With `--dir` / `STACKR_DIR`, status lands under
-`$STACKR_DIR/run/`. Webui can show the URL; it does not embed MCP code.
+`$STACKR_DIR/run/`. Each server start replaces `run/mcp-server.token` with a random
+256-bit token and mode `0600`. Send its value as an HTTP bearer token:
+
+```sh
+TOKEN=$(cat "${STACKR_DIR:-$HOME/.stackr}/run/mcp-server.token")
+curl -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+  http://127.0.0.1:3921/mcp
+```
+
+Requests with a missing or non-loopback `Host` are rejected. Webui can show the URL;
+it does not embed MCP code.
 
 Point an HTTP MCP client at that URL. Both UIs edit/save `mcp-server.yml` and
 Start/Stop the server from **Settings only** (not the Services page).

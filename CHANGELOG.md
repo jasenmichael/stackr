@@ -11,6 +11,13 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
+### Security
+
+- Loopback control planes now use per-process 256-bit tokens stored mode `0600` under
+  `$STACKR_DIR/run/`: HTTP MCP requires bearer auth, a loopback `Host`, and bounded
+  request bodies; every Web UI mutation requires bearer auth, a loopback `Host`, and
+  same-origin browser requests. Sudo passwords are WebSocket-only.
+
 ### Fixed
 
 - Web UI release binary: public files (icon, `/_nuxt` scripts) are inlined into the
