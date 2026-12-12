@@ -100,6 +100,26 @@ fn dir_prints_the_resolved_path_and_does_not_create_it() {
 }
 
 #[test]
+fn host_scan_prints_json_and_doctor_starts_with_host_summary() {
+    let e = Env::new();
+    let host = e.json(&["host", "scan"]);
+    assert_eq!(host["os"], std::env::consts::OS);
+    assert_eq!(host["arch"], std::env::consts::ARCH);
+    assert!(
+        host["machine_key"]
+            .as_str()
+            .is_some_and(|key| key.len() == 64)
+    );
+    assert!(e.dir().join("cache/host.json").is_file());
+
+    e.cmd()
+        .arg("doctor")
+        .assert()
+        .success()
+        .stdout(predicate::str::starts_with("host: "));
+}
+
+#[test]
 fn list_json_shape_and_filters() {
     let e = Env::new();
     e.fixture_app("alpha", "stackr-fx-alpha", "");
@@ -151,6 +171,33 @@ fn info_shows_resolved_commands_and_body() {
         j["resolved"]["uninstall"]["script"],
         "cargo uninstall ripgrep"
     );
+}
+
+#[test]
+fn schema_two_sources_follow_provider_preference_without_implicit_fallback() {
+    let e = Env::new();
+    e.write_app(
+        "multi",
+        "schema: 2\nlabel: Multi\nenabled: false\ndescription: d\nexposes: [multi]\nsources:\n  appimage: { url: \"https://example.com/multi.AppImage\", bin: multi }\n  github-release: { repo: acme/multi, asset: \"multi-*.tgz\", bin: multi }\n",
+    );
+    std::fs::write(
+        e.dir().join("stackr.yml"),
+        "providers:\n  enabled: [appimage, github-release]\n  prefer: [github-release]\n  allow_sudo: []\n  min_trust: community\n",
+    )
+    .unwrap();
+    let info = e.json(&["info", "multi"]);
+    assert_eq!(info["resolved"]["install"]["kind"], "github-install");
+
+    std::fs::write(
+        e.dir().join("stackr.yml"),
+        "providers:\n  enabled: [npm]\n  prefer: [npm]\n  allow_sudo: []\n  min_trust: community\n",
+    )
+    .unwrap();
+    e.cmd()
+        .args(["info", "multi"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("no declared source is enabled"));
 }
 
 #[test]

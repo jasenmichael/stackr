@@ -80,6 +80,18 @@ pub fn path_is_managed(source: &Source, home: &Path, bin: &Path) -> bool {
 
 /// Classify an app that is already on PATH.
 pub fn classify(app: &App, path: &str) -> Provenance {
+    let Some(source) = app.def.first_source() else {
+        return Provenance {
+            kind: Kind::Unknown,
+            reason: "app has no source coordinate".into(),
+            locations: Vec::new(),
+        };
+    };
+    classify_for(app, source, path)
+}
+
+/// Classify against the provider coordinate selected for this host.
+pub fn classify_for(app: &App, source: &Source, path: &str) -> Provenance {
     let locations: Vec<(String, PathBuf)> = probe::locate_exposes(app, path)
         .into_iter()
         .filter_map(|(c, p)| p.map(|p| (c, p)))
@@ -92,7 +104,7 @@ pub fn classify(app: &App, path: &str) -> Provenance {
         };
     }
     let home = dirs_home();
-    let (kind, reason) = match &app.def.source {
+    let (kind, reason) = match source {
         Source::Npm { .. } => classify_npm(&locations, home.as_deref()),
         Source::Cargo { .. } => classify_prefix(&locations, home.as_deref(), ".cargo/bin", "cargo"),
         Source::GithubRelease { .. } => {
@@ -110,7 +122,7 @@ pub fn classify(app: &App, path: &str) -> Provenance {
             Kind::Unknown,
             format!(
                 "source type '{}' has no fixed bin dir; ownership cannot be proven",
-                app.def.source.kind()
+                source.kind()
             ),
         ),
     };

@@ -145,7 +145,13 @@ impl Registry {
     /// when it exists (missing ones may come from the system).
     pub fn depends_of(&self, app: &App) -> Vec<String> {
         let mut d = app.def.depends.clone();
-        if matches!(app.def.source, Source::Nix { .. }) {
+        if app.def.schema == 1
+            && app
+                .def
+                .source
+                .as_ref()
+                .is_some_and(|source| matches!(source, Source::Nix { .. }))
+        {
             let x = "nix";
             let known = self.apps.contains_key(x) || self.broken.contains_key(x);
             if known && x != app.id && !d.iter().any(|e| e == x) {
@@ -249,9 +255,9 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
     if app.file != expected {
         e.push(format!("file must be named {}.md", app.id));
     }
-    if d.schema != SCHEMA_VERSION {
+    if !(1..=SCHEMA_VERSION).contains(&d.schema) {
         e.push(format!(
-            "unsupported schema {} (expected {SCHEMA_VERSION})",
+            "unsupported schema {} (supported: 1..={SCHEMA_VERSION})",
             d.schema
         ));
     }
@@ -268,30 +274,35 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
             "pin '{pin}' must not be empty, start with '-' or contain whitespace"
         ));
     }
-    e.extend(crate::provider::for_source(&d.source).validate(d));
-    let r = source::resolve(d);
     if d.env.iter().any(|l| l.trim().is_empty()) {
         e.push("env lines must not be empty".into());
     }
-    if r.install.is_none() {
-        e.push(format!(
-            "install is required for source type '{}'",
-            d.source.kind()
-        ));
+    let mut any_version = false;
+    for candidate in d.sources_in_recipe_order() {
+        e.extend(crate::provider::for_source(candidate).validate(candidate, d));
+        let resolved = source::resolve_for(d, candidate);
+        any_version |= resolved.version.is_some();
+        if resolved.install.is_none() {
+            e.push(format!(
+                "install is required for source type '{}'",
+                candidate.kind()
+            ));
+        }
+        if resolved.uninstall.is_none() {
+            e.push(format!(
+                "uninstall is required for source type '{}'",
+                candidate.kind()
+            ));
+        }
+        if resolved.version.is_none() {
+            e.push(format!(
+                "version is required for source type '{}'",
+                candidate.kind()
+            ));
+        }
     }
-    if r.uninstall.is_none() {
-        e.push(format!(
-            "uninstall is required for source type '{}'",
-            d.source.kind()
-        ));
-    }
-    if r.version.is_none() {
-        e.push(format!(
-            "version is required for source type '{}'",
-            d.source.kind()
-        ));
-    }
-    if d.exposes.is_empty() && r.version.is_none() {
+    let r = source::resolve(d);
+    if d.exposes.is_empty() && !any_version {
         e.push("either exposes or version is required".into());
     }
     for (i, exp) in d.exposes.iter().enumerate() {

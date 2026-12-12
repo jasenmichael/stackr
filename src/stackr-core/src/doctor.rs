@@ -3,7 +3,7 @@
 use crate::error::Result;
 use crate::plan::Plan;
 use crate::planner::{InstallOpts, UninstallOpts};
-use crate::{Stackr, coresync, probe, provenance, source};
+use crate::{Stackr, coresync, probe, provenance};
 use serde::Serialize;
 use std::path::PathBuf;
 
@@ -161,9 +161,16 @@ impl Stackr {
                 });
                 return v;
             }
-            let installed = probe::is_installed(app, &source::resolve(&app.def), &ctx);
+            let Ok(selected_source) = self.selected_source(&app.def) else {
+                return v;
+            };
+            let Ok(resolved) = self.resolve_def(&app.def) else {
+                return v;
+            };
+            let installed = probe::is_installed(app, &resolved, &ctx);
             let recorded = self.state.has_ownership_claim(id);
-            let live_provenance = installed.then(|| provenance::classify(app, &ctx.path));
+            let live_provenance =
+                installed.then(|| provenance::classify_for(app, selected_source, &ctx.path));
             let path_commands = app.def.path_commands();
             let home = std::env::var_os("HOME").map(PathBuf::from);
             // A later managed PATH hit still proves stackr's copy exists; doctor reports
@@ -173,11 +180,11 @@ impl Stackr {
                     && path_commands.iter().all(|command| {
                         probe::which_all(command, &ctx.path)
                             .iter()
-                            .any(|path| provenance::path_is_managed(&app.def.source, home, path))
+                            .any(|path| provenance::path_is_managed(selected_source, home, path))
                     })
             });
             let source_has_provenance = home.as_deref().is_some_and(|home| {
-                !provenance::managed_prefixes(&app.def.source, home).is_empty()
+                !provenance::managed_prefixes(selected_source, home).is_empty()
             });
             let provenance_mismatch = if recorded && source_has_provenance && !managed_copy_exists {
                 live_provenance
@@ -295,13 +302,13 @@ impl Stackr {
                         continue;
                     }
                     let winner = &hits[0];
-                    if provenance::path_is_managed(&app.def.source, &home, winner) {
+                    if provenance::path_is_managed(selected_source, &home, winner) {
                         continue;
                     }
                     let Some(shadowed) = hits
                         .iter()
                         .skip(1)
-                        .find(|p| provenance::path_is_managed(&app.def.source, &home, p))
+                        .find(|p| provenance::path_is_managed(selected_source, &home, p))
                     else {
                         continue;
                     };

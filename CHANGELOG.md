@@ -13,6 +13,10 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Added
 
+- Linux host profiles cached at `$STACKR_DIR/cache/host.json` (`0600`), `stackr host
+  scan`, provider policy in `stackr.yml`, and schema-2 ordered multi-provider app
+  sources with host-aware preference resolution. Schema-1 `source:` apps remain
+  compatible.
 - `install.sh` source mode: set `STACKR_SOURCE=1` to clone and install the CLI
   with Cargo. It supports an HTTPS `STACKR_REPO`, optional `STACKR_BRANCH` and
   commit-pinning `STACKR_REF`, prints the resolved SHA with an unsigned warning,

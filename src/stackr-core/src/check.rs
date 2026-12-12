@@ -2,7 +2,7 @@
 
 use crate::error::Result;
 use crate::fsutil::write_atomic;
-use crate::source::{self, CheckSpec};
+use crate::source::CheckSpec;
 use crate::version::{self, Comparison};
 use crate::{Stackr, parallel_map, probe, runner};
 use serde::{Deserialize, Serialize};
@@ -397,7 +397,7 @@ impl Stackr {
     /// Latest version from the cache only (any age).
     pub fn cached_latest(&self, id: &str) -> Option<String> {
         let app = self.registry.apps.get(id)?;
-        let spec = source::resolve(&app.def).check?;
+        let spec = self.resolve_def(&app.def).ok()?.check?;
         let cache = CheckCache::load(&self.cache_path());
         cache
             .apps
@@ -491,7 +491,14 @@ impl Stackr {
             return (res, None);
         };
         res.pin = app.def.pin.clone();
-        let r = source::resolve(&app.def);
+        let r = match self.resolve_def(&app.def) {
+            Ok(resolved) => resolved,
+            Err(error) => {
+                res.status = CheckStatus::Failed;
+                res.message = Some(error.to_string());
+                return (res, None);
+            }
+        };
         if !probe::is_installed(app, &r, ctx) {
             return (res, None);
         }

@@ -2,6 +2,7 @@
 //! `skills:` edits from `stackr skills` (ADR 0005); UIs may save intentional full-file edits.
 
 use crate::error::{Error, Result};
+use crate::provider::TrustTier;
 use serde::Deserialize;
 use std::path::Path;
 use std::time::Duration;
@@ -29,6 +30,43 @@ pub struct Settings {
     pub step_timeout: Duration,
     /// Skill packages managed via `npx skills` (source of truth in `stackr.yml`).
     pub skills: Vec<String>,
+    /// Enabled providers, preference order, sudo allowlist and trust floor.
+    pub providers: ProviderSettings,
+}
+
+/// Provider policy from `stackr.yml`.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct ProviderSettings {
+    pub enabled: Vec<String>,
+    pub prefer: Vec<String>,
+    pub allow_sudo: Vec<String>,
+    pub min_trust: TrustTier,
+}
+
+impl Default for ProviderSettings {
+    fn default() -> Self {
+        Self {
+            // Safe non-interactive baseline: user-level and direct providers.
+            // Host detection removes managers that are not installed.
+            enabled: [
+                "script",
+                "npm",
+                "cargo",
+                "github-release",
+                "nix",
+                "repo",
+                "appimage",
+                "deb",
+                "flatpak",
+            ]
+            .into_iter()
+            .map(str::to_string)
+            .collect(),
+            prefer: Vec::new(),
+            allow_sudo: Vec::new(),
+            min_trust: TrustTier::Untrusted,
+        }
+    }
 }
 
 mod dur_secs {
@@ -51,6 +89,7 @@ impl Default for Settings {
             require_checksum: None,
             step_timeout: Duration::from_secs(60 * 60),
             skills: Vec::new(),
+            providers: ProviderSettings::default(),
         }
     }
 }
@@ -66,6 +105,16 @@ struct RawSettings {
     require_checksum: Option<bool>,
     step_timeout: Option<String>,
     skills: Option<Vec<String>>,
+    providers: Option<RawProviderSettings>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct RawProviderSettings {
+    enabled: Option<Vec<String>>,
+    prefer: Option<Vec<String>>,
+    allow_sudo: Option<Vec<String>>,
+    min_trust: Option<TrustTier>,
 }
 
 impl Settings {
@@ -115,8 +164,31 @@ impl Settings {
                 .filter(|x| !x.is_empty())
                 .collect();
         }
+        if let Some(providers) = raw.providers {
+            if let Some(values) = providers.enabled {
+                s.providers.enabled = clean_list(values);
+            }
+            if let Some(values) = providers.prefer {
+                s.providers.prefer = clean_list(values);
+            }
+            if let Some(values) = providers.allow_sudo {
+                s.providers.allow_sudo = clean_list(values);
+            }
+            if let Some(value) = providers.min_trust {
+                s.providers.min_trust = value;
+            }
+        }
         Ok(s)
     }
+}
+
+fn clean_list(values: Vec<String>) -> Vec<String> {
+    let mut seen = std::collections::BTreeSet::new();
+    values
+        .into_iter()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty() && seen.insert(value.clone()))
+        .collect()
 }
 
 /// Replace the `skills:` list in `stackr.yml` text, preserving other keys/comments
@@ -268,7 +340,10 @@ mod tests {
 
     #[test]
     fn defaults_when_empty() {
-        assert_eq!(Settings::parse("").unwrap(), Settings::default());
+        let settings = Settings::parse("").unwrap();
+        assert_eq!(settings, Settings::default());
+        assert!(settings.providers.allow_sudo.is_empty());
+        assert!(!settings.providers.enabled.iter().any(|id| id == "apt"));
     }
 
     #[test]
@@ -316,6 +391,19 @@ mod tests {
             ]
         );
         assert!(Settings::default().skills.is_empty());
+    }
+
+    #[test]
+    fn parses_provider_preferences_and_rejects_unknown_nested_fields() {
+        let settings = Settings::parse(
+            "providers:\n  enabled: [cargo, npm]\n  prefer: [npm, cargo]\n  allow_sudo: [apt]\n  min_trust: community\n",
+        );
+        let settings = settings.unwrap();
+        assert_eq!(settings.providers.enabled, ["cargo", "npm"]);
+        assert_eq!(settings.providers.prefer, ["npm", "cargo"]);
+        assert_eq!(settings.providers.allow_sudo, ["apt"]);
+        assert_eq!(settings.providers.min_trust, TrustTier::Community);
+        assert!(Settings::parse("providers:\n  enabled: [npm]\n  surprise: true\n").is_err());
     }
 
     #[test]

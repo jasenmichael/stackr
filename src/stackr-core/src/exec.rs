@@ -5,7 +5,7 @@ use crate::events::{Event, EventSink, Stream};
 use crate::lock::LockGuard;
 use crate::plan::{Action, Plan, RunReport, StepResult, StepStatus};
 use crate::source::Cmd;
-use crate::{Stackr, probe, runner, source};
+use crate::{Stackr, probe, runner};
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -242,8 +242,9 @@ impl Stackr {
             } else {
                 StepStatus::Failed
             };
-            if let Ok(app) = self.app(&step.app).cloned() {
-                let resolved = source::resolve(&app.def);
+            if let Ok(app) = self.app(&step.app).cloned()
+                && let Ok(resolved) = self.resolve_def(&app.def)
+            {
                 let ctx = self.probe_ctx();
                 match step.action {
                     Action::Install | Action::Update if ok => {
@@ -513,7 +514,8 @@ impl Stackr {
             .into_iter()
             .filter_map(|id| {
                 let app = self.registry.apps.get(&id)?;
-                Some((id, source::resolve(&app.def).env))
+                let resolved = self.resolve_def(&app.def).ok()?;
+                Some((id, resolved.env))
             })
             .collect();
         crate::shellenv::write(&self.layout.root, &home, &crate::shellenv::render(&apps))

@@ -1,9 +1,12 @@
 //! Command implementations.
 
-use crate::cli::{AppCmd, Cli, Command, ConflictArg, CoreCmd, Global, SkillsCmd, StackCmd};
+use crate::cli::{
+    AppCmd, Cli, Command, ConflictArg, CoreCmd, Global, HostCmd, SkillsCmd, StackCmd,
+};
 use crate::render;
 use crate::ui::{Ui, UsageError};
 use anyhow::{Context, Result, bail};
+use stackr_core::Stackr;
 use stackr_core::check::{CheckResult, CheckStatus, SELF_ID};
 use stackr_core::coresync::{CoreStatus, CoreSyncChoices};
 use stackr_core::dirs::{DirInputs, resolve_stackr_dir};
@@ -14,7 +17,6 @@ use stackr_core::plan::{Plan, RunReport, StepStatus};
 use stackr_core::planner::{InstallOpts, UninstallOpts};
 use stackr_core::selfupdate::InstallMethod;
 use stackr_core::stacks::{OnConflict, StackOutcome, parse_source};
-use stackr_core::{Stackr, source};
 use std::collections::BTreeSet;
 use std::io::{IsTerminal, Write};
 use std::os::unix::fs::FileTypeExt;
@@ -127,6 +129,20 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             app_dir,
             force,
         } => return cmd_download(url, app_dir.as_deref(), *force, g.dry_run),
+        Command::Host { cmd: HostCmd::Scan } => {
+            let dir = resolve_stackr_dir(&DirInputs::from_env(g.dir.clone()));
+            let profile = if g.dry_run {
+                stackr_core::host::scan()
+            } else {
+                stackr_core::host::rescan(&dir.join("cache/host.json"))?
+            };
+            if ui.json {
+                println!("{}", serde_json::to_string_pretty(&profile)?);
+            } else {
+                println!("host: {}", profile.compact());
+            }
+            return Ok(0);
+        }
         _ => {}
     }
     warn_if_root(&ui);
@@ -239,7 +255,8 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         | Command::Mcp { .. }
         | Command::McpServer { .. }
         | Command::Services { .. }
-        | Command::Download { .. } => Ok(0),
+        | Command::Download { .. }
+        | Command::Host { .. } => Ok(0),
     }
 }
 
@@ -1201,6 +1218,9 @@ fn adopt_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, ids: &[String], reinstall: bo
 }
 
 fn doctor(sx: &mut Stackr, ui: &Ui, g: &Global, fix: bool) -> Result<i32> {
+    if !ui.json {
+        println!("host: {}", sx.host.compact());
+    }
     let (issues, warn) = sx.doctor();
     if let Some(w) = warn {
         ui.warn(&w);
@@ -1853,7 +1873,8 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
     let _ = sx.refresh_path();
     let st = sx.status_of(id)?;
     let app = sx.app(id)?;
-    let r = source::resolve(&app.def);
+    let r = sx.resolved(id)?;
+    let source_kind = sx.selected_source(&app.def)?.kind();
     if ui.json {
         let v = serde_json::json!({
             "id": id,
@@ -1872,7 +1893,7 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
     println!();
     let mut kv: Vec<(&str, String)> = vec![
         ("file", app.file.display().to_string()),
-        ("source", d.source.kind().to_string()),
+        ("source", source_kind.to_string()),
         ("enabled", crate::ui::yes_no(d.enabled).into()),
         ("installed", crate::ui::yes_no(st.installed).into()),
     ];

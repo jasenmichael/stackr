@@ -1,10 +1,10 @@
 //! `stackr setup` plan computation (§7.1). The prompts live in the CLI.
 
+use crate::Stackr;
 use crate::error::{Error, Result};
 use crate::graph;
 use crate::plan::{Action, Plan, Step};
 use crate::planner::{InstallOpts, UninstallOpts};
-use crate::{Stackr, source};
 use serde::Serialize;
 use std::collections::BTreeSet;
 
@@ -86,7 +86,8 @@ impl Stackr {
                 self.registry
                     .apps
                     .get(*id)
-                    .is_some_and(|a| source::resolve(&a.def).purge.is_some())
+                    .and_then(|app| self.resolve_def(&app.def).ok())
+                    .is_some_and(|resolved| resolved.purge.is_some())
             })
             .cloned()
             .collect();
@@ -128,7 +129,8 @@ impl Stackr {
                     .registry
                     .apps
                     .get(id)
-                    .and_then(|a| source::resolve(&a.def).purge)
+                    .and_then(|app| self.resolve_def(&app.def).ok())
+                    .and_then(|resolved| resolved.purge)
                 else {
                     continue;
                 };
