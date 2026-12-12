@@ -13,6 +13,10 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Added
 
+- MCP stdio/HTTP tool parity with major CLI commands via shared `stackr_core::mcp_tools`
+  (`plan`/`install`/`update`/`uninstall`/`enable`/`disable`, host/cache/init/override/adopt,
+  stacks, schema/app_validate). stdio mutates require `yes: true`; HTTP keeps bearer auth.
+
 - Per-app `provider`, `local`, and `external` overrides in
   `$STACKR_DIR/config/apps/<id>.yml`, managed by `stackr override` and shown by
   app status/list output and `stackr info`. Override files reject shell and unknown fields.

@@ -4,6 +4,7 @@ use anyhow::{Context, Result, bail};
 use clap::Parser;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use stackr_core::cliwrap::mcp_tools::{self, MutatePolicy};
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
 use std::net::IpAddr;
@@ -261,40 +262,44 @@ fn mcp_handle(req: &Value, dir: Option<&Path>) -> Value {
             "capabilities": { "tools": {} },
             "serverInfo": { "name": "stackr-mcp-server", "version": env!("CARGO_PKG_VERSION") }
         })),
-        "tools/list" => Ok(json!({
-            "tools": [
-                {
-                    "name": "list_apps",
-                    "description": "List stackr apps",
-                    "inputSchema": { "type": "object", "properties": {} }
-                }
-            ]
-        })),
-        "tools/call" => {
-            let name = req
-                .pointer("/params/name")
-                .and_then(|n| n.as_str())
-                .unwrap_or("");
-            if name == "list_apps" {
-                match stackr_core::cliwrap::list_apps(dir) {
-                    Ok(v) => Ok(json!({
-                        "content": [{ "type": "text", "text": v.to_string() }],
-                        "isError": false
-                    })),
-                    Err(e) => Ok(json!({
-                        "content": [{ "type": "text", "text": e.to_string() }],
-                        "isError": true
-                    })),
-                }
-            } else {
-                Err(json!({"code": -32602, "message": format!("unknown tool: {name}")}))
-            }
-        }
+        "tools/list" => Ok(json!({ "tools": mcp_tools::tools_list() })),
+        "tools/call" => tools_call(req, dir),
         _ => Err(json!({"code": -32601, "message": format!("method not found: {method}")})),
     };
     match result {
         Ok(r) => json!({"jsonrpc":"2.0","id": id, "result": r}),
         Err(e) => json!({"jsonrpc":"2.0","id": id, "error": e}),
+    }
+}
+
+fn tools_call(req: &Value, dir: Option<&Path>) -> Result<Value, Value> {
+    let name = req
+        .pointer("/params/name")
+        .and_then(|n| n.as_str())
+        .unwrap_or("");
+    let args = req
+        .pointer("/params/arguments")
+        .cloned()
+        .unwrap_or(json!({}));
+    if name.is_empty() {
+        return Err(json!({"code": -32602, "message": "tool name required"}));
+    }
+    match mcp_tools::call_tool(dir, name, &args, MutatePolicy::Trusted) {
+        Ok(v) => Ok(json!({
+            "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }],
+            "isError": false
+        })),
+        Err(e) => {
+            let msg = e.to_string();
+            if msg.starts_with("unknown tool:") {
+                Err(json!({"code": -32602, "message": msg}))
+            } else {
+                Ok(json!({
+                    "content": [{ "type": "text", "text": msg }],
+                    "isError": true
+                }))
+            }
+        }
     }
 }
 
@@ -374,5 +379,19 @@ mod tests {
             read_bounded_body(&mut oversized, 8).expect("read oversized body"),
             None
         );
+    }
+
+    #[test]
+    fn tools_list_includes_parity_names() {
+        let resp = mcp_handle(&json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}), None);
+        let names: Vec<_> = resp["result"]["tools"]
+            .as_array()
+            .expect("tools array")
+            .iter()
+            .map(|t| t["name"].as_str().unwrap())
+            .collect();
+        for want in mcp_tools::tool_names() {
+            assert!(names.contains(&want), "missing {want} in {names:?}");
+        }
     }
 }

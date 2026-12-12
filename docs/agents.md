@@ -75,24 +75,22 @@ Example MCP config (Cursor / Claude-style):
 
 Or `"command": "stackr-mcp"` if that binary is on `PATH` / `STACKR_MCP`.
 
-**Tools** (CLI wrappers; prefer `--json` / `--yes` / `--dry-run`):
+**Tools** (shared `stackr_core::mcp_tools` catalog; CLI via `cliwrap`):
 
 | Tool | Behavior |
 | --- | --- |
-| `list_apps` | `stackr --json list` |
-| `info_app` | `stackr --json info <id>` |
-| `doctor` | `stackr --json doctor` |
-| `check` | `stackr --json check [ids…]` |
-| `status` | Same AppStatus JSON as `stackr --json list` (MCP tool name; there is no `stackr status` CLI) |
-| `skills_list` | `stackr skills list` |
-| `skills_add` | `stackr skills add <package>` (writes `skills:` + `npx skills`) |
-| `skills_remove` | `stackr skills remove <package>` |
-| `skills_update` | `stackr skills update [names…]` |
-| `skills_sync` | `stackr skills sync` (alias of install) |
+| `list_apps` / `info_app` / `status` / `doctor` / `check` | Read-only inspect (`status` filters `list` JSON; no `stackr status` CLI) |
+| `plan` | Always `--dry-run` for install/update/uninstall/enable/disable |
+| `install` / `update` / `uninstall` / `enable` / `disable` | Mutate; **stdio** needs `yes: true` (or `dry_run: true`); **HTTP** bearer auth implies `--yes` |
+| `host_scan` / `cache_status` / `schema` / `app_validate` | Host/cache/schema/validate |
+| `init` | Provider preferences; dry-run unless `yes: true` |
+| `override` / `adopt` | Per-app override / claim PATH installs (mutate gated like install) |
+| `skills_*` | `stackr skills …` (needs Node) |
+| `stacks_*` | `stackr stack list\|add\|sync\|remove` (mutate gated) |
 
-Skills tools need Node on PATH. MCP does **not** collect sudo passwords or run general
-install/update/uninstall for apps. For `sudo: true` apps, tell the user to use the CLI,
-`stackr gui`, or `stackr webui` (those surfaces handle sudo safely).
+stdio and HTTP MCP expose the **same** tool names. HTTP still requires loopback `Host` +
+bearer token. MCP does **not** collect sudo passwords; for `sudo: true` apps prefer CLI /
+gui / webui.
 
 The process speaks MCP JSON-RPC on stdin/stdout. No long-lived port.
 

@@ -3,6 +3,7 @@
 use anyhow::{Context, Result};
 use clap::Parser;
 use serde_json::{Value, json};
+use stackr_core::cliwrap::mcp_tools::{self, MutatePolicy};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 
@@ -36,7 +37,6 @@ fn main() -> Result<()> {
 fn handle(req: &Value, dir: Option<&std::path::Path>) -> Option<Value> {
     let id = req.get("id").cloned().unwrap_or(Value::Null);
     let method = req.get("method").and_then(|m| m.as_str()).unwrap_or("");
-    // Notifications have no id / no response.
     if id.is_null() && method.starts_with("notifications/") {
         return None;
     }
@@ -47,97 +47,7 @@ fn handle(req: &Value, dir: Option<&std::path::Path>) -> Option<Value> {
             "serverInfo": { "name": "stackr-mcp", "version": env!("CARGO_PKG_VERSION") }
         })),
         "ping" => Ok(json!({})),
-        "tools/list" => Ok(json!({
-            "tools": [
-                {
-                    "name": "list_apps",
-                    "description": "List stackr apps (stackr --json list)",
-                    "inputSchema": { "type": "object", "properties": {} }
-                },
-                {
-                    "name": "info_app",
-                    "description": "Show one app (stackr --json info <id>)",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": { "id": { "type": "string" } },
-                        "required": ["id"]
-                    }
-                },
-                {
-                    "name": "doctor",
-                    "description": "Run stackr doctor (read-only JSON issues)",
-                    "inputSchema": { "type": "object", "properties": {} }
-                },
-                {
-                    "name": "check",
-                    "description": "Check installed vs latest (stackr --json check [ids…])",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": {
-                            "ids": {
-                                "type": "array",
-                                "items": { "type": "string" },
-                                "description": "Optional app ids; omit for all enabled"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "status",
-                    "description": "Installed/enabled status (stackr --json status [ids…])",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": {
-                            "ids": {
-                                "type": "array",
-                                "items": { "type": "string" }
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "skills_list",
-                    "description": "List desired skills from stackr.yml (stackr --json skills list)",
-                    "inputSchema": { "type": "object", "properties": {} }
-                },
-                {
-                    "name": "skills_sync",
-                    "description": "Reconcile skills: via npx skills (stackr --json --yes skills sync)",
-                    "inputSchema": { "type": "object", "properties": {} }
-                },
-                {
-                    "name": "skills_add",
-                    "description": "Add a skill package to stackr.yml and install it",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": { "package": { "type": "string" } },
-                        "required": ["package"]
-                    }
-                },
-                {
-                    "name": "skills_remove",
-                    "description": "Remove a skill package from stackr.yml and uninstall it",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": { "package": { "type": "string" } },
-                        "required": ["package"]
-                    }
-                },
-                {
-                    "name": "skills_update",
-                    "description": "Update installed skills (optional names)",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": {
-                            "names": {
-                                "type": "array",
-                                "items": { "type": "string" }
-                            }
-                        }
-                    }
-                }
-            ]
-        })),
+        "tools/list" => Ok(json!({ "tools": mcp_tools::tools_list() })),
         "tools/call" => tools_call(req, dir),
         _ => Err(json!({
             "code": -32601,
@@ -154,101 +64,20 @@ fn tools_call(req: &Value, dir: Option<&std::path::Path>) -> Result<Value, Value
     let params = req.get("params").cloned().unwrap_or(json!({}));
     let name = params.get("name").and_then(|n| n.as_str()).unwrap_or("");
     let args = params.get("arguments").cloned().unwrap_or(json!({}));
-    match name {
-        "list_apps" => match stackr_core::cliwrap::list_apps(dir) {
-            Ok(v) => Ok(tool_text(&v)),
-            Err(e) => Ok(tool_err(&e.to_string())),
-        },
-        "info_app" => {
-            let id = args
-                .get("id")
-                .and_then(|x| x.as_str())
-                .ok_or_else(|| json!({"code": -32602, "message": "id required"}))?;
-            match stackr_core::cliwrap::info_app(dir, id) {
-                Ok(v) => Ok(tool_text(&v)),
-                Err(e) => Ok(tool_err(&e.to_string())),
-            }
-        }
-        "doctor" => match stackr_core::cliwrap::doctor(dir) {
-            Ok(v) => Ok(tool_text(&v)),
-            Err(e) => Ok(tool_err(&e.to_string())),
-        },
-        "check" | "status" => {
-            let ids = id_list(&args);
-            let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
-            let res = if name == "check" {
-                stackr_core::cliwrap::check(dir, &refs)
-            } else {
-                stackr_core::cliwrap::status(dir, &refs)
-            };
-            match res {
-                Ok(v) => Ok(tool_text(&v)),
-                Err(e) => Ok(tool_err(&e.to_string())),
-            }
-        }
-        "skills_list" => match stackr_core::cliwrap::skills_list(dir) {
-            Ok(v) => Ok(tool_text(&v)),
-            Err(e) => Ok(tool_err(&e.to_string())),
-        },
-        "skills_sync" => match stackr_core::cliwrap::skills_sync(dir) {
-            Ok(v) => Ok(tool_text(&v)),
-            Err(e) => Ok(tool_err(&e.to_string())),
-        },
-        "skills_add" => {
-            let package = args
-                .get("package")
-                .and_then(|x| x.as_str())
-                .ok_or_else(|| json!({"code": -32602, "message": "package required"}))?;
-            match stackr_core::cliwrap::skills_add(dir, package) {
-                Ok(v) => Ok(tool_text(&v)),
-                Err(e) => Ok(tool_err(&e.to_string())),
-            }
-        }
-        "skills_remove" => {
-            let package = args
-                .get("package")
-                .and_then(|x| x.as_str())
-                .ok_or_else(|| json!({"code": -32602, "message": "package required"}))?;
-            match stackr_core::cliwrap::skills_remove(dir, package) {
-                Ok(v) => Ok(tool_text(&v)),
-                Err(e) => Ok(tool_err(&e.to_string())),
-            }
-        }
-        "skills_update" => {
-            let names = id_list_names(&args);
-            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-            match stackr_core::cliwrap::skills_update(dir, &refs) {
-                Ok(v) => Ok(tool_text(&v)),
-                Err(e) => Ok(tool_err(&e.to_string())),
-            }
-        }
-        other => Err(json!({
-            "code": -32602,
-            "message": format!("unknown tool: {other}")
-        })),
+    if name.is_empty() {
+        return Err(json!({"code": -32602, "message": "tool name required"}));
     }
-}
-
-fn id_list_names(args: &Value) -> Vec<String> {
-    args.get("names")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| x.as_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-fn id_list(args: &Value) -> Vec<String> {
-    args.get("ids")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| x.as_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default()
+    match mcp_tools::call_tool(dir, name, &args, MutatePolicy::RequireExplicitYes) {
+        Ok(v) => Ok(tool_text(&v)),
+        Err(e) => {
+            let msg = e.to_string();
+            if msg.starts_with("unknown tool:") {
+                Err(json!({"code": -32602, "message": msg}))
+            } else {
+                Ok(tool_err(&msg))
+            }
+        }
+    }
 }
 
 fn tool_text(v: &Value) -> Value {
@@ -284,19 +113,43 @@ mod tests {
             .iter()
             .map(|t| t["name"].as_str().unwrap())
             .collect();
+        for want in mcp_tools::tool_names() {
+            assert!(names.contains(&want), "missing {want} in {names:?}");
+        }
         for want in [
-            "list_apps",
-            "info_app",
-            "doctor",
-            "check",
-            "status",
-            "skills_list",
-            "skills_sync",
-            "skills_add",
-            "skills_remove",
-            "skills_update",
+            "plan",
+            "install",
+            "update",
+            "uninstall",
+            "enable",
+            "disable",
+            "host_scan",
+            "cache_status",
+            "init",
+            "override",
+            "adopt",
+            "stacks_list",
+            "schema",
+            "app_validate",
         ] {
             assert!(names.contains(&want), "missing {want} in {names:?}");
         }
+    }
+
+    #[test]
+    fn mutate_without_yes_is_tool_error() {
+        let resp = handle(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": { "name": "install", "arguments": { "ids": ["jq"] } }
+            }),
+            None,
+        )
+        .unwrap();
+        assert_eq!(resp["result"]["isError"], true);
+        let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("yes:true"), "{text}");
     }
 }
