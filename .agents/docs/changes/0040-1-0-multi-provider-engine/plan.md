@@ -6,7 +6,7 @@ Flint implements. Forge reviews each PR into `1.0.0` (stay draft). Lanes A–D p
 
 ## Phase 0: Parallel foundation (Lanes A–D)
 
-- [ ] T1 [infra] [docs] install.sh source+branch path (R1) — skills: test-driven-development, incremental-implementation, ci-cd-and-automation — review: code-review-and-quality — verify: cargo test -p stackr-cli --test install_sh --manifest-path src/Cargo.toml
+- [x] T1 [infra] [docs] install.sh source+branch path (R1) — skills: test-driven-development, incremental-implementation, ci-cd-and-automation — review: code-review-and-quality — verify: cargo test -p stackr-cli --test install_sh --manifest-path src/Cargo.toml
 - [ ] T2 [security] [api] Harden loopback webui + mcp-server auth (R2) — skills: security-and-hardening, test-driven-development — review: security-and-hardening — verify: mise run test
 - [ ] T3 [security] [data] Refuse Unknown adopt + doctor Release (R3) — skills: test-driven-development, incremental-implementation — review: security-and-hardening — verify: cargo test -p stackr-core --manifest-path src/Cargo.toml adopt provenance doctor
 - [ ] T4 [api] [data] Provider trait + migrate existing sources (R4) — skills: incremental-implementation, test-driven-development, api-and-interface-design — review: code-review-and-quality — verify: mise run test

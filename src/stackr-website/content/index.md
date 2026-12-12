@@ -46,6 +46,10 @@ Install, update, and remove the tools on your machine from a folder of Markdown 
 :::div{class="w-fit max-w-full mx-auto text-left"}
 ```bash
 curl -fsSL https://jasenmichael.github.io/stackr/install.sh | sh
+
+# Or build the CLI from git (requires git and cargo)
+curl -fsSL https://jasenmichael.github.io/stackr/install.sh |
+  STACKR_SOURCE=1 STACKR_BRANCH=main sh
 ```
 :::
 ::

@@ -149,6 +149,46 @@ sed -n 2p "$sig"
         .unwrap();
         std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
+    fn shim(&self, name: &str, body: &str) {
+        let p = self.shims().join(name);
+        std::fs::write(&p, body).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    fn shim_git(&self) {
+        self.shim(
+            "git",
+            r#"#!/bin/sh
+printf '%s\n' "$@" > "$STACKR_TEST_LOG/git"
+for arg do checkout="$arg"; done
+mkdir -p "$checkout/src/stackr"
+"#,
+        );
+    }
+    fn shim_cargo(&self) {
+        self.shim(
+            "cargo",
+            r#"#!/bin/sh
+printf '%s\n' "$@" > "$STACKR_TEST_LOG/cargo"
+root=
+while [ $# -gt 0 ]; do
+  if [ "$1" = --root ]; then root="$2"; shift; fi
+  shift
+done
+mkdir -p "$root/bin"
+printf '#!/bin/sh\necho stackr-source-test\n' > "$root/bin/stackr"
+chmod 755 "$root/bin/stackr"
+"#,
+        );
+    }
+    fn shim_curl_must_not_run(&self) {
+        self.shim(
+            "curl",
+            r#"#!/bin/sh
+printf 'called\n' > "$STACKR_TEST_LOG/curl"
+exit 99
+"#,
+        );
+    }
     /// install.sh with `key` stamped in (as scripts/build-install-sh.sh does).
     fn script(&self, key: Option<&str>) -> PathBuf {
         let src = std::fs::read_to_string(repo().join("scripts/install.sh")).unwrap();
@@ -202,6 +242,26 @@ sed -n 2p "$sig"
     fn run(&self, key: Option<&str>) -> Output {
         self.run_version(key, Some(TAG))
     }
+    fn run_source(&self, source: &str, repo_url: Option<&str>, branch: Option<&str>) -> Output {
+        let script = self.script(None);
+        let log = self.t.path().join("source-log");
+        std::fs::create_dir_all(&log).unwrap();
+        let mut c = Command::new("/bin/sh");
+        c.env_clear();
+        c.arg(&script)
+            .env("PATH", self.path())
+            .env("HOME", self.t.path())
+            .env("STACKR_SOURCE", source)
+            .env("STACKR_INSTALL_DIR", self.bin())
+            .env("STACKR_TEST_LOG", log);
+        if let Some(repo_url) = repo_url {
+            c.env("STACKR_REPO", repo_url);
+        }
+        if let Some(branch) = branch {
+            c.env("STACKR_BRANCH", branch);
+        }
+        c.output().unwrap()
+    }
     /// Run with STACKR_VERSION = `version` (None = latest). For latest, the release
     /// dir is mirrored to releases/latest/download (the tag can't be resolved from a
     /// file:// base, so install.sh falls back to the latest/download URLs).
@@ -246,6 +306,76 @@ fn which(name: &str) -> Result<PathBuf, ()> {
 
 fn stderr(o: &Output) -> String {
     String::from_utf8_lossy(&o.stderr).into_owned()
+}
+
+#[test]
+fn source_install_clones_selected_repo_and_branch_and_installs_cli() {
+    let f = Fixture::new();
+    f.shim_git();
+    f.shim_cargo();
+    f.shim_curl_must_not_run();
+
+    let o = f.run_source(
+        "1",
+        Some("https://example.test/stackr.git"),
+        Some("feature/source"),
+    );
+
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert_eq!(
+        std::fs::read_to_string(f.bin().join("stackr")).unwrap(),
+        "#!/bin/sh\necho stackr-source-test\n"
+    );
+    let log = f.t.path().join("source-log");
+    let git = std::fs::read_to_string(log.join("git")).unwrap();
+    assert!(git.contains("https://example.test/stackr.git"), "{git}");
+    assert!(git.contains("feature/source"), "{git}");
+    let cargo = std::fs::read_to_string(log.join("cargo")).unwrap();
+    assert!(cargo.contains("install\n"), "{cargo}");
+    assert!(cargo.contains("--locked\n"), "{cargo}");
+    assert!(cargo.contains("/src/stackr\n"), "{cargo}");
+    assert!(
+        !log.join("curl").exists(),
+        "source mode downloaded a release"
+    );
+    assert!(
+        !f.bin().join("stackr-gui").exists(),
+        "source mode installed the release GUI"
+    );
+}
+
+#[test]
+fn source_install_accepts_truthy_values_and_defaults_repo_and_branch() {
+    for source in ["1", "true", "yes"] {
+        let f = Fixture::new();
+        f.shim_git();
+        f.shim_cargo();
+        f.shim_curl_must_not_run();
+
+        let o = f.run_source(source, None, None);
+
+        assert!(o.status.success(), "{source}: {}", stderr(&o));
+        let git = std::fs::read_to_string(f.t.path().join("source-log").join("git")).unwrap();
+        assert!(
+            git.contains("https://github.com/jasenmichael/stackr.git"),
+            "{source}: {git}"
+        );
+        assert!(git.contains("main"), "{source}: {git}");
+    }
+}
+
+#[test]
+fn source_install_reports_missing_git_and_cargo() {
+    let f = Fixture::new();
+    f.shim_curl_must_not_run();
+    let o = f.run_source("1", None, None);
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("need git"), "{}", stderr(&o));
+
+    f.shim_git();
+    let o = f.run_source("1", None, None);
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("need cargo"), "{}", stderr(&o));
 }
 
 #[test]

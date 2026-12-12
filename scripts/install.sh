@@ -1,6 +1,6 @@
 #!/bin/sh
-# stackr installer: downloads a release archive from GitHub, verifies it, and installs
-# `stackr` into ~/.local/bin. No sudo.
+# stackr installer: installs a release archive by default, or builds the CLI from git
+# when STACKR_SOURCE is enabled. Installs `stackr` into ~/.local/bin. No sudo.
 #
 # Verification: with `minisign` installed, the release's SHA256SUMS must carry a valid
 # minisign signature from the stackr release key (embedded below), and the archive must
@@ -14,6 +14,10 @@
 #   STACKR_INSTALL_DIR  where to put `stackr`; default: ~/.local/bin
 #   STACKR_INSTALL_BASE_URL  release download base (testing/mirrors);
 #                       default: https://github.com/jasenmichael/stackr/releases
+#   STACKR_SOURCE       1, true, or yes to build the CLI from git; default: disabled
+#   STACKR_BRANCH       git branch to install in source mode; default: main
+#   STACKR_REPO         git repository to clone in source mode;
+#                       default: https://github.com/jasenmichael/stackr.git
 set -eu
 
 # Release signing public key. Stamped in from src/stackr-core/minisign.pub when the
@@ -23,9 +27,43 @@ MINISIGN_PUBKEY='@STACKR_MINISIGN_PUBKEY@'
 REPO_URL="${STACKR_INSTALL_BASE_URL:-https://github.com/jasenmichael/stackr/releases}"
 VERSION="${STACKR_VERSION:-latest}"
 INSTALL_DIR="${STACKR_INSTALL_DIR:-$HOME/.local/bin}"
+SOURCE_BRANCH="${STACKR_BRANCH:-main}"
+SOURCE_REPO="${STACKR_REPO:-https://github.com/jasenmichael/stackr.git}"
 
 say() { printf 'stackr-install: %s\n' "$*" >&2; }
 die() { say "error: $*"; exit 1; }
+
+case "${STACKR_SOURCE:-}" in
+  1 | true | yes)
+    command -v git >/dev/null 2>&1 || die "need git on PATH for a source install"
+    command -v cargo >/dev/null 2>&1 || die "need cargo on PATH for a source install"
+
+    tmp="$(mktemp -d 2>/dev/null || mktemp -d -t stackr)"
+    trap 'rm -rf "$tmp"' EXIT INT TERM
+    say "cloning $SOURCE_REPO (branch $SOURCE_BRANCH)"
+    git clone --depth 1 --single-branch --branch "$SOURCE_BRANCH" -- "$SOURCE_REPO" "$tmp/source" ||
+      die "git clone failed for $SOURCE_REPO branch $SOURCE_BRANCH"
+    say "building stackr from source"
+    cargo install --locked --path "$tmp/source/src/stackr" --root "$tmp/cargo" ||
+      die "cargo install failed"
+    [ -f "$tmp/cargo/bin/stackr" ] || die "cargo install did not produce stackr"
+
+    mkdir -p "$INSTALL_DIR"
+    cp "$tmp/cargo/bin/stackr" "$INSTALL_DIR/.stackr.tmp.$$"
+    chmod 755 "$INSTALL_DIR/.stackr.tmp.$$"
+    mv -f "$INSTALL_DIR/.stackr.tmp.$$" "$INSTALL_DIR/stackr"
+    say "installed $INSTALL_DIR/stackr from $SOURCE_REPO branch $SOURCE_BRANCH"
+
+    case ":$PATH:" in
+      *":$INSTALL_DIR:"* | *":$INSTALL_DIR/:"*) ;;
+      *)
+        say "$INSTALL_DIR is not on your PATH. Add it, e.g.:"
+        say "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> ~/.profile   # then open a new terminal"
+        ;;
+    esac
+    exit 0
+    ;;
+esac
 
 case "$(uname -s)" in
   Linux) os=linux ;;

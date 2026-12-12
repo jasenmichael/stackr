@@ -11,6 +11,12 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
+### Added
+
+- `install.sh` source mode: set `STACKR_SOURCE=1` to clone and install the CLI
+  with Cargo, with optional `STACKR_BRANCH`, `STACKR_REPO`, and
+  `STACKR_INSTALL_DIR`.
+
 ### Fixed
 
 - Web UI release binary: public files (icon, `/_nuxt` scripts) are inlined into the

@@ -20,6 +20,19 @@ cargo install stackr-cli   # crates.io name; the command is still `stackr`
 Put `~/.local/bin` on your `PATH` if the shell installer says so. Then
 `stackr gui` / `stackr webui` / `stackr mcp` download into that dir when missing.
 
+To build and install the CLI from git instead of downloading release binaries,
+install `git` and Rust's `cargo`, then enable source mode:
+
+```sh
+curl -fsSL https://jasenmichael.github.io/stackr/install.sh |
+  STACKR_SOURCE=1 STACKR_BRANCH=main sh
+```
+
+`STACKR_BRANCH` defaults to `main`. `STACKR_REPO` defaults to
+`https://github.com/jasenmichael/stackr.git`; set it for a fork or mirror.
+`STACKR_INSTALL_DIR` controls the destination and defaults to `~/.local/bin`.
+Source mode installs only `stackr`, not release archives or the Linux window.
+
 **Development** is different: clone the repo and run from the repo root with
 `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- …`. Dev never puts package bins on `PATH`. Details:
 [development.md](development.md).
