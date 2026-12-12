@@ -21,18 +21,19 @@ use gpui::{
     WindowBounds, WindowOptions, div, prelude::*, px, rgb, size, svg,
 };
 use present::{
-    AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, HostServiceDraft, HostSvcFocus,
-    McpServerDraft, SortKey, StackrYmlDraft, StatusFilter, UserConfigDraft, UserFocus, attention,
-    can_install, card_actions, card_error, caret_text, categories, command_line, confirm_blurb,
-    counts, delete_host_service, delete_word, detail_lines, editor_program,
-    empty_user_config_draft, finish_line, host_svc_focus_value, host_svc_focus_value_mut,
-    info_lines, load_host_service_draft, load_mcp_server_draft, load_settings,
-    load_stackr_yml_draft, load_user_config_draft, missing_count, one_line, parse_doctor,
-    parse_info, parse_list, paste_line, pin_button, pin_label, pin_version_arg, plan_lines,
-    plan_step_count, platform_note, preview_error, progress_lines, save_host_service_draft,
-    save_mcp_server_draft, save_settings, save_stackr_yml_draft, save_user_config_draft,
-    settings_path, sudo_needed, sudo_reply, update_available, update_count, user_focus_value,
-    user_focus_value_mut, version_label, view_rows, wants_plan,
+    AppInfo, AppRow, CacheCard, CardAction, DoctorIssue, GuiSettings, HostCard, HostServiceDraft,
+    HostSvcFocus, McpServerDraft, SortKey, StackrYmlDraft, StatusFilter, UserConfigDraft,
+    UserFocus, attention, can_install, card_actions, card_error, caret_text, categories,
+    command_line, confirm_blurb, counts, delete_host_service, delete_word, detail_lines,
+    editor_program, empty_user_config_draft, finish_line, host_svc_focus_value,
+    host_svc_focus_value_mut, info_lines, load_host_service_draft, load_mcp_server_draft,
+    load_settings, load_stackr_yml_draft, load_user_config_draft, missing_count, one_line,
+    parse_cache_status, parse_doctor, parse_host_json, parse_info, parse_list, paste_line,
+    pin_button, pin_label, pin_version_arg, plan_lines, plan_step_count, platform_note,
+    preview_error, progress_lines, save_host_service_draft, save_mcp_server_draft, save_settings,
+    save_stackr_yml_draft, save_user_config_draft, settings_path, sudo_needed, sudo_reply,
+    update_available, update_count, user_focus_value, user_focus_value_mut, version_label,
+    view_rows, wants_plan,
 };
 use run::{LineKind, Outcome, Run, elapsed_label};
 use services::{ServiceRow, parse_services};
@@ -147,6 +148,10 @@ enum Field {
     StackrPathRefresh,
     StackrStepTimeout,
     StackrRequireChecksum,
+    ProvidersEnabled,
+    ProvidersPrefer,
+    ProvidersAllowSudo,
+    ProvidersMinTrust,
     McpHost,
     McpPort,
     UserConfig,
@@ -167,6 +172,8 @@ enum Msg {
     Dir(String),
     Stacks(u64, Result<String, String>),
     Services(u64, Result<String, String>),
+    Host(Result<String, String>),
+    Cache(Result<String, String>),
 }
 
 struct StackrWindow {
@@ -230,6 +237,8 @@ struct StackrWindow {
     host_svc_focus: HostSvcFocus,
     /// Second click confirms delete of this standalone id.
     host_svc_delete_confirm: bool,
+    host_card: HostCard,
+    cache_card: CacheCard,
     status: SharedString,
     stack_dir: String,
     rx: Receiver<Msg>,
@@ -316,6 +325,8 @@ impl StackrWindow {
             host_svc: HostServiceDraft::default(),
             host_svc_focus: HostSvcFocus::Start,
             host_svc_delete_confirm: false,
+            host_card: HostCard::default(),
+            cache_card: CacheCard::default(),
             status: "Loading apps…".into(),
             stack_dir: String::new(),
             rx,
@@ -398,7 +409,25 @@ impl StackrWindow {
         self.load_doctor();
         self.load_stacks();
         self.load_services();
+        self.load_host_and_cache();
         cx.notify();
+    }
+
+    fn load_host_and_cache(&mut self) {
+        let dir = self.dir.clone();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let host = match run_collect(&dir, &["host", "scan", "--json"]) {
+                Ok(out) => Msg::Host(Ok(out)),
+                Err(e) => Msg::Host(Err(format!("{e:#}"))),
+            };
+            let _ = tx.send(host);
+            let cache = match run_collect(&dir, &["cache", "status", "--json"]) {
+                Ok(out) => Msg::Cache(Ok(out)),
+                Err(e) => Msg::Cache(Err(format!("{e:#}"))),
+            };
+            let _ = tx.send(cache);
+        });
     }
 
     fn start_list_load(&mut self) {
@@ -524,6 +553,7 @@ impl StackrWindow {
                     self.load_doctor();
                     self.load_stacks();
                     self.load_services();
+                    self.load_host_and_cache();
                 }
                 Msg::Doctor(ticket, body) => {
                     if ticket == self.doctor_gen {
@@ -542,6 +572,7 @@ impl StackrWindow {
                 Msg::Dir(path) => {
                     self.stack_dir = path;
                     self.load_config_drafts();
+                    self.load_host_and_cache();
                 }
                 Msg::Stacks(ticket, body) => {
                     if ticket == self.stacks_gen {
@@ -571,6 +602,18 @@ impl StackrWindow {
                         }
                     }
                 }
+                Msg::Host(body) => match body.and_then(|json| {
+                    parse_host_json(&json).map_err(|e| format!("{e:#}"))
+                }) {
+                    Ok(card) => self.host_card = card,
+                    Err(e) => self.push_log(format!("host scan: {e}")),
+                },
+                Msg::Cache(body) => match body.and_then(|json| {
+                    parse_cache_status(&json).map_err(|e| format!("{e:#}"))
+                }) {
+                    Ok(card) => self.cache_card = card,
+                    Err(e) => self.push_log(format!("cache status: {e}")),
+                },
                 Msg::Preview(ticket, body) => {
                     if ticket == self.plan_ticket && self.confirm.is_some() {
                         self.plan_loading = false;
@@ -1221,6 +1264,7 @@ impl StackrWindow {
         } else if matches!(page, Page::Settings) {
             self.load_config_drafts();
             self.load_services();
+            self.load_host_and_cache();
             self.field = Field::StackrShell;
         } else {
             self.field = Field::Search;
@@ -1286,6 +1330,10 @@ impl StackrWindow {
                 Field::StackrPathRefresh,
                 Field::StackrStepTimeout,
                 Field::StackrRequireChecksum,
+                Field::ProvidersEnabled,
+                Field::ProvidersPrefer,
+                Field::ProvidersAllowSudo,
+                Field::ProvidersMinTrust,
                 Field::McpHost,
                 Field::McpPort,
                 Field::Editor,
@@ -1378,7 +1426,11 @@ impl StackrWindow {
                 | Field::StackrGithubToken
                 | Field::StackrPathRefresh
                 | Field::StackrStepTimeout
-                | Field::StackrRequireChecksum => self.save_stackr_yml(),
+                | Field::StackrRequireChecksum
+                | Field::ProvidersEnabled
+                | Field::ProvidersPrefer
+                | Field::ProvidersAllowSudo
+                | Field::ProvidersMinTrust => self.save_stackr_yml(),
                 Field::McpHost | Field::McpPort => self.save_mcp_yml(),
                 Field::UserConfig => self.save_user_cfg(),
                 Field::HostSvc => self.save_host_svc(),
@@ -1469,6 +1521,10 @@ impl StackrWindow {
             Field::StackrPathRefresh => &mut self.stackr_yml.path_refresh_timeout,
             Field::StackrStepTimeout => &mut self.stackr_yml.step_timeout,
             Field::StackrRequireChecksum => &mut self.stackr_yml.require_checksum,
+            Field::ProvidersEnabled => &mut self.stackr_yml.providers_enabled,
+            Field::ProvidersPrefer => &mut self.stackr_yml.providers_prefer,
+            Field::ProvidersAllowSudo => &mut self.stackr_yml.providers_allow_sudo,
+            Field::ProvidersMinTrust => &mut self.stackr_yml.providers_min_trust,
             Field::McpHost => &mut self.mcp_draft.host,
             Field::McpPort => &mut self.mcp_draft.port,
             Field::Search => &mut self.query,
@@ -2807,6 +2863,7 @@ impl StackrWindow {
         let id = row.id.clone();
         let enable_id = row.id.clone();
         let disable_id = row.id.clone();
+        let adopt_id = row.id.clone();
         let purge_id = row.id.clone();
         let uninstall_id = row.id.clone();
         let check_id = row.id.clone();
@@ -2925,6 +2982,12 @@ impl StackrWindow {
                 if show.contains(&CardAction::Disable) {
                     actions = actions.child(outline_btn("Disable", cx, move |this, cx| {
                         this.ask(vec!["disable".into(), disable_id.clone(), "--yes".into()]);
+                        cx.notify();
+                    }));
+                }
+                if show.contains(&CardAction::Adopt) {
+                    actions = actions.child(outline_btn("Adopt", cx, move |this, cx| {
+                        this.ask(vec!["adopt".into(), adopt_id.clone(), "--yes".into()]);
                         cx.notify();
                     }));
                 }
@@ -3096,11 +3159,14 @@ impl StackrWindow {
             .child({
                 let validate_id = open_id.clone();
                 let enable_install_id = open_id.clone();
+                let adopt_unmanaged_id = open_id.clone();
                 let diff_id = open_id.clone();
                 let reset_id = open_id.clone();
                 let recipe_id = open_id.clone();
                 let user_id = open_id;
                 let show_enable_install = !row.enabled && row.valid && row.platform_ok;
+                let show_adopt_unmanaged =
+                    row.installed && !row.installed_by_stackr && row.valid && row.platform_ok;
                 let mut extras =
                     div()
                         .pt(px(8.))
@@ -3121,6 +3187,21 @@ impl StackrWindow {
                         ]);
                         cx.notify();
                     }));
+                }
+                if show_adopt_unmanaged {
+                    extras = extras.child(outline_btn(
+                        "Adopt unmanaged",
+                        cx,
+                        move |this, cx| {
+                            this.ask(vec![
+                                "adopt".into(),
+                                adopt_unmanaged_id.clone(),
+                                "--allow-unmanaged".into(),
+                                "--yes".into(),
+                            ]);
+                            cx.notify();
+                        },
+                    ));
                 }
                 extras
                     .child(outline_btn("Diff core", cx, move |this, cx| {
@@ -4502,6 +4583,40 @@ impl StackrWindow {
                             .flex()
                             .flex_wrap()
                             .gap(px(8.))
+                            .child(self.text_field(
+                                Field::ProvidersEnabled,
+                                &yml.providers_enabled,
+                                "providers.enabled (csv)",
+                                200.,
+                                cx,
+                            ))
+                            .child(self.text_field(
+                                Field::ProvidersPrefer,
+                                &yml.providers_prefer,
+                                "providers.prefer (csv)",
+                                200.,
+                                cx,
+                            ))
+                            .child(self.text_field(
+                                Field::ProvidersAllowSudo,
+                                &yml.providers_allow_sudo,
+                                "providers.allow_sudo (csv)",
+                                220.,
+                                cx,
+                            ))
+                            .child(self.text_field(
+                                Field::ProvidersMinTrust,
+                                &yml.providers_min_trust,
+                                "providers.min_trust",
+                                160.,
+                                cx,
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
                             .child(primary_btn("Save stackr.yml", cx, |this, cx| {
                                 this.save_stackr_yml();
                                 cx.notify();
@@ -4511,6 +4626,98 @@ impl StackrWindow {
                                 cx.notify();
                             })),
                     ),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Host"),
+            )
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
+                "From stackr host scan --json (cache/host.json).",
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(12.))
+                    .bg(rgb(c_card()))
+                    .border_1()
+                    .border_color(rgb(c_border()))
+                    .rounded(px(10.))
+                    .child(
+                        div().text_sm().child(if self.host_card.line.is_empty() {
+                            "Not scanned yet".to_string()
+                        } else {
+                            self.host_card.line.clone()
+                        }),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(c_muted()))
+                            .child(if self.host_card.managers.is_empty() {
+                                "managers: —".to_string()
+                            } else {
+                                format!("managers: {}", self.host_card.managers)
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(c_muted()))
+                            .child(if self.host_card.scanned_at.is_empty() {
+                                "scanned_at: —".to_string()
+                            } else {
+                                format!("scanned_at: {}", self.host_card.scanned_at)
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(outline_btn("Rescan host", cx, |this, cx| {
+                                this.load_host_and_cache();
+                                cx.notify();
+                            }))
+                            .child(outline_btn("Init providers", cx, |this, cx| {
+                                this.ask(vec!["init".into(), "--yes".into()]);
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Cache"),
+            )
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
+                "From stackr cache status --json.",
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(12.))
+                    .bg(rgb(c_card()))
+                    .border_1()
+                    .border_color(rgb(c_border()))
+                    .rounded(px(10.))
+                    .child(
+                        div().text_sm().child(if self.cache_card.line.is_empty() {
+                            "Unknown".to_string()
+                        } else {
+                            self.cache_card.line.clone()
+                        }),
+                    )
+                    .child(outline_btn("Cache status", cx, |this, cx| {
+                        this.load_host_and_cache();
+                        cx.notify();
+                    })),
             )
             .child(
                 div()
