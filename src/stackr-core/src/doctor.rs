@@ -162,7 +162,7 @@ impl Stackr {
                 return v;
             }
             let installed = probe::is_installed(app, &source::resolve(&app.def), &ctx);
-            let recorded = self.state.installed_by_stackr(id);
+            let recorded = self.state.has_ownership_claim(id);
             let live_provenance = installed.then(|| provenance::classify(app, &ctx.path));
             let path_commands = app.def.path_commands();
             let home = std::env::var_os("HOME").map(PathBuf::from);

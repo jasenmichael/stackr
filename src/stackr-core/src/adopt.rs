@@ -125,7 +125,7 @@ impl Stackr {
         if !app.def.enabled {
             self.set_enabled(&[id.to_string()], true)?;
         }
-        self.state.record_install(id, vec![]);
+        self.state.record_adoption(id, None);
         self.state.save(&self.layout.state())?;
         let _ = self.sync_env(Some((id, true)));
         Ok(AdoptResult {

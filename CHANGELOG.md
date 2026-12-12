@@ -29,6 +29,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Changed
 
+- `state.json` now uses schema 2 ownership records with `how` and optional
+  provider/package/ref details while retaining `installed_by_stackr` for older readers.
+  Schema-1 claims migrate conservatively; unknown newer schemas are never rewritten.
 - Internally route existing install sources through a `Provider` trait and registry,
   without changing schema-1 app YAML or resolved commands.
 
