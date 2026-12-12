@@ -222,6 +222,7 @@ pub fn enable(
     run_json_owned(dir, yes, dry_run, rest)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn disable(
     dir: Option<&Path>,
     ids: &[&str],
@@ -266,6 +267,7 @@ pub fn init(dir: Option<&Path>, bootstrap: &[&str], yes: bool, dry_run: bool) ->
     run_json_owned(dir, yes, dry_run, rest)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn override_app(
     dir: Option<&Path>,
     id: &str,
@@ -316,6 +318,7 @@ pub fn stacks_list(dir: Option<&Path>) -> Result<Value> {
     run_json(dir, &["stack", "list"])
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn stacks_add(
     dir: Option<&Path>,
     source: &str,
@@ -396,9 +399,8 @@ mod tests {
     }
 }
 
-/// Shared MCP tool catalog and dispatch (stdio + HTTP).
+/// Shared MCP tool catalog and dispatch for `stackr-mcp` and `stackr-mcp-server`.
 pub mod mcp_tools {
-    //! Shared MCP tool catalog and dispatch for `stackr-mcp` and `stackr-mcp-server`.
 
     use crate::error::{Error, Result};
     use serde_json::{Value, json};

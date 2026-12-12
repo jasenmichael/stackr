@@ -609,6 +609,7 @@ pub(crate) fn normalize_fingerprint(raw: &str) -> Option<String> {
 }
 
 /// Refuse when an observed fingerprint does not match the recipe pin.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn apt_fingerprint_matches(expected: &str, observed: &str) -> bool {
     match (
         normalize_fingerprint(expected),
@@ -1030,25 +1031,26 @@ fn resolve_apt(source: &Source, _def: &AppDef) -> Resolved {
     };
     let package_q = source::sh_quote(package);
     let mut prelude = String::new();
-    if let (Some(repo), Some(keyring)) = (repo, keyring) {
-        if let Some(url) = &keyring.url {
-            let url_q = source::sh_quote(url);
-            let fp = normalize_fingerprint(&keyring.fingerprint).unwrap_or_default();
-            let fp_q = source::sh_quote(&fp);
-            let list_name = source::sh_quote(&format!("stackr-{package}.sources"));
-            let key_name = source::sh_quote(&format!("stackr-{package}.gpg"));
-            let suites = repo.suites.join(" ");
-            let components = if repo.components.is_empty() {
-                "main".into()
-            } else {
-                repo.components.join(" ")
-            };
-            let uri = repo.uris.first().map(String::as_str).unwrap_or_default();
-            let uri_q = source::sh_quote(uri);
-            let suites_q = source::sh_quote(&suites);
-            let components_q = source::sh_quote(&components);
-            prelude = format!(
-                r#"keyring=/etc/apt/keyrings/{key_name}
+    if let (Some(repo), Some(keyring)) = (repo, keyring)
+        && let Some(url) = &keyring.url
+    {
+        let url_q = source::sh_quote(url);
+        let fp = normalize_fingerprint(&keyring.fingerprint).unwrap_or_default();
+        let fp_q = source::sh_quote(&fp);
+        let list_name = source::sh_quote(&format!("stackr-{package}.sources"));
+        let key_name = source::sh_quote(&format!("stackr-{package}.gpg"));
+        let suites = repo.suites.join(" ");
+        let components = if repo.components.is_empty() {
+            "main".into()
+        } else {
+            repo.components.join(" ")
+        };
+        let uri = repo.uris.first().map(String::as_str).unwrap_or_default();
+        let uri_q = source::sh_quote(uri);
+        let suites_q = source::sh_quote(&suites);
+        let components_q = source::sh_quote(&components);
+        prelude = format!(
+            r#"keyring=/etc/apt/keyrings/{key_name}
 sources=/etc/apt/sources.list.d/{list_name}
 sudo mkdir -p /etc/apt/keyrings
 tmp=$(mktemp)
@@ -1066,8 +1068,7 @@ sudo chmod 0644 "$keyring"
 printf 'Types: deb\nURIs: %s\nSuites: %s\nComponents: %s\nSigned-By: %s\n' {uri_q} {suites_q} {components_q} "$keyring" | sudo tee "$sources" >/dev/null
 sudo /usr/bin/apt-get update -y
 "#
-            )
-        }
+        );
     }
     Resolved {
         install: Some(Cmd::shell(format!(
