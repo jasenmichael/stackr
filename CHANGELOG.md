@@ -18,6 +18,11 @@ A merge to `main` creates the next tag from the commits. Signing is in
   request bodies; every Web UI mutation requires bearer auth, a loopback `Host`, and
   same-origin browser requests. Sudo passwords are WebSocket-only.
 
+### Changed
+
+- Internally route existing install sources through a `Provider` trait and registry,
+  without changing schema-1 app YAML or resolved commands.
+
 ### Fixed
 
 - `stackr adopt` now refuses installs with unknown provenance unless `--reinstall` is used.
