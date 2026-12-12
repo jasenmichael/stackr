@@ -429,11 +429,11 @@ pub enum Source {
         /// Binary name(s) inside the asset to place in ~/.local/bin.
         bin: BinSpec,
     },
-    /// Download an AppImage URL (cached beside the app md) and link `bin` in ~/.local/bin.
+    /// Download an AppImage through the CAS and link `bin` in ~/.local/bin.
     Appimage {
         /// Download URL, or per-platform map (`{os}` / `{arch}` placeholders ok).
         url: AssetSpec,
-        /// Command name(s) on PATH (symlink to the cached AppImage).
+        /// Command name(s) on PATH (symlink to the verified app-local copy).
         bin: BinSpec,
         /// Optional digest: `sha256:<hex>`, `sha512:<hex>`, or bare hex (len picks algo).
         #[serde(default, skip_serializing_if = "Option::is_none")]

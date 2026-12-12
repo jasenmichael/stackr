@@ -569,6 +569,7 @@ impl Stackr {
                                 .owners()
                                 .contains_key(id)
                         }),
+                        cache_dir: None,
                     },
                     out,
                 )

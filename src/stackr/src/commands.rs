@@ -75,7 +75,7 @@ fn feed_sudo_password(id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Cache a URL next to the app markdown (`$STACKR_APP_DIR/<basename>`). No lock.
+/// Cache a URL by digest, then materialize it beside the app markdown. No lock.
 fn cmd_download(url: &str, app_dir: Option<&Path>, force: bool, dry_run: bool) -> Result<i32> {
     let dir = match app_dir
         .map(PathBuf::from)
@@ -85,7 +85,10 @@ fn cmd_download(url: &str, app_dir: Option<&Path>, force: bool, dry_run: bool) -
         None => bail!("stackr download needs --app-dir or STACKR_APP_DIR"),
     };
     if dry_run {
-        println!("would download {url} into {}", dir.display());
+        println!(
+            "would cache {url} by SHA-256 and materialize it into {}",
+            dir.display()
+        );
         return Ok(0);
     }
     let path = stackr_core::download::ensure_cached(&dir, url, force)
