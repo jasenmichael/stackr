@@ -1277,7 +1277,8 @@ impl GuiSettings {
     }
 }
 
-/// Editable `$STACKR_DIR/stackr.yml` fields (SPEC §3). UI may write; CLI only surgical `skills:`.
+/// Editable `$STACKR_DIR/stackr.yml` fields (SPEC §3). UI may write; CLI only writes
+/// surgical `skills:` and init `providers:` blocks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StackrYmlDraft {
     pub shell: String,

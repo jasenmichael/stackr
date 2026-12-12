@@ -88,6 +88,18 @@ pub fn all() -> &'static [&'static dyn Provider] {
     &builtin::ALL
 }
 
+/// Installed package managers that can operate entirely at user level.
+///
+/// System providers such as apt are intentionally excluded: `stackr init --yes`
+/// must not opt into sudo-capable providers.
+pub fn detected_user_level_managers(host: &HostProfile) -> Vec<String> {
+    ["npm", "cargo", "nix", "flatpak"]
+        .into_iter()
+        .filter(|id| host.manager_available(id))
+        .map(str::to_string)
+        .collect()
+}
+
 /// Select one explicitly declared schema-2 coordinate.
 ///
 /// Per-app overrides arrive in a later task. Until then selection is settings
@@ -299,6 +311,11 @@ mod tests {
                 package: "x".into()
             })
             .supports_host(&host)
+        );
+        assert_eq!(detected_user_level_managers(&host), ["npm"]);
+        assert_eq!(
+            detected_user_level_managers(&test_host(&["apt", "flatpak", "nix"])),
+            ["nix", "flatpak"]
         );
     }
 

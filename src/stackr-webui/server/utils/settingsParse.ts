@@ -11,7 +11,7 @@ export const SETTINGS_DEFAULTS: Record<string, string | number | boolean | null>
 
 const KNOWN = new Set(Object.keys(SETTINGS_DEFAULTS))
 
-/** Tiny key: value YAML for stackr.yml (scalars + top-level `skills:` list). */
+/** Tiny key: value YAML for stackr.yml (scalars plus `skills:` and `providers:` blocks). */
 export function parseStackrYml(text: string): {
   values: Record<string, string | number | boolean | null>
   unknown: string[]
@@ -38,6 +38,9 @@ export function parseStackrYml(text: string): {
       }
       if (key === 'skills') {
         inSkills = true
+        continue
+      }
+      if (key === 'providers') {
         continue
       }
       if (!KNOWN.has(key)) {

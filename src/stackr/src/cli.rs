@@ -44,6 +44,12 @@ pub struct Global {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Initialize provider preferences for this host
+    Init {
+        /// Explicitly install an absent manager (currently: nix)
+        #[arg(long, value_delimiter = ',', value_name = "MANAGERS")]
+        bootstrap: Vec<String>,
+    },
     /// List apps with probed status
     List {
         #[arg(long, group = "filter")]

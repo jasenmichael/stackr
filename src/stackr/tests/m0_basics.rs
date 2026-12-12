@@ -120,6 +120,83 @@ fn host_scan_prints_json_and_doctor_starts_with_host_summary() {
 }
 
 #[test]
+fn init_yes_writes_detected_user_managers_without_bootstrapping() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let e = Env::new();
+    std::fs::write(
+        e.dir().join("stackr.yml"),
+        "shell: zsh\n# keep this comment\nskills:\n  - example/skills\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(e.bin()).unwrap();
+    for manager in ["npm", "apt-get"] {
+        let path = e.bin().join(manager);
+        std::fs::write(&path, "#!/bin/sh\nexit 99\n").unwrap();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    e.cmd()
+        .env("PATH", e.bin())
+        .args(["init", "--yes"])
+        .assert()
+        .success();
+
+    let text = e.read(e.dir().join("stackr.yml"));
+    assert!(text.contains("shell: zsh\n# keep this comment\n"));
+    assert!(text.contains("skills:\n  - example/skills\n"));
+    assert!(text.contains(
+        "providers:\n  enabled: [npm]\n  prefer: [npm]\n  allow_sudo: []\n  min_trust: community\n"
+    ));
+    assert!(!text.contains("nix"));
+    assert!(!text.contains("apt"));
+    assert!(
+        !e.dir().join("state.json").exists(),
+        "init --yes must not install or adopt a manager"
+    );
+}
+
+#[test]
+fn init_bootstrap_nix_uses_the_core_nix_install_plan() {
+    let e = Env::bare();
+    e.cmd().args(["app", "validate"]).assert().success();
+    let _ = std::fs::remove_file(e.dir().join("cache/host.json"));
+    std::fs::create_dir_all(e.bin()).unwrap();
+
+    let output = e
+        .cmd()
+        .env("PATH", e.bin())
+        .args(["init", "--bootstrap", "nix", "--yes", "--dry-run", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let plan: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(plan["steps"][0]["app"], "nix");
+    let command = plan["steps"][0]["command"]["script"].as_str().unwrap();
+    assert!(command.contains("installer_sha256="));
+    assert!(!command.contains("curl | sh"));
+    assert!(
+        !e.dir().join("stackr.yml").exists(),
+        "dry-run must not write provider preferences"
+    );
+}
+
+#[test]
+fn init_rejects_other_bootstrap_managers_without_writing_config() {
+    let e = Env::new();
+    e.cmd()
+        .args(["init", "--bootstrap", "apt", "--yes"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("supported: nix"));
+    assert!(!e.dir().join("stackr.yml").exists());
+}
+
+#[test]
 fn list_json_shape_and_filters() {
     let e = Env::new();
     e.fixture_app("alpha", "stackr-fx-alpha", "");
