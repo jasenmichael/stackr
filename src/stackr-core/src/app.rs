@@ -568,7 +568,7 @@ pub enum Source {
         /// Clone destination. Default: `$STACKR_DIR/repos/$STACKR_APP_ID`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         path: Option<String>,
-        /// Optional post-clone runtime preset (`node` → `npm ci --ignore-scripts`).
+        /// Optional post-clone runtime preset (`npm` → `npm ci --ignore-scripts`).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         runtime: Option<String>,
     },
