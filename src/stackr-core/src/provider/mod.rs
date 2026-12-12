@@ -6,9 +6,13 @@
 mod builtin;
 
 use crate::app::{AppDef, Source};
+use crate::check::RegistryClient;
 use crate::host::HostProfile;
+use crate::probe::ProbeCtx;
 use crate::source::Resolved;
+use crate::state::Owner;
 use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 
 /// Minimum provider trust accepted by settings. Ordering is least to most trusted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
@@ -55,6 +59,37 @@ pub trait Provider: Send + Sync {
         Detection::Unknown
     }
 
+    /// Detect package ownership of one canonical executable path.
+    fn detect_owner(&self, _realpath: &Path, _ctx: &ProbeCtx) -> Option<Owner> {
+        None
+    }
+
+    /// Validate persisted owner coordinates before cache or command use.
+    fn validate_owner(&self, owner: &Owner) -> Result<(), String> {
+        (owner.provider == self.id()).then_some(()).ok_or_else(|| {
+            format!(
+                "owner provider '{}' does not match '{}'",
+                owner.provider,
+                self.id()
+            )
+        })
+    }
+
+    /// Probe the currently installed owner version without consulting state.
+    fn current_version(&self, _owner: &Owner, _ctx: &ProbeCtx) -> Result<Option<String>, String> {
+        Ok(None)
+    }
+
+    /// Look up the latest version for a detected owner.
+    fn check_latest(
+        &self,
+        _owner: &Owner,
+        _ctx: &ProbeCtx,
+        _client: &dyn RegistryClient,
+    ) -> Result<Option<String>, String> {
+        Ok(None)
+    }
+
     /// Source-specific semantic validation errors.
     fn validate(&self, source: &Source, def: &AppDef) -> Vec<String>;
 
@@ -86,6 +121,25 @@ pub fn for_source(source: &Source) -> &'static dyn Provider {
 /// Built-in providers in stable registry order.
 pub fn all() -> &'static [&'static dyn Provider] {
     &builtin::ALL
+}
+
+/// Find a provider by its stable id.
+pub fn by_id(id: &str) -> Option<&'static dyn Provider> {
+    all().iter().copied().find(|provider| provider.id() == id)
+}
+
+/// Detect one consistent package owner across all resolved executable paths.
+pub fn detect_owner(paths: &[PathBuf], ctx: &ProbeCtx) -> Option<Owner> {
+    let mut detected = paths.iter().map(|path| {
+        let realpath = path.canonicalize().unwrap_or_else(|_| path.clone());
+        all()
+            .iter()
+            .find_map(|provider| provider.detect_owner(&realpath, ctx))
+    });
+    let owner = detected.next()??;
+    detected
+        .all(|candidate| candidate.as_ref() == Some(&owner))
+        .then_some(owner)
 }
 
 /// Select one explicitly declared schema-2 coordinate.

@@ -37,6 +37,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Changed
 
+- `stackr adopt` now detects apt and Nix profile package ownership, records the
+  detected owner even when it differs from the recipe source, and routes adopted
+  app checks through that owner.
 - `state.json` now uses schema 2 ownership records with `how` and optional
   provider/package/ref details while retaining `installed_by_stackr` for older readers.
   Schema-1 claims migrate conservatively; unknown newer schemas are never rewritten.

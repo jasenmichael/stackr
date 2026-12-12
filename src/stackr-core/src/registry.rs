@@ -55,6 +55,10 @@ pub fn valid_apt_package(package: &str) -> bool {
     APT_RE.is_match(package)
 }
 
+pub fn valid_nix_package(package: &str) -> bool {
+    NIX_ATTR_RE.is_match(package)
+}
+
 /// Whether `pin` can be passed to an installer: non-empty, no leading `-`, no whitespace.
 pub fn valid_pin(pin: &str) -> bool {
     !pin.is_empty()

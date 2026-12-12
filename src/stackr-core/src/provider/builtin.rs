@@ -1,7 +1,18 @@
 use super::{Detection, Provider, TrustTier};
 use crate::app::{AppDef, AssetSpec, Source};
+use crate::check::RegistryClient;
 use crate::host::HostProfile;
+use crate::probe::{self, ProbeCtx};
+use crate::runner::Env;
 use crate::source::{self, CheckSpec, Cmd, Resolved, VersionProbe};
+use crate::state::Owner;
+use std::path::Path;
+use std::time::Duration;
+
+const OWNER_TIMEOUT: Duration = Duration::from_secs(10);
+const DPKG_QUERY: &str = "/usr/bin/dpkg-query";
+const DPKG: &str = "/usr/bin/dpkg";
+const APT_CACHE: &str = "/usr/bin/apt-cache";
 
 pub(super) struct BuiltinProvider {
     id: &'static str,
@@ -72,6 +83,59 @@ impl Provider for BuiltinProvider {
         }
     }
 
+    fn detect_owner(&self, realpath: &Path, ctx: &ProbeCtx) -> Option<Owner> {
+        match self.id {
+            "apt" => detect_apt_owner(realpath, ctx),
+            "nix" => detect_nix_owner(realpath, ctx),
+            _ => None,
+        }
+    }
+
+    fn validate_owner(&self, owner: &Owner) -> Result<(), String> {
+        if owner.provider != self.id {
+            return Err(format!(
+                "owner provider '{}' does not match '{}'",
+                owner.provider, self.id
+            ));
+        }
+        let valid = match self.id {
+            "apt" => crate::registry::valid_apt_package(&owner.package),
+            "nix" => crate::registry::valid_nix_package(&owner.package),
+            _ => true,
+        };
+        valid
+            .then_some(())
+            .ok_or_else(|| format!("invalid {} owner package '{}'", self.id, owner.package))
+    }
+
+    fn current_version(&self, owner: &Owner, ctx: &ProbeCtx) -> Result<Option<String>, String> {
+        self.validate_owner(owner)?;
+        Ok(match self.id {
+            "apt" => apt_installed_version(&owner.package, ctx),
+            _ => None,
+        })
+    }
+
+    fn check_latest(
+        &self,
+        owner: &Owner,
+        ctx: &ProbeCtx,
+        client: &dyn RegistryClient,
+    ) -> Result<Option<String>, String> {
+        self.validate_owner(owner)?;
+        match self.id {
+            "apt" => {
+                let output = capture(ctx, Path::new(APT_CACHE), &["policy", &owner.package])
+                    .ok_or_else(|| format!("{APT_CACHE} policy failed for '{}'", owner.package))?;
+                Ok(parse_apt_candidate(&output.stdout))
+            }
+            "nix" => client
+                .nixhub_latest(&owner.package)
+                .map(|latest| Some(crate::version::normalize(&latest))),
+            _ => Ok(None),
+        }
+    }
+
     fn validate(&self, source: &Source, def: &AppDef) -> Vec<String> {
         (self.validate)(source, def)
     }
@@ -79,6 +143,132 @@ impl Provider for BuiltinProvider {
     fn resolve_defaults(&self, source: &Source, def: &AppDef) -> Resolved {
         (self.resolve_defaults)(source, def)
     }
+}
+
+fn capture(ctx: &ProbeCtx, program: &Path, args: &[&str]) -> Option<crate::runner::Captured> {
+    let env = Env {
+        path: ctx.path.clone(),
+        vars: Vec::new(),
+    };
+    ctx.command_runner
+        .capture(program, args, None, &env, Some(OWNER_TIMEOUT))
+        .ok()
+        .filter(crate::runner::Captured::success)
+}
+
+fn detect_apt_owner(realpath: &Path, ctx: &ProbeCtx) -> Option<Owner> {
+    let path = realpath.to_str()?;
+    let output = capture(ctx, Path::new(DPKG_QUERY), &["-S", path])
+        .or_else(|| capture(ctx, Path::new(DPKG), &["-S", path]))?;
+    let package = parse_dpkg_search(&output.stdout, path)?;
+    let reference = apt_installed_version(&package, ctx);
+    Some(Owner {
+        provider: "apt".into(),
+        package,
+        reference,
+    })
+}
+
+fn apt_installed_version(package: &str, ctx: &ProbeCtx) -> Option<String> {
+    capture(
+        ctx,
+        Path::new(DPKG_QUERY),
+        &["-W", "-f=${Version}\\n", package],
+    )
+    .and_then(|output| {
+        output
+            .stdout
+            .lines()
+            .map(str::trim)
+            .find(|version| !version.is_empty())
+            .map(str::to_string)
+    })
+}
+
+fn parse_dpkg_search(output: &str, path: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let (package_with_arch, owned_path) = line.split_once(": ")?;
+        if owned_path.trim() != path {
+            return None;
+        }
+        let package = package_with_arch
+            .split_once(':')
+            .map_or(package_with_arch, |(package, _)| package);
+        crate::registry::valid_apt_package(package).then(|| package.to_string())
+    })
+}
+
+fn parse_apt_candidate(output: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let candidate = line.trim().strip_prefix("Candidate:")?.trim();
+        (!candidate.is_empty() && candidate != "(none)").then(|| candidate.to_string())
+    })
+}
+
+fn detect_nix_owner(realpath: &Path, ctx: &ProbeCtx) -> Option<Owner> {
+    if !realpath.starts_with("/nix/store") {
+        return None;
+    }
+    let nix = probe::which_in("nix", &ctx.path)?;
+    if !nix.is_absolute() {
+        return None;
+    }
+    let output = capture(
+        ctx,
+        &nix,
+        &[
+            "--extra-experimental-features",
+            "nix-command flakes",
+            "profile",
+            "list",
+            "--json",
+        ],
+    )?;
+    let package = parse_nix_profile(&output.stdout, realpath)?;
+    Some(Owner {
+        provider: "nix".into(),
+        package,
+        reference: None,
+    })
+}
+
+fn parse_nix_profile(output: &str, realpath: &Path) -> Option<String> {
+    let json: serde_json::Value = serde_json::from_str(output).ok()?;
+    let entries = json
+        .get("elements")
+        .and_then(serde_json::Value::as_object)
+        .or_else(|| json.as_object())?;
+    entries.iter().find_map(|(name, entry)| {
+        let entry = entry.as_object()?;
+        let owns_path = entry
+            .get("storePaths")
+            .and_then(serde_json::Value::as_array)?
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .map(Path::new)
+            .any(|store_path| {
+                store_path.starts_with("/nix/store") && realpath.starts_with(store_path)
+            });
+        if !owns_path {
+            return None;
+        }
+        entry
+            .get("attrPath")
+            .and_then(serde_json::Value::as_str)
+            .and_then(nix_package_from_attr)
+            .or_else(|| crate::registry::valid_nix_package(name).then(|| name.to_string()))
+    })
+}
+
+fn nix_package_from_attr(attr: &str) -> Option<String> {
+    let parts = attr.split('.').collect::<Vec<_>>();
+    let package = match parts.as_slice() {
+        ["legacyPackages" | "packages", _system, package @ ..] if !package.is_empty() => {
+            package.join(".")
+        }
+        _ => attr.to_string(),
+    };
+    crate::registry::valid_nix_package(&package).then_some(package)
 }
 
 pub(super) static SCRIPT: BuiltinProvider =
@@ -526,5 +716,235 @@ fn resolve_apt(source: &Source, _def: &AppDef) -> Resolved {
             script: format!("dpkg-query -W -f='${{Version}}\\n' {package} 2>/dev/null | head -n1"),
         }),
         ..Resolved::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::check::{RegistryClient, Release};
+    use crate::probe::ProbeCtx;
+    use crate::runner::{Captured, CommandRunner, Env};
+    use crate::state::Owner;
+    use std::path::Path;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    #[derive(Debug)]
+    struct FakeCommands;
+
+    impl CommandRunner for FakeCommands {
+        fn capture(
+            &self,
+            program: &Path,
+            args: &[&str],
+            _cwd: Option<&Path>,
+            _env: &Env,
+            _timeout: Option<Duration>,
+        ) -> std::io::Result<Captured> {
+            assert!(program.is_absolute(), "package manager path: {program:?}");
+            let output = match (program.to_str().unwrap_or_default(), args) {
+                ("/usr/bin/dpkg-query", ["-S", "/usr/bin/jq"]) => (0, "jq: /usr/bin/jq\n"),
+                ("/usr/bin/dpkg-query", ["-W", "-f=${Version}\\n", "jq"]) => {
+                    (0, "1.7.1-3ubuntu0.24.04.1\n")
+                }
+                ("/usr/bin/dpkg-query", ["-S", "/usr/bin/ldd"]) => (1, ""),
+                ("/usr/bin/dpkg", ["-S", "/usr/bin/ldd"]) => (0, "libc6:amd64: /usr/bin/ldd\n"),
+                ("/usr/bin/dpkg-query", ["-W", "-f=${Version}\\n", "libc6"]) => {
+                    (0, "2.39-0ubuntu8.6\n")
+                }
+                ("/usr/bin/apt-cache", ["policy", "jq"]) => {
+                    (0, "jq:\n  Installed: 1.7.1-3\n  Candidate: 1.7.1-4\n")
+                }
+                (
+                    _,
+                    [
+                        "--extra-experimental-features",
+                        "nix-command flakes",
+                        "profile",
+                        "list",
+                        "--json",
+                    ],
+                ) if program.ends_with("nix") => (
+                    0,
+                    r#"{
+  "elements": {
+    "jq": {
+      "active": true,
+      "attrPath": "legacyPackages.x86_64-linux.jq",
+      "originalUrl": "flake:nixpkgs",
+      "storePaths": ["/nix/store/aaaaaaaa-jq-1.7.1"]
+    },
+    "ripgrep": {
+      "active": true,
+      "attrPath": "legacyPackages.x86_64-linux.ripgrep",
+      "originalUrl": "flake:nixpkgs",
+      "storePaths": ["/nix/store/bbbbbbbb-ripgrep-14.1.1"]
+    }
+  },
+  "version": 3
+}"#,
+                ),
+                other => panic!("unexpected command: {other:?}"),
+            };
+            Ok(Captured {
+                stdout: output.1.into(),
+                code: Some(output.0),
+                ..Captured::default()
+            })
+        }
+    }
+
+    #[derive(Debug)]
+    struct FakeRegistry;
+
+    impl RegistryClient for FakeRegistry {
+        fn github_release(&self, _repo: &str, _tag: Option<&str>) -> Result<Release, String> {
+            Err("unused".into())
+        }
+
+        fn npm_latest(&self, _package: &str) -> Result<String, String> {
+            Err("unused".into())
+        }
+
+        fn crates_latest(&self, _package: &str) -> Result<String, String> {
+            Err("unused".into())
+        }
+
+        fn nixhub_latest(&self, package: &str) -> Result<String, String> {
+            assert_eq!(package, "jq");
+            Ok("1.7.2".into())
+        }
+
+        fn download(&self, _url: &str) -> Result<Vec<u8>, String> {
+            Err("unused".into())
+        }
+    }
+
+    fn ctx(path: String) -> ProbeCtx {
+        ProbeCtx {
+            path,
+            shell: "/bin/sh".into(),
+            stackr_dir: Path::new("/tmp/stackr").into(),
+            command_runner: Arc::new(FakeCommands),
+        }
+    }
+
+    #[test]
+    fn apt_detects_package_and_version_with_dpkg_query() {
+        let owner = APT
+            .detect_owner(Path::new("/usr/bin/jq"), &ctx("/usr/bin".into()))
+            .unwrap();
+
+        assert_eq!(
+            owner,
+            Owner {
+                provider: "apt".into(),
+                package: "jq".into(),
+                reference: Some("1.7.1-3ubuntu0.24.04.1".into()),
+            }
+        );
+    }
+
+    #[test]
+    fn apt_falls_back_to_dpkg_and_strips_architecture() {
+        let owner = APT
+            .detect_owner(Path::new("/usr/bin/ldd"), &ctx("/usr/bin".into()))
+            .unwrap();
+
+        assert_eq!(owner.package, "libc6");
+        assert_eq!(owner.reference.as_deref(), Some("2.39-0ubuntu8.6"));
+    }
+
+    #[test]
+    fn apt_check_reads_candidate_with_absolute_apt_cache() {
+        let latest = APT
+            .check_latest(
+                &Owner {
+                    provider: "apt".into(),
+                    package: "jq".into(),
+                    reference: Some("1.7.1-3".into()),
+                },
+                &ctx("/usr/bin".into()),
+                &FakeRegistry,
+            )
+            .unwrap();
+
+        assert_eq!(latest.as_deref(), Some("1.7.1-4"));
+    }
+
+    #[test]
+    fn nix_requires_store_path_to_belong_to_profile() {
+        let temp = tempfile::tempdir().unwrap();
+        let nix = temp.path().join("nix");
+        std::fs::write(&nix, "#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&nix, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let ctx = ctx(temp.path().display().to_string());
+
+        let owner = NIX
+            .detect_owner(Path::new("/nix/store/aaaaaaaa-jq-1.7.1/bin/jq"), &ctx)
+            .unwrap();
+        assert_eq!(
+            owner,
+            Owner {
+                provider: "nix".into(),
+                package: "jq".into(),
+                reference: None,
+            }
+        );
+        assert!(
+            NIX.detect_owner(
+                Path::new("/nix/store/cccccccc-unprofiled-1.0/bin/tool"),
+                &ctx,
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn nix_owner_check_uses_detected_package() {
+        let latest = NIX
+            .check_latest(
+                &Owner {
+                    provider: "nix".into(),
+                    package: "jq".into(),
+                    reference: None,
+                },
+                &ctx("/usr/bin".into()),
+                &FakeRegistry,
+            )
+            .unwrap();
+
+        assert_eq!(latest.as_deref(), Some("1.7.2"));
+    }
+
+    #[test]
+    fn package_manager_output_is_validated_before_use() {
+        assert_eq!(
+            parse_dpkg_search("libc6:amd64: /usr/bin/ldd\n", "/usr/bin/ldd").as_deref(),
+            Some("libc6")
+        );
+        assert_eq!(
+            parse_dpkg_search("--option: /usr/bin/tool\n", "/usr/bin/tool"),
+            None
+        );
+        assert_eq!(parse_dpkg_search("jq: /other/path\n", "/usr/bin/jq"), None);
+        assert_eq!(parse_apt_candidate("Candidate: (none)\n"), None);
+        assert_eq!(
+            nix_package_from_attr("legacyPackages.x86_64-linux.python313Packages.pip").as_deref(),
+            Some("python313Packages.pip")
+        );
+        assert!(
+            APT.validate_owner(&Owner {
+                provider: "apt".into(),
+                package: "--option".into(),
+                reference: None,
+            })
+            .is_err()
+        );
     }
 }

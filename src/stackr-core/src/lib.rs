@@ -74,6 +74,7 @@ pub struct Stackr {
     /// The user's `$SHELL` (for PATH refresh).
     user_shell: Option<String>,
     client: std::sync::Arc<dyn check::RegistryClient>,
+    command_runner: std::sync::Arc<dyn runner::CommandRunner>,
     /// Fingerprint of apps/ + state.json + stacks.json when last loaded.
     loaded_fp: String,
 }
@@ -123,6 +124,7 @@ impl Stackr {
             path,
             user_shell: std::env::var("SHELL").ok().filter(|s| !s.is_empty()),
             client: std::sync::Arc::new(check::HttpRegistry::from_env(&settings.github_token_env)),
+            command_runner: std::sync::Arc::new(runner::SystemCommandRunner),
             settings,
         })
     }
@@ -135,6 +137,11 @@ impl Stackr {
     /// Replace the registry client (tests, embedding).
     pub fn set_client(&mut self, c: std::sync::Arc<dyn check::RegistryClient>) {
         self.client = c;
+    }
+
+    /// Replace the command runner used for package-owner detection (tests, embedding).
+    pub fn set_command_runner(&mut self, runner: std::sync::Arc<dyn runner::CommandRunner>) {
+        self.command_runner = runner;
     }
 
     /// Re-read apps and state from disk.
@@ -197,6 +204,7 @@ impl Stackr {
             path: self.path.clone(),
             shell: self.settings.shell.clone(),
             stackr_dir: self.layout.root.clone(),
+            command_runner: self.command_runner.clone(),
         }
     }
 

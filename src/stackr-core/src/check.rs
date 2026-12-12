@@ -3,6 +3,7 @@
 use crate::error::Result;
 use crate::fsutil::write_atomic;
 use crate::source::CheckSpec;
+use crate::state::InstallHow;
 use crate::version::{self, Comparison};
 use crate::{Stackr, parallel_map, probe, runner};
 use serde::{Deserialize, Serialize};
@@ -425,12 +426,25 @@ impl Stackr {
     /// Latest version from the cache only (any age).
     pub fn cached_latest(&self, id: &str) -> Option<String> {
         let app = self.registry.apps.get(id)?;
-        let spec = self.resolve_def(&app.def).ok()?.check?;
+        let key = match self
+            .state
+            .apps
+            .get(id)
+            .filter(|record| record.how == InstallHow::Adopted)
+            .and_then(|record| record.owner.as_ref())
+        {
+            Some(owner) => {
+                crate::provider::by_id(&owner.provider)
+                    .and_then(|provider| provider.validate_owner(owner).ok())?;
+                format!("owner:{}:{}", owner.provider, owner.package)
+            }
+            None => self.resolve_def(&app.def).ok()?.check?.key(),
+        };
         let cache = CheckCache::load(&self.cache_path());
         cache
             .apps
             .get(id)
-            .filter(|e| e.spec == spec.key())
+            .filter(|entry| entry.spec == key)
             .map(|e| e.latest.clone())
     }
 
@@ -527,10 +541,53 @@ impl Stackr {
                 return (res, None);
             }
         };
-        if !probe::is_installed(app, &r, ctx) {
+        let adopted_owner = self
+            .state
+            .apps
+            .get(id)
+            .filter(|record| record.how == InstallHow::Adopted)
+            .and_then(|record| record.owner.clone());
+        let installed = if adopted_owner.is_some() {
+            probe::exposes_installed(app, ctx)
+        } else {
+            probe::is_installed(app, &r, ctx)
+        };
+        if !installed {
             return (res, None);
         }
-        res.current = probe::probe_version(app, &r, ctx).version;
+        let owner_provider = match adopted_owner.as_ref() {
+            Some(owner) => match crate::provider::by_id(&owner.provider) {
+                Some(provider) => {
+                    if let Err(error) = provider.validate_owner(owner) {
+                        res.status = CheckStatus::Failed;
+                        res.message = Some(format!("check failed: {error}"));
+                        return (res, None);
+                    }
+                    Some(provider)
+                }
+                None => {
+                    res.status = CheckStatus::Failed;
+                    res.message = Some(format!(
+                        "check failed: unknown owner provider '{}'",
+                        owner.provider
+                    ));
+                    return (res, None);
+                }
+            },
+            None => None,
+        };
+        res.current = match (adopted_owner.as_ref(), owner_provider) {
+            (Some(owner), Some(provider)) => match provider.current_version(owner, ctx) {
+                Ok(Some(version)) => Some(version),
+                Ok(None) => probe::probe_version(app, &r, ctx).version,
+                Err(error) => {
+                    res.status = CheckStatus::Failed;
+                    res.message = Some(format!("check failed: {error}"));
+                    return (res, None);
+                }
+            },
+            _ => probe::probe_version(app, &r, ctx).version,
+        };
         // pinned and current == pin: skip, no network
         if let (Some(cur), Some(pin), false) = (&res.current, &app.def.pin, ignore_pin)
             && version::matches_pin(cur, pin)
@@ -538,11 +595,21 @@ impl Stackr {
             res.status = CheckStatus::Pinned;
             return (res, None);
         }
-        let Some(spec) = r.check.clone() else {
-            res.status = CheckStatus::NoCheck;
-            return (res, None);
+        let spec = if adopted_owner.is_none() {
+            match r.check.clone() {
+                Some(spec) => Some(spec),
+                None => {
+                    res.status = CheckStatus::NoCheck;
+                    return (res, None);
+                }
+            }
+        } else {
+            None
         };
-        let key = spec.key();
+        let key = match adopted_owner.as_ref() {
+            Some(owner) => format!("owner:{}:{}", owner.provider, owner.package),
+            None => spec.as_ref().map(CheckSpec::key).unwrap_or_default(),
+        };
         let mut new_entry = None;
         let latest = match (!refresh).then(|| cache.fresh(id, &key, ttl)).flatten() {
             Some(e) => {
@@ -560,21 +627,31 @@ impl Stackr {
                         None,
                     ),
                 };
-                match lookup(
-                    &spec,
-                    client,
-                    &ctx.shell,
-                    &app.dir,
-                    &env,
-                    app.def.version_regex.as_deref(),
-                ) {
-                    Ok(v) => {
+                let checked = match (adopted_owner.as_ref(), owner_provider, spec.as_ref()) {
+                    (Some(owner), Some(provider), _) => provider.check_latest(owner, ctx, client),
+                    (None, _, Some(spec)) => lookup(
+                        spec,
+                        client,
+                        &ctx.shell,
+                        &app.dir,
+                        &env,
+                        app.def.version_regex.as_deref(),
+                    )
+                    .map(Some),
+                    _ => Ok(None),
+                };
+                match checked {
+                    Ok(Some(v)) => {
                         new_entry = Some(CacheEntry {
                             spec: key,
                             latest: v.clone(),
                             checked_at: chrono::Utc::now(),
                         });
                         v
+                    }
+                    Ok(None) => {
+                        res.status = CheckStatus::NoCheck;
+                        return (res, None);
                     }
                     Err(e) => {
                         res.status = CheckStatus::Failed;
