@@ -1,5 +1,6 @@
 use super::*;
 use crate::github::sha256_hex;
+use crate::source::InstallCache;
 use tempfile::tempdir;
 
 fn test_cache(root: &Path) -> Cache {
@@ -239,4 +240,120 @@ fn public_http_and_https_downgrades_are_refused() {
     assert!(validate_download_url("http://example.com/tool").is_err());
     assert!(validate_download_url("http://127.0.0.1/tool").is_ok());
     assert!(validate_download_url("https://example.com/tool").is_ok());
+}
+
+#[test]
+fn package_manager_adapters_use_cache_mirrors() {
+    let t = tempdir().unwrap();
+    let config = CacheConfig {
+        root: t.path().join("cache"),
+        max_blob_bytes: Some(1024),
+    };
+
+    let npm = install_cache_env_in(&config, InstallCache::Npm).unwrap();
+    assert_eq!(
+        npm,
+        vec![(
+            "npm_config_cache".into(),
+            config
+                .root
+                .join("mirrors/npm")
+                .to_string_lossy()
+                .into_owned()
+        )]
+    );
+
+    let cargo = install_cache_env_in(&config, InstallCache::Cargo).unwrap();
+    assert!(cargo.iter().any(|(key, value)| {
+        key == "CARGO_HOME" && Path::new(value) == config.root.join("mirrors/cargo")
+    }));
+    assert!(cargo.iter().any(|(key, _)| key == "CARGO_INSTALL_ROOT"));
+
+    let nix = install_cache_env_in(&config, InstallCache::Nix).unwrap();
+    assert!(nix.is_empty());
+    let notes = fs::read_to_string(config.root.join("mirrors/nix/README")).unwrap();
+    assert!(notes.contains("nix copy --to file://"));
+
+    fs::write(
+        config.root.join("mirrors/nix/nix-cache-info"),
+        "StoreDir: /nix/store\n",
+    )
+    .unwrap();
+    let nix = install_cache_env_in(&config, InstallCache::Nix).unwrap();
+    assert!(nix.iter().any(|(key, value)| {
+        key == "NIX_CONFIG"
+            && value.contains("extra-substituters = file://")
+            && value.contains("/mirrors/nix")
+    }));
+}
+
+#[test]
+fn status_verify_and_prune_cover_cas_files() {
+    let t = tempdir().unwrap();
+    let cache = test_cache(t.path());
+    cache
+        .fetch_with("url:kept", None, false, |out| {
+            out.write_all(b"kept").at("test download")?;
+            Ok("kept.bin".into())
+        })
+        .unwrap();
+
+    let orphan_digest = sha256_hex(b"orphan");
+    let orphan = blob_path(t.path(), &orphan_digest).unwrap();
+    fs::create_dir_all(orphan.parent().unwrap()).unwrap();
+    fs::write(&orphan, b"orphan").unwrap();
+
+    let status = cache.status().unwrap();
+    assert_eq!(status.blobs, 2);
+    assert_eq!(status.indexes, 1);
+    assert_eq!(status.blob_bytes, 10);
+
+    let verified = cache.verify().unwrap();
+    assert!(verified.errors.is_empty(), "{:?}", verified.errors);
+    assert_eq!(verified.blobs, 2);
+    assert_eq!(verified.indexes, 1);
+
+    let preview = cache.prune(true).unwrap();
+    assert_eq!(preview.removed_blobs, 1);
+    assert!(orphan.exists());
+    let pruned = cache.prune(false).unwrap();
+    assert_eq!(pruned.removed_blobs, 1);
+    assert_eq!(pruned.removed_bytes, 6);
+    assert!(!orphan.exists());
+}
+
+#[test]
+fn verify_reports_tampered_blob_without_deleting_it() {
+    let t = tempdir().unwrap();
+    let cache = test_cache(t.path());
+    let artifact = cache
+        .fetch_with("url:tampered", None, false, |out| {
+            out.write_all(b"trusted").at("test download")?;
+            Ok("tool".into())
+        })
+        .unwrap();
+    fs::write(&artifact.path, b"changed").unwrap();
+
+    let report = cache.verify().unwrap();
+    assert_eq!(report.errors.len(), 2);
+    assert!(report.errors.iter().any(|error| error.contains("tampered")));
+    assert!(artifact.path.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn verify_refuses_symlinks_inside_cas_roots() {
+    use std::os::unix::fs::symlink;
+
+    let t = tempdir().unwrap();
+    let cache = test_cache(t.path());
+    let blobs = t.path().join("blobs/sha256/aa");
+    fs::create_dir_all(&blobs).unwrap();
+    let outside = t.path().join("outside");
+    fs::write(&outside, b"outside").unwrap();
+    symlink(&outside, blobs.join("a".repeat(64))).unwrap();
+
+    let error = cache.verify().unwrap_err();
+    assert!(error.to_string().contains("not a regular file"), "{error}");
+    assert_eq!(fs::read(outside).unwrap(), b"outside");
 }

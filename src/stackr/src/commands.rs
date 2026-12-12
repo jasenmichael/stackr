@@ -1,7 +1,7 @@
 //! Command implementations.
 
 use crate::cli::{
-    AppCmd, Cli, Command, ConflictArg, CoreCmd, Global, HostCmd, SkillsCmd, StackCmd,
+    AppCmd, CacheCmd, Cli, Command, ConflictArg, CoreCmd, Global, HostCmd, SkillsCmd, StackCmd,
 };
 use crate::render;
 use crate::ui::{Ui, UsageError};
@@ -99,6 +99,54 @@ fn cmd_download(url: &str, app_dir: Option<&Path>, force: bool, dry_run: bool) -
     Ok(0)
 }
 
+fn cache_cmd(ui: &Ui, cmd: &CacheCmd, dry_run: bool) -> Result<i32> {
+    let cache = stackr_core::download::Cache::from_env().map_err(|e| anyhow::anyhow!("{e}"))?;
+    match cmd {
+        CacheCmd::Status => {
+            let status = cache.status().map_err(|e| anyhow::anyhow!("{e}"))?;
+            if ui.json {
+                println!("{}", serde_json::to_string_pretty(&status)?);
+            } else {
+                println!("cache: {}", status.root.display());
+                println!(
+                    "{} blobs, {} bytes; {} indexes; mirrors {} bytes",
+                    status.blobs, status.blob_bytes, status.indexes, status.mirror_bytes
+                );
+            }
+            Ok(0)
+        }
+        CacheCmd::Verify => {
+            let report = cache.verify().map_err(|e| anyhow::anyhow!("{e}"))?;
+            if ui.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else if report.errors.is_empty() {
+                println!(
+                    "verified {} blobs and {} indexes",
+                    report.blobs, report.indexes
+                );
+            } else {
+                for error in &report.errors {
+                    eprintln!("cache: {error}");
+                }
+            }
+            Ok(if report.errors.is_empty() { 0 } else { 1 })
+        }
+        CacheCmd::Prune => {
+            let report = cache.prune(dry_run).map_err(|e| anyhow::anyhow!("{e}"))?;
+            if ui.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                let verb = if dry_run { "would remove" } else { "removed" };
+                println!(
+                    "{verb} {} unreferenced blobs ({} bytes)",
+                    report.removed_blobs, report.removed_bytes
+                );
+            }
+            Ok(0)
+        }
+    }
+}
+
 pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     let g = cli.global.clone();
     // Commands that don't need a stackr dir.
@@ -132,6 +180,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             app_dir,
             force,
         } => return cmd_download(url, app_dir.as_deref(), *force, g.dry_run),
+        Command::Cache { cmd } => return cache_cmd(&ui, cmd, g.dry_run),
         Command::Host { cmd: HostCmd::Scan } => {
             let dir = resolve_stackr_dir(&DirInputs::from_env(g.dir.clone()));
             let profile = if g.dry_run {
@@ -259,6 +308,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         | Command::McpServer { .. }
         | Command::Services { .. }
         | Command::Download { .. }
+        | Command::Cache { .. }
         | Command::Host { .. } => Ok(0),
     }
 }

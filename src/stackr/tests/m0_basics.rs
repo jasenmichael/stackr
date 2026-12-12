@@ -100,6 +100,43 @@ fn dir_prints_the_resolved_path_and_does_not_create_it() {
 }
 
 #[test]
+fn cache_commands_parse_and_show_help() {
+    let e = Env::bare();
+    e.cmd()
+        .arg("--help")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("cache"));
+    for subcommand in ["status", "verify", "prune"] {
+        e.cmd()
+            .args(["cache", subcommand, "--help"])
+            .assert()
+            .success();
+    }
+}
+
+#[test]
+fn cache_status_supports_json_without_creating_stackr_dir() {
+    let e = Env::bare();
+    let cache = e.tmp.path().join("cache");
+    let out = e
+        .cmd()
+        .env("STACKR_CACHE_DIR", &cache)
+        .args(["cache", "status", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let status: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(status["root"], cache.to_string_lossy().as_ref());
+    assert_eq!(status["blobs"], 0);
+    assert!(!e.dir().exists());
+}
+
+#[test]
 fn host_scan_prints_json_and_doctor_starts_with_host_summary() {
     let e = Env::new();
     let host = e.json(&["host", "scan"]);

@@ -45,6 +45,7 @@
         "after": [],
         "app": "cargo",
         "command": {
+          "cache": "cargo",
           "kind": "shell",
           "script": "cargo install example-tool --version 2.3.4"
         },
@@ -95,6 +96,7 @@
         "after": [],
         "app": "nix",
         "command": {
+          "cache": "nix",
           "kind": "shell",
           "script": "nix --extra-experimental-features \"nix-command flakes\" profile add 'nixpkgs#example-tool'"
         },
@@ -105,6 +107,7 @@
         "after": [],
         "app": "npm",
         "command": {
+          "cache": "npm",
           "kind": "shell",
           "script": "npm i -g --include=optional --foreground-scripts --allow-scripts=@example/tool @example/tool@1.2.3"
         },
@@ -197,6 +200,7 @@
       },
       "env": [],
       "install": {
+        "cache": "cargo",
         "kind": "shell",
         "script": "cargo install example-tool --version 2.3.4"
       },
@@ -206,6 +210,7 @@
         "script": "cargo uninstall example-tool"
       },
       "update": {
+        "cache": "cargo",
         "kind": "shell",
         "script": "cargo install example-tool --force"
       },
@@ -311,6 +316,7 @@
       },
       "env": [],
       "install": {
+        "cache": "nix",
         "kind": "shell",
         "script": "nix --extra-experimental-features \"nix-command flakes\" profile add 'nixpkgs#example-tool'"
       },
@@ -320,6 +326,7 @@
         "script": "nix --extra-experimental-features \"nix-command flakes\" profile remove --regex example-tool"
       },
       "update": {
+        "cache": "nix",
         "kind": "shell",
         "script": "nix --extra-experimental-features \"nix-command flakes\" profile remove --regex example-tool || true\nnix --extra-experimental-features \"nix-command flakes\" profile add 'nixpkgs#example-tool'"
       },
@@ -335,6 +342,7 @@
       },
       "env": [],
       "install": {
+        "cache": "npm",
         "kind": "shell",
         "script": "npm i -g --include=optional --foreground-scripts --allow-scripts=@example/tool @example/tool@1.2.3"
       },
@@ -344,6 +352,7 @@
         "script": "npm rm -g @example/tool"
       },
       "update": {
+        "cache": "npm",
         "kind": "shell",
         "script": "npm i -g --include=optional --foreground-scripts --allow-scripts=@example/tool @example/tool@latest"
       },

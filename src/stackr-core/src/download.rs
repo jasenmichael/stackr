@@ -6,8 +6,10 @@
 
 use crate::error::{Error, IoContext, Result};
 use crate::github::{Algo, Checksum};
+use crate::source::InstallCache;
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -164,6 +166,34 @@ pub struct CachedArtifact {
     pub shared: bool,
 }
 
+/// Summary returned by `stackr cache status`.
+#[derive(Debug, Clone, Serialize)]
+pub struct CacheStatus {
+    pub root: PathBuf,
+    pub blobs: u64,
+    pub indexes: u64,
+    pub blob_bytes: u64,
+    pub mirror_bytes: u64,
+}
+
+/// Integrity report returned by `stackr cache verify`.
+#[derive(Debug, Clone, Serialize)]
+pub struct CacheVerify {
+    pub root: PathBuf,
+    pub blobs: u64,
+    pub indexes: u64,
+    pub errors: Vec<String>,
+}
+
+/// Reclamation report returned by `stackr cache prune`.
+#[derive(Debug, Clone, Serialize)]
+pub struct CachePrune {
+    pub root: PathBuf,
+    pub dry_run: bool,
+    pub removed_blobs: u64,
+    pub removed_bytes: u64,
+}
+
 /// Content-addressed cache.
 #[derive(Debug, Clone)]
 pub struct Cache {
@@ -181,6 +211,139 @@ impl Cache {
 
     pub fn from_env() -> Result<Self> {
         Ok(Self::new(CacheConfig::from_env()?))
+    }
+
+    pub fn status(&self) -> Result<CacheStatus> {
+        let mut blobs = Vec::new();
+        let mut indexes = Vec::new();
+        for scope in [&self.config.root, &self.shared_root()] {
+            blobs.extend(regular_files(&scope.join("blobs/sha256"))?);
+            indexes.extend(regular_files(&scope.join("index/sha256"))?);
+        }
+        let blob_bytes = file_bytes(&blobs)?;
+        let mirror_bytes = file_bytes(&regular_files(&self.config.root.join("mirrors"))?)?;
+        Ok(CacheStatus {
+            root: self.config.root.clone(),
+            blobs: blobs.len() as u64,
+            indexes: indexes.len() as u64,
+            blob_bytes,
+            mirror_bytes,
+        })
+    }
+
+    pub fn verify(&self) -> Result<CacheVerify> {
+        let _lock = crate::lock::acquire(&self.config.root.join(".cache.lock"))?;
+        self.verify_unlocked()
+    }
+
+    pub fn prune(&self, dry_run: bool) -> Result<CachePrune> {
+        let _lock = crate::lock::acquire(&self.config.root.join(".cache.lock"))?;
+        let verified = self.verify_unlocked()?;
+        if !verified.errors.is_empty() {
+            return Err(Error::Other(format!(
+                "cache verification failed with {} error(s); refusing to prune",
+                verified.errors.len()
+            )));
+        }
+        let referenced = self.referenced_blobs(&self.config.root)?;
+        let mut report = CachePrune {
+            root: self.config.root.clone(),
+            dry_run,
+            removed_blobs: 0,
+            removed_bytes: 0,
+        };
+        for blob in regular_files(&self.config.root.join("blobs/sha256"))? {
+            if referenced.contains(&blob) {
+                continue;
+            }
+            let size = fs::symlink_metadata(&blob).at(&blob)?.len();
+            if !dry_run {
+                fs::remove_file(&blob).at(&blob)?;
+            }
+            report.removed_blobs += 1;
+            report.removed_bytes = report.removed_bytes.saturating_add(size);
+        }
+        Ok(report)
+    }
+
+    fn verify_unlocked(&self) -> Result<CacheVerify> {
+        let mut report = CacheVerify {
+            root: self.config.root.clone(),
+            blobs: 0,
+            indexes: 0,
+            errors: Vec::new(),
+        };
+        for scope in [&self.config.root, &self.shared_root()] {
+            for index in regular_files(&scope.join("index/sha256"))? {
+                report.indexes += 1;
+                let entry = match read_index_entry(&index) {
+                    Ok(entry) => entry,
+                    Err(error) => {
+                        report.errors.push(error.to_string());
+                        continue;
+                    }
+                };
+                match index_path(scope, &entry.source, &entry.host_abi) {
+                    Ok(expected) if expected != index => report.errors.push(format!(
+                        "cache index path mismatch: {} should be {}",
+                        index.display(),
+                        expected.display()
+                    )),
+                    Err(error) => report.errors.push(error.to_string()),
+                    _ => {}
+                }
+                match blob_path(scope, &entry.digest) {
+                    Ok(blob) => match verify_blob(&blob, &entry.digest, entry.size) {
+                        Ok(true) => {}
+                        Ok(false) => report.errors.push(format!(
+                            "cache blob was tampered or missing: {}",
+                            blob.display()
+                        )),
+                        Err(error) => report.errors.push(error.to_string()),
+                    },
+                    Err(error) => report.errors.push(error.to_string()),
+                }
+            }
+            for blob in regular_files(&scope.join("blobs/sha256"))? {
+                report.blobs += 1;
+                let Some(digest) = blob.file_name().and_then(|name| name.to_str()) else {
+                    report.errors.push(format!(
+                        "cache blob has a non-UTF-8 name: {}",
+                        blob.display()
+                    ));
+                    continue;
+                };
+                if let Err(error) = validate_digest(digest) {
+                    report.errors.push(error.to_string());
+                    continue;
+                }
+                let hashes = match hash_file(&blob, self.config.max_blob_bytes) {
+                    Ok(hashes) => hashes,
+                    Err(error) => {
+                        report.errors.push(error.to_string());
+                        continue;
+                    }
+                };
+                if hashes.sha256 != digest {
+                    report.errors.push(format!(
+                        "cache blob was tampered: {} expected sha256 {}, got {}",
+                        blob.display(),
+                        digest,
+                        hashes.sha256
+                    ));
+                }
+            }
+        }
+        Ok(report)
+    }
+
+    fn referenced_blobs(&self, scope: &Path) -> Result<BTreeSet<PathBuf>> {
+        let mut referenced = BTreeSet::new();
+        for index in regular_files(&scope.join("index/sha256"))? {
+            let entry = read_index_entry(&index)?;
+            referenced.insert(blob_path(scope, &entry.digest)?);
+        }
+        Ok(referenced)
     }
 
     /// Fetch an HTTP(S) URL. Public HTTP is refused; loopback HTTP remains
@@ -308,6 +471,15 @@ impl Cache {
             let _ = fs::remove_file(&temp);
             return Err(e);
         }
+        // Keep the network transfer outside the lock. Only CAS/index commit must
+        // exclude prune; concurrent downloads may safely converge on one digest.
+        let _lock = match crate::lock::acquire(&self.config.root.join(".cache.lock")) {
+            Ok(lock) => lock,
+            Err(error) => {
+                let _ = fs::remove_file(&temp);
+                return Err(error);
+            }
+        };
         let digest = hashes.sha256.clone();
         let blob = blob_path(&scope, &digest)?;
         if let Some(parent) = blob.parent()
@@ -440,6 +612,148 @@ impl Cache {
         let bytes = serde_json::to_vec_pretty(entry)
             .map_err(|e| Error::Other(format!("serialize cache index: {e}")))?;
         write_private_atomic(&index, &bytes)
+    }
+}
+
+fn read_index_entry(path: &Path) -> Result<IndexEntry> {
+    let metadata = fs::symlink_metadata(path).at(path)?;
+    if !metadata.file_type().is_file() {
+        return Err(Error::Other(format!(
+            "cache index {} is not a regular file",
+            path.display()
+        )));
+    }
+    if metadata.len() > MAX_INDEX_BYTES {
+        return Err(Error::Other(format!(
+            "cache index {} exceeds {MAX_INDEX_BYTES} bytes",
+            path.display()
+        )));
+    }
+    let bytes = fs::read(path).at(path)?;
+    serde_json::from_slice(&bytes)
+        .map_err(|error| Error::Other(format!("invalid cache index {}: {error}", path.display())))
+}
+
+fn regular_files(root: &Path) -> Result<Vec<PathBuf>> {
+    match fs::symlink_metadata(root) {
+        Ok(metadata) if metadata.file_type().is_dir() => {}
+        Ok(_) => {
+            return Err(Error::Other(format!(
+                "cache path {} is not a directory",
+                root.display()
+            )));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(Error::io(root, error)),
+    }
+    let mut files = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for item in fs::read_dir(&dir).at(&dir)? {
+            let item = item.map_err(|error| Error::io(&dir, error))?;
+            let path = item.path();
+            let metadata = fs::symlink_metadata(&path).at(&path)?;
+            if metadata.file_type().is_dir() {
+                pending.push(path);
+            } else if metadata.file_type().is_file() {
+                files.push(path);
+            } else {
+                return Err(Error::Other(format!(
+                    "cache path {} is not a regular file or directory",
+                    path.display()
+                )));
+            }
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+fn file_bytes(files: &[PathBuf]) -> Result<u64> {
+    files.iter().try_fold(0_u64, |total, path| {
+        let size = fs::symlink_metadata(path).at(path)?.len();
+        Ok(total.saturating_add(size))
+    })
+}
+
+/// Environment for a provider install that reuses package-manager downloads.
+pub(crate) fn install_cache_env(adapter: InstallCache) -> Result<Vec<(String, String)>> {
+    install_cache_env_in(&CacheConfig::from_env()?, adapter)
+}
+
+fn install_cache_env_in(
+    config: &CacheConfig,
+    adapter: InstallCache,
+) -> Result<Vec<(String, String)>> {
+    let mirror = config.root.join("mirrors").join(match adapter {
+        InstallCache::Npm => "npm",
+        InstallCache::Cargo => "cargo",
+        InstallCache::Nix => "nix",
+    });
+    fs::create_dir_all(&mirror).at(&mirror)?;
+    let mirror = mirror.canonicalize().at(&mirror)?;
+    let mirror_value = mirror.to_string_lossy().into_owned();
+    match adapter {
+        InstallCache::Npm => Ok(vec![("npm_config_cache".into(), mirror_value)]),
+        InstallCache::Cargo => {
+            let install_root = std::env::var_os("CARGO_INSTALL_ROOT")
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from)
+                .or_else(|| {
+                    std::env::var_os("CARGO_HOME")
+                        .filter(|value| !value.is_empty())
+                        .map(PathBuf::from)
+                })
+                .or_else(|| crate::dirs::home_dir().map(|home| home.join(".cargo")))
+                .ok_or_else(|| {
+                    Error::Other(
+                        "cannot determine CARGO_INSTALL_ROOT because HOME is unavailable".into(),
+                    )
+                })?;
+            Ok(vec![
+                ("CARGO_HOME".into(), mirror_value),
+                (
+                    "CARGO_INSTALL_ROOT".into(),
+                    install_root.to_string_lossy().into_owned(),
+                ),
+            ])
+        }
+        InstallCache::Nix => {
+            let cache_url = url::Url::from_directory_path(&mirror).map_err(|_| {
+                Error::Other(format!(
+                    "cannot convert nix cache path to file URL: {}",
+                    mirror.display()
+                ))
+            })?;
+            let notes = mirror.join("README");
+            if !notes.exists() {
+                write_private_atomic(
+                    &notes,
+                    format!(
+                        "This directory is a local Nix binary substituter.\n\
+                         Populate it before an offline install:\n\
+                         nix copy --to {cache_url} <store-path>...\n\
+                         Once nix-cache-info exists, stackr adds it as an extra-substituter for Nix provider installs.\n"
+                    )
+                    .as_bytes(),
+                )?;
+            }
+            let cache_info = mirror.join("nix-cache-info");
+            let ready = match fs::symlink_metadata(&cache_info) {
+                Ok(metadata) => metadata.file_type().is_file(),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+                Err(error) => return Err(Error::io(&cache_info, error)),
+            };
+            if !ready {
+                return Ok(Vec::new());
+            }
+            let mut nix_config = std::env::var("NIX_CONFIG").unwrap_or_default();
+            if !nix_config.is_empty() && !nix_config.ends_with('\n') {
+                nix_config.push('\n');
+            }
+            nix_config.push_str(&format!("extra-substituters = {cache_url}"));
+            Ok(vec![("NIX_CONFIG".into(), nix_config)])
+        }
     }
 }
 
