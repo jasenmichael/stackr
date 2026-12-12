@@ -438,7 +438,7 @@ impl Stackr {
                     .and_then(|provider| provider.validate_owner(owner).ok())?;
                 format!("owner:{}:{}", owner.provider, owner.package)
             }
-            None => self.resolve_def(&app.def).ok()?.check?.key(),
+            None => self.resolve_app_def(id, &app.def).ok()?.check?.key(),
         };
         let cache = CheckCache::load(&self.cache_path());
         cache
@@ -533,7 +533,7 @@ impl Stackr {
             return (res, None);
         };
         res.pin = app.def.pin.clone();
-        let r = match self.resolve_def(&app.def) {
+        let r = match self.resolve_app_def(id, &app.def) {
             Ok(resolved) => resolved,
             Err(error) => {
                 res.status = CheckStatus::Failed;

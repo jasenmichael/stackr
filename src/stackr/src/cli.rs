@@ -55,6 +55,18 @@ pub enum Command {
     },
     /// Show an app: summary, resolved commands, path and docs
     Info { id: String },
+    /// Set this machine's allowlisted provider/path override for an app
+    Override {
+        id: String,
+        #[arg(long, value_enum)]
+        mode: OverrideModeArg,
+        #[arg(long)]
+        provider: Option<String>,
+        #[arg(long)]
+        path: Option<String>,
+        #[arg(long)]
+        reason: Option<String>,
+    },
     /// Enable apps (and their dependencies)
     Enable {
         #[arg(required = true)]
@@ -286,6 +298,13 @@ pub enum ConflictArg {
     Keep,
     /// Take them over (backup written, enabled/pin kept)
     Replace,
+}
+
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub enum OverrideModeArg {
+    Provider,
+    Local,
+    External,
 }
 
 #[derive(Debug, Subcommand)]

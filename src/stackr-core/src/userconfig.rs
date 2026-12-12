@@ -10,10 +10,77 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
 
+/// How this machine overrides the recipe's provider resolution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OverrideMode {
+    Provider,
+    Local,
+    External,
+}
+
+/// Allowlisted machine-local app override. Shell commands are intentionally absent.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct AppOverride {
+    pub mode: OverrideMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+impl AppOverride {
+    /// Compact label for status and info output.
+    pub fn label(&self) -> String {
+        let mode = match self.mode {
+            OverrideMode::Provider => "provider",
+            OverrideMode::Local => "local",
+            OverrideMode::External => "external",
+        };
+        let detail = match self.mode {
+            OverrideMode::Provider => self.provider.as_deref(),
+            OverrideMode::Local | OverrideMode::External => self.path.as_deref(),
+        };
+        match detail {
+            Some(detail) => format!("{mode} ({detail})"),
+            None => mode.to_string(),
+        }
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        let has_provider = self
+            .provider
+            .as_deref()
+            .is_some_and(|value| !value.is_empty());
+        let has_path = self.path.as_deref().is_some_and(|value| !value.is_empty());
+        match self.mode {
+            OverrideMode::Provider if !has_provider => {
+                Err(Error::Other("provider override requires provider".into()))
+            }
+            OverrideMode::Provider if self.path.is_some() => {
+                Err(Error::Other("provider override does not allow path".into()))
+            }
+            OverrideMode::Local if !has_path => {
+                Err(Error::Other("local override requires path".into()))
+            }
+            OverrideMode::Local | OverrideMode::External if self.provider.is_some() => Err(
+                Error::Other("local/external override does not allow provider".into()),
+            ),
+            _ => Ok(()),
+        }
+    }
+}
+
 /// User settings for one app (allowlisted fields only).
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct AppUserConfig {
+    /// Machine-local provider/path choice.
+    #[serde(default, rename = "override", skip_serializing_if = "Option::is_none")]
+    pub override_config: Option<AppOverride>,
     /// Working directory for services (`~` allowed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
@@ -53,12 +120,30 @@ pub fn load(path: &Path) -> Result<AppUserConfig> {
 
 /// Parse user settings YAML.
 pub fn parse(text: &str) -> Result<AppUserConfig> {
-    serde_saphyr::from_str(text).map_err(|e| Error::Other(format!("invalid user config: {e}")))
+    let config: AppUserConfig = serde_saphyr::from_str(text)
+        .map_err(|e| Error::Other(format!("invalid user config: {e}")))?;
+    if let Some(app_override) = &config.override_config {
+        app_override.validate()?;
+    }
+    Ok(config)
 }
 
 /// Load from `$STACKR_DIR/config/apps/<id>.yml`.
 pub fn load_for(layout: &Layout, id: &str) -> Result<AppUserConfig> {
     load(&layout.app_user_config(id))
+}
+
+/// Atomically save to `$STACKR_DIR/config/apps/<id>.yml`.
+pub fn save_for(layout: &Layout, id: &str, config: &AppUserConfig) -> Result<()> {
+    if let Some(app_override) = &config.override_config {
+        app_override.validate()?;
+    }
+    let mut text = serde_saphyr::to_string(config)
+        .map_err(|error| Error::Other(format!("serializing user config: {error}")))?;
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    crate::fsutil::write_atomic(&layout.app_user_config(id), text.as_bytes())
 }
 
 /// Apply user settings onto a recipe `AppDef`. Errors if a service id is unknown.
@@ -96,6 +181,7 @@ pub fn merge(def: &AppDef, user: &AppUserConfig) -> Result<AppDef> {
 pub struct ResolvedAppConfig {
     pub def: AppDef,
     pub service_env: BTreeMap<String, String>,
+    pub override_config: Option<AppOverride>,
 }
 
 /// Load md def already parsed + user file and merge.
@@ -105,6 +191,7 @@ pub fn resolve(def: &AppDef, layout: &Layout, id: &str) -> Result<ResolvedAppCon
     Ok(ResolvedAppConfig {
         def,
         service_env: user.service_env,
+        override_config: user.override_config,
     })
 }
 
@@ -165,6 +252,7 @@ mod tests {
     #[test]
     fn merge_overrides_port_and_cwd() {
         let user = AppUserConfig {
+            override_config: None,
             cwd: Some("~/.local/share/opencode".into()),
             service_env: BTreeMap::from([("OPENCODE_THEME".into(), "dark".into())]),
             services: vec![ServiceOverride {
@@ -205,5 +293,89 @@ mod tests {
         let layout = Layout::new(dir.path());
         let u = load_for(&layout, "x").unwrap();
         assert_eq!(u, AppUserConfig::default());
+    }
+
+    #[test]
+    fn parses_allowlisted_override_modes() {
+        let provider =
+            parse("override:\n  mode: provider\n  provider: npm\n  reason: use system policy\n")
+                .unwrap();
+        assert_eq!(
+            provider.override_config,
+            Some(AppOverride {
+                mode: OverrideMode::Provider,
+                provider: Some("npm".into()),
+                path: None,
+                reason: Some("use system policy".into()),
+            })
+        );
+
+        let local = parse("override:\n  mode: local\n  path: ~/src/tool\n").unwrap();
+        assert_eq!(
+            local.override_config,
+            Some(AppOverride {
+                mode: OverrideMode::Local,
+                provider: None,
+                path: Some("~/src/tool".into()),
+                reason: None,
+            })
+        );
+
+        let external = parse(
+            "override:\n  mode: external\n  path: /opt/tool/bin/tool\n  reason: managed by IT\n",
+        )
+        .unwrap();
+        assert_eq!(
+            external.override_config,
+            Some(AppOverride {
+                mode: OverrideMode::External,
+                provider: None,
+                path: Some("/opt/tool/bin/tool".into()),
+                reason: Some("managed by IT".into()),
+            })
+        );
+    }
+
+    #[test]
+    fn override_denies_unknown_and_shell_fields() {
+        for field in ["shell", "install", "command", "unknown"] {
+            let text = format!("override:\n  mode: external\n  {field}: echo pwned\n");
+            let error = parse(&text).unwrap_err().to_string();
+            assert!(error.contains("unknown field"), "{field}: {error}");
+        }
+    }
+
+    #[test]
+    fn override_mode_fields_are_validated() {
+        for text in [
+            "override:\n  mode: provider\n",
+            "override:\n  mode: provider\n  provider: npm\n  path: /tmp/tool\n",
+            "override:\n  mode: local\n",
+            "override:\n  mode: local\n  path: /tmp/tool\n  provider: npm\n",
+            "override:\n  mode: external\n  provider: npm\n",
+        ] {
+            assert!(parse(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn save_for_roundtrips_without_dropping_service_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = Layout::new(dir.path());
+        let config = AppUserConfig {
+            cwd: Some("~/work".into()),
+            service_env: BTreeMap::from([("THEME".into(), "dark".into())]),
+            services: vec![],
+            override_config: Some(AppOverride {
+                mode: OverrideMode::Provider,
+                provider: Some("npm".into()),
+                path: None,
+                reason: Some("preferred locally".into()),
+            }),
+        };
+
+        save_for(&layout, "tool", &config).unwrap();
+
+        assert_eq!(load_for(&layout, "tool").unwrap(), config);
     }
 }
