@@ -29,7 +29,9 @@ impl Stackr {
         let ctx = self.probe_ctx();
         let res = parallel_map(&v, self.settings.jobs, |id| {
             match self.registry.apps.get(id) {
-                Some(app) => probe::is_installed(app, &source::resolve(&app.def), &ctx),
+                Some(app) => self
+                    .resolve_def(&app.def)
+                    .is_ok_and(|resolved| probe::is_installed(app, &resolved, &ctx)),
                 None => false,
             }
         });
@@ -153,7 +155,7 @@ impl Stackr {
                 plan.notes.push(format!("'{id}' is already installed"));
                 continue;
             }
-            let r = source::resolve(&app.def);
+            let r = self.resolve_def(&app.def)?;
             let Some(cmd) = r.install else { continue };
             let after = self
                 .registry
@@ -276,7 +278,7 @@ impl Stackr {
                     .push(format!("skipping '{id}': invalid definition"));
                 continue;
             }
-            let r = source::resolve(&app.def);
+            let r = self.resolve_def(&app.def)?;
             let is_installed = installed.get(id).copied().unwrap_or(false);
             let mut uninstall_idx = None;
             if !is_installed {
@@ -349,7 +351,7 @@ impl Stackr {
             };
             self.ensure_usable(&id)?;
             let app = self.app(&id)?;
-            let res = source::resolve(&app.def);
+            let res = self.resolve_def(&app.def)?;
             let (cmd, target, reason) = match (&app.def.pin, ignore_pin) {
                 (Some(pin), false) => (
                     res.install.clone(),
@@ -396,8 +398,8 @@ impl Stackr {
             id: id.to_string(),
             errors: vec![e],
         })?;
-        let old = source::resolve(&old_def);
-        let new = source::resolve(&app.def);
+        let old = self.resolve_def(&old_def)?;
+        let new = self.resolve_def(&app.def)?;
         let mut plan = Plan::default();
         if let Some(cmd) = old.uninstall {
             plan.steps.push(Step {

@@ -144,6 +144,11 @@ pub enum Command {
         #[arg(long)]
         fix: bool,
     },
+    /// Inspect host facts used for provider selection
+    Host {
+        #[command(subcommand)]
+        cmd: HostCmd,
+    },
     /// Core app management
     Core {
         #[command(subcommand)]
@@ -215,6 +220,12 @@ pub enum CoreCmd {
         #[arg(long)]
         keep_all: bool,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum HostCmd {
+    /// Rescan the host and replace cache/host.json
+    Scan,
 }
 
 #[derive(Debug, Subcommand)]

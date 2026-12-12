@@ -207,6 +207,7 @@ fn recipe_changed(user: &str, core: &str) -> bool {
             c.pin = None;
             let (ru, rc) = (source::resolve(&u), source::resolve(&c));
             u.source != c.source
+                || u.sources != c.sources
                 || ru.install != rc.install
                 || ru.uninstall != rc.uninstall
                 || u.pre_install != c.pre_install

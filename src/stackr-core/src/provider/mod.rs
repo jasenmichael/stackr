@@ -6,8 +6,23 @@
 mod builtin;
 
 use crate::app::{AppDef, Source};
-use crate::platform::Platform;
+use crate::host::HostProfile;
 use crate::source::Resolved;
+use serde::{Deserialize, Serialize};
+
+/// Minimum provider trust accepted by settings. Ordering is least to most trusted.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TrustTier {
+    #[default]
+    #[serde(alias = "low")]
+    Untrusted,
+    #[serde(alias = "medium")]
+    Community,
+    #[serde(alias = "official", alias = "trusted", alias = "high")]
+    Verified,
+    System,
+}
 
 /// Result of a provider availability check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,30 +40,30 @@ pub trait Provider: Send + Sync {
     /// Stable source/provider id used by app YAML.
     fn id(&self) -> &'static str;
 
+    /// Trust tier used by the `providers.min_trust` filter.
+    fn trust_tier(&self) -> TrustTier {
+        TrustTier::Community
+    }
+
     /// Whether this provider can conceptually run on the host.
-    ///
-    /// Existing providers return true to preserve schema-1 behavior. Host-aware
-    /// filtering arrives with the host scan, not this refactor.
-    fn supports_host(&self, _host: &Platform) -> bool {
+    fn supports_host(&self, _host: &HostProfile) -> bool {
         true
     }
 
     /// Detect provider availability without changing the host.
-    ///
-    /// Detection remains inert until host scanning is implemented.
-    fn detect(&self, _host: &Platform) -> Detection {
+    fn detect(&self, _host: &HostProfile) -> Detection {
         Detection::Unknown
     }
 
     /// Source-specific semantic validation errors.
-    fn validate(&self, def: &AppDef) -> Vec<String>;
+    fn validate(&self, source: &Source, def: &AppDef) -> Vec<String>;
 
     /// Source defaults before explicit app fields override them.
-    fn resolve_defaults(&self, def: &AppDef) -> Resolved;
+    fn resolve_defaults(&self, source: &Source, def: &AppDef) -> Resolved;
 
     /// Resolve source defaults and schema-1 explicit overrides.
-    fn resolve(&self, def: &AppDef) -> Resolved {
-        crate::source::apply_overrides(def, self.resolve_defaults(def))
+    fn resolve(&self, source: &Source, def: &AppDef) -> Resolved {
+        crate::source::apply_overrides(def, self.resolve_defaults(source, def))
     }
 }
 
@@ -71,6 +86,56 @@ pub fn for_source(source: &Source) -> &'static dyn Provider {
 /// Built-in providers in stable registry order.
 pub fn all() -> &'static [&'static dyn Provider] {
     &builtin::ALL
+}
+
+/// Select one explicitly declared schema-2 coordinate.
+///
+/// Per-app overrides arrive in a later task. Until then selection is settings
+/// preference, then recipe order, after enabled/host/trust filtering.
+pub fn select_source<'a>(
+    def: &'a AppDef,
+    settings: &crate::settings::ProviderSettings,
+    host: &HostProfile,
+) -> Result<&'a Source, String> {
+    if def.schema == 1 {
+        return def
+            .source
+            .as_ref()
+            .ok_or_else(|| "schema 1 app has no source".to_string());
+    }
+
+    let candidates = def.sources_in_recipe_order().collect::<Vec<_>>();
+    let eligible = candidates
+        .iter()
+        .copied()
+        .filter(|source| {
+            let provider = for_source(source);
+            settings.enabled.iter().any(|id| id == provider.id())
+                && provider.trust_tier() >= settings.min_trust
+                && provider.supports_host(host)
+                && provider.detect(host) == Detection::Available
+        })
+        .collect::<Vec<_>>();
+
+    for preferred in &settings.prefer {
+        if let Some(source) = eligible
+            .iter()
+            .copied()
+            .find(|source| for_source(source).id() == preferred)
+        {
+            return Ok(source);
+        }
+    }
+    eligible.first().copied().ok_or_else(|| {
+        let declared = candidates
+            .iter()
+            .map(|source| source.kind())
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!(
+            "no declared source is enabled, trusted, and available on this host (declared: {declared})"
+        )
+    })
 }
 
 #[cfg(test)]
@@ -212,15 +277,98 @@ mod tests {
     }
 
     #[test]
-    fn detection_is_an_inert_hook_until_host_scan_exists() {
-        let host = crate::platform::Platform {
-            os: "linux",
-            arch: "x86_64",
-        };
-        for provider in all() {
-            assert!(provider.supports_host(&host));
-            assert_eq!(provider.detect(&host), Detection::Unknown);
+    fn providers_use_scanned_manager_availability() {
+        let host = test_host(&["npm"]);
+        assert_eq!(
+            for_source(&Source::Npm {
+                package: "x".into()
+            })
+            .detect(&host),
+            Detection::Available
+        );
+        assert_eq!(
+            for_source(&Source::Cargo {
+                package: "x".into(),
+                locked: true
+            })
+            .detect(&host),
+            Detection::Unavailable
+        );
+        assert!(
+            for_source(&Source::Apt {
+                package: "x".into()
+            })
+            .supports_host(&host)
+        );
+    }
+
+    fn test_host(managers: &[&str]) -> crate::host::HostProfile {
+        crate::host::HostProfile {
+            os: "linux".into(),
+            arch: "x86_64".into(),
+            distro: crate::host::Distro {
+                id: "ubuntu".into(),
+                id_like: vec!["debian".into()],
+                version_id: Some("24.04".into()),
+                codename: Some("noble".into()),
+            },
+            libc: "glibc".into(),
+            env: crate::host::HostEnvironment::Bare,
+            desktop: None,
+            system_manager: Some("systemd".into()),
+            managers: managers
+                .iter()
+                .map(|manager| {
+                    (
+                        (*manager).to_string(),
+                        crate::host::ManagerStatus {
+                            available: true,
+                            executable: Some(format!("/usr/bin/{manager}")),
+                        },
+                    )
+                })
+                .collect(),
+            machine_key: "x".repeat(64),
+            scanned_at: chrono::Utc::now(),
         }
+    }
+
+    #[test]
+    fn schema_two_selection_prefers_settings_then_recipe_order() {
+        let text = "---\nschema: 2\nlabel: x\nenabled: true\ndescription: d\nexposes: [x]\nsources:\n  cargo: { package: x }\n  npm: { package: x }\n---\n";
+        let def = crate::app::parse_app_text(text).unwrap().0;
+        let host = test_host(&["cargo", "npm"]);
+        let mut settings = crate::settings::ProviderSettings {
+            enabled: vec!["cargo".into(), "npm".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            select_source(&def, &settings, &host).unwrap().kind(),
+            "cargo"
+        );
+        settings.prefer = vec!["npm".into()];
+        assert_eq!(select_source(&def, &settings, &host).unwrap().kind(), "npm");
+        settings.enabled = vec!["cargo".into()];
+        assert_eq!(
+            select_source(&def, &settings, &host).unwrap().kind(),
+            "cargo"
+        );
+        assert!(select_source(&def, &settings, &test_host(&[])).is_err());
+        settings.min_trust = TrustTier::Verified;
+        assert!(select_source(&def, &settings, &host).is_err());
+
+        let legacy = crate::app::parse_app_text(
+            "---\nschema: 1\nlabel: x\nenabled: true\ndescription: d\nsource: { type: npm, package: x }\n---\n",
+        )
+        .unwrap()
+        .0;
+        settings.enabled.clear();
+        assert_eq!(
+            select_source(&legacy, &settings, &test_host(&[]))
+                .unwrap()
+                .kind(),
+            "npm"
+        );
     }
 
     #[test]
@@ -230,7 +378,8 @@ mod tests {
         for (id, fields) in FIXTURES {
             let text = fixture_text(id, fields);
             let def = crate::app::parse_app_text(&text).unwrap().0;
-            assert_eq!(for_source(&def.source).id(), *id);
+            let source = def.source.as_ref().unwrap();
+            assert_eq!(for_source(source).id(), *id);
             resolved.insert(*id, crate::source::resolve(&def));
 
             let dir = fixture.tmp.path().join("s/apps").join(id);

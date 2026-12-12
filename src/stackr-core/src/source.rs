@@ -316,7 +316,14 @@ pub const NIX: &str = r#"nix --extra-experimental-features "nix-command flakes""
 
 /// Resolve commands for an app definition.
 pub fn resolve(def: &AppDef) -> Resolved {
-    crate::provider::for_source(&def.source).resolve(def)
+    def.first_source()
+        .map(|source| resolve_for(def, source))
+        .unwrap_or_default()
+}
+
+/// Resolve one explicit provider coordinate for an app.
+pub fn resolve_for(def: &AppDef, source: &crate::app::Source) -> Resolved {
+    crate::provider::for_source(source).resolve(source, def)
 }
 
 pub(crate) fn apply_overrides(def: &AppDef, mut r: Resolved) -> Resolved {

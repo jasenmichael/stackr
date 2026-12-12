@@ -4,7 +4,7 @@ use crate::error::Result;
 use crate::plan::Plan;
 use crate::planner::{InstallOpts, UninstallOpts};
 use crate::provenance::{self, Kind, Provenance};
-use crate::{Stackr, probe, source};
+use crate::{Stackr, probe};
 use serde::Serialize;
 
 /// What `adopt` did (or plans to do) for one app.
@@ -38,7 +38,8 @@ impl Stackr {
     /// Classify provenance for an installed (or missing) app.
     pub fn provenance_of(&self, id: &str) -> Result<Provenance> {
         let app = self.app(id)?;
-        Ok(provenance::classify(app, self.path()))
+        let source = self.selected_source(&app.def)?;
+        Ok(provenance::classify_for(app, source, self.path()))
     }
 
     /// Claim ownership of apps already on PATH, or build a reinstall plan.
@@ -56,10 +57,11 @@ impl Stackr {
 
     fn adopt_one(&mut self, id: &str, reinstall: bool) -> Result<AdoptResult> {
         let app = self.app(id)?.clone();
-        let resolved = source::resolve(&app.def);
+        let resolved = self.resolve_def(&app.def)?;
         let ctx = self.probe_ctx();
         let installed = probe::is_installed(&app, &resolved, &ctx);
-        let prov = provenance::classify(&app, self.path());
+        let source = self.selected_source(&app.def)?;
+        let prov = provenance::classify_for(&app, source, self.path());
 
         if !installed {
             return Ok(AdoptResult {

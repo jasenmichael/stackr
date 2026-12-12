@@ -1,18 +1,19 @@
-use super::Provider;
+use super::{Detection, Provider, TrustTier};
 use crate::app::{AppDef, AssetSpec, Source};
+use crate::host::HostProfile;
 use crate::source::{self, CheckSpec, Cmd, Resolved, VersionProbe};
 
 pub(super) struct BuiltinProvider {
     id: &'static str,
-    validate: fn(&AppDef) -> Vec<String>,
-    resolve_defaults: fn(&AppDef) -> Resolved,
+    validate: fn(&Source, &AppDef) -> Vec<String>,
+    resolve_defaults: fn(&Source, &AppDef) -> Resolved,
 }
 
 impl BuiltinProvider {
     const fn new(
         id: &'static str,
-        validate: fn(&AppDef) -> Vec<String>,
-        resolve_defaults: fn(&AppDef) -> Resolved,
+        validate: fn(&Source, &AppDef) -> Vec<String>,
+        resolve_defaults: fn(&Source, &AppDef) -> Resolved,
     ) -> Self {
         Self {
             id,
@@ -27,12 +28,56 @@ impl Provider for BuiltinProvider {
         self.id
     }
 
-    fn validate(&self, def: &AppDef) -> Vec<String> {
-        (self.validate)(def)
+    fn trust_tier(&self) -> TrustTier {
+        match self.id {
+            "script" => TrustTier::Untrusted,
+            "apt" => TrustTier::System,
+            _ => TrustTier::Community,
+        }
     }
 
-    fn resolve_defaults(&self, def: &AppDef) -> Resolved {
-        (self.resolve_defaults)(def)
+    fn supports_host(&self, host: &HostProfile) -> bool {
+        match self.id {
+            "appimage" | "deb" | "flatpak" | "apt" => {
+                if host.os != "linux" {
+                    return false;
+                }
+                if matches!(self.id, "deb" | "apt") {
+                    host.distro.id == "debian"
+                        || host.distro.id == "ubuntu"
+                        || host.distro.id_like.iter().any(|id| id == "debian")
+                } else {
+                    true
+                }
+            }
+            _ => true,
+        }
+    }
+
+    fn detect(&self, host: &HostProfile) -> Detection {
+        let manager = match self.id {
+            "npm" => Some("npm"),
+            "cargo" => Some("cargo"),
+            "nix" => Some("nix"),
+            "repo" => Some("git"),
+            "deb" => Some("dpkg-deb"),
+            "flatpak" => Some("flatpak"),
+            "apt" => Some("apt"),
+            _ => None,
+        };
+        match manager {
+            Some(id) if host.manager_available(id) => Detection::Available,
+            Some(_) => Detection::Unavailable,
+            None => Detection::Available,
+        }
+    }
+
+    fn validate(&self, source: &Source, def: &AppDef) -> Vec<String> {
+        (self.validate)(source, def)
+    }
+
+    fn resolve_defaults(&self, source: &Source, def: &AppDef) -> Resolved {
+        (self.resolve_defaults)(source, def)
     }
 }
 
@@ -69,16 +114,16 @@ pub(super) static ALL: [&'static dyn Provider; 10] = [
     &APT,
 ];
 
-fn no_validation(_: &AppDef) -> Vec<String> {
+fn no_validation(_: &Source, _: &AppDef) -> Vec<String> {
     Vec::new()
 }
 
-fn empty_defaults(_: &AppDef) -> Resolved {
+fn empty_defaults(_: &Source, _: &AppDef) -> Resolved {
     Resolved::default()
 }
 
-fn validate_package(def: &AppDef) -> Vec<String> {
-    let package = match &def.source {
+fn validate_package(source: &Source, _def: &AppDef) -> Vec<String> {
+    let package = match source {
         Source::Npm { package } | Source::Cargo { package, .. } | Source::Nix { package } => {
             package
         }
@@ -87,10 +132,10 @@ fn validate_package(def: &AppDef) -> Vec<String> {
     if package.trim().is_empty() {
         return vec!["source.package must not be empty".into()];
     }
-    if !crate::registry::valid_package(&def.source, package) {
+    if !crate::registry::valid_package(source, package) {
         return vec![format!(
             "source.package '{package}' is not a valid {} package name (and must not start with '-')",
-            def.source.kind()
+            source.kind()
         )];
     }
     Vec::new()
@@ -111,8 +156,8 @@ fn validate_bins(bins: Vec<String>, empty_message: &str) -> Vec<String> {
     errors
 }
 
-fn validate_github_release(def: &AppDef) -> Vec<String> {
-    let Source::GithubRelease { repo, bin, .. } = &def.source else {
+fn validate_github_release(source: &Source, _def: &AppDef) -> Vec<String> {
+    let Source::GithubRelease { repo, bin, .. } = source else {
         return Vec::new();
     };
     let mut errors = Vec::new();
@@ -128,8 +173,8 @@ fn validate_github_release(def: &AppDef) -> Vec<String> {
     errors
 }
 
-fn validate_download(def: &AppDef) -> Vec<String> {
-    let (url, bin, checksum) = match &def.source {
+fn validate_download(source: &Source, _def: &AppDef) -> Vec<String> {
+    let (url, bin, checksum) = match source {
         Source::Appimage { url, bin, checksum } | Source::Deb { url, bin, checksum } => {
             (url, bin, checksum)
         }
@@ -157,13 +202,13 @@ fn validate_download(def: &AppDef) -> Vec<String> {
     errors
 }
 
-fn validate_flatpak(def: &AppDef) -> Vec<String> {
+fn validate_flatpak(source: &Source, _def: &AppDef) -> Vec<String> {
     let Source::Flatpak {
         id,
         remote,
         branch,
         bin,
-    } = &def.source
+    } = source
     else {
         return Vec::new();
     };
@@ -196,8 +241,8 @@ fn validate_flatpak(def: &AppDef) -> Vec<String> {
     errors
 }
 
-fn validate_apt(def: &AppDef) -> Vec<String> {
-    let Source::Apt { package } = &def.source else {
+fn validate_apt(source: &Source, def: &AppDef) -> Vec<String> {
+    let Source::Apt { package } = source else {
         return Vec::new();
     };
     let mut errors = Vec::new();
@@ -212,8 +257,8 @@ fn validate_apt(def: &AppDef) -> Vec<String> {
     errors
 }
 
-fn validate_repo(def: &AppDef) -> Vec<String> {
-    let Source::Repo { url, path, .. } = &def.source else {
+fn validate_repo(source: &Source, def: &AppDef) -> Vec<String> {
+    let Source::Repo { url, path, .. } = source else {
         return Vec::new();
     };
     let mut errors = Vec::new();
@@ -228,8 +273,8 @@ fn validate_repo(def: &AppDef) -> Vec<String> {
     errors
 }
 
-fn resolve_npm(def: &AppDef) -> Resolved {
-    let Source::Npm { package } = &def.source else {
+fn resolve_npm(source: &Source, def: &AppDef) -> Resolved {
+    let Source::Npm { package } = source else {
         return Resolved::default();
     };
     let package_q = source::sh_quote(package);
@@ -264,8 +309,8 @@ fn resolve_npm(def: &AppDef) -> Resolved {
     }
 }
 
-fn resolve_cargo(def: &AppDef) -> Resolved {
-    let Source::Cargo { package, locked } = &def.source else {
+fn resolve_cargo(source: &Source, def: &AppDef) -> Resolved {
+    let Source::Cargo { package, locked } = source else {
         return Resolved::default();
     };
     let package_q = source::sh_quote(package);
@@ -291,8 +336,8 @@ fn resolve_cargo(def: &AppDef) -> Resolved {
     }
 }
 
-fn resolve_nix(def: &AppDef) -> Resolved {
-    let Source::Nix { package } = &def.source else {
+fn resolve_nix(source: &Source, def: &AppDef) -> Resolved {
+    let Source::Nix { package } = source else {
         return Resolved::default();
     };
     let flake = source::sh_quote(&format!("nixpkgs#{package}"));
@@ -316,8 +361,8 @@ fn resolve_nix(def: &AppDef) -> Resolved {
     }
 }
 
-fn resolve_github_release(def: &AppDef) -> Resolved {
-    let Source::GithubRelease { repo, asset, bin } = &def.source else {
+fn resolve_github_release(source: &Source, def: &AppDef) -> Resolved {
+    let Source::GithubRelease { repo, asset, bin } = source else {
         return Resolved::default();
     };
     let bins = bin.names();
@@ -343,8 +388,8 @@ fn resolve_github_release(def: &AppDef) -> Resolved {
     }
 }
 
-fn resolve_appimage(def: &AppDef) -> Resolved {
-    let Source::Appimage { url, bin, checksum } = &def.source else {
+fn resolve_appimage(source: &Source, _def: &AppDef) -> Resolved {
+    let Source::Appimage { url, bin, checksum } = source else {
         return Resolved::default();
     };
     let bins = bin.names();
@@ -369,8 +414,8 @@ fn resolve_appimage(def: &AppDef) -> Resolved {
     }
 }
 
-fn resolve_deb(def: &AppDef) -> Resolved {
-    let Source::Deb { url, bin, checksum } = &def.source else {
+fn resolve_deb(source: &Source, _def: &AppDef) -> Resolved {
+    let Source::Deb { url, bin, checksum } = source else {
         return Resolved::default();
     };
     let bins = bin.names();
@@ -395,8 +440,8 @@ fn resolve_deb(def: &AppDef) -> Resolved {
     }
 }
 
-fn resolve_repo(def: &AppDef) -> Resolved {
-    let Source::Repo { url, git_ref, path } = &def.source else {
+fn resolve_repo(source: &Source, def: &AppDef) -> Resolved {
+    let Source::Repo { url, git_ref, path } = source else {
         return Resolved::default();
     };
     let Some(url) = source::repo_clone_url(def, url) else {
@@ -423,13 +468,13 @@ fn resolve_repo(def: &AppDef) -> Resolved {
     }
 }
 
-fn resolve_flatpak(def: &AppDef) -> Resolved {
+fn resolve_flatpak(source: &Source, _def: &AppDef) -> Resolved {
     let Source::Flatpak {
         id,
         remote,
         branch,
         bin,
-    } = &def.source
+    } = source
     else {
         return Resolved::default();
     };
@@ -466,8 +511,8 @@ fn resolve_flatpak(def: &AppDef) -> Resolved {
     }
 }
 
-fn resolve_apt(def: &AppDef) -> Resolved {
-    let Source::Apt { package } = &def.source else {
+fn resolve_apt(source: &Source, _def: &AppDef) -> Resolved {
+    let Source::Apt { package } = source else {
         return Resolved::default();
     };
     let package = source::sh_quote(package);
