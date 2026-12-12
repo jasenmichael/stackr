@@ -13,6 +13,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Fixed
 
+- `stackr adopt` now refuses installs with unknown provenance unless `--reinstall` is used.
+  Doctor reports stale ownership claims for unknown or foreign installs and can release the
+  claim without removing the binary.
 - Web UI release binary: public files (icon, `/_nuxt` scripts) are inlined into the
   bundle. `bun --compile` was looking for them at `/$bunfs/public`, returning a short
   JSON 404 with the real file's `Content-Length`, so the logo never loaded and filter

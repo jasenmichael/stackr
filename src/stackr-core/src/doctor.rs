@@ -21,6 +21,8 @@ pub enum IssueKind {
     EnabledInstalledExternal,
     /// state.json says stackr installed it, but `exposes` aren't found.
     RecordedButMissing { enabled: bool },
+    /// state.json claims ownership, but live provenance cannot confirm it.
+    RecordedProvenanceMismatch { provenance: provenance::Provenance },
     /// Enabled app whose dependency is disabled.
     DisabledDependency { dependency: String },
     /// Invalid app definition.
@@ -67,6 +69,8 @@ pub enum FixChoice {
     EnableDependency,
     /// Claim ownership without reinstall (`stackr adopt`).
     Adopt,
+    /// Drop stackr's ownership claim without touching the binary.
+    Release,
     ForgetRecord,
     CoreSync,
     Leave,
@@ -82,6 +86,7 @@ impl FixChoice {
             FixChoice::Enable => "enable it",
             FixChoice::EnableDependency => "enable the dependency",
             FixChoice::Adopt => "adopt (claim without reinstall)",
+            FixChoice::Release => "release claim (keep binary)",
             FixChoice::ForgetRecord => "forget stackr's install record",
             FixChoice::CoreSync => "run core sync",
             FixChoice::Leave => "leave it",
@@ -96,6 +101,7 @@ pub enum Fix {
     Plan { plan: Plan },
     CoreSync,
     ForgetRecord { app: String },
+    ReleaseClaim { app: String },
     Adopt { app: String },
     Nothing,
 }
@@ -157,54 +163,111 @@ impl Stackr {
             }
             let installed = probe::is_installed(app, &source::resolve(&app.def), &ctx);
             let recorded = self.state.installed_by_stackr(id);
-            match (enabled, installed, recorded) {
-                (true, false, true) | (false, false, true) => v.push(Issue {
+            let live_provenance = installed.then(|| provenance::classify(app, &ctx.path));
+            let path_commands = app.def.path_commands();
+            let home = std::env::var_os("HOME").map(PathBuf::from);
+            // A later managed PATH hit still proves stackr's copy exists; doctor reports
+            // CommandShadowed for that case instead of releasing a valid claim.
+            let managed_copy_exists = home.as_deref().is_some_and(|home| {
+                !path_commands.is_empty()
+                    && path_commands.iter().all(|command| {
+                        probe::which_all(command, &ctx.path)
+                            .iter()
+                            .any(|path| provenance::path_is_managed(&app.def.source, home, path))
+                    })
+            });
+            let source_has_provenance = home.as_deref().is_some_and(|home| {
+                !provenance::managed_prefixes(&app.def.source, home).is_empty()
+            });
+            let provenance_mismatch = if recorded && source_has_provenance && !managed_copy_exists {
+                live_provenance
+                    .as_ref()
+                    .filter(|p| p.kind != provenance::Kind::Compatible)
+                    .cloned()
+            } else {
+                None
+            };
+            if let Some(provenance) = provenance_mismatch {
+                v.push(Issue {
                     app: Some(id.clone()),
-                    kind: IssueKind::RecordedButMissing { enabled },
-                    message: match probe::first_missing(app, &ctx.path) {
-                        Some(c) => {
-                            format!("{id}: installed by stackr, but '{c}' is missing — reinstall?")
-                        }
-                        None => format!("{id}: installed by stackr, but missing — reinstall?"),
-                    },
-                    choices: if enabled {
-                        vec![FixChoice::Reinstall, FixChoice::Leave]
-                    } else {
-                        vec![FixChoice::ForgetRecord, FixChoice::Leave]
-                    },
-                }),
-                (true, false, false) => v.push(Issue {
-                    app: Some(id.clone()),
-                    kind: IssueKind::EnabledNotInstalled,
-                    message: format!("{id}: enabled, not installed"),
-                    choices: vec![FixChoice::Install, FixChoice::Leave],
-                }),
-                (false, true, true) => v.push(Issue {
-                    app: Some(id.clone()),
-                    kind: IssueKind::DisabledInstalledByStackr,
-                    message: format!("{id}: disabled, but still installed (by stackr)"),
-                    choices: vec![FixChoice::Uninstall, FixChoice::Enable, FixChoice::Leave],
-                }),
-                (false, true, false) => v.push(Issue {
-                    app: Some(id.clone()),
-                    kind: IssueKind::DisabledInstalledExternal,
-                    message: format!("{id}: disabled, installed outside stackr"),
-                    choices: vec![
-                        FixChoice::Adopt,
-                        FixChoice::Reinstall,
-                        FixChoice::UninstallAnyway,
-                        FixChoice::Leave,
-                    ],
-                }),
-                (true, true, false) => v.push(Issue {
-                    app: Some(id.clone()),
-                    kind: IssueKind::EnabledInstalledExternal,
                     message: format!(
-                        "{id}: enabled and on PATH, but not recorded as installed by stackr"
+                        "{id}: state claims stackr ownership, but provenance is {} ({}) — release claim?",
+                        provenance.kind_label(),
+                        provenance.reason
                     ),
-                    choices: vec![FixChoice::Adopt, FixChoice::Reinstall, FixChoice::Leave],
-                }),
-                _ => {}
+                    kind: IssueKind::RecordedProvenanceMismatch { provenance },
+                    choices: vec![FixChoice::Release, FixChoice::Leave],
+                });
+            } else {
+                match (enabled, installed, recorded) {
+                    (true, false, true) | (false, false, true) => v.push(Issue {
+                        app: Some(id.clone()),
+                        kind: IssueKind::RecordedButMissing { enabled },
+                        message: match probe::first_missing(app, &ctx.path) {
+                            Some(c) => {
+                                format!(
+                                    "{id}: installed by stackr, but '{c}' is missing — reinstall?"
+                                )
+                            }
+                            None => format!("{id}: installed by stackr, but missing — reinstall?"),
+                        },
+                        choices: if enabled {
+                            vec![FixChoice::Reinstall, FixChoice::Leave]
+                        } else {
+                            vec![FixChoice::ForgetRecord, FixChoice::Leave]
+                        },
+                    }),
+                    (true, false, false) => v.push(Issue {
+                        app: Some(id.clone()),
+                        kind: IssueKind::EnabledNotInstalled,
+                        message: format!("{id}: enabled, not installed"),
+                        choices: vec![FixChoice::Install, FixChoice::Leave],
+                    }),
+                    (false, true, true) => v.push(Issue {
+                        app: Some(id.clone()),
+                        kind: IssueKind::DisabledInstalledByStackr,
+                        message: format!("{id}: disabled, but still installed (by stackr)"),
+                        choices: vec![FixChoice::Uninstall, FixChoice::Enable, FixChoice::Leave],
+                    }),
+                    (false, true, false) => v.push(Issue {
+                        app: Some(id.clone()),
+                        kind: IssueKind::DisabledInstalledExternal,
+                        message: format!("{id}: disabled, installed outside stackr"),
+                        choices: if live_provenance
+                            .as_ref()
+                            .is_some_and(|p| p.kind == provenance::Kind::Compatible)
+                        {
+                            vec![
+                                FixChoice::Adopt,
+                                FixChoice::Reinstall,
+                                FixChoice::UninstallAnyway,
+                                FixChoice::Leave,
+                            ]
+                        } else {
+                            vec![
+                                FixChoice::Leave,
+                                FixChoice::Reinstall,
+                                FixChoice::UninstallAnyway,
+                            ]
+                        },
+                    }),
+                    (true, true, false) => v.push(Issue {
+                        app: Some(id.clone()),
+                        kind: IssueKind::EnabledInstalledExternal,
+                        message: format!(
+                            "{id}: enabled and on PATH, but not recorded as installed by stackr"
+                        ),
+                        choices: if live_provenance
+                            .as_ref()
+                            .is_some_and(|p| p.kind == provenance::Kind::Compatible)
+                        {
+                            vec![FixChoice::Adopt, FixChoice::Reinstall, FixChoice::Leave]
+                        } else {
+                            vec![FixChoice::Leave, FixChoice::Reinstall]
+                        },
+                    }),
+                    _ => {}
+                }
             }
             if enabled {
                 for dep in &self.registry.depends_of(app) {
@@ -336,6 +399,7 @@ impl Stackr {
                 // Claim runs outside a Step plan; doctor --fix applies via apply_adopt.
                 Fix::Adopt { app: id }
             }
+            FixChoice::Release => Fix::ReleaseClaim { app: id },
             FixChoice::ForgetRecord => Fix::ForgetRecord { app: id },
             FixChoice::CoreSync => Fix::CoreSync,
         })
@@ -356,6 +420,12 @@ impl Stackr {
                     provenance.reason
                 )))
             }
+            crate::adopt::AdoptAction::RefusedUnknown { provenance } => {
+                Err(crate::error::Error::Other(format!(
+                    "{id}: ownership cannot be proven ({}); use adopt --reinstall",
+                    provenance.reason
+                )))
+            }
             crate::adopt::AdoptAction::NotInstalled => {
                 Err(crate::error::Error::Other(format!("{id}: not installed")))
             }
@@ -367,6 +437,11 @@ impl Stackr {
 
     /// Drop an app's install record from state.json.
     pub fn forget_record(&mut self, id: &str) -> Result<()> {
+        self.release_claim(id)
+    }
+
+    /// Release stackr's ownership claim without touching the installed binary.
+    pub fn release_claim(&mut self, id: &str) -> Result<()> {
         self.state.forget(id);
         self.state.save(&self.layout.state())
     }
@@ -386,6 +461,9 @@ mod tests {
 
     #[test]
     fn command_shadowed_when_foreign_wins() {
+        let _env = crate::testutil::ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let fx = Fx::new();
         let home = fx.tmp.path().join("home");
         let local = home.join(".local/bin");
@@ -424,12 +502,20 @@ mod tests {
             i.app.as_deref() == Some("tool")
                 && matches!(&i.kind, IssueKind::CommandShadowed { command, .. } if command == "tool")
         });
+        let mismatched = issues.iter().any(|i| {
+            i.app.as_deref() == Some("tool")
+                && matches!(&i.kind, IssueKind::RecordedProvenanceMismatch { .. })
+        });
         if let Some(h) = old_home {
             unsafe { std::env::set_var("HOME", h) };
         } else {
             unsafe { std::env::remove_var("HOME") };
         }
         assert!(shadowed, "{issues:?}");
+        assert!(
+            !mismatched,
+            "a shadowed managed copy still proves ownership: {issues:?}"
+        );
     }
 
     #[test]
@@ -528,10 +614,8 @@ mod tests {
         let ext = find("disabled-ext", &|_| true);
         assert_eq!(
             fix(&ext),
-            Fix::Adopt {
-                app: "disabled-ext".into()
-            },
-            "default fix is adopt"
+            Fix::Nothing,
+            "unproven installs default to leave"
         );
         match sx.fix_plan(&ext, Some(FixChoice::UninstallAnyway)).unwrap() {
             Fix::Plan { plan } => assert_eq!(plan.steps[0].action, crate::plan::Action::Uninstall),
@@ -547,5 +631,57 @@ mod tests {
             Fix::Plan { plan } => assert_eq!(plan.enable, vec!["dep"]),
             f => panic!("{f:?}"),
         }
+    }
+
+    #[test]
+    fn recorded_unknown_provenance_releases_claim_and_keeps_binary() {
+        let fx = Fx::new();
+        let app_dir = fx.tmp.path().join("s/apps/jq");
+        std::fs::create_dir_all(&app_dir).unwrap();
+        std::fs::write(
+            app_dir.join("jq.md"),
+            "---\nschema: 1\nlabel: jq\nenabled: true\ndescription: d\nexposes: [jq]\nsource: { type: nix, package: jq }\n---\n",
+        )
+        .unwrap();
+        let apt_bin = fx.tmp.path().join("usr/bin");
+        std::fs::create_dir_all(&apt_bin).unwrap();
+        let binary = apt_bin.join("jq");
+        std::fs::write(&binary, "#!/bin/sh\necho 'jq-1.7'\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        fx.record("jq");
+        fx.record("other");
+        let mut sx = Stackr::open(fx.tmp.path().join("s")).unwrap();
+        sx.set_path(format!("{}:/usr/bin:/bin", apt_bin.display()));
+
+        let issues = sx.doctor_issues();
+        let issue = issues
+            .iter()
+            .find(|issue| {
+                issue.app.as_deref() == Some("jq")
+                    && matches!(
+                        &issue.kind,
+                        IssueKind::RecordedProvenanceMismatch { provenance }
+                            if provenance.kind == provenance::Kind::Unknown
+                    )
+            })
+            .unwrap_or_else(|| panic!("missing provenance mismatch: {issues:?}"));
+        assert_eq!(issue.choices, vec![FixChoice::Release, FixChoice::Leave]);
+        assert_eq!(
+            sx.fix_plan(issue, None).unwrap(),
+            Fix::ReleaseClaim { app: "jq".into() }
+        );
+
+        sx.release_claim("jq").unwrap();
+
+        assert!(binary.exists(), "release must keep the binary");
+        assert!(!sx.state.installed_by_stackr("jq"));
+        assert!(
+            sx.state.installed_by_stackr("other"),
+            "release must preserve unrelated records"
+        );
     }
 }

@@ -13,7 +13,7 @@ pub enum Kind {
     Compatible,
     /// Paths look like a different install method — require `--reinstall` to take over.
     Foreign,
-    /// Not enough signal (script sources, odd prefixes) — claim allowed, reinstall optional.
+    /// Not enough signal (script sources, odd prefixes) — ownership cannot be claimed.
     Unknown,
 }
 
@@ -109,7 +109,7 @@ pub fn classify(app: &App, path: &str) -> Provenance {
         Source::Script | Source::Repo { .. } | Source::Apt { .. } => (
             Kind::Unknown,
             format!(
-                "source type '{}' has no fixed bin dir; claim allowed, prefer --reinstall for a clean layout",
+                "source type '{}' has no fixed bin dir; ownership cannot be proven",
                 app.def.source.kind()
             ),
         ),
@@ -237,8 +237,12 @@ mod tests {
 
     #[test]
     fn npm_under_global_is_compatible() {
+        let _env = crate::testutil::ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let app = app_with("{ type: npm, package: x }", "exposes: [x]");
         let home = tempfile::tempdir().unwrap();
+        let old_home = std::env::var_os("HOME");
         // SAFETY: test-only HOME override for path classification.
         unsafe { std::env::set_var("HOME", home.path()) };
         let bin = home.path().join(".npm-global/bin/x");
@@ -253,13 +257,22 @@ mod tests {
             &app,
             &format!("{}:/usr/bin", home.path().join(".npm-global/bin").display()),
         );
+        if let Some(home) = old_home {
+            unsafe { std::env::set_var("HOME", home) };
+        } else {
+            unsafe { std::env::remove_var("HOME") };
+        }
         assert_eq!(p.kind, Kind::Compatible, "{p:?}");
     }
 
     #[test]
     fn cargo_outside_cargo_bin_is_foreign() {
+        let _env = crate::testutil::ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let app = app_with("{ type: cargo, package: x }", "exposes: [x]");
         let home = tempfile::tempdir().unwrap();
+        let old_home = std::env::var_os("HOME");
         // SAFETY: test-only HOME override for path classification.
         unsafe { std::env::set_var("HOME", home.path()) };
         let bin = home.path().join("elsewhere/x");
@@ -274,6 +287,11 @@ mod tests {
             &app,
             &format!("{}:/usr/bin", home.path().join("elsewhere").display()),
         );
+        if let Some(home) = old_home {
+            unsafe { std::env::set_var("HOME", home) };
+        } else {
+            unsafe { std::env::remove_var("HOME") };
+        }
         assert_eq!(p.kind, Kind::Foreign, "{p:?}");
     }
 }
