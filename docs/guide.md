@@ -29,9 +29,12 @@ curl -fsSL https://jasenmichael.github.io/stackr/install.sh |
 ```
 
 `STACKR_BRANCH` defaults to `main`. `STACKR_REPO` defaults to
-`https://github.com/jasenmichael/stackr.git`; set it for a fork or mirror.
-`STACKR_INSTALL_DIR` controls the destination and defaults to `~/.local/bin`.
-Source mode installs only `stackr`, not release archives or the Linux window.
+`https://github.com/jasenmichael/stackr.git`; custom repositories must use HTTPS.
+Set `STACKR_REF` to a full commit SHA to pin the install instead of using the
+branch tip. The installer always prints the resolved commit SHA and warns that
+source installs are unsigned. `STACKR_INSTALL_DIR` controls the destination and
+defaults to `~/.local/bin`. Source mode installs only `stackr`, not release
+archives or the Linux window.
 
 **Development** is different: clone the repo and run from the repo root with
 `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- …`. Dev never puts package bins on `PATH`. Details:

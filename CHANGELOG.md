@@ -14,8 +14,10 @@ A merge to `main` creates the next tag from the commits. Signing is in
 ### Added
 
 - `install.sh` source mode: set `STACKR_SOURCE=1` to clone and install the CLI
-  with Cargo, with optional `STACKR_BRANCH`, `STACKR_REPO`, and
-  `STACKR_INSTALL_DIR`.
+  with Cargo. It supports an HTTPS `STACKR_REPO`, optional `STACKR_BRANCH` and
+  commit-pinning `STACKR_REF`, prints the resolved SHA with an unsigned warning,
+  and installs only the CLI.
+
 ### Security
 
 - Loopback control planes now use per-process 256-bit tokens stored mode `0600` under

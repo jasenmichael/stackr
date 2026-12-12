@@ -11,6 +11,7 @@ use std::process::{Command, Output};
 
 const KEY: &str = "RWTESTKEYTESTKEYTESTKEYTESTKEYTESTKEYTESTKEYTESTKEY0000";
 const TAG: &str = "v1.0.0";
+const SOURCE_SHA: &str = "0123456789abcdef0123456789abcdef01234567";
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -157,11 +158,21 @@ sed -n 2p "$sig"
     fn shim_git(&self) {
         self.shim(
             "git",
-            r#"#!/bin/sh
-printf '%s\n' "$@" > "$STACKR_TEST_LOG/git"
-for arg do checkout="$arg"; done
-mkdir -p "$checkout/src/stackr"
-"#,
+            &format!(
+                r#"#!/bin/sh
+[ "${{GIT_ALLOW_PROTOCOL:-}}" = https ] || exit 97
+printf '%s\n' "$@" >> "$STACKR_TEST_LOG/git"
+case "$1" in
+  clone)
+    for arg do checkout="$arg"; done
+    mkdir -p "$checkout/src/stackr"
+    ;;
+  -C)
+    if [ "$3" = rev-parse ]; then printf '%s\n' "{SOURCE_SHA}"; fi
+    ;;
+esac
+"#
+            ),
         );
     }
     fn shim_cargo(&self) {
@@ -242,7 +253,13 @@ exit 99
     fn run(&self, key: Option<&str>) -> Output {
         self.run_version(key, Some(TAG))
     }
-    fn run_source(&self, source: &str, repo_url: Option<&str>, branch: Option<&str>) -> Output {
+    fn run_source(
+        &self,
+        source: &str,
+        repo_url: Option<&str>,
+        branch: Option<&str>,
+        source_ref: Option<&str>,
+    ) -> Output {
         let script = self.script(None);
         let log = self.t.path().join("source-log");
         std::fs::create_dir_all(&log).unwrap();
@@ -259,6 +276,9 @@ exit 99
         }
         if let Some(branch) = branch {
             c.env("STACKR_BRANCH", branch);
+        }
+        if let Some(source_ref) = source_ref {
+            c.env("STACKR_REF", source_ref);
         }
         c.output().unwrap()
     }
@@ -319,6 +339,7 @@ fn source_install_clones_selected_repo_and_branch_and_installs_cli() {
         "1",
         Some("https://example.test/stackr.git"),
         Some("feature/source"),
+        None,
     );
 
     assert!(o.status.success(), "{}", stderr(&o));
@@ -330,6 +351,8 @@ fn source_install_clones_selected_repo_and_branch_and_installs_cli() {
     let git = std::fs::read_to_string(log.join("git")).unwrap();
     assert!(git.contains("https://example.test/stackr.git"), "{git}");
     assert!(git.contains("feature/source"), "{git}");
+    assert!(stderr(&o).contains(SOURCE_SHA), "{}", stderr(&o));
+    assert!(stderr(&o).contains("warning: unsigned"), "{}", stderr(&o));
     let cargo = std::fs::read_to_string(log.join("cargo")).unwrap();
     assert!(cargo.contains("install\n"), "{cargo}");
     assert!(cargo.contains("--locked\n"), "{cargo}");
@@ -352,7 +375,7 @@ fn source_install_accepts_truthy_values_and_defaults_repo_and_branch() {
         f.shim_cargo();
         f.shim_curl_must_not_run();
 
-        let o = f.run_source(source, None, None);
+        let o = f.run_source(source, None, None, None);
 
         assert!(o.status.success(), "{source}: {}", stderr(&o));
         let git = std::fs::read_to_string(f.t.path().join("source-log").join("git")).unwrap();
@@ -365,15 +388,81 @@ fn source_install_accepts_truthy_values_and_defaults_repo_and_branch() {
 }
 
 #[test]
+fn source_install_checks_out_commit_pin_and_prints_resolved_sha() {
+    let f = Fixture::new();
+    f.shim_git();
+    f.shim_cargo();
+
+    let o = f.run_source(
+        "1",
+        Some("https://example.test/stackr.git"),
+        None,
+        Some(SOURCE_SHA),
+    );
+
+    assert!(o.status.success(), "{}", stderr(&o));
+    let git = std::fs::read_to_string(f.t.path().join("source-log").join("git")).unwrap();
+    assert!(git.contains("fetch\n"), "{git}");
+    assert!(git.contains("checkout\n"), "{git}");
+    assert!(git.contains(SOURCE_SHA), "{git}");
+    assert!(
+        stderr(&o).contains(&format!("resolved source commit: {SOURCE_SHA}")),
+        "{}",
+        stderr(&o)
+    );
+}
+
+#[test]
+fn source_install_rejects_non_https_repositories() {
+    for repo_url in [
+        "http://example.test/stackr.git",
+        "ssh://git@example.test/stackr.git",
+        "git@example.test:stackr.git",
+        "file:///tmp/stackr",
+        "/tmp/stackr",
+    ] {
+        let f = Fixture::new();
+        f.shim_git();
+        f.shim_cargo();
+
+        let o = f.run_source("1", Some(repo_url), None, None);
+
+        assert!(!o.status.success(), "{repo_url}");
+        assert!(stderr(&o).contains("HTTPS"), "{repo_url}: {}", stderr(&o));
+        assert!(
+            !f.t.path().join("source-log").join("git").exists(),
+            "{repo_url}: git ran"
+        );
+    }
+}
+
+#[test]
+fn source_install_rejects_non_commit_refs() {
+    let f = Fixture::new();
+    f.shim_git();
+    f.shim_cargo();
+
+    let o = f.run_source("1", None, None, Some("main"));
+
+    assert!(!o.status.success());
+    assert!(
+        stderr(&o).contains("STACKR_REF must be a full commit SHA"),
+        "{}",
+        stderr(&o)
+    );
+    assert!(!f.t.path().join("source-log").join("git").exists());
+}
+
+#[test]
 fn source_install_reports_missing_git_and_cargo() {
     let f = Fixture::new();
     f.shim_curl_must_not_run();
-    let o = f.run_source("1", None, None);
+    let o = f.run_source("1", None, None, None);
     assert!(!o.status.success());
     assert!(stderr(&o).contains("need git"), "{}", stderr(&o));
 
     f.shim_git();
-    let o = f.run_source("1", None, None);
+    let o = f.run_source("1", None, None, None);
     assert!(!o.status.success());
     assert!(stderr(&o).contains("need cargo"), "{}", stderr(&o));
 }

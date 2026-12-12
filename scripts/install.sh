@@ -18,6 +18,7 @@
 #   STACKR_BRANCH       git branch to install in source mode; default: main
 #   STACKR_REPO         git repository to clone in source mode;
 #                       default: https://github.com/jasenmichael/stackr.git
+#   STACKR_REF          full commit SHA to install in source mode; default: branch tip
 set -eu
 
 # Release signing public key. Stamped in from src/stackr-core/minisign.pub when the
@@ -29,20 +30,51 @@ VERSION="${STACKR_VERSION:-latest}"
 INSTALL_DIR="${STACKR_INSTALL_DIR:-$HOME/.local/bin}"
 SOURCE_BRANCH="${STACKR_BRANCH:-main}"
 SOURCE_REPO="${STACKR_REPO:-https://github.com/jasenmichael/stackr.git}"
+SOURCE_REF="${STACKR_REF:-}"
 
 say() { printf 'stackr-install: %s\n' "$*" >&2; }
 die() { say "error: $*"; exit 1; }
+source_git() { GIT_ALLOW_PROTOCOL=https git "$@"; }
 
 case "${STACKR_SOURCE:-}" in
   1 | true | yes)
     command -v git >/dev/null 2>&1 || die "need git on PATH for a source install"
     command -v cargo >/dev/null 2>&1 || die "need cargo on PATH for a source install"
+    case "$SOURCE_REPO" in
+      https://*) ;;
+      *) die "STACKR_REPO must use HTTPS" ;;
+    esac
+    if [ -n "$SOURCE_REF" ]; then
+      case "$SOURCE_REF" in
+        *[!0-9a-f]*) die "STACKR_REF must be a full commit SHA" ;;
+      esac
+      [ "${#SOURCE_REF}" -eq 40 ] || [ "${#SOURCE_REF}" -eq 64 ] ||
+        die "STACKR_REF must be a full commit SHA"
+    fi
 
     tmp="$(mktemp -d 2>/dev/null || mktemp -d -t stackr)"
     trap 'rm -rf "$tmp"' EXIT INT TERM
-    say "cloning $SOURCE_REPO (branch $SOURCE_BRANCH)"
-    git clone --depth 1 --single-branch --branch "$SOURCE_BRANCH" -- "$SOURCE_REPO" "$tmp/source" ||
-      die "git clone failed for $SOURCE_REPO branch $SOURCE_BRANCH"
+    say "cloning source branch $SOURCE_BRANCH over HTTPS"
+    source_git clone --depth 1 --single-branch --branch "$SOURCE_BRANCH" -- "$SOURCE_REPO" "$tmp/source" ||
+      die "git clone failed for source branch $SOURCE_BRANCH"
+    if [ -n "$SOURCE_REF" ]; then
+      source_git -C "$tmp/source" fetch --depth 1 origin "$SOURCE_REF" ||
+        die "git fetch failed for STACKR_REF $SOURCE_REF"
+      source_git -C "$tmp/source" checkout --detach "$SOURCE_REF" ||
+        die "git checkout failed for STACKR_REF $SOURCE_REF"
+    fi
+    resolved_sha="$(source_git -C "$tmp/source" rev-parse --verify 'HEAD^{commit}')" ||
+      die "could not resolve cloned source commit"
+    case "$resolved_sha" in
+      *[!0-9a-f]* | "") die "git returned an invalid source commit SHA" ;;
+    esac
+    [ "${#resolved_sha}" -eq 40 ] || [ "${#resolved_sha}" -eq 64 ] ||
+      die "git returned an invalid source commit SHA"
+    if [ -n "$SOURCE_REF" ] && [ "$resolved_sha" != "$SOURCE_REF" ]; then
+      die "resolved source commit $resolved_sha does not match STACKR_REF $SOURCE_REF"
+    fi
+    say "resolved source commit: $resolved_sha"
+    say "warning: unsigned source install; release signature verification does not apply"
     say "building stackr from source"
     cargo install --locked --path "$tmp/source/src/stackr" --root "$tmp/cargo" ||
       die "cargo install failed"
@@ -52,7 +84,7 @@ case "${STACKR_SOURCE:-}" in
     cp "$tmp/cargo/bin/stackr" "$INSTALL_DIR/.stackr.tmp.$$"
     chmod 755 "$INSTALL_DIR/.stackr.tmp.$$"
     mv -f "$INSTALL_DIR/.stackr.tmp.$$" "$INSTALL_DIR/stackr"
-    say "installed $INSTALL_DIR/stackr from $SOURCE_REPO branch $SOURCE_BRANCH"
+    say "installed $INSTALL_DIR/stackr from source commit $resolved_sha"
 
     case ":$PATH:" in
       *":$INSTALL_DIR:"* | *":$INSTALL_DIR/:"*) ;;
