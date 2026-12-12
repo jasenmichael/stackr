@@ -1178,7 +1178,9 @@ fn adopt_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, ids: &[String], reinstall: bo
                     ui.info(&r.message);
                 }
             }
-            AdoptAction::NotInstalled | AdoptAction::RefusedForeign { .. } => {
+            AdoptAction::NotInstalled
+            | AdoptAction::RefusedForeign { .. }
+            | AdoptAction::RefusedUnknown { .. } => {
                 if !ui.json {
                     ui.warn(&r.message);
                 }
@@ -1260,6 +1262,14 @@ fn doctor(sx: &mut Stackr, ui: &Ui, g: &Global, fix: bool) -> Result<i32> {
                 } else {
                     sx.forget_record(&app)?;
                     ui.info(&format!("{app}: forgot stackr's install record"));
+                }
+            }
+            Fix::ReleaseClaim { app } => {
+                if g.dry_run {
+                    ui.info(&format!("would release stackr's claim on '{app}'"));
+                } else {
+                    sx.release_claim(&app)?;
+                    ui.info(&format!("{app}: released claim; kept installed binary"));
                 }
             }
             Fix::Adopt { app } => {

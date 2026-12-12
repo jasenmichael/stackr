@@ -1,9 +1,9 @@
-import { stackrMutate, SUDO_PASSWORD_MAX } from '../utils/stackr'
+import { stackrMutate } from '../utils/stackr'
 import { normalizeRunArgs } from '../utils/runArgs'
 
 /**
  * SSE fallback when WebSocket upgrade is blocked.
- * Query: `args` = JSON array string. Optional header `x-stackr-sudo` (never logged).
+ * Query: `args` = JSON array string. Sudo passwords are WebSocket-only.
  * Events: `line` / `done` / `error` with JSON data (same shape as `/ws/run`).
  */
 export default defineEventHandler(async (event) => {
@@ -40,15 +40,6 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  let sudoPassword = ''
-  const hdr = getHeader(event, 'x-stackr-sudo')
-  if (typeof hdr === 'string' && hdr.length > 0) {
-    if (hdr.length > SUDO_PASSWORD_MAX) {
-      throw createError({ statusCode: 400, statusMessage: 'sudo password too long' })
-    }
-    sudoPassword = hdr
-  }
-
   const stream = createEventStream(event)
   const abort = new AbortController()
   stream.onClosed(() => {
@@ -60,7 +51,6 @@ export default defineEventHandler(async (event) => {
     try {
       const r = await stackrMutate(args, {
         timeoutMs: 600_000,
-        sudoPassword: sudoPassword || undefined,
         signal: abort.signal,
         onLine: (line) => {
           void stream.push(JSON.stringify({
@@ -70,7 +60,6 @@ export default defineEventHandler(async (event) => {
           }))
         },
       })
-      sudoPassword = ''
       await stream.push(JSON.stringify({
         type: 'done',
         ok: r.ok,
@@ -81,7 +70,6 @@ export default defineEventHandler(async (event) => {
       }))
     }
     catch (e: unknown) {
-      sudoPassword = ''
       await stream.push(JSON.stringify({
         type: 'error',
         message: e instanceof Error ? e.message : String(e),

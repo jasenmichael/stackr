@@ -4,6 +4,8 @@
 use crate::Stackr;
 use std::path::PathBuf;
 
+pub static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub struct Fx {
     pub tmp: tempfile::TempDir,
 }

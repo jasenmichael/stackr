@@ -123,7 +123,11 @@ async function act(id: string, action: 'start' | 'stop') {
   busy.value = id
   note.value = ''
   try {
-    await $fetch('/api/services/control', { method: 'POST', body: { id, action } })
+    await $fetch('/api/services/control', {
+      method: 'POST',
+      body: { id, action },
+      headers: localAuthHeaders(),
+    })
     note.value = `${action} ${id}`
     await refresh()
     if (expanded.value === id) await loadDetail(id)
@@ -209,6 +213,7 @@ async function saveHost() {
         pre_stop: editPreStop.value,
         post_stop: editPostStop.value,
       },
+      headers: localAuthHeaders(),
     })
     note.value = `saved ${id}`
     composing.value = false
@@ -236,7 +241,10 @@ async function deleteHost() {
   busy.value = `del-${id}`
   note.value = ''
   try {
-    await $fetch(`/api/services/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    await $fetch(`/api/services/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: localAuthHeaders(),
+    })
     note.value = `deleted ${id}`
     cancelCompose()
     await refresh()

@@ -44,9 +44,9 @@ Doctor → Settings.
 
 | Endpoint | Role |
 | --- | --- |
-| `POST /api/run` | Allowlisted CLI argv + dry-run; mutating runs may send `sudoPassword` (loopback only; never logged). Still used for plan/simple runs. |
-| `WS /ws/run` | Live mutate stream: client sends `{type:"run",args,sudoPassword?}`; server emits JSON `{type:"line"\|"done"\|"error",…}` (stdout/stderr lines). |
-| `GET /api/run-stream` | SSE fallback when WebSocket is blocked (`?args=` JSON array; optional `x-stackr-sudo` header). |
+| `POST /api/run` | Allowlisted CLI argv + dry-run. Requires bearer auth; never accepts `sudoPassword`. |
+| `WS /ws/run` | Authenticated live mutate stream: client sends `{type:"run",args,sudoPassword?}`; server emits JSON `{type:"line"\|"done"\|"error",…}` (stdout/stderr lines). |
+| `GET /api/run-stream` | Authenticated SSE fallback when WebSocket is blocked (`?args=` JSON array; no sudo password). |
 | `GET /api/settings` | dir, bin, effective stackr.yml, paths |
 | `PUT /api/config/stackr-yml` | save user-edited stackr.yml |
 | `GET/PUT /api/config/mcp-server` | mcp-server.yml |
@@ -57,13 +57,22 @@ Doctor → Settings.
 Mutating actions (`stackrRun`) stream CLI output into a fixed **Run log** panel (WebSocket
 first, then SSE, then POST). Dry-run plans stay on `POST /api/run`.
 
+At each Web UI start, stackr replaces `$STACKR_DIR/run/webui.token` with a random
+256-bit token and mode `0600`. The server injects it into the same-origin SSR payload;
+there is no token HTTP endpoint. The UI sends bearer auth on every non-GET `/api/**`
+request and the SSE fallback. Browser WebSockets carry the token in a private
+subprotocol because the WebSocket API cannot set custom headers. These routes also
+reject non-loopback `Host` values and cross-origin browser requests. Same-user local
+clients may read the token file and send `Authorization: Bearer <token>`.
+
 ### Sudo
 
 Same contract as the desktop window. After you confirm a plan that lists `sudo_apps`, the
 UI asks for your sudo password (`type=password`). The server runs the CLI with
 `STACKR_SUDO_PASSWORD_STDIN=1` and feeds that one line when stderr shows `sudo needed:`.
 The password is not stored and is scrubbed from captured output (never written to the live
-log). Over WebSocket it is sent once in the `run` message; over SSE it uses `x-stackr-sudo`.
+log). It is sent once in the authenticated WebSocket `run` message. Plain HTTP POST and
+SSE requests never accept it.
 
 ## Related
 

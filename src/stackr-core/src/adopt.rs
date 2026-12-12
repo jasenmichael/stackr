@@ -17,6 +17,8 @@ pub enum AdoptAction {
     Claimed { provenance: Provenance },
     /// Foreign layout — refused without `--reinstall`.
     RefusedForeign { provenance: Provenance },
+    /// Ownership cannot be proven — refused without `--reinstall`.
+    RefusedUnknown { provenance: Provenance },
     /// Not on PATH.
     NotInstalled,
     /// Caller should run this plan (uninstall --force then install --force).
@@ -67,6 +69,17 @@ impl Stackr {
             });
         }
 
+        if prov.kind == Kind::Unknown && !reinstall {
+            return Ok(AdoptResult {
+                id: id.into(),
+                message: format!(
+                    "'{id}' ownership cannot be proven ({}); use --reinstall to install with stackr",
+                    prov.reason
+                ),
+                action: AdoptAction::RefusedUnknown { provenance: prov },
+            });
+        }
+
         if self.state.installed_by_stackr(id) && !reinstall {
             return Ok(AdoptResult {
                 id: id.into(),
@@ -108,7 +121,6 @@ impl Stackr {
                 action: AdoptAction::RefusedForeign { provenance: prov },
             });
         }
-
         // Claim: enable + record + env.sh
         if !app.def.enabled {
             self.set_enabled(&[id.to_string()], true)?;
@@ -121,5 +133,82 @@ impl Stackr {
             message: format!("'{id}' claimed by stackr ({})", prov.reason),
             action: AdoptAction::Claimed { provenance: prov },
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::State;
+    use crate::testutil::Fx;
+
+    #[test]
+    fn adopt_refuses_unknown_nix_provenance_without_recording_state() {
+        let fx = Fx::new();
+        let app_dir = fx.tmp.path().join("s/apps/jq");
+        std::fs::create_dir_all(&app_dir).unwrap();
+        std::fs::write(
+            app_dir.join("jq.md"),
+            "---\nschema: 1\nlabel: jq\nenabled: false\ndescription: d\nexposes: [jq]\nsource: { type: nix, package: jq }\n---\n",
+        )
+        .unwrap();
+        let apt_bin = fx.tmp.path().join("usr/bin");
+        std::fs::create_dir_all(&apt_bin).unwrap();
+        let binary = apt_bin.join("jq");
+        std::fs::write(&binary, "#!/bin/sh\necho 'jq-1.7'\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+
+        let app_path = app_dir.join("jq.md");
+        let state_path = fx.tmp.path().join("s/state.json");
+        let app_before = std::fs::read_to_string(&app_path).unwrap();
+        let state_before = State::load(&state_path).unwrap();
+        let mut sx = Stackr::open(fx.tmp.path().join("s")).unwrap();
+        sx.set_path(format!("{}:/usr/bin:/bin", apt_bin.display()));
+
+        let results = sx.adopt(&["jq".into()], false).unwrap();
+
+        assert!(
+            matches!(
+                &results[0].action,
+                AdoptAction::RefusedUnknown { provenance }
+                    if provenance.kind == Kind::Unknown
+            ),
+            "{results:?}"
+        );
+        assert_eq!(State::load(&state_path).unwrap(), state_before);
+        assert!(!state_path.exists(), "refusal must not create state.json");
+        assert_eq!(std::fs::read_to_string(&app_path).unwrap(), app_before);
+
+        let results = sx.adopt(&["jq".into()], true).unwrap();
+        assert!(
+            matches!(&results[0].action, AdoptAction::Reinstall { .. }),
+            "{results:?}"
+        );
+        assert_eq!(State::load(&state_path).unwrap(), state_before);
+        assert!(!state_path.exists(), "a plan must not create state.json");
+        assert_eq!(std::fs::read_to_string(&app_path).unwrap(), app_before);
+
+        drop(sx);
+        fx.record("jq");
+        let state_before = State::load(&state_path).unwrap();
+        let mut sx = Stackr::open(fx.tmp.path().join("s")).unwrap();
+        sx.set_path(format!("{}:/usr/bin:/bin", apt_bin.display()));
+
+        let results = sx.adopt(&["jq".into()], false).unwrap();
+
+        assert!(
+            matches!(
+                &results[0].action,
+                AdoptAction::RefusedUnknown { provenance }
+                    if provenance.kind == Kind::Unknown
+            ),
+            "a stale state claim must not bypass provenance: {results:?}"
+        );
+        assert_eq!(State::load(&state_path).unwrap(), state_before);
+        assert_eq!(std::fs::read_to_string(&app_path).unwrap(), app_before);
     }
 }

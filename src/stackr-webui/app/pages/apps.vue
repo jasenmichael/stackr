@@ -429,6 +429,7 @@ async function saveUserConfig(id: string) {
     await $fetch(`/api/apps/${encodeURIComponent(id)}/user-config`, {
       method: 'PUT',
       body: { cwd: userForm.cwd.trim() || null, service_env, services },
+      headers: localAuthHeaders(),
     })
     note.value = 'saved user config'
     await loadDetail(id)

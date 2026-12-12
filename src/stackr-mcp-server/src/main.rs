@@ -4,9 +4,14 @@ use anyhow::{Context, Result, bail};
 use clap::Parser;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::fs::OpenOptions;
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::IpAddr;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
+
+const MAX_BODY_BYTES: u64 = 1024 * 1024;
 
 #[derive(Parser, Debug)]
 #[command(name = "stackr-mcp-server", about = "HTTP MCP server for stackr")]
@@ -39,24 +44,34 @@ fn main() -> Result<()> {
     let layout_root = args
         .dir
         .clone()
-        .or_else(|| std::env::var_os("STACKR_DIR").map(PathBuf::from));
+        .or_else(|| std::env::var_os("STACKR_DIR").map(PathBuf::from))
+        .unwrap_or_else(|| {
+            stackr_core::dirs::home_dir()
+                .map(|home| home.join(".stackr"))
+                .unwrap_or_else(|| PathBuf::from(".stackr"))
+        });
     let cfg_path = args
         .config
-        .or_else(|| layout_root.as_ref().map(|r| r.join("mcp-server.yml")));
+        .or_else(|| Some(layout_root.join("mcp-server.yml")));
     let cfg = load_config(cfg_path.as_deref())?;
     if cfg.host != "127.0.0.1" && cfg.host != "localhost" && cfg.host != "::1" {
         bail!("refusing to bind non-loopback host '{}'", cfg.host);
     }
-    let bind = format!("{}:{}", cfg.host, cfg.port);
-    let listener = TcpListener::bind(&bind).with_context(|| format!("bind {bind}"))?;
-    if let Some(root) = &layout_root {
-        write_status(root, &cfg, std::process::id())?;
-    }
+    let bind = if cfg.host == "::1" {
+        format!("[::1]:{}", cfg.port)
+    } else {
+        format!("{}:{}", cfg.host, cfg.port)
+    };
+    let server = Server::http(&bind).map_err(|e| anyhow::anyhow!("bind {bind}: {e}"))?;
+    let token = write_token(&layout_root)?;
+    write_status(&layout_root, &cfg, std::process::id())?;
     eprintln!("stackr-mcp-server listening on http://{bind}/mcp");
-    for stream in listener.incoming() {
-        let stream = stream?;
-        let dir = layout_root.clone();
-        if let Err(e) = handle_client(stream, dir.as_deref()) {
+    eprintln!(
+        "authorization token: {}",
+        layout_root.join("run/mcp-server.token").display()
+    );
+    for request in server.incoming_requests() {
+        if let Err(e) = handle_request(request, Some(&layout_root), &token) {
             eprintln!("request error: {e:#}");
         }
     }
@@ -84,34 +99,154 @@ fn write_status(root: &Path, cfg: &Config, pid: u32) -> Result<()> {
     Ok(())
 }
 
-fn handle_client(mut stream: TcpStream, dir: Option<&Path>) -> Result<()> {
-    let mut buf = [0u8; 65536];
-    let n = stream.read(&mut buf)?;
-    let req = String::from_utf8_lossy(&buf[..n]);
-    let (status, content_type, body) = if req.starts_with("GET /health") {
-        (200, "application/json", json!({"ok": true}).to_string())
-    } else if req.starts_with("POST /mcp") {
-        let body = req.split("\r\n\r\n").nth(1).unwrap_or("");
-        match serde_json::from_str::<Value>(body) {
-            Ok(v) => {
-                let resp = mcp_handle(&v, dir);
-                (200, "application/json", serde_json::to_string(&resp)?)
-            }
-            Err(e) => (
+fn write_token(root: &Path) -> Result<String> {
+    let run = root.join("run");
+    std::fs::create_dir_all(&run)
+        .with_context(|| format!("create token directory {}", run.display()))?;
+
+    let mut bytes = [0_u8; 40];
+    getrandom::fill(&mut bytes)
+        .map_err(|error| anyhow::anyhow!("generate mcp-server token: {error}"))?;
+    let token: String = bytes[..32]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let temp_id: String = bytes[32..]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let path = run.join("mcp-server.token");
+    let temp = run.join(format!(
+        ".mcp-server.token.{}.{}.tmp",
+        std::process::id(),
+        temp_id
+    ));
+
+    let write_result = (|| -> Result<()> {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&temp)
+            .with_context(|| format!("create {}", temp.display()))?;
+        writeln!(file, "{token}")?;
+        file.sync_all()?;
+        std::fs::rename(&temp, &path).with_context(|| format!("replace {}", path.display()))?;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+        Ok(())
+    })();
+    if write_result.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    write_result?;
+    Ok(token)
+}
+
+fn header<'a>(request: &'a Request, name: &str) -> Option<&'a str> {
+    request
+        .headers()
+        .iter()
+        .find(|header| header.field.as_str().as_str().eq_ignore_ascii_case(name))
+        .map(|header| header.value.as_str())
+}
+
+fn loopback_host(host: &str) -> bool {
+    let hostname = if let Some(rest) = host.strip_prefix('[') {
+        let Some((hostname, suffix)) = rest.split_once(']') else {
+            return false;
+        };
+        if !suffix.is_empty()
+            && (!suffix.starts_with(':')
+                || suffix.len() == 1
+                || !suffix[1..].bytes().all(|byte| byte.is_ascii_digit()))
+        {
+            return false;
+        }
+        hostname
+    } else if host.matches(':').count() == 1 {
+        let Some((hostname, port)) = host.rsplit_once(':') else {
+            return false;
+        };
+        if port.is_empty() || !port.bytes().all(|byte| byte.is_ascii_digit()) {
+            return false;
+        }
+        hostname
+    } else {
+        host
+    };
+
+    hostname.eq_ignore_ascii_case("localhost")
+        || hostname
+            .parse::<IpAddr>()
+            .is_ok_and(|address| address.is_loopback())
+}
+
+fn request_is_authorized(host: Option<&str>, authorization: Option<&str>, token: &str) -> bool {
+    host.is_some_and(loopback_host)
+        && authorization
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .is_some_and(|value| value == token)
+}
+
+fn respond(request: Request, status: u16, content_type: &str, body: String) -> Result<()> {
+    let content_type = Header::from_bytes("Content-Type", content_type)
+        .map_err(|()| anyhow::anyhow!("invalid response content type"))?;
+    request
+        .respond(
+            Response::from_string(body)
+                .with_status_code(StatusCode(status))
+                .with_header(content_type),
+        )
+        .context("write HTTP response")
+}
+
+fn read_bounded_body(reader: &mut dyn Read, max_bytes: u64) -> Result<Option<Vec<u8>>> {
+    let mut body = Vec::new();
+    reader
+        .take(max_bytes + 1)
+        .read_to_end(&mut body)
+        .context("read HTTP request body")?;
+    Ok((body.len() as u64 <= max_bytes).then_some(body))
+}
+
+fn handle_request(mut request: Request, dir: Option<&Path>, token: &str) -> Result<()> {
+    let host = header(&request, "Host");
+    if !host.is_some_and(loopback_host) {
+        return respond(request, 403, "text/plain", "loopback Host required".into());
+    }
+
+    let path = request.url().split('?').next().unwrap_or(request.url());
+    if request.method() == &Method::Get && path == "/health" {
+        return respond(
+            request,
+            200,
+            "application/json",
+            json!({"ok": true}).to_string(),
+        );
+    }
+    if request.method() != &Method::Post || path != "/mcp" {
+        return respond(request, 404, "text/plain", "not found".into());
+    }
+    if !request_is_authorized(host, header(&request, "Authorization"), token) {
+        return respond(request, 401, "text/plain", "bearer token required".into());
+    }
+
+    let Some(body) = read_bounded_body(request.as_reader(), MAX_BODY_BYTES)? else {
+        return respond(request, 413, "text/plain", "request body too large".into());
+    };
+    let body = match serde_json::from_slice::<Value>(&body) {
+        Ok(value) => value,
+        Err(error) => {
+            return respond(
+                request,
                 400,
                 "application/json",
-                json!({"error": e.to_string()}).to_string(),
-            ),
+                json!({"error": error.to_string()}).to_string(),
+            );
         }
-    } else {
-        (404, "text/plain", "not found".into())
     };
-    let resp = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    );
-    stream.write_all(resp.as_bytes())?;
-    Ok(())
+    let response = serde_json::to_string(&mcp_handle(&body, dir))?;
+    respond(request, 200, "application/json", response)
 }
 
 fn mcp_handle(req: &Value, dir: Option<&Path>) -> Value {
@@ -160,5 +295,84 @@ fn mcp_handle(req: &Value, dir: Option<&Path>) -> Value {
     match result {
         Ok(r) => json!({"jsonrpc":"2.0","id": id, "result": r}),
         Err(e) => json!({"jsonrpc":"2.0","id": id, "error": e}),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    const TOKEN: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    #[test]
+    fn request_auth_requires_loopback_host_and_bearer_token() {
+        assert!(request_is_authorized(
+            Some("127.0.0.1:3921"),
+            Some(&format!("Bearer {TOKEN}")),
+            TOKEN
+        ));
+        assert!(request_is_authorized(
+            Some("[::1]:3921"),
+            Some(&format!("Bearer {TOKEN}")),
+            TOKEN
+        ));
+        assert!(!request_is_authorized(
+            Some("evil.example:3921"),
+            Some(&format!("Bearer {TOKEN}")),
+            TOKEN
+        ));
+        assert!(!request_is_authorized(Some("127.0.0.1:3921"), None, TOKEN));
+        assert!(!request_is_authorized(
+            Some("127.0.0.1:3921"),
+            Some("Bearer wrong"),
+            TOKEN
+        ));
+    }
+
+    #[test]
+    fn token_file_is_256_bits_and_private() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock after epoch")
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("stackr-mcp-auth-{}-{unique}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("temp root");
+
+        let token = write_token(&root).expect("write token");
+        let path = root.join("run/mcp-server.token");
+        assert_eq!(token.len(), 64);
+        assert!(token.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("read token"),
+            format!("{token}\n")
+        );
+        assert_eq!(
+            std::fs::metadata(&path)
+                .expect("token metadata")
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+
+        std::fs::remove_dir_all(root).expect("remove temp root");
+    }
+
+    #[test]
+    fn request_body_reads_are_bounded() {
+        let mut allowed = std::io::Cursor::new(vec![b'a'; 8]);
+        assert_eq!(
+            read_bounded_body(&mut allowed, 8).expect("read allowed body"),
+            Some(vec![b'a'; 8])
+        );
+
+        let mut oversized = std::io::Cursor::new(vec![b'a'; 9]);
+        assert_eq!(
+            read_bounded_body(&mut oversized, 8).expect("read oversized body"),
+            None
+        );
     }
 }
