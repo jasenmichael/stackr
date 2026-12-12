@@ -24,6 +24,10 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Security
 
+- Downloads now use a SHA-256 content-addressed cache under
+  `$STACKR_CACHE_DIR` or the XDG cache directory. Cache reads and writes verify
+  content, use atomic mode-`0600` files, enforce HTTPS redirects and a 10 GiB
+  default blob cap, and admit only recipe-checksummed artifacts to `shared/`.
 - Core Nix and Cursor installers no longer pipe network responses into shells. They use
   pinned release URLs, separately published SHA-256 files, and stackr-pinned checksums.
 - Loopback control planes now use per-process 256-bit tokens stored mode `0600` under

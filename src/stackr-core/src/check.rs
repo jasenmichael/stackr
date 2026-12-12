@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;
+use ureq::ResponseExt;
 
 /// Timeout for checks.
 pub const CHECK_TIMEOUT: Duration = Duration::from_secs(60);
@@ -103,12 +104,14 @@ impl HttpRegistry {
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(CHECK_TIMEOUT))
             .user_agent(ua.clone())
+            .save_redirect_history(true)
             .build();
         let dl_config = ureq::Agent::config_builder()
             .timeout_connect(Some(DL_CONNECT_TIMEOUT))
             .timeout_recv_response(Some(DL_RESPONSE_TIMEOUT))
             .timeout_per_read(Some(DL_READ_TIMEOUT))
             .user_agent(ua)
+            .save_redirect_history(true)
             .build();
         HttpRegistry {
             github_api: trim_base(github),
@@ -129,6 +132,7 @@ impl HttpRegistry {
     }
 
     fn get_json(&self, url: &str, github: bool) -> std::result::Result<serde_json::Value, String> {
+        crate::download::validate_download_url(url)?;
         let mut req = self.agent.get(url).header("Accept", "application/json");
         if github {
             req = req
@@ -139,6 +143,7 @@ impl HttpRegistry {
             }
         }
         let mut resp = req.call().map_err(|e| describe(url, e))?;
+        validate_response_urls(url, &resp)?;
         resp.body_mut()
             .read_json()
             .map_err(|e| format!("{url}: bad JSON: {e}"))
@@ -166,6 +171,27 @@ fn describe(url: &str, e: ureq::Error) -> String {
         ureq::Error::StatusCode(c) => format!("{url}: HTTP {c}"),
         other => format!("{url}: {other}"),
     }
+}
+
+fn validate_response_urls(
+    url: &str,
+    response: &ureq::http::Response<ureq::Body>,
+) -> Result<(), String> {
+    crate::download::validate_download_url(url)?;
+    let started_https = url.starts_with("https://");
+    let redirects = response
+        .get_redirect_history()
+        .unwrap_or_else(|| std::slice::from_ref(response.get_uri()));
+    for redirect in redirects {
+        let redirect = redirect.to_string();
+        crate::download::validate_download_url(&redirect)?;
+        if started_https && !redirect.starts_with("https://") {
+            return Err(format!(
+                "refusing HTTPS downgrade redirect: {url} -> {redirect}"
+            ));
+        }
+    }
+    Ok(())
 }
 
 impl RegistryClient for HttpRegistry {
@@ -235,6 +261,7 @@ impl RegistryClient for HttpRegistry {
         url: &str,
         out: &mut dyn std::io::Write,
     ) -> std::result::Result<u64, String> {
+        crate::download::validate_download_url(url)?;
         let mut req = self.dl_agent.get(url);
         if url.starts_with(&self.github_api)
             && let Some(t) = self.token_for(url)
@@ -242,6 +269,7 @@ impl RegistryClient for HttpRegistry {
             req = req.header("Authorization", &format!("Bearer {t}"));
         }
         let mut resp = req.call().map_err(|e| describe(url, e))?;
+        validate_response_urls(url, &resp)?;
         let mut r = resp.body_mut().with_config().limit(u64::MAX).reader();
         std::io::copy(&mut r, out).map_err(|e| format!("{url}: {e}"))
     }

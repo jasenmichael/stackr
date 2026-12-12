@@ -164,17 +164,17 @@ pub enum Command {
         #[command(subcommand)]
         cmd: AppCmd,
     },
-    /// Download a URL into the app dir (next to the app markdown), skipping if present.
+    /// Download a URL through the content-addressed cache into the app dir.
     ///
     /// Needs `STACKR_APP_DIR` (set during install/update) or `--app-dir`. Does not
     /// take the stackr lock.
     Download {
-        /// URL to fetch (redirects followed; final basename is the cache key)
+        /// URL to fetch (HTTPS redirects followed; SHA-256 is the cache key)
         url: String,
         /// App directory that holds the markdown file (default: `$STACKR_APP_DIR`)
         #[arg(long)]
         app_dir: Option<PathBuf>,
-        /// Re-download even when the file already exists
+        /// Re-download and replace the URL-to-digest mapping
         #[arg(long)]
         force: bool,
     },
