@@ -243,7 +243,7 @@ impl Stackr {
                 StepStatus::Failed
             };
             if let Ok(app) = self.app(&step.app).cloned()
-                && let Ok(resolved) = self.resolve_def(&app.def)
+                && let Ok(resolved) = self.resolve_app_def(&step.app, &app.def)
             {
                 let ctx = self.probe_ctx();
                 match step.action {
@@ -526,7 +526,7 @@ impl Stackr {
             .into_iter()
             .filter_map(|id| {
                 let app = self.registry.apps.get(&id)?;
-                let resolved = self.resolve_def(&app.def).ok()?;
+                let resolved = self.resolve_app_def(&id, &app.def).ok()?;
                 Some((id, resolved.env))
             })
             .collect();

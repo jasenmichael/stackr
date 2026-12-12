@@ -86,7 +86,7 @@ impl Stackr {
                 self.registry
                     .apps
                     .get(*id)
-                    .and_then(|app| self.resolve_def(&app.def).ok())
+                    .and_then(|app| self.resolve_app_def(id, &app.def).ok())
                     .is_some_and(|resolved| resolved.purge.is_some())
             })
             .cloned()
@@ -129,7 +129,7 @@ impl Stackr {
                     .registry
                     .apps
                     .get(id)
-                    .and_then(|app| self.resolve_def(&app.def).ok())
+                    .and_then(|app| self.resolve_app_def(id, &app.def).ok())
                     .and_then(|resolved| resolved.purge)
                 else {
                     continue;

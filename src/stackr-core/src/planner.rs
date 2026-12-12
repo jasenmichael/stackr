@@ -30,7 +30,7 @@ impl Stackr {
         let res = parallel_map(&v, self.settings.jobs, |id| {
             match self.registry.apps.get(id) {
                 Some(app) => self
-                    .resolve_def(&app.def)
+                    .resolve_app_def(id, &app.def)
                     .is_ok_and(|resolved| probe::is_installed(app, &resolved, &ctx)),
                 None => false,
             }
@@ -155,7 +155,7 @@ impl Stackr {
                 plan.notes.push(format!("'{id}' is already installed"));
                 continue;
             }
-            let r = self.resolve_def(&app.def)?;
+            let r = self.resolve_app_def(id, &app.def)?;
             let Some(cmd) = r.install else { continue };
             let after = self
                 .registry
@@ -278,7 +278,7 @@ impl Stackr {
                     .push(format!("skipping '{id}': invalid definition"));
                 continue;
             }
-            let r = self.resolve_def(&app.def)?;
+            let r = self.resolve_app_def(id, &app.def)?;
             let is_installed = installed.get(id).copied().unwrap_or(false);
             let mut uninstall_idx = None;
             if !is_installed {
@@ -351,7 +351,7 @@ impl Stackr {
             };
             self.ensure_usable(&id)?;
             let app = self.app(&id)?;
-            let res = self.resolve_def(&app.def)?;
+            let res = self.resolve_app_def(&id, &app.def)?;
             let (cmd, target, reason) = match (&app.def.pin, ignore_pin) {
                 (Some(pin), false) => (
                     res.install.clone(),
@@ -398,8 +398,8 @@ impl Stackr {
             id: id.to_string(),
             errors: vec![e],
         })?;
-        let old = self.resolve_def(&old_def)?;
-        let new = self.resolve_def(&app.def)?;
+        let old = self.resolve_app_def(id, &old_def)?;
+        let new = self.resolve_app_def(id, &app.def)?;
         let mut plan = Plan::default();
         if let Some(cmd) = old.uninstall {
             plan.steps.push(Step {

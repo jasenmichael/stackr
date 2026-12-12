@@ -86,6 +86,8 @@ pub struct AppStatus {
     pub label: String,
     pub description: String,
     pub category: Option<String>,
+    #[serde(rename = "override", skip_serializing_if = "Option::is_none")]
+    pub override_config: Option<userconfig::AppOverride>,
     pub enabled: bool,
     pub installed: bool,
     pub installed_by_stackr: bool,
@@ -228,7 +230,7 @@ impl Stackr {
 
     /// Resolved commands for an app.
     pub fn resolved(&self, id: &str) -> Result<Resolved> {
-        self.resolve_def(&self.app(id)?.def)
+        self.resolve_app_def(id, &self.app(id)?.def)
     }
 
     /// Provider coordinate selected for this host and settings.
@@ -237,8 +239,34 @@ impl Stackr {
             .map_err(|message| Error::Other(format!("provider selection failed: {message}")))
     }
 
-    pub(crate) fn resolve_def(&self, def: &app::AppDef) -> Result<Resolved> {
-        let selected = self.selected_source(def)?;
+    /// Provider coordinate selected with this machine's per-app override.
+    pub fn selected_source_for<'a>(
+        &self,
+        id: &str,
+        def: &'a app::AppDef,
+    ) -> Result<&'a app::Source> {
+        let app_override = self.app_override(id)?;
+        let provider_override = app_override.as_ref().and_then(|value| {
+            (value.mode == userconfig::OverrideMode::Provider)
+                .then_some(value.provider.as_deref())
+                .flatten()
+        });
+        provider::select_source_with_override(
+            def,
+            &self.settings.providers,
+            &self.host,
+            provider_override,
+        )
+        .map_err(|message| Error::Other(format!("provider selection failed: {message}")))
+    }
+
+    /// Machine-local override for one app.
+    pub fn app_override(&self, id: &str) -> Result<Option<userconfig::AppOverride>> {
+        Ok(userconfig::load_for(&self.layout, id)?.override_config)
+    }
+
+    pub(crate) fn resolve_app_def(&self, id: &str, def: &app::AppDef) -> Result<Resolved> {
+        let selected = self.selected_source_for(id, def)?;
         Ok(source::resolve_for(def, selected))
     }
 
@@ -268,7 +296,7 @@ impl Stackr {
         let mut errors = self.registry.errors_for(id);
         if errors.is_empty()
             && let Some(app) = self.registry.apps.get(id)
-            && let Err(error) = self.selected_source(&app.def)
+            && let Err(error) = self.selected_source_for(id, &app.def)
         {
             errors.push(error.to_string());
         }
@@ -310,6 +338,7 @@ impl Stackr {
                 label: id.to_string(),
                 description: String::new(),
                 category: None,
+                override_config: None,
                 enabled: false,
                 installed: false,
                 installed_by_stackr: self.state.installed_by_stackr(id),
@@ -324,7 +353,8 @@ impl Stackr {
             });
         }
         let app = self.app(id)?;
-        let resolved = match self.resolve_def(&app.def) {
+        let override_config = self.app_override(id)?;
+        let resolved = match self.resolve_app_def(id, &app.def) {
             Ok(resolved) => resolved,
             Err(error) => {
                 return Ok(AppStatus {
@@ -332,6 +362,7 @@ impl Stackr {
                     label: app.def.label.clone(),
                     description: app.def.description.clone(),
                     category: app.def.category.clone(),
+                    override_config,
                     enabled: app.def.enabled,
                     installed: false,
                     installed_by_stackr: self.state.installed_by_stackr(id),
@@ -362,8 +393,11 @@ impl Stackr {
         if !errors.is_empty() {
             notes.push("invalid".into());
         }
+        if let Some(app_override) = &override_config {
+            notes.push(format!("override: {}", app_override.label()));
+        }
         let provenance = installed.then(|| {
-            self.selected_source(&app.def)
+            self.selected_source_for(id, &app.def)
                 .map(|source| provenance::classify_for(app, source, &ctx.path))
                 .unwrap_or_else(|_| provenance::classify(app, &ctx.path))
         });
@@ -375,6 +409,7 @@ impl Stackr {
             label: app.def.label.clone(),
             description: app.def.description.clone(),
             category: app.def.category.clone(),
+            override_config,
             enabled: app.def.enabled,
             installed,
             installed_by_stackr: self.state.installed_by_stackr(id),

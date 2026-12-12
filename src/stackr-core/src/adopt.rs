@@ -38,7 +38,7 @@ impl Stackr {
     /// Classify provenance for an installed (or missing) app.
     pub fn provenance_of(&self, id: &str) -> Result<Provenance> {
         let app = self.app(id)?;
-        let source = self.selected_source(&app.def)?;
+        let source = self.selected_source_for(id, &app.def)?;
         Ok(provenance::classify_for(app, source, self.path()))
     }
 
@@ -57,9 +57,9 @@ impl Stackr {
 
     fn adopt_one(&mut self, id: &str, reinstall: bool) -> Result<AdoptResult> {
         let app = self.app(id)?.clone();
-        let resolved = self.resolve_def(&app.def)?;
+        let resolved = self.resolve_app_def(id, &app.def)?;
         let ctx = self.probe_ctx();
-        let source = self.selected_source(&app.def)?;
+        let source = self.selected_source_for(id, &app.def)?;
         let prov = provenance::classify_for(&app, source, self.path());
         let locations = prov
             .locations

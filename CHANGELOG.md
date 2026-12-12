@@ -13,6 +13,9 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Added
 
+- Per-app `provider`, `local`, and `external` overrides in
+  `$STACKR_DIR/config/apps/<id>.yml`, managed by `stackr override` and shown by
+  app status/list output and `stackr info`. Override files reject shell and unknown fields.
 - Linux host profiles cached at `$STACKR_DIR/cache/host.json` (`0600`), `stackr host
   scan`, provider policy in `stackr.yml`, and schema-2 ordered multi-provider app
   sources with host-aware preference resolution. Schema-1 `source:` apps remain

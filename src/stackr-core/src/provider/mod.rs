@@ -154,20 +154,33 @@ pub fn detected_user_level_managers(host: &HostProfile) -> Vec<String> {
         .collect()
 }
 
-/// Select one explicitly declared schema-2 coordinate.
-///
-/// Per-app overrides arrive in a later task. Until then selection is settings
-/// preference, then recipe order, after enabled/host/trust filtering.
+/// Select one explicitly declared coordinate using global preferences.
 pub fn select_source<'a>(
     def: &'a AppDef,
     settings: &crate::settings::ProviderSettings,
     host: &HostProfile,
 ) -> Result<&'a Source, String> {
+    select_source_with_override(def, settings, host, None)
+}
+
+/// Select one explicitly declared coordinate, with a per-app provider override first.
+pub fn select_source_with_override<'a>(
+    def: &'a AppDef,
+    settings: &crate::settings::ProviderSettings,
+    host: &HostProfile,
+    provider_override: Option<&str>,
+) -> Result<&'a Source, String> {
     if def.schema == 1 {
-        return def
+        let source = def
             .source
             .as_ref()
             .ok_or_else(|| "schema 1 app has no source".to_string());
+        return match (source, provider_override) {
+            (Ok(source), Some(provider)) if for_source(source).id() != provider => Err(format!(
+                "override provider '{provider}' is not declared by this app"
+            )),
+            (source, _) => source,
+        };
     }
 
     let candidates = def.sources_in_recipe_order().collect::<Vec<_>>();
@@ -182,6 +195,26 @@ pub fn select_source<'a>(
                 && provider.detect(host) == Detection::Available
         })
         .collect::<Vec<_>>();
+
+    if let Some(provider) = provider_override {
+        if !candidates
+            .iter()
+            .any(|source| for_source(source).id() == provider)
+        {
+            return Err(format!(
+                "override provider '{provider}' is not declared by this app"
+            ));
+        }
+        return eligible
+            .iter()
+            .copied()
+            .find(|source| for_source(source).id() == provider)
+            .ok_or_else(|| {
+                format!(
+                    "override provider '{provider}' is not enabled, trusted, and available on this host"
+                )
+            });
+    }
 
     for preferred in &settings.prefer {
         if let Some(source) = eligible
@@ -423,6 +456,24 @@ mod tests {
         assert_eq!(
             select_source(&def, &settings, &host).unwrap().kind(),
             "cargo"
+        );
+        settings.enabled = vec!["cargo".into(), "npm".into()];
+        assert_eq!(
+            select_source_with_override(&def, &settings, &host, Some("npm"))
+                .unwrap()
+                .kind(),
+            "npm"
+        );
+        assert!(
+            select_source_with_override(&def, &settings, &host, Some("apt"))
+                .unwrap_err()
+                .contains("not declared")
+        );
+        settings.enabled = vec!["cargo".into()];
+        assert!(
+            select_source_with_override(&def, &settings, &host, Some("npm"))
+                .unwrap_err()
+                .contains("not enabled, trusted, and available")
         );
         assert!(select_source(&def, &settings, &test_host(&[])).is_err());
         settings.min_trust = TrustTier::Verified;

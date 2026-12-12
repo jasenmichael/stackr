@@ -315,6 +315,105 @@ fn schema_two_sources_follow_provider_preference_without_implicit_fallback() {
 }
 
 #[test]
+fn override_command_persists_provider_choice_and_shows_status() {
+    let e = Env::new();
+    e.write_app(
+        "multi",
+        "schema: 2\nlabel: Multi\nenabled: false\ndescription: d\nexposes: [multi]\nsources:\n  appimage: { url: \"https://example.com/multi.AppImage\", bin: multi }\n  github-release: { repo: acme/multi, asset: \"multi-*.tgz\", bin: multi }\n",
+    );
+    std::fs::write(
+        e.dir().join("stackr.yml"),
+        "providers:\n  enabled: [appimage, github-release]\n  prefer: [appimage]\n  allow_sudo: []\n  min_trust: community\n",
+    )
+    .unwrap();
+
+    e.cmd()
+        .args([
+            "override",
+            "multi",
+            "--mode",
+            "provider",
+            "--provider",
+            "github-release",
+            "--reason",
+            "local policy",
+        ])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "multi: override provider (github-release)",
+        ));
+
+    let path = e.dir().join("config/apps/multi.yml");
+    let config = e.read(&path);
+    assert!(config.contains("mode: provider"), "{config}");
+    assert!(config.contains("provider: github-release"), "{config}");
+    assert!(!config.contains("shell"), "{config}");
+
+    let info = e.json(&["info", "multi"]);
+    assert_eq!(info["override"]["mode"], "provider");
+    assert_eq!(info["override"]["provider"], "github-release");
+    assert_eq!(info["resolved"]["install"]["kind"], "github-install");
+
+    let status = e.json(&["list"]);
+    assert_eq!(status[0]["override"]["mode"], "provider");
+    assert!(
+        status[0]["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|note| note == "override: provider (github-release)")
+    );
+
+    e.cmd()
+        .args(["info", "multi"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "override:  provider (github-release)",
+        ));
+}
+
+#[test]
+fn override_command_validates_mode_fields() {
+    let e = Env::new();
+    e.fixture_app("tool", "stackr-fx-tool", "");
+
+    e.cmd()
+        .args(["override", "tool", "--mode", "provider"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("requires provider"));
+    e.cmd()
+        .args([
+            "override",
+            "tool",
+            "--mode",
+            "local",
+            "--path",
+            "~/src/tool",
+            "--provider",
+            "npm",
+        ])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("does not allow provider"));
+    e.cmd()
+        .args([
+            "override",
+            "tool",
+            "--mode",
+            "provider",
+            "--provider",
+            "npm",
+        ])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("not declared"));
+    assert!(!e.dir().join("config/apps/tool.yml").exists());
+}
+
+#[test]
 fn unknown_id_suggests() {
     let e = Env::new();
     e.fixture_app("ripgrep", "stackr-fx-rg", "");

@@ -1,7 +1,8 @@
 //! Command implementations.
 
 use crate::cli::{
-    AppCmd, CacheCmd, Cli, Command, ConflictArg, CoreCmd, Global, HostCmd, SkillsCmd, StackCmd,
+    AppCmd, CacheCmd, Cli, Command, ConflictArg, CoreCmd, Global, HostCmd, OverrideModeArg,
+    SkillsCmd, StackCmd,
 };
 use crate::render;
 use crate::ui::{Ui, UsageError};
@@ -211,6 +212,13 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             installed,
         } => list(&sx, &ui, enabled, disabled, installed),
         Command::Info { id } => info(&sx, &ui, &id),
+        Command::Override {
+            id,
+            mode,
+            provider,
+            path,
+            reason,
+        } => override_cmd(&sx, &ui, &g, &id, mode, provider, path, reason),
         Command::App { cmd } => app_cmd(&mut sx, &ui, &g, cmd),
         Command::Core {
             cmd:
@@ -1992,19 +2000,80 @@ fn list(sx: &Stackr, ui: &Ui, enabled: bool, disabled: bool, installed: bool) ->
     Ok(0)
 }
 
+#[allow(clippy::too_many_arguments)]
+fn override_cmd(
+    sx: &Stackr,
+    ui: &Ui,
+    g: &Global,
+    id: &str,
+    mode: OverrideModeArg,
+    provider: Option<String>,
+    path: Option<String>,
+    reason: Option<String>,
+) -> Result<i32> {
+    sx.app(id)?;
+    let mode = match mode {
+        OverrideModeArg::Provider => stackr_core::userconfig::OverrideMode::Provider,
+        OverrideModeArg::Local => stackr_core::userconfig::OverrideMode::Local,
+        OverrideModeArg::External => stackr_core::userconfig::OverrideMode::External,
+    };
+    let app_override = stackr_core::userconfig::AppOverride {
+        mode,
+        provider,
+        path,
+        reason,
+    };
+    app_override.validate()?;
+    if mode == stackr_core::userconfig::OverrideMode::Provider {
+        let app = sx.app(id)?;
+        stackr_core::provider::select_source_with_override(
+            &app.def,
+            &sx.settings.providers,
+            &sx.host,
+            app_override.provider.as_deref(),
+        )
+        .map_err(anyhow::Error::msg)?;
+    }
+    let config_path = sx.layout.app_user_config(id);
+    if !g.dry_run {
+        let _lock = sx.lock_checked()?;
+        let mut config = stackr_core::userconfig::load_for(&sx.layout, id)?;
+        config.override_config = Some(app_override.clone());
+        stackr_core::userconfig::save_for(&sx.layout, id, &config)?;
+    }
+    if ui.json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "id": id,
+                "file": config_path,
+                "override": app_override,
+                "dry_run": g.dry_run,
+            }))?
+        );
+    } else {
+        println!("{id}: override {}", app_override.label());
+        if g.dry_run {
+            ui.info("dry run: user config was not changed");
+        }
+    }
+    Ok(0)
+}
+
 fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
     let mut sx = sx.clone();
     let _ = sx.refresh_path();
     let st = sx.status_of(id)?;
     let app = sx.app(id)?;
     let r = sx.resolved(id)?;
-    let source_kind = sx.selected_source(&app.def)?.kind();
+    let source_kind = sx.selected_source_for(id, &app.def)?.kind();
     if ui.json {
         let v = serde_json::json!({
             "id": id,
             "file": app.file,
             "frontmatter": app.def,
             "resolved": r,
+            "override": st.override_config.clone(),
             "status": st,
             "body": app.body,
         });
@@ -2021,6 +2090,9 @@ fn info(sx: &Stackr, ui: &Ui, id: &str) -> Result<i32> {
         ("enabled", crate::ui::yes_no(d.enabled).into()),
         ("installed", crate::ui::yes_no(st.installed).into()),
     ];
+    if let Some(app_override) = &st.override_config {
+        kv.push(("override", app_override.label()));
+    }
     let opt = |o: &Option<String>| o.clone();
     for (k, v) in [
         ("version", st.version.clone()),

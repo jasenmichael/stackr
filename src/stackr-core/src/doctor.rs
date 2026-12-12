@@ -161,10 +161,10 @@ impl Stackr {
                 });
                 return v;
             }
-            let Ok(selected_source) = self.selected_source(&app.def) else {
+            let Ok(selected_source) = self.selected_source_for(id, &app.def) else {
                 return v;
             };
-            let Ok(resolved) = self.resolve_def(&app.def) else {
+            let Ok(resolved) = self.resolve_app_def(id, &app.def) else {
                 return v;
             };
             let installed = probe::is_installed(app, &resolved, &ctx);
