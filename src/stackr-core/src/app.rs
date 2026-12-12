@@ -580,6 +580,13 @@ pub enum Source {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         link_bins: Vec<String>,
     },
+    /// Docker Compose project (`docker compose -f … -p …`).
+    Compose {
+        /// Compose file path (absolute or relative to the app directory).
+        file: String,
+        /// Compose project name (`-p`).
+        project: String,
+    },
     /// Flatpak app (`flatpak install --user`). Optional PATH shims in `~/.local/bin`.
     Flatpak {
         /// Flatpak application id (e.g. `org.gimp.GIMP`).

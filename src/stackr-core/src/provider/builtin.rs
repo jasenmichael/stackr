@@ -75,6 +75,7 @@ impl Provider for BuiltinProvider {
             "deb" => Some("dpkg-deb"),
             "flatpak" => Some("flatpak"),
             "apt" => Some("apt"),
+            "compose" => Some("docker"),
             _ => None,
         };
         match manager {
@@ -321,6 +322,8 @@ pub(super) static GITHUB_RELEASE: BuiltinProvider = BuiltinProvider::new(
 pub(super) static NIX: BuiltinProvider = BuiltinProvider::new("nix", validate_package, resolve_nix);
 pub(super) static REPO: BuiltinProvider = BuiltinProvider::new("repo", validate_repo, resolve_repo);
 pub(super) static DIR: BuiltinProvider = BuiltinProvider::new("dir", validate_dir, resolve_dir);
+pub(super) static COMPOSE: BuiltinProvider =
+    BuiltinProvider::new("compose", validate_compose, resolve_compose);
 pub(super) static APPIMAGE: BuiltinProvider =
     BuiltinProvider::new("appimage", validate_download, resolve_appimage);
 pub(super) static DEB: BuiltinProvider =
@@ -329,7 +332,7 @@ pub(super) static FLATPAK: BuiltinProvider =
     BuiltinProvider::new("flatpak", validate_flatpak, resolve_flatpak);
 pub(super) static APT: BuiltinProvider = BuiltinProvider::new("apt", validate_apt, resolve_apt);
 
-pub(super) static ALL: [&'static dyn Provider; 11] = [
+pub(super) static ALL: [&'static dyn Provider; 12] = [
     &SCRIPT,
     &NPM,
     &CARGO,
@@ -337,6 +340,7 @@ pub(super) static ALL: [&'static dyn Provider; 11] = [
     &NIX,
     &REPO,
     &DIR,
+    &COMPOSE,
     &APPIMAGE,
     &DEB,
     &FLATPAK,
@@ -504,9 +508,9 @@ fn validate_repo(source: &Source, def: &AppDef) -> Vec<String> {
     }
     if let Some(runtime) = runtime {
         match runtime.as_str() {
-            "npm" => {}
+            "node" | "npm" => {}
             other => errors.push(format!(
-                "source.runtime '{other}' is unsupported (allowed: npm)"
+                "source.runtime '{other}' is unsupported (allowed: node)"
             )),
         }
     }
@@ -727,7 +731,7 @@ fn resolve_repo(source: &Source, def: &AppDef) -> Resolved {
         .or(def.pin.as_deref())
         .unwrap_or_default();
     let runtime_setup = match runtime.as_deref() {
-        Some("npm") => format!("\n(cd {dest} && npm ci --ignore-scripts)"),
+        Some("node" | "npm") => format!("\n(cd {dest} && npm ci --ignore-scripts)"),
         _ => String::new(),
     };
     let install = format!(
@@ -763,7 +767,7 @@ fn resolve_dir(source: &Source, _def: &AppDef) -> Resolved {
         install.push_str(&format!("ln -sfn \"$src\"/{bq} \"$bin_dir\"/{bq}\n"));
     }
     let uninstall = if link_bins.is_empty() {
-        None
+        Some(Cmd::shell("true"))
     } else {
         let mut script = String::from("bin_dir=\"${HOME}/.local/bin\"\n");
         for bin in link_bins {
@@ -775,9 +779,69 @@ fn resolve_dir(source: &Source, _def: &AppDef) -> Resolved {
     Resolved {
         install: Some(Cmd::shell(install)),
         update: Some(Cmd::shell(format!("test -d {path_q}"))),
-        uninstall,
+        uninstall: Some(uninstall),
         version: Some(VersionProbe::Shell {
             script: format!("test -d {path_q} && printf present\\n"),
+        }),
+        ..Resolved::default()
+    }
+}
+
+fn validate_compose(source: &Source, _def: &AppDef) -> Vec<String> {
+    let Source::Compose { file, project } = source else {
+        return Vec::new();
+    };
+    let mut errors = Vec::new();
+    if file.trim().is_empty() {
+        errors.push("source.file must not be empty for type 'compose'".into());
+    }
+    if project.trim().is_empty() {
+        errors.push("source.project must not be empty for type 'compose'".into());
+    }
+    if !file.trim().is_empty() {
+        match std::fs::read_to_string(file) {
+            Ok(text) => errors.extend(compose_security_lint(&text)),
+            Err(error) => errors.push(format!(
+                "source.file '{file}' could not be read for compose lint: {error}"
+            )),
+        }
+    }
+    errors
+}
+
+/// Hard-fail patterns for root-equivalent Compose configs (simple string scan).
+pub(crate) fn compose_security_lint(text: &str) -> Vec<String> {
+    const FORBIDDEN: &[(&str, &str)] = &[
+        ("privileged: true", "privileged: true"),
+        ("/var/run/docker.sock", "/var/run/docker.sock"),
+        ("network_mode: host", "network_mode: host"),
+        ("pid: host", "pid: host"),
+        ("ipc: host", "ipc: host"),
+    ];
+    let mut errors = Vec::new();
+    for (needle, label) in FORBIDDEN {
+        if text.contains(needle) {
+            errors.push(format!(
+                "compose file hard-fails security lint: contains '{label}'"
+            ));
+        }
+    }
+    errors
+}
+
+fn resolve_compose(source: &Source, _def: &AppDef) -> Resolved {
+    let Source::Compose { file, project } = source else {
+        return Resolved::default();
+    };
+    let file_q = source::sh_quote(file);
+    let project_q = source::sh_quote(project);
+    let base = format!("docker compose -f {file_q} -p {project_q}");
+    Resolved {
+        install: Some(Cmd::shell(format!("{base} up -d"))),
+        update: Some(Cmd::shell(format!("{base} up -d --pull always"))),
+        uninstall: Some(Cmd::shell(format!("{base} down"))),
+        version: Some(VersionProbe::Shell {
+            script: format!("{base} config --quiet && printf present\\n"),
         }),
         ..Resolved::default()
     }
@@ -1074,7 +1138,7 @@ mod tests {
     }
 
     #[test]
-    fn dir_source_probes_path_and_skips_uninstall() {
+    fn dir_source_probes_path_and_noop_uninstall() {
         let def = crate::app::parse_app_text(
             "---\nschema: 1\nlabel: demo\nenabled: true\ndescription: d\nsource: { type: dir, path: /opt/demo }\nexposes: [demo]\n---\n",
         )
@@ -1084,7 +1148,10 @@ mod tests {
         let install = resolved.install.as_ref().unwrap().display();
         assert!(install.contains("test -d"), "{install}");
         assert!(install.contains("/opt/demo"), "{install}");
-        assert!(resolved.uninstall.is_none());
+        assert_eq!(
+            resolved.uninstall.as_ref().map(Cmd::display).as_deref(),
+            Some("true")
+        );
         assert!(
             resolved
                 .version
@@ -1102,6 +1169,25 @@ mod tests {
             .iter()
             .any(|e| e.contains("path"))
         );
+    }
+
+    #[test]
+    fn compose_security_lint_hard_fails_forbidden_patterns() {
+        let bad = compose_security_lint(
+            "services:\n  app:\n    privileged: true\n    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock\n    network_mode: host\n    pid: host\n    ipc: host\n",
+        );
+        assert!(bad.iter().any(|e| e.contains("privileged: true")), "{bad:?}");
+        assert!(
+            bad.iter().any(|e| e.contains("/var/run/docker.sock")),
+            "{bad:?}"
+        );
+        assert!(
+            bad.iter().any(|e| e.contains("network_mode: host")),
+            "{bad:?}"
+        );
+        assert!(bad.iter().any(|e| e.contains("pid: host")), "{bad:?}");
+        assert!(bad.iter().any(|e| e.contains("ipc: host")), "{bad:?}");
+        assert!(compose_security_lint("services:\n  app:\n    image: alpine\n").is_empty());
     }
 
     #[test]

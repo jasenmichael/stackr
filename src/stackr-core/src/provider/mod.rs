@@ -129,6 +129,7 @@ pub fn for_source(source: &Source) -> &'static dyn Provider {
         Source::Nix { .. } => &builtin::NIX,
         Source::Repo { .. } => &builtin::REPO,
         Source::Dir { .. } => &builtin::DIR,
+        Source::Compose { .. } => &builtin::COMPOSE,
         Source::Appimage { .. } => &builtin::APPIMAGE,
         Source::Deb { .. } => &builtin::DEB,
         Source::Flatpak { .. } => &builtin::FLATPAK,
@@ -356,6 +357,10 @@ mod tests {
                 path: "/opt/tool".into(),
                 link_bins: vec!["tool".into()],
             },
+            Source::Compose {
+                file: "compose.yml".into(),
+                project: "tool".into(),
+            },
             Source::Appimage {
                 url: AssetSpec::One("https://example.com/tool.AppImage".into()),
                 bin: BinSpec::One("tool".into()),
@@ -390,6 +395,7 @@ mod tests {
                 "nix",
                 "repo",
                 "dir",
+                "compose",
                 "appimage",
                 "deb",
                 "flatpak",
