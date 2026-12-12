@@ -13,7 +13,7 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Added
 
-- MCP stdio/HTTP tool parity with major CLI commands via shared `stackr_core::mcp_tools`
+- MCP stdio/HTTP tool parity with major CLI commands via shared `stackr_core::cliwrap::mcp_tools`
   (`plan`/`install`/`update`/`uninstall`/`enable`/`disable`, host/cache/init/override/adopt,
   stacks, schema/app_validate). stdio mutates require `yes: true`; HTTP keeps bearer auth.
 

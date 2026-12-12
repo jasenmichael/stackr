@@ -75,7 +75,7 @@ Example MCP config (Cursor / Claude-style):
 
 Or `"command": "stackr-mcp"` if that binary is on `PATH` / `STACKR_MCP`.
 
-**Tools** (shared `stackr_core::mcp_tools` catalog; CLI via `cliwrap`):
+**Tools** (shared `stackr_core::cliwrap::mcp_tools` catalog; CLI via `cliwrap`):
 
 | Tool | Behavior |
 | --- | --- |
