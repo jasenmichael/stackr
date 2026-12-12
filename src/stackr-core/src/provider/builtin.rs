@@ -504,7 +504,12 @@ fn validate_flatpak(source: &Source, _def: &AppDef) -> Vec<String> {
 }
 
 fn validate_apt(source: &Source, def: &AppDef) -> Vec<String> {
-    let Source::Apt { package } = source else {
+    let Source::Apt {
+        package,
+        repo,
+        keyring,
+    } = source
+    else {
         return Vec::new();
     };
     let mut errors = Vec::new();
@@ -516,7 +521,102 @@ fn validate_apt(source: &Source, def: &AppDef) -> Vec<String> {
     if !def.sudo {
         errors.push("source type 'apt' requires sudo: true (system package)".into());
     }
+    errors.extend(validate_apt_repo_keyring(repo.as_ref(), keyring.as_ref()));
     errors
+}
+
+fn validate_apt_repo_keyring(
+    repo: Option<&crate::app::AptRepo>,
+    keyring: Option<&crate::app::AptKeyring>,
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    let Some(repo) = repo else {
+        if let Some(keyring) = keyring {
+            if normalize_fingerprint(&keyring.fingerprint).is_none() {
+                errors.push(format!(
+                    "source.keyring.fingerprint '{}' is not a valid hex fingerprint",
+                    keyring.fingerprint
+                ));
+            }
+            if let Some(url) = &keyring.url {
+                errors.extend(reject_insecure_apt_url(url, "source.keyring.url"));
+            }
+        }
+        return errors;
+    };
+    if repo.uris.is_empty() {
+        errors.push("source.repo.uris must not be empty when repo is set".into());
+    }
+    if repo.suites.is_empty() {
+        errors.push("source.repo.suites must not be empty when repo is set".into());
+    }
+    for uri in &repo.uris {
+        errors.extend(reject_insecure_apt_url(uri, "source.repo.uris"));
+        if uri.to_ascii_lowercase().contains("trusted=yes") {
+            errors.push("source.repo must not use trusted=yes".into());
+        }
+    }
+    let Some(keyring) = keyring else {
+        errors.push("source.keyring.fingerprint is required when source.repo is set".into());
+        return errors;
+    };
+    if normalize_fingerprint(&keyring.fingerprint).is_none() {
+        errors.push(format!(
+            "source.keyring.fingerprint '{}' is not a valid hex fingerprint",
+            keyring.fingerprint
+        ));
+    }
+    match &keyring.url {
+        None => errors.push(
+            "source.keyring.url is required when source.repo is set (signed-by keyring)".into(),
+        ),
+        Some(url) => {
+            errors.extend(reject_insecure_apt_url(url, "source.keyring.url"));
+            if url.to_ascii_lowercase().contains("trusted=yes") {
+                errors.push("source.keyring.url must not use trusted=yes".into());
+            }
+        }
+    }
+    errors
+}
+
+fn reject_insecure_apt_url(url: &str, field: &str) -> Vec<String> {
+    let mut errors = Vec::new();
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        errors.push(format!("{field} must not be empty"));
+        return errors;
+    }
+    if trimmed.to_ascii_lowercase().starts_with("http://") {
+        errors.push(format!(
+            "{field} must use https (http unsigned repos are refused)"
+        ));
+    }
+    if trimmed.to_ascii_lowercase().contains("trusted=yes") {
+        errors.push(format!("{field} must not use trusted=yes"));
+    }
+    errors
+}
+
+/// Normalize an apt key fingerprint to lowercase hex with no separators.
+pub(crate) fn normalize_fingerprint(raw: &str) -> Option<String> {
+    let hex: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_hexdigit())
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    matches!(hex.len(), 40 | 64).then_some(hex)
+}
+
+/// Refuse when an observed fingerprint does not match the recipe pin.
+pub(crate) fn apt_fingerprint_matches(expected: &str, observed: &str) -> bool {
+    match (
+        normalize_fingerprint(expected),
+        normalize_fingerprint(observed),
+    ) {
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    }
 }
 
 fn validate_repo(source: &Source, def: &AppDef) -> Vec<String> {
@@ -920,18 +1020,69 @@ fn resolve_flatpak(source: &Source, _def: &AppDef) -> Resolved {
 }
 
 fn resolve_apt(source: &Source, _def: &AppDef) -> Resolved {
-    let Source::Apt { package } = source else {
+    let Source::Apt {
+        package,
+        repo,
+        keyring,
+    } = source
+    else {
         return Resolved::default();
     };
-    let package = source::sh_quote(package);
+    let package_q = source::sh_quote(package);
+    let mut prelude = String::new();
+    if let (Some(repo), Some(keyring)) = (repo, keyring) {
+        if let Some(url) = &keyring.url {
+            let url_q = source::sh_quote(url);
+            let fp = normalize_fingerprint(&keyring.fingerprint).unwrap_or_default();
+            let fp_q = source::sh_quote(&fp);
+            let list_name = source::sh_quote(&format!("stackr-{package}.sources"));
+            let key_name = source::sh_quote(&format!("stackr-{package}.gpg"));
+            let suites = repo.suites.join(" ");
+            let components = if repo.components.is_empty() {
+                "main".into()
+            } else {
+                repo.components.join(" ")
+            };
+            let uri = repo.uris.first().map(String::as_str).unwrap_or_default();
+            let uri_q = source::sh_quote(uri);
+            let suites_q = source::sh_quote(&suites);
+            let components_q = source::sh_quote(&components);
+            prelude = format!(
+                r#"keyring=/etc/apt/keyrings/{key_name}
+sources=/etc/apt/sources.list.d/{list_name}
+sudo mkdir -p /etc/apt/keyrings
+tmp=$(mktemp)
+curl -fsSL {url_q} -o "$tmp"
+obs=$(gpg --with-colons --show-keys "$tmp" 2>/dev/null | awk -F: '/^fpr:/ {{print $10; exit}}')
+expected={fp_q}
+if [ -z "$obs" ] || [ "$obs" != "$expected" ]; then
+  echo "apt keyring fingerprint mismatch (expected $expected)" >&2
+  rm -f "$tmp"
+  exit 1
+fi
+sudo gpg --dearmor <"$tmp" | sudo tee "$keyring" >/dev/null
+rm -f "$tmp"
+sudo chmod 0644 "$keyring"
+printf 'Types: deb\nURIs: %s\nSuites: %s\nComponents: %s\nSigned-By: %s\n' {uri_q} {suites_q} {components_q} "$keyring" | sudo tee "$sources" >/dev/null
+sudo /usr/bin/apt-get update -y
+"#
+            )
+        }
+    }
     Resolved {
-        install: Some(Cmd::shell(format!("sudo apt-get install -y {package}"))),
-        update: Some(Cmd::shell(format!(
-            "sudo apt-get install -y --only-upgrade {package}"
+        install: Some(Cmd::shell(format!(
+            "{prelude}sudo /usr/bin/apt-get install -y {package_q}"
         ))),
-        uninstall: Some(Cmd::shell(format!("sudo apt-get remove -y {package}"))),
+        update: Some(Cmd::shell(format!(
+            "sudo /usr/bin/apt-get install -y --only-upgrade {package_q}"
+        ))),
+        uninstall: Some(Cmd::shell(format!(
+            "sudo /usr/bin/apt-get remove -y {package_q}"
+        ))),
         version: Some(VersionProbe::Shell {
-            script: format!("dpkg-query -W -f='${{Version}}\\n' {package} 2>/dev/null | head -n1"),
+            script: format!(
+                "/usr/bin/dpkg-query -W -f='${{Version}}\\n' {package_q} 2>/dev/null | head -n1"
+            ),
         }),
         ..Resolved::default()
     }
@@ -1407,5 +1558,67 @@ mod tests {
             )
             .iter()
             .any(|e| e.contains("sudo")));
+    }
+
+    #[test]
+    fn apt_repo_requires_https_fingerprint_keyring() {
+        let base = crate::app::parse_app_text(
+            "---\nschema: 1\nlabel: x\nenabled: true\ndescription: d\nsudo: true\nsource: { type: apt, package: x }\n---\n",
+        )
+        .unwrap()
+        .0;
+        let bad_http = Source::Apt {
+            package: "x".into(),
+            repo: Some(crate::app::AptRepo {
+                uris: vec!["http://packages.example.com/apt".into()],
+                suites: vec!["stable".into()],
+                components: vec!["main".into()],
+            }),
+            keyring: Some(crate::app::AptKeyring {
+                fingerprint: "A".repeat(40),
+                url: Some("https://packages.example.com/key.gpg".into()),
+            }),
+        };
+        let errs = APT.validate(&bad_http, &base);
+        assert!(errs.iter().any(|e| e.contains("https")), "{errs:?}");
+
+        let missing_fp = Source::Apt {
+            package: "x".into(),
+            repo: Some(crate::app::AptRepo {
+                uris: vec!["https://packages.example.com/apt".into()],
+                suites: vec!["stable".into()],
+                components: vec!["main".into()],
+            }),
+            keyring: None,
+        };
+        let errs = APT.validate(&missing_fp, &base);
+        assert!(errs.iter().any(|e| e.contains("fingerprint")), "{errs:?}");
+
+        let trusted = Source::Apt {
+            package: "x".into(),
+            repo: Some(crate::app::AptRepo {
+                uris: vec!["https://packages.example.com/apt trusted=yes".into()],
+                suites: vec!["stable".into()],
+                components: vec![],
+            }),
+            keyring: Some(crate::app::AptKeyring {
+                fingerprint: "A".repeat(40),
+                url: Some("https://packages.example.com/key.gpg".into()),
+            }),
+        };
+        let errs = APT.validate(&trusted, &base);
+        assert!(errs.iter().any(|e| e.contains("trusted=yes")), "{errs:?}");
+    }
+
+    #[test]
+    fn apt_fingerprint_mismatch_refuses() {
+        assert!(apt_fingerprint_matches(
+            "AAAA BBBB CCCC DDDD EEEE FFFF 0000 1111 2222 3333",
+            "aaaabbbbccccddddeeeeffff0000111122223333"
+        ));
+        assert!(!apt_fingerprint_matches(
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+        ));
     }
 }

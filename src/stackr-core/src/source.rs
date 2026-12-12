@@ -426,11 +426,11 @@ mod tests {
         ));
         assert_eq!(
             r.install,
-            Some(Cmd::shell("sudo apt-get install -y docker.io"))
+            Some(Cmd::shell("sudo /usr/bin/apt-get install -y docker.io"))
         );
         assert_eq!(
             r.uninstall,
-            Some(Cmd::shell("sudo apt-get remove -y docker.io"))
+            Some(Cmd::shell("sudo /usr/bin/apt-get remove -y docker.io"))
         );
     }
 

@@ -382,6 +382,8 @@ mod tests {
             },
             Source::Apt {
                 package: "tool".into(),
+                repo: None,
+                keyring: None,
             },
             Source::Dnf {
                 package: "tool".into(),
@@ -440,7 +442,9 @@ mod tests {
         );
         assert!(
             for_source(&Source::Apt {
-                package: "x".into()
+                package: "x".into(),
+                repo: None,
+                keyring: None,
             })
             .supports_host(&host)
         );

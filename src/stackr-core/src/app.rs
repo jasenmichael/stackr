@@ -605,6 +605,12 @@ pub enum Source {
     Apt {
         /// Package name (e.g. `docker.io`).
         package: String,
+        /// Optional third-party apt repository (requires `keyring.fingerprint`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        repo: Option<AptRepo>,
+        /// Optional signed-by keyring (fingerprint required when `repo` is set).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        keyring: Option<AptKeyring>,
     },
     /// Fedora/RHEL dnf package. Requires recipe `sudo: true`.
     Dnf {
@@ -632,6 +638,30 @@ impl Source {
     pub fn kind(&self) -> &'static str {
         crate::provider::for_source(self).id()
     }
+}
+
+/// Apt repository coordinate for [`Source::Apt`].
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AptRepo {
+    /// HTTPS repository URIs.
+    pub uris: Vec<String>,
+    /// Suite names (e.g. `stable`, `noble`).
+    pub suites: Vec<String>,
+    /// Components (e.g. `main`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub components: Vec<String>,
+}
+
+/// Apt keyring pin for [`Source::Apt`].
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AptKeyring {
+    /// Expected key fingerprint (hex; spaces/colons allowed).
+    pub fingerprint: String,
+    /// HTTPS URL of the keyring/key material written under `/etc/apt/keyrings`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 /// Asset glob: one for all platforms, or per platform.
