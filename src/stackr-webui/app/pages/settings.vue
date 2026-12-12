@@ -49,7 +49,11 @@ async function saveYml() {
   busy.value = 'yml'
   note.value = ''
   try {
-    await $fetch('/api/config/stackr-yml', { method: 'PUT', body: { raw: ymlDraft.value } })
+    await $fetch('/api/config/stackr-yml', {
+      method: 'PUT',
+      body: { raw: ymlDraft.value },
+      headers: localAuthHeaders(),
+    })
     note.value = 'saved stackr.yml'
     await refresh()
   }
@@ -68,6 +72,7 @@ async function saveMcp() {
     await $fetch('/api/config/mcp-server', {
       method: 'PUT',
       body: { host: mcpHost.value, port: mcpPort.value },
+      headers: localAuthHeaders(),
     })
     note.value = 'saved mcp-server.yml'
     await refreshMcpCfg()
@@ -84,7 +89,11 @@ async function mcpAction(action: 'start' | 'stop') {
   busy.value = `mcp-${action}`
   note.value = ''
   try {
-    await $fetch('/api/mcp-server', { method: 'POST', body: { action } })
+    await $fetch('/api/mcp-server', {
+      method: 'POST',
+      body: { action },
+      headers: localAuthHeaders(),
+    })
     note.value = `${action} mcp-server`
     await refreshMcpRun()
   }

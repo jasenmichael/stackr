@@ -23,7 +23,7 @@ Choices the spec left open (§16), or places where the implementation departs fr
      password line, and passes it to the system `sudo -S -v`. An empty read
      falls through to that same preflight. A real terminal is unchanged. The
      password is not logged. Gui and webui set that variable (webui password dialog →
-     `POST /api/run` `sudoPassword`, scrubbed, not stored). MCP stays read-only — no
+     authenticated `/ws/run` `sudoPassword`, scrubbed, not stored). MCP stays read-only — no
      sudo password over MCP. See "sudo" under
      Implementation choices.
 4. **Running as root:** stackr warns and continues.

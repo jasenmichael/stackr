@@ -172,7 +172,7 @@ runs as root; the recipe may call `sudo`.
 | CLI (interactive) | Plan warns; one `sudo -v` ticket, then the recipe’s own `sudo` |
 | CLI `--yes` | No password prompt — needs passwordless sudo or a prior `sudo -v` |
 | `stackr gui` | Sets `STACKR_SUDO_PASSWORD_STDIN=1`; on `sudo needed: <id>` (stderr) shows a password field and writes one line to the CLI stdin |
-| `stackr webui` | Same handshake over loopback: plan → password dialog → `POST /api/run` with `sudoPassword` (never stored or logged) |
+| `stackr webui` | Same handshake over authenticated loopback WebSocket: plan → password dialog → one `sudoPassword` message (never stored or logged) |
 | MCP | Read-only tools only — no install/sudo password channel |
 
 Password is never logged. Empty stdin on the handshake falls through to the non-interactive
