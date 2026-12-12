@@ -13,6 +13,8 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Security
 
+- Core Nix and Cursor installers no longer pipe network responses into shells. They use
+  pinned release URLs, separately published SHA-256 files, and stackr-pinned checksums.
 - Loopback control planes now use per-process 256-bit tokens stored mode `0600` under
   `$STACKR_DIR/run/`: HTTP MCP requires bearer auth, a loopback `Host`, and bounded
   request bodies; every Web UI mutation requires bearer auth, a loopback `Host`, and
