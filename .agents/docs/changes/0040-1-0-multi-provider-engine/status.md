@@ -4,26 +4,33 @@ Updated: 2026-12-12
 
 ## Where
 
-- Branch: `1.0.0` (tracks epic; task work commits here)
+- Branch: `1.0.0`
 - Issue: #40
-- Related: #29, #28
-- PR into `1.0.0` / release cut: not opened yet
+- Worktrees: `stackr-wt-t1` (T1 done locally), `t2`/`t3`/`t4` WIP — reordered by review
+
+## Review consensus (Claude + Cursor + Forge)
+
+- **Not solid as first written.** Patched spec/plan applied.
+- Agree on product direction + locked safety defaults.
+- Require: G0 = T2+T3 first; expand R2 to all mutate routes; no token-mint endpoint; T1 needs SHA pin; T4 after T3; split T5–T10; cache before bootstrap; ban all core curl|sh; integrator owns CHANGELOG.
 
 ## Done
 
-- Spec Approved with locked decisions
-- Plan with parallel Phase 0 (T1–T4)
-- Dirty `cursor.md` parked in stash `wip: cursor --no-sandbox`
+- Spec/plan v2 with reviewer patches
+- T1 commit on `feat/0040-t1-install-source` (`0d16c0df`) — hold merge until G0
 
 ## Now
 
-- Flint agents on T1 (install source), T2 (API harden), T3 (adopt refuse), T4 (Provider trait)
+- Finish T2 + T3 only (G0)
+- Pause merging T1/T4 until G0 green
+- Then T14, T1 (rebase pin), T4
 
 ## Next
 
-- Forge review each landing PR/commit
-- Phase 1 T5–T8 after T4
+- Phase 1 splits T5a/b/c, T6, T8a/b, T7
+- Phase 2 T9*/T10*/T13
+- Close-out T11
 
 ## Blockers
 
-- None
+- G0 not green yet
