@@ -33,7 +33,9 @@ staging on `development`; release via draft PR → `main`.
 
 ## Next
 
-_(empty — pick from Later)_
+- Branch `1.0.0`: multi-provider engine (host scan, CAS cache, dir/compose/repo,
+  apt/dnf/pacman/apk, adopt-by-owner, `install.sh` `STACKR_SOURCE`) — issue #40.
+  Forge review; schemas soak on 0.x before cutting a real `v1.0.0` tag.
 
 ## Later
 

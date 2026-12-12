@@ -184,11 +184,16 @@ Core `cargo` declares `{ kind: cli, name: cargo }` for the catalog; installed st
 | `cargo` | `package`, `locked` (default true) | `cargo install [--locked] {package}[ --version pin]` / same `--force` / `cargo uninstall {package}` | native: parse `cargo install --list` | native: crates.io API (send a User-Agent) |
 | `github-release` *(M2b)* | `repo`, `asset` (glob per platform), `bin` | download, extract, place `bin` in `~/.local/bin` / same / remove placed files | `{bin} --version` | `github:{repo}` |
 | `nix` | `package` (nixpkgs attr) | `nix … profile add "nixpkgs#{package}"` / remove-by-regex then reinstall / `nix … profile remove --regex {package}` (flakes + nix-command). No implicit env (nix.sh from the `nix` app puts `~/.nix-profile` on PATH). Implicitly depends on the `nix` app. Pin skips update when current == pin; install always takes current nixpkgs. | `{first exposes} --version` | `nixhub:{package}` |
-| `repo` | `url` (optional if frontmatter `repo:` set), `ref`, `path` | `git clone` into `path` or `$STACKR_DIR/repos/$STACKR_APP_ID` / fetch+checkout+pull / `rm -rf` dest. `ref` defaults to `pin` when set. | `git -C <dest> describe --tags --always` | `github:owner/repo` when URL is GitHub |
+| `repo` | `url` (optional if frontmatter `repo:` set), `ref`, `path`, optional `runtime` (`npm`) | `git clone` into `path` or `$STACKR_DIR/repos/$STACKR_APP_ID` (+ `npm ci --ignore-scripts` when `runtime: npm`) / fetch+checkout+pull / `rm -rf` dest. `ref` defaults to `pin` when set. | `git -C <dest> describe --tags --always` | `github:owner/repo` when URL is GitHub |
+| `dir` | `path`, optional `link_bins` | probe `path` exists; optional symlinks into `~/.local/bin` / re-check path / remove links only (never `rm -rf` the dir) | `test -d` → `present` | none |
+| `compose` | `file`, `project` | `docker compose -f … -p … up -d` / `up -d --pull always` / `down`. Validate **hard-fails** privileged, `docker.sock`, host net/pid/ipc. | `compose config` | none |
 | `appimage` | `url` (string or per-platform map), `bin`, optional `checksum` | download into app dir cache, verify digest when set, `chmod +x`, link `bin` in `~/.local/bin` / same with force / remove links | `{bin} --version` | none (set `check:` yourself) |
 | `deb` | `url` (string or per-platform map), `bin`, optional `checksum` | download `.deb`, verify digest when set, `dpkg-deb -x` into `$STACKR_APP_DIR/root` (no `dpkg -i` / no sudo), link bins / force refresh / remove links + extract tree | `{bin} --version` | none |
 | `flatpak` | `id`, optional `remote` (default `flathub`), `branch`, `bin` | ensure remote; `flatpak install -y --user`; PATH shim(s) in `~/.local/bin` / `flatpak update --user` / uninstall + remove shims | `flatpak info --user` Version | none |
-| `apt` | `package` | `sudo apt-get install -y` / `--only-upgrade` / `remove -y` (recipe **must** set `sudo: true`) | `dpkg-query -W` | none |
+| `apt` | `package`, optional `repo` + `keyring` (HTTPS uris, fingerprint pin, `/etc/apt/keyrings` + `signed-by`; reject `trusted=yes` / http) | `sudo /usr/bin/apt-get install -y` / `--only-upgrade` / `remove -y` (recipe **must** set `sudo: true`) | `/usr/bin/dpkg-query -W` | none |
+| `dnf` | `package` | `sudo /usr/bin/dnf install/upgrade/remove -y` (recipe **must** set `sudo: true`) | `rpm -q` | none |
+| `pacman` | `package` | `sudo /usr/bin/pacman -S/-Syu/-R --noconfirm` (recipe **must** set `sudo: true`) | `pacman -Q` | none |
+| `apk` | `package` | `sudo /sbin/apk add/upgrade/del` (recipe **must** set `sudo: true`) | `apk version` | none |
 
 **Install lifecycle (Install action):** optional `pre_install` → `install` (or source default) → optional `setup` → `env.sh` + PATH refresh → optional `post_install` → PATH refresh again. **Update:** `update`/`install` → optional `setup` → `env.sh` + PATH refresh (no `pre_install` / `post_install`).
 
@@ -266,20 +271,32 @@ PATH refresh (§6.3): the `nix` app's `env:` line loads
 
 ## 5. `state.json`
 
-Minimal. It exists for one reason: so stackr doesn't act on tools it didn't install.
+Ownership claims for apps stackr installed or adopted. Never the installed probe (§6.4).
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "apps": {
-    "nix": { "installed_by_stackr": true, "installed_at": "2026-11-28T18:00:00Z" }
+    "nix": {
+      "installed_by_stackr": true,
+      "installed_at": "2026-11-28T18:00:00Z",
+      "how": "installed"
+    },
+    "jq": {
+      "installed_by_stackr": true,
+      "installed_at": "2026-12-12T18:00:00Z",
+      "how": "adopted",
+      "owner": { "provider": "apt", "package": "jq", "ref": "1.7.1" }
+    }
   }
 }
 ```
 
-- Written when a stackr install succeeds. Removed when a stackr uninstall succeeds.
+- Schema 2 adds `how: installed|adopted|legacy-unknown` and optional `owner: { provider, package, ref? }` while keeping `installed_by_stackr` for older readers. Schema-1 claims migrate to `how: legacy-unknown` until redetected. Unknown newer schemas are read-only.
+- Written when a stackr install or adopt claim succeeds. Removed when a stackr uninstall succeeds **or** an adopted claim is released.
+- **Adopted uninstall** releases the claim only (does not run the recipe/`apt-get remove`). Doctor **Release** does the same without touching the binary.
+- **Adopted check/update** route through `owner` (apt needs `apt ∈ providers.allow_sudo` for `--only-upgrade`).
 - Example: the user disables `ripgrep`, but `rg` is on PATH from apt. Because `installed_by_stackr` isn't set, `doctor` reports it but doesn't run the cargo-based `uninstall` by default (§7.2).
-- It's never used to decide whether something is installed. That's always probed (§6.4).
 - Writes are atomic (write to a temp file, fsync, rename).
 
 ---
@@ -368,7 +385,7 @@ Global flags: `--dir <path>`, `-y/--yes`, `--dry-run`, `--json` (machine output 
 | `stackr disable <id>... [--uninstall] [--purge] [--cascade]` | Sets `enabled: false`. Optionally uninstalls/purges immediately. |
 | `stackr setup` | Interactive wizard (§7.1). |
 | `stackr install [<id>...] [--force]` | No args: install every enabled app that isn't installed. With ids: enable them (+deps) and install. Already-installed apps are skipped unless `--force`. |
-| `stackr adopt <id>... [--reinstall]` | Claim a PATH install into `state.json` when provenance matches the recipe (or is unknown). `--reinstall` force-uninstalls then installs with stackr. |
+| `stackr adopt <id>... [--reinstall] [--allow-unmanaged]` | Claim a PATH install into `state.json` when ownership is proven (or detected apt/nix owner). Unknown bare binaries need `--allow-unmanaged`. `--reinstall` force-uninstalls then installs with stackr. |
 | `stackr uninstall <id>... [--purge] [--cascade]` | Runs `uninstall` (then `purge` if `--purge`) and sets `enabled: false`. Purge is per command. For mixed purge/no-purge, run two commands. |
 | `stackr check [<id>...] [--refresh] [--exit-code]` | Latest vs. current for enabled+installed apps (or the given ids). Skips apps where current == pin. Uses the cache unless `--refresh`. `stackr check stackr` checks stackr itself. |
 | `stackr update [<id>...] [--ignore-pin]` | Runs check, shows apps with updates, multi-select prompt (default all; `--yes` takes all), then runs `update` (or `install` if `update` is empty) and re-probes. `stackr update stackr` self-updates, then runs core sync (§9). |

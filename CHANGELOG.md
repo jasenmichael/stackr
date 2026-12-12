@@ -46,7 +46,8 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 - `stackr adopt` now detects apt and Nix profile package ownership, records the
   detected owner even when it differs from the recipe source, and routes adopted
-  app checks through that owner.
+  app checks/updates through that owner. Adopted uninstall releases the claim only;
+  apt owner upgrades need `apt` in `providers.allow_sudo`.
 - `state.json` now uses schema 2 ownership records with `how` and optional
   provider/package/ref details while retaining `installed_by_stackr` for older readers.
   Schema-1 claims migrate conservatively; unknown newer schemas are never rewritten.
@@ -55,7 +56,8 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ### Fixed
 
-- `stackr adopt` now refuses installs with unknown provenance unless `--reinstall` is used.
+- `stackr adopt` now refuses installs with unknown provenance unless `--reinstall` or
+  `--allow-unmanaged` is used.
   Doctor reports stale ownership claims for unknown or foreign installs and can release the
   claim without removing the binary.
 - Web UI release binary: public files (icon, `/_nuxt` scripts) are inlined into the
