@@ -508,9 +508,9 @@ fn validate_repo(source: &Source, def: &AppDef) -> Vec<String> {
     }
     if let Some(runtime) = runtime {
         match runtime.as_str() {
-            "node" | "npm" => {}
+            "npm" | "node" => {}
             other => errors.push(format!(
-                "source.runtime '{other}' is unsupported (allowed: node)"
+                "source.runtime '{other}' is unsupported (allowed: npm)"
             )),
         }
     }
@@ -779,7 +779,7 @@ fn resolve_dir(source: &Source, _def: &AppDef) -> Resolved {
     Resolved {
         install: Some(Cmd::shell(install)),
         update: Some(Cmd::shell(format!("test -d {path_q}"))),
-        uninstall: Some(uninstall),
+        uninstall,
         version: Some(VersionProbe::Shell {
             script: format!("test -d {path_q} && printf present\\n"),
         }),
