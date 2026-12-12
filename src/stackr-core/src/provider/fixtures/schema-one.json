@@ -36,7 +36,7 @@
         "app": "apt",
         "command": {
           "kind": "shell",
-          "script": "sudo apt-get install -y example-tool"
+          "script": "sudo /usr/bin/apt-get install -y example-tool"
         },
         "reason": "enabled, not installed"
       },
@@ -177,20 +177,20 @@
       "env": [],
       "install": {
         "kind": "shell",
-        "script": "sudo apt-get install -y example-tool"
+        "script": "sudo /usr/bin/apt-get install -y example-tool"
       },
       "purge": null,
       "uninstall": {
         "kind": "shell",
-        "script": "sudo apt-get remove -y example-tool"
+        "script": "sudo /usr/bin/apt-get remove -y example-tool"
       },
       "update": {
         "kind": "shell",
-        "script": "sudo apt-get install -y --only-upgrade example-tool"
+        "script": "sudo /usr/bin/apt-get install -y --only-upgrade example-tool"
       },
       "version": {
         "kind": "shell",
-        "script": "dpkg-query -W -f='${Version}\\n' example-tool 2>/dev/null | head -n1"
+        "script": "/usr/bin/dpkg-query -W -f='${Version}\\n' example-tool 2>/dev/null | head -n1"
       }
     },
     "cargo": {
