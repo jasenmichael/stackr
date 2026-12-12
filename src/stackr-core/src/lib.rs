@@ -25,6 +25,7 @@ pub mod planner;
 pub mod platform;
 pub mod probe;
 pub mod provenance;
+pub mod provider;
 pub mod registry;
 pub mod runner;
 pub mod selfupdate;

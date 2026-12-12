@@ -1,0 +1,401 @@
+{
+  "plan": {
+    "disable": [],
+    "enable": [
+      "appimage",
+      "apt",
+      "cargo",
+      "deb",
+      "flatpak",
+      "github-release",
+      "nix",
+      "npm",
+      "repo",
+      "script"
+    ],
+    "notes": [],
+    "steps": [
+      {
+        "action": "install",
+        "after": [],
+        "app": "appimage",
+        "command": {
+          "bins": [
+            "stackr-fixture-appimage"
+          ],
+          "checksum": null,
+          "force": false,
+          "kind": "app-image-install",
+          "url": "https://example.com/tool-{arch}.AppImage"
+        },
+        "reason": "enabled, not installed"
+      },
+      {
+        "action": "install",
+        "after": [],
+        "app": "apt",
+        "command": {
+          "kind": "shell",
+          "script": "sudo apt-get install -y example-tool"
+        },
+        "reason": "enabled, not installed"
+      },
+      {
+        "action": "install",
+        "after": [],
+        "app": "cargo",
+        "command": {
+          "kind": "shell",
+          "script": "cargo install example-tool --version 2.3.4"
+        },
+        "reason": "enabled, not installed"
+      },
+      {
+        "action": "install",
+        "after": [],
+        "app": "deb",
+        "command": {
+          "bins": [
+            "stackr-fixture-deb"
+          ],
+          "checksum": null,
+          "force": false,
+          "kind": "deb-install",
+          "url": "https://example.com/tool-{arch}.deb"
+        },
+        "reason": "enabled, not installed"
+      },
+      {
+        "action": "install",
+        "after": [],
+        "app": "flatpak",
+        "command": {
+          "kind": "shell",
+          "script": "flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo\nflatpak install -y --user flathub org.example.Tool//stable\nbin_dir=\"${HOME}/.local/bin\"\nmkdir -p \"$bin_dir\"\ncat >\"$bin_dir\"/stackr-fixture-flatpak <<'EOF'\n#!/bin/sh\nexec flatpak run org.example.Tool \"$@\"\nEOF\nchmod 755 \"$bin_dir\"/stackr-fixture-flatpak\n"
+        },
+        "reason": "enabled, not installed"
+      },
+      {
+        "action": "install",
+        "after": [],
+        "app": "github-release",
+        "command": {
+          "asset": "tool-{arch}.tar.gz",
+          "bins": [
+            "stackr-fixture-github"
+          ],
+          "kind": "github-install",
+          "repo": "acme/tool",
+          "version": "v3.4.5"
+        },
+        "reason": "enabled, not installed"
+      },
+      {
+        "action": "install",
+        "after": [],
+        "app": "nix",
+        "command": {
+          "kind": "shell",
+          "script": "nix --extra-experimental-features \"nix-command flakes\" profile add 'nixpkgs#example-tool'"
+        },
+        "reason": "enabled, not installed"
+      },
+      {
+        "action": "install",
+        "after": [],
+        "app": "npm",
+        "command": {
+          "kind": "shell",
+          "script": "npm i -g --include=optional --foreground-scripts --allow-scripts=@example/tool @example/tool@1.2.3"
+        },
+        "reason": "enabled, not installed"
+      },
+      {
+        "action": "install",
+        "after": [],
+        "app": "repo",
+        "command": {
+          "kind": "shell",
+          "script": "dest=\"$HOME/src/provider fixture\"\nurl=https://github.com/acme/tool.git\nmkdir -p \"$(dirname \"$dest\")\"\nif [ ! -d \"$dest/.git\" ]; then\n  git clone -- \"$url\" \"$dest\"\nfi\ngit -C \"$dest\" checkout --force v4.5.6"
+        },
+        "reason": "enabled, not installed"
+      },
+      {
+        "action": "install",
+        "after": [],
+        "app": "script",
+        "command": {
+          "kind": "shell",
+          "script": "echo install-script"
+        },
+        "reason": "enabled, not installed"
+      }
+    ],
+    "sudo_apps": [
+      "apt"
+    ]
+  },
+  "resolved": {
+    "appimage": {
+      "check": null,
+      "env": [],
+      "install": {
+        "bins": [
+          "stackr-fixture-appimage"
+        ],
+        "checksum": null,
+        "force": false,
+        "kind": "app-image-install",
+        "url": "https://example.com/tool-{arch}.AppImage"
+      },
+      "purge": null,
+      "uninstall": {
+        "bins": [
+          "stackr-fixture-appimage"
+        ],
+        "kind": "app-image-uninstall"
+      },
+      "update": {
+        "bins": [
+          "stackr-fixture-appimage"
+        ],
+        "checksum": null,
+        "force": true,
+        "kind": "app-image-install",
+        "url": "https://example.com/tool-{arch}.AppImage"
+      },
+      "version": {
+        "kind": "shell",
+        "script": "stackr-fixture-appimage --version"
+      }
+    },
+    "apt": {
+      "check": null,
+      "env": [],
+      "install": {
+        "kind": "shell",
+        "script": "sudo apt-get install -y example-tool"
+      },
+      "purge": null,
+      "uninstall": {
+        "kind": "shell",
+        "script": "sudo apt-get remove -y example-tool"
+      },
+      "update": {
+        "kind": "shell",
+        "script": "sudo apt-get install -y --only-upgrade example-tool"
+      },
+      "version": {
+        "kind": "shell",
+        "script": "dpkg-query -W -f='${Version}\\n' example-tool 2>/dev/null | head -n1"
+      }
+    },
+    "cargo": {
+      "check": {
+        "kind": "crates",
+        "value": "example-tool"
+      },
+      "env": [],
+      "install": {
+        "kind": "shell",
+        "script": "cargo install example-tool --version 2.3.4"
+      },
+      "purge": null,
+      "uninstall": {
+        "kind": "shell",
+        "script": "cargo uninstall example-tool"
+      },
+      "update": {
+        "kind": "shell",
+        "script": "cargo install example-tool --force"
+      },
+      "version": {
+        "kind": "cargo-list",
+        "package": "example-tool"
+      }
+    },
+    "deb": {
+      "check": null,
+      "env": [],
+      "install": {
+        "bins": [
+          "stackr-fixture-deb"
+        ],
+        "checksum": null,
+        "force": false,
+        "kind": "deb-install",
+        "url": "https://example.com/tool-{arch}.deb"
+      },
+      "purge": null,
+      "uninstall": {
+        "bins": [
+          "stackr-fixture-deb"
+        ],
+        "kind": "deb-uninstall"
+      },
+      "update": {
+        "bins": [
+          "stackr-fixture-deb"
+        ],
+        "checksum": null,
+        "force": true,
+        "kind": "deb-install",
+        "url": "https://example.com/tool-{arch}.deb"
+      },
+      "version": {
+        "kind": "shell",
+        "script": "stackr-fixture-deb --version"
+      }
+    },
+    "flatpak": {
+      "check": null,
+      "env": [],
+      "install": {
+        "kind": "shell",
+        "script": "flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo\nflatpak install -y --user flathub org.example.Tool//stable\nbin_dir=\"${HOME}/.local/bin\"\nmkdir -p \"$bin_dir\"\ncat >\"$bin_dir\"/stackr-fixture-flatpak <<'EOF'\n#!/bin/sh\nexec flatpak run org.example.Tool \"$@\"\nEOF\nchmod 755 \"$bin_dir\"/stackr-fixture-flatpak\n"
+      },
+      "purge": null,
+      "uninstall": {
+        "kind": "shell",
+        "script": "flatpak uninstall -y --user org.example.Tool\nbin_dir=\"${HOME}/.local/bin\"\nrm -f \"$bin_dir\"/stackr-fixture-flatpak\n"
+      },
+      "update": {
+        "kind": "shell",
+        "script": "flatpak update -y --user org.example.Tool\nbin_dir=\"${HOME}/.local/bin\"\nmkdir -p \"$bin_dir\"\ncat >\"$bin_dir\"/stackr-fixture-flatpak <<'EOF'\n#!/bin/sh\nexec flatpak run org.example.Tool \"$@\"\nEOF\nchmod 755 \"$bin_dir\"/stackr-fixture-flatpak\n"
+      },
+      "version": {
+        "kind": "shell",
+        "script": "flatpak info --user org.example.Tool 2>/dev/null | sed -n 's/^Version: //p' | head -n1"
+      }
+    },
+    "github-release": {
+      "check": {
+        "kind": "github",
+        "value": "acme/tool"
+      },
+      "env": [],
+      "install": {
+        "asset": "tool-{arch}.tar.gz",
+        "bins": [
+          "stackr-fixture-github"
+        ],
+        "kind": "github-install",
+        "repo": "acme/tool",
+        "version": "v3.4.5"
+      },
+      "purge": null,
+      "uninstall": {
+        "bins": [
+          "stackr-fixture-github"
+        ],
+        "kind": "github-uninstall"
+      },
+      "update": {
+        "asset": "tool-{arch}.tar.gz",
+        "bins": [
+          "stackr-fixture-github"
+        ],
+        "kind": "github-install",
+        "repo": "acme/tool",
+        "version": null
+      },
+      "version": {
+        "kind": "shell",
+        "script": "stackr-fixture-github --version"
+      }
+    },
+    "nix": {
+      "check": {
+        "kind": "nixhub",
+        "value": "example-tool"
+      },
+      "env": [],
+      "install": {
+        "kind": "shell",
+        "script": "nix --extra-experimental-features \"nix-command flakes\" profile add 'nixpkgs#example-tool'"
+      },
+      "purge": null,
+      "uninstall": {
+        "kind": "shell",
+        "script": "nix --extra-experimental-features \"nix-command flakes\" profile remove --regex example-tool"
+      },
+      "update": {
+        "kind": "shell",
+        "script": "nix --extra-experimental-features \"nix-command flakes\" profile remove --regex example-tool || true\nnix --extra-experimental-features \"nix-command flakes\" profile add 'nixpkgs#example-tool'"
+      },
+      "version": {
+        "kind": "shell",
+        "script": "stackr-fixture-nix --version"
+      }
+    },
+    "npm": {
+      "check": {
+        "kind": "npm",
+        "value": "@example/tool"
+      },
+      "env": [],
+      "install": {
+        "kind": "shell",
+        "script": "npm i -g --include=optional --foreground-scripts --allow-scripts=@example/tool @example/tool@1.2.3"
+      },
+      "purge": null,
+      "uninstall": {
+        "kind": "shell",
+        "script": "npm rm -g @example/tool"
+      },
+      "update": {
+        "kind": "shell",
+        "script": "npm i -g --include=optional --foreground-scripts --allow-scripts=@example/tool @example/tool@latest"
+      },
+      "version": {
+        "kind": "npm-global",
+        "package": "@example/tool"
+      }
+    },
+    "repo": {
+      "check": {
+        "kind": "github",
+        "value": "acme/tool"
+      },
+      "env": [],
+      "install": {
+        "kind": "shell",
+        "script": "dest=\"$HOME/src/provider fixture\"\nurl=https://github.com/acme/tool.git\nmkdir -p \"$(dirname \"$dest\")\"\nif [ ! -d \"$dest/.git\" ]; then\n  git clone -- \"$url\" \"$dest\"\nfi\ngit -C \"$dest\" checkout --force v4.5.6"
+      },
+      "purge": null,
+      "uninstall": {
+        "kind": "shell",
+        "script": "rm -rf \"$HOME/src/provider fixture\""
+      },
+      "update": {
+        "kind": "shell",
+        "script": "dest=\"$HOME/src/provider fixture\"\nurl=https://github.com/acme/tool.git\nmkdir -p \"$(dirname \"$dest\")\"\nif [ ! -d \"$dest/.git\" ]; then\n  git clone -- \"$url\" \"$dest\"\nfi\ngit -C \"$dest\" remote set-url origin \"$url\"\ngit -C \"$dest\" fetch --tags --force --prune\ngit -C \"$dest\" checkout --force v4.5.6\ngit -C \"$dest\" pull --ff-only 2>/dev/null || true"
+      },
+      "version": {
+        "kind": "shell",
+        "script": "git -C \"$HOME/src/provider fixture\" describe --tags --always"
+      }
+    },
+    "script": {
+      "check": null,
+      "env": [],
+      "install": {
+        "kind": "shell",
+        "script": "echo install-script"
+      },
+      "purge": null,
+      "uninstall": {
+        "kind": "shell",
+        "script": "echo uninstall-script"
+      },
+      "update": {
+        "kind": "shell",
+        "script": "echo install-script"
+      },
+      "version": {
+        "kind": "shell",
+        "script": "stackr-fixture-script --version"
+      }
+    }
+  }
+}

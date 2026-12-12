@@ -489,18 +489,7 @@ fn default_true() -> bool {
 impl Source {
     /// The `type` string.
     pub fn kind(&self) -> &'static str {
-        match self {
-            Source::Script => "script",
-            Source::Npm { .. } => "npm",
-            Source::Cargo { .. } => "cargo",
-            Source::Nix { .. } => "nix",
-            Source::GithubRelease { .. } => "github-release",
-            Source::Appimage { .. } => "appimage",
-            Source::Deb { .. } => "deb",
-            Source::Repo { .. } => "repo",
-            Source::Flatpak { .. } => "flatpak",
-            Source::Apt { .. } => "apt",
-        }
+        crate::provider::for_source(self).id()
     }
 }
 
