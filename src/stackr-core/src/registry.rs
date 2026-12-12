@@ -42,7 +42,9 @@ pub fn valid_package(source: &Source, package: &str) -> bool {
         Source::Npm { .. } => NPM_RE.is_match(package),
         Source::Cargo { .. } => CARGO_RE.is_match(package),
         Source::Nix { .. } => NIX_ATTR_RE.is_match(package),
-        Source::Apt { .. } => APT_RE.is_match(package),
+        Source::Apt { .. } | Source::Dnf { .. } | Source::Pacman { .. } | Source::Apk { .. } => {
+            APT_RE.is_match(package)
+        }
         _ => true,
     }
 }
@@ -52,6 +54,11 @@ pub fn valid_flatpak_id(id: &str) -> bool {
 }
 
 pub fn valid_apt_package(package: &str) -> bool {
+    APT_RE.is_match(package)
+}
+
+/// Shared charset for apt/dnf/pacman/apk package names (no leading `-`).
+pub fn valid_linux_pm_package(package: &str) -> bool {
     APT_RE.is_match(package)
 }
 

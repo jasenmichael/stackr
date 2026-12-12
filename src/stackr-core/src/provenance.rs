@@ -61,9 +61,13 @@ pub fn managed_prefixes(source: &Source, home: &Path) -> Vec<PathBuf> {
             home.join(".nix-profile"),
             home.join(".nix-profile/bin"),
         ],
-        Source::Script | Source::Repo { .. } | Source::Compose { .. } | Source::Apt { .. } => {
-            Vec::new()
-        }
+        Source::Script
+        | Source::Repo { .. }
+        | Source::Compose { .. }
+        | Source::Apt { .. }
+        | Source::Dnf { .. }
+        | Source::Pacman { .. }
+        | Source::Apk { .. } => Vec::new(),
     }
 }
 
@@ -122,7 +126,13 @@ pub fn classify_for(app: &App, source: &Source, path: &str) -> Provenance {
         }
         Source::Dir { .. } => classify_prefix(&locations, home.as_deref(), ".local/bin", "dir"),
         Source::Nix { .. } => classify_nix_profile(&locations, home.as_deref()),
-        Source::Script | Source::Repo { .. } | Source::Compose { .. } | Source::Apt { .. } => (
+        Source::Script
+        | Source::Repo { .. }
+        | Source::Compose { .. }
+        | Source::Apt { .. }
+        | Source::Dnf { .. }
+        | Source::Pacman { .. }
+        | Source::Apk { .. } => (
             Kind::Unknown,
             format!(
                 "source type '{}' has no fixed bin dir; ownership cannot be proven",

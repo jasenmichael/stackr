@@ -606,6 +606,21 @@ pub enum Source {
         /// Package name (e.g. `docker.io`).
         package: String,
     },
+    /// Fedora/RHEL dnf package. Requires recipe `sudo: true`.
+    Dnf {
+        /// Package name.
+        package: String,
+    },
+    /// Arch pacman package. Requires recipe `sudo: true`.
+    Pacman {
+        /// Package name.
+        package: String,
+    },
+    /// Alpine apk package. Requires recipe `sudo: true`.
+    Apk {
+        /// Package name.
+        package: String,
+    },
 }
 
 fn default_true() -> bool {

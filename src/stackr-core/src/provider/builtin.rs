@@ -50,16 +50,35 @@ impl Provider for BuiltinProvider {
 
     fn supports_host(&self, host: &HostProfile) -> bool {
         match self.id {
-            "appimage" | "deb" | "flatpak" | "apt" => {
+            "appimage" | "deb" | "flatpak" | "apt" | "dnf" | "pacman" | "apk" => {
                 if host.os != "linux" {
                     return false;
                 }
-                if matches!(self.id, "deb" | "apt") {
-                    host.distro.id == "debian"
-                        || host.distro.id == "ubuntu"
-                        || host.distro.id_like.iter().any(|id| id == "debian")
-                } else {
-                    true
+                match self.id {
+                    "deb" | "apt" => {
+                        host.distro.id == "debian"
+                            || host.distro.id == "ubuntu"
+                            || host.distro.id_like.iter().any(|id| id == "debian")
+                    }
+                    "dnf" => {
+                        ["fedora", "rhel", "centos", "rocky", "almalinux", "nobara"]
+                            .contains(&host.distro.id.as_str())
+                            || host
+                                .distro
+                                .id_like
+                                .iter()
+                                .any(|id| matches!(id.as_str(), "fedora" | "rhel" | "centos"))
+                    }
+                    "pacman" => {
+                        host.distro.id == "arch"
+                            || host.distro.id == "manjaro"
+                            || host.distro.id_like.iter().any(|id| id == "arch")
+                    }
+                    "apk" => {
+                        host.distro.id == "alpine"
+                            || host.distro.id_like.iter().any(|id| id == "alpine")
+                    }
+                    _ => true,
                 }
             }
             _ => true,
@@ -75,6 +94,9 @@ impl Provider for BuiltinProvider {
             "deb" => Some("dpkg-deb"),
             "flatpak" => Some("flatpak"),
             "apt" => Some("apt"),
+            "dnf" => Some("dnf"),
+            "pacman" => Some("pacman"),
+            "apk" => Some("apk"),
             "compose" => Some("docker"),
             _ => None,
         };
@@ -331,8 +353,12 @@ pub(super) static DEB: BuiltinProvider =
 pub(super) static FLATPAK: BuiltinProvider =
     BuiltinProvider::new("flatpak", validate_flatpak, resolve_flatpak);
 pub(super) static APT: BuiltinProvider = BuiltinProvider::new("apt", validate_apt, resolve_apt);
+pub(super) static DNF: BuiltinProvider = BuiltinProvider::new("dnf", validate_dnf, resolve_dnf);
+pub(super) static PACMAN: BuiltinProvider =
+    BuiltinProvider::new("pacman", validate_pacman, resolve_pacman);
+pub(super) static APK: BuiltinProvider = BuiltinProvider::new("apk", validate_apk, resolve_apk);
 
-pub(super) static ALL: [&'static dyn Provider; 12] = [
+pub(super) static ALL: [&'static dyn Provider; 15] = [
     &SCRIPT,
     &NPM,
     &CARGO,
@@ -345,6 +371,9 @@ pub(super) static ALL: [&'static dyn Provider; 12] = [
     &DEB,
     &FLATPAK,
     &APT,
+    &DNF,
+    &PACMAN,
+    &APK,
 ];
 
 fn no_validation(_: &Source, _: &AppDef) -> Vec<String> {
@@ -908,6 +937,99 @@ fn resolve_apt(source: &Source, _def: &AppDef) -> Resolved {
     }
 }
 
+fn validate_linux_pm(source: &Source, def: &AppDef, kind: &str) -> Vec<String> {
+    let package = match source {
+        Source::Dnf { package } | Source::Pacman { package } | Source::Apk { package } => package,
+        _ => return Vec::new(),
+    };
+    let mut errors = Vec::new();
+    if package.trim().is_empty() || !crate::registry::valid_linux_pm_package(package) {
+        errors.push(format!(
+            "source.package '{package}' is not a valid {kind} package name"
+        ));
+    }
+    if !def.sudo {
+        errors.push(format!(
+            "source type '{kind}' requires sudo: true (system package)"
+        ));
+    }
+    errors
+}
+
+fn validate_dnf(source: &Source, def: &AppDef) -> Vec<String> {
+    validate_linux_pm(source, def, "dnf")
+}
+fn validate_pacman(source: &Source, def: &AppDef) -> Vec<String> {
+    validate_linux_pm(source, def, "pacman")
+}
+fn validate_apk(source: &Source, def: &AppDef) -> Vec<String> {
+    validate_linux_pm(source, def, "apk")
+}
+
+fn resolve_dnf(source: &Source, _def: &AppDef) -> Resolved {
+    let Source::Dnf { package } = source else {
+        return Resolved::default();
+    };
+    let package = source::sh_quote(package);
+    Resolved {
+        install: Some(Cmd::shell(format!(
+            "sudo /usr/bin/dnf install -y {package}"
+        ))),
+        update: Some(Cmd::shell(format!(
+            "sudo /usr/bin/dnf upgrade -y {package}"
+        ))),
+        uninstall: Some(Cmd::shell(format!("sudo /usr/bin/dnf remove -y {package}"))),
+        version: Some(VersionProbe::Shell {
+            script: format!(
+                "/usr/bin/rpm -q --qf '%{{VERSION}}\\n' {package} 2>/dev/null | head -n1"
+            ),
+        }),
+        ..Resolved::default()
+    }
+}
+
+fn resolve_pacman(source: &Source, _def: &AppDef) -> Resolved {
+    let Source::Pacman { package } = source else {
+        return Resolved::default();
+    };
+    let package = source::sh_quote(package);
+    Resolved {
+        install: Some(Cmd::shell(format!(
+            "sudo /usr/bin/pacman -S --noconfirm {package}"
+        ))),
+        update: Some(Cmd::shell(format!(
+            "sudo /usr/bin/pacman -Syu --noconfirm {package}"
+        ))),
+        uninstall: Some(Cmd::shell(format!(
+            "sudo /usr/bin/pacman -R --noconfirm {package}"
+        ))),
+        version: Some(VersionProbe::Shell {
+            script: format!(
+                "/usr/bin/pacman -Q {package} 2>/dev/null | awk '{{print $2}}' | head -n1"
+            ),
+        }),
+        ..Resolved::default()
+    }
+}
+
+fn resolve_apk(source: &Source, _def: &AppDef) -> Resolved {
+    let Source::Apk { package } = source else {
+        return Resolved::default();
+    };
+    let package = source::sh_quote(package);
+    Resolved {
+        install: Some(Cmd::shell(format!("sudo /sbin/apk add {package}"))),
+        update: Some(Cmd::shell(format!("sudo /sbin/apk upgrade {package}"))),
+        uninstall: Some(Cmd::shell(format!("sudo /sbin/apk del {package}"))),
+        version: Some(VersionProbe::Shell {
+            script: format!(
+                "/sbin/apk version -q {package} 2>/dev/null | awk -F- '{{print $NF}}' | head -n1"
+            ),
+        }),
+        ..Resolved::default()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1176,7 +1298,10 @@ mod tests {
         let bad = compose_security_lint(
             "services:\n  app:\n    privileged: true\n    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock\n    network_mode: host\n    pid: host\n    ipc: host\n",
         );
-        assert!(bad.iter().any(|e| e.contains("privileged: true")), "{bad:?}");
+        assert!(
+            bad.iter().any(|e| e.contains("privileged: true")),
+            "{bad:?}"
+        );
         assert!(
             bad.iter().any(|e| e.contains("/var/run/docker.sock")),
             "{bad:?}"
@@ -1232,5 +1357,55 @@ mod tests {
             .iter()
             .any(|e| e.contains("unsupported"))
         );
+    }
+
+    #[test]
+    fn linux_pm_sources_resolve_absolute_pm_paths() {
+        let def = crate::app::parse_app_text(
+            "---\nschema: 1\nlabel: jq\nenabled: true\ndescription: d\nsudo: true\nsource: { type: dnf, package: jq }\n---\n",
+        )
+        .unwrap()
+        .0;
+        let dnf = DNF.resolve_defaults(def.source.as_ref().unwrap(), &def);
+        assert!(
+            dnf.install
+                .as_ref()
+                .unwrap()
+                .display()
+                .contains("/usr/bin/dnf")
+        );
+        let pac = crate::app::parse_app_text(
+            "---\nschema: 1\nlabel: jq\nenabled: true\ndescription: d\nsudo: true\nsource: { type: pacman, package: jq }\n---\n",
+        )
+        .unwrap()
+        .0;
+        let p = PACMAN.resolve_defaults(pac.source.as_ref().unwrap(), &pac);
+        assert!(
+            p.install
+                .as_ref()
+                .unwrap()
+                .display()
+                .contains("/usr/bin/pacman")
+        );
+        let apk = crate::app::parse_app_text(
+            "---\nschema: 1\nlabel: jq\nenabled: true\ndescription: d\nsudo: true\nsource: { type: apk, package: jq }\n---\n",
+        )
+        .unwrap()
+        .0;
+        let a = APK.resolve_defaults(apk.source.as_ref().unwrap(), &apk);
+        assert!(a.install.as_ref().unwrap().display().contains("/sbin/apk"));
+        assert!(DNF
+            .validate(
+                &Source::Dnf {
+                    package: "jq".into()
+                },
+                &crate::app::parse_app_text(
+                    "---\nschema: 1\nlabel: jq\nenabled: true\ndescription: d\nsource: { type: dnf, package: jq }\n---\n",
+                )
+                .unwrap()
+                .0
+            )
+            .iter()
+            .any(|e| e.contains("sudo")));
     }
 }

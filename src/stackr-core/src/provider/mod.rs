@@ -134,6 +134,9 @@ pub fn for_source(source: &Source) -> &'static dyn Provider {
         Source::Deb { .. } => &builtin::DEB,
         Source::Flatpak { .. } => &builtin::FLATPAK,
         Source::Apt { .. } => &builtin::APT,
+        Source::Dnf { .. } => &builtin::DNF,
+        Source::Pacman { .. } => &builtin::PACMAN,
+        Source::Apk { .. } => &builtin::APK,
     }
 }
 
@@ -380,6 +383,15 @@ mod tests {
             Source::Apt {
                 package: "tool".into(),
             },
+            Source::Dnf {
+                package: "tool".into(),
+            },
+            Source::Pacman {
+                package: "tool".into(),
+            },
+            Source::Apk {
+                package: "tool".into(),
+            },
         ];
         let ids: Vec<_> = sources
             .iter()
@@ -400,6 +412,9 @@ mod tests {
                 "deb",
                 "flatpak",
                 "apt",
+                "dnf",
+                "pacman",
+                "apk",
             ]
         );
         assert_eq!(all().len(), sources.len());
