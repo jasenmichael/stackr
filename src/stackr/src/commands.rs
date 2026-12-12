@@ -268,9 +268,13 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             let plan = sx.plan_install(&ids, &InstallOpts { force })?;
             run_plan(&mut sx, &ui, &g, plan, "install")
         }
-        Command::Adopt { ids, reinstall } => {
+        Command::Adopt {
+            ids,
+            reinstall,
+            allow_unmanaged,
+        } => {
             refresh_path(&mut sx, &ui);
-            adopt_cmd(&mut sx, &ui, &g, &ids, reinstall)
+            adopt_cmd(&mut sx, &ui, &g, &ids, reinstall, allow_unmanaged)
         }
         Command::Uninstall {
             ids,
@@ -1312,9 +1316,16 @@ fn stack_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, cmd: StackCmd) -> Result<i32>
     }
 }
 
-fn adopt_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, ids: &[String], reinstall: bool) -> Result<i32> {
+fn adopt_cmd(
+    sx: &mut Stackr,
+    ui: &Ui,
+    g: &Global,
+    ids: &[String],
+    reinstall: bool,
+    allow_unmanaged: bool,
+) -> Result<i32> {
     let _lock = sx.lock_checked()?;
-    let results = sx.adopt(ids, reinstall)?;
+    let results = sx.adopt(ids, reinstall, allow_unmanaged)?;
     if ui.json {
         println!("{}", serde_json::to_string_pretty(&results)?);
     }

@@ -45,17 +45,27 @@ impl Stackr {
     /// Claim ownership of apps already on PATH, or build a reinstall plan.
     ///
     /// Does not execute a reinstall plan — the CLI confirms and runs it.
-    pub fn adopt(&mut self, ids: &[String], reinstall: bool) -> Result<Vec<AdoptResult>> {
+    pub fn adopt(
+        &mut self,
+        ids: &[String],
+        reinstall: bool,
+        allow_unmanaged: bool,
+    ) -> Result<Vec<AdoptResult>> {
         self.check_ids(ids)?;
         let _ = self.refresh_path();
         let mut out = Vec::new();
         for id in ids {
-            out.push(self.adopt_one(id, reinstall)?);
+            out.push(self.adopt_one(id, reinstall, allow_unmanaged)?);
         }
         Ok(out)
     }
 
-    fn adopt_one(&mut self, id: &str, reinstall: bool) -> Result<AdoptResult> {
+    fn adopt_one(
+        &mut self,
+        id: &str,
+        reinstall: bool,
+        allow_unmanaged: bool,
+    ) -> Result<AdoptResult> {
         let app = self.app(id)?.clone();
         let resolved = self.resolve_app_def(id, &app.def)?;
         let ctx = self.probe_ctx();
@@ -81,11 +91,11 @@ impl Stackr {
             });
         }
 
-        if prov.kind == Kind::Unknown && owner.is_none() && !reinstall {
+        if prov.kind == Kind::Unknown && owner.is_none() && !reinstall && !allow_unmanaged {
             return Ok(AdoptResult {
                 id: id.into(),
                 message: format!(
-                    "'{id}' ownership cannot be proven ({}); use --reinstall to install with stackr",
+                    "'{id}' ownership cannot be proven ({}); use --allow-unmanaged to claim a bare binary, or --reinstall to install with stackr",
                     prov.reason
                 ),
                 action: AdoptAction::RefusedUnknown { provenance: prov },
@@ -123,7 +133,7 @@ impl Stackr {
             });
         }
 
-        if prov.kind == Kind::Foreign && owner.is_none() {
+        if prov.kind == Kind::Foreign && owner.is_none() && !allow_unmanaged {
             return Ok(AdoptResult {
                 id: id.into(),
                 message: format!(
@@ -133,16 +143,27 @@ impl Stackr {
                 action: AdoptAction::RefusedForeign { provenance: prov },
             });
         }
+        let owner = owner.or_else(|| {
+            allow_unmanaged.then(|| crate::state::Owner {
+                provider: "unmanaged".into(),
+                package: id.to_string(),
+                reference: None,
+            })
+        });
         // Claim: enable + record + env.sh
         if !app.def.enabled {
             self.set_enabled(&[id.to_string()], true)?;
         }
-        self.state.record_adoption(id, owner);
+        self.state.record_adoption(id, owner.clone());
         self.state.save(&self.layout.state())?;
         let _ = self.sync_env(Some((id, true)));
+        let detail = owner
+            .as_ref()
+            .map(|o| format!("{}:{}", o.provider, o.package))
+            .unwrap_or_else(|| prov.reason.clone());
         Ok(AdoptResult {
             id: id.into(),
-            message: format!("'{id}' claimed by stackr ({})", prov.reason),
+            message: format!("'{id}' claimed by stackr ({detail})"),
             action: AdoptAction::Claimed { provenance: prov },
         })
     }
@@ -270,7 +291,7 @@ mod tests {
         sx.set_path(format!("{}:/usr/bin:/bin", apt_bin.display()));
         sx.set_command_runner(Arc::new(NoOwnerCommands));
 
-        let result = sx.adopt_one("jq", false).unwrap();
+        let result = sx.adopt_one("jq", false, false).unwrap();
 
         assert!(
             matches!(
@@ -284,7 +305,7 @@ mod tests {
         assert!(!state_path.exists(), "refusal must not create state.json");
         assert_eq!(std::fs::read_to_string(&app_path).unwrap(), app_before);
 
-        let result = sx.adopt_one("jq", true).unwrap();
+        let result = sx.adopt_one("jq", true, false).unwrap();
         assert!(
             matches!(&result.action, AdoptAction::Reinstall { .. }),
             "{result:?}"
@@ -300,7 +321,7 @@ mod tests {
         sx.set_path(format!("{}:/usr/bin:/bin", apt_bin.display()));
         sx.set_command_runner(Arc::new(NoOwnerCommands));
 
-        let result = sx.adopt_one("jq", false).unwrap();
+        let result = sx.adopt_one("jq", false, false).unwrap();
 
         assert!(
             matches!(
@@ -343,7 +364,7 @@ mod tests {
         sx.set_command_runner(commands);
         sx.set_client(registry.clone());
 
-        let result = sx.adopt_one("jq", false).unwrap();
+        let result = sx.adopt_one("jq", false, false).unwrap();
 
         assert!(matches!(
             result.action,
@@ -485,7 +506,9 @@ mod tests {
         assert_eq!(allowed.steps.len(), 1);
         let cmd = allowed.steps[0].command.display();
         assert!(
-            cmd.contains("/usr/bin/apt-get") && cmd.contains("--only-upgrade") && cmd.contains("jq"),
+            cmd.contains("/usr/bin/apt-get")
+                && cmd.contains("--only-upgrade")
+                && cmd.contains("jq"),
             "{cmd}"
         );
         assert!(allowed.sudo_apps.contains(&"jq".into()));
@@ -528,5 +551,48 @@ mod tests {
             "{cmd}"
         );
         assert!(!cmd.contains("apt-get"), "{cmd}");
+    }
+
+    #[test]
+    fn adopt_allow_unmanaged_claims_bare_binary() {
+        let fx = Fx::new();
+        let app_dir = fx.tmp.path().join("s/apps/jq");
+        std::fs::create_dir_all(&app_dir).unwrap();
+        std::fs::write(
+            app_dir.join("jq.md"),
+            "---\nschema: 1\nlabel: jq\nenabled: false\ndescription: d\nexposes: [jq]\nsource: { type: script }\ninstall: true\nuninstall: true\nversion: echo 1.0\n---\n",
+        )
+        .unwrap();
+        let bin_dir = fx.tmp.path().join("usr/bin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        let binary = bin_dir.join("jq");
+        std::fs::write(&binary, "#!/bin/sh\necho jq\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let mut sx = Stackr::open(fx.tmp.path().join("s")).unwrap();
+        sx.set_path(format!("{}:/usr/bin:/bin", bin_dir.display()));
+        sx.set_command_runner(Arc::new(NoOwnerCommands));
+
+        let refused = sx.adopt_one("jq", false, false).unwrap();
+        assert!(matches!(refused.action, AdoptAction::RefusedUnknown { .. }));
+
+        let claimed = sx.adopt_one("jq", false, true).unwrap();
+        assert!(
+            matches!(claimed.action, AdoptAction::Claimed { .. }),
+            "{claimed:?}"
+        );
+        let record = &sx.state.apps["jq"];
+        assert_eq!(record.how, InstallHow::Adopted);
+        assert_eq!(
+            record.owner,
+            Some(Owner {
+                provider: "unmanaged".into(),
+                package: "jq".into(),
+                reference: None,
+            })
+        );
     }
 }

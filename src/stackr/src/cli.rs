@@ -121,6 +121,9 @@ pub enum Command {
         /// Uninstall foreign/existing layout and install with stackr
         #[arg(long)]
         reinstall: bool,
+        /// Claim a bare/unmanaged binary (check-only; no package-manager owner)
+        #[arg(long)]
+        allow_unmanaged: bool,
     },
     /// Uninstall apps and disable them
     Uninstall {

@@ -414,7 +414,7 @@ impl Stackr {
 
     /// Apply adopt claim for doctor `--fix`.
     pub fn apply_adopt(&mut self, id: &str) -> Result<()> {
-        let results = self.adopt(&[id.to_string()], false)?;
+        let results = self.adopt(&[id.to_string()], false, false)?;
         let r = results.into_iter().next().ok_or_else(|| {
             crate::error::Error::Other(format!("adopt produced no result for {id}"))
         })?;
