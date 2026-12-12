@@ -602,15 +602,15 @@ impl StackrWindow {
                         }
                     }
                 }
-                Msg::Host(body) => match body.and_then(|json| {
-                    parse_host_json(&json).map_err(|e| format!("{e:#}"))
-                }) {
+                Msg::Host(body) => match body
+                    .and_then(|json| parse_host_json(&json).map_err(|e| format!("{e:#}")))
+                {
                     Ok(card) => self.host_card = card,
                     Err(e) => self.push_log(format!("host scan: {e}")),
                 },
-                Msg::Cache(body) => match body.and_then(|json| {
-                    parse_cache_status(&json).map_err(|e| format!("{e:#}"))
-                }) {
+                Msg::Cache(body) => match body
+                    .and_then(|json| parse_cache_status(&json).map_err(|e| format!("{e:#}")))
+                {
                     Ok(card) => self.cache_card = card,
                     Err(e) => self.push_log(format!("cache status: {e}")),
                 },
@@ -3189,19 +3189,15 @@ impl StackrWindow {
                     }));
                 }
                 if show_adopt_unmanaged {
-                    extras = extras.child(outline_btn(
-                        "Adopt unmanaged",
-                        cx,
-                        move |this, cx| {
-                            this.ask(vec![
-                                "adopt".into(),
-                                adopt_unmanaged_id.clone(),
-                                "--allow-unmanaged".into(),
-                                "--yes".into(),
-                            ]);
-                            cx.notify();
-                        },
-                    ));
+                    extras = extras.child(outline_btn("Adopt unmanaged", cx, move |this, cx| {
+                        this.ask(vec![
+                            "adopt".into(),
+                            adopt_unmanaged_id.clone(),
+                            "--allow-unmanaged".into(),
+                            "--yes".into(),
+                        ]);
+                        cx.notify();
+                    }));
                 }
                 extras
                     .child(outline_btn("Diff core", cx, move |this, cx| {
