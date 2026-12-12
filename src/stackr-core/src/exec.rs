@@ -271,8 +271,17 @@ impl Stackr {
                         }
                     }
                     Action::Uninstall if ok => {
+                        let release_only = step.reason.contains("release claim only")
+                            || self.state.apps.get(&step.app).is_some_and(|record| {
+                                matches!(
+                                    record.how,
+                                    crate::state::InstallHow::Adopted
+                                        | crate::state::InstallHow::LegacyUnknown
+                                )
+                            });
                         let rec = self.state.forget(&step.app);
-                        if !app.def.path_commands().is_empty()
+                        if !release_only
+                            && !app.def.path_commands().is_empty()
                             && probe::is_installed(&app, &resolved, &ctx)
                         {
                             if let Some(rec) = rec {

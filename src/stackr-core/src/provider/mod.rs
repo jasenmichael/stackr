@@ -9,7 +9,7 @@ use crate::app::{AppDef, Source};
 use crate::check::RegistryClient;
 use crate::host::HostProfile;
 use crate::probe::ProbeCtx;
-use crate::source::Resolved;
+use crate::source::{Cmd, Resolved};
 use crate::state::Owner;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -88,6 +88,23 @@ pub trait Provider: Send + Sync {
         _client: &dyn RegistryClient,
     ) -> Result<Option<String>, String> {
         Ok(None)
+    }
+
+    /// Build an owner-routed update command for an adopted app.
+    ///
+    /// Returns `Ok(None)` when the provider cannot update in place (check-only).
+    /// Returns `Err` when policy blocks the update (for example missing `allow_sudo`).
+    fn plan_owner_update(
+        &self,
+        _owner: &Owner,
+        _allow_sudo: &[String],
+    ) -> Result<Option<Cmd>, String> {
+        Ok(None)
+    }
+
+    /// Whether owner updates need sudo (and thus `providers.allow_sudo`).
+    fn owner_update_needs_sudo(&self) -> bool {
+        false
     }
 
     /// Source-specific semantic validation errors.

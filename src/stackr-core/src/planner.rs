@@ -3,6 +3,7 @@
 use crate::error::{Error, Result};
 use crate::graph;
 use crate::plan::{Action, Plan, Step};
+use crate::state::InstallHow;
 use crate::{Stackr, parallel_map, probe, source};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -280,8 +281,32 @@ impl Stackr {
             }
             let r = self.resolve_app_def(id, &app.def)?;
             let is_installed = installed.get(id).copied().unwrap_or(false);
+            let how = self.state.apps.get(id).map(|record| record.how);
+            let release_only = matches!(
+                how,
+                Some(InstallHow::Adopted) | Some(InstallHow::LegacyUnknown)
+            );
             let mut uninstall_idx = None;
-            if !is_installed {
+            // Adopted / legacy-unknown: forget claim only (never recipe uninstall),
+            // even when version probe fails — ownership is state, not probe.
+            if release_only {
+                let after = graph::direct_dependents(&g, id)
+                    .iter()
+                    .filter_map(|d| step_of.get(d).copied())
+                    .collect();
+                uninstall_idx = Some(plan.steps.len());
+                step_of.insert(id.clone(), plan.steps.len());
+                plan.notes
+                    .push(format!("'{id}': adopted — release claim only"));
+                plan.steps.push(Step {
+                    app: id.clone(),
+                    action: Action::Uninstall,
+                    command: source::Cmd::shell("true"),
+                    reason: "adopted: release claim only".into(),
+                    after,
+                    target_version: None,
+                });
+            } else if !is_installed {
                 plan.notes.push(format!("'{id}' is not installed"));
             } else if !self.state.installed_by_stackr(id) && !opts.force {
                 if ids.contains(id) {
@@ -352,6 +377,54 @@ impl Stackr {
             self.ensure_usable(&id)?;
             let app = self.app(&id)?;
             let res = self.resolve_app_def(&id, &app.def)?;
+            let adopted_owner = self
+                .state
+                .apps
+                .get(&id)
+                .filter(|record| record.how == InstallHow::Adopted)
+                .and_then(|record| record.owner.clone());
+
+            if let Some(owner) = adopted_owner {
+                let Some(provider) = crate::provider::by_id(&owner.provider) else {
+                    plan.notes.push(format!(
+                        "skipping '{id}': unknown owner provider '{}'",
+                        owner.provider
+                    ));
+                    continue;
+                };
+                match provider.plan_owner_update(&owner, &self.settings.providers.allow_sudo) {
+                    Ok(Some(cmd)) => {
+                        plan.steps.push(Step {
+                            app: id.clone(),
+                            action: Action::Update,
+                            command: cmd,
+                            reason: format!(
+                                "owner {}/{}: {} -> {}",
+                                owner.provider,
+                                owner.package,
+                                r.current.as_deref().unwrap_or("?"),
+                                r.latest.as_deref().unwrap_or("latest")
+                            ),
+                            after: vec![],
+                            target_version: r.latest.clone(),
+                        });
+                        if provider.owner_update_needs_sudo() {
+                            plan.sudo_apps.push(id.clone());
+                        }
+                    }
+                    Ok(None) => {
+                        plan.notes.push(format!(
+                            "skipping '{id}': owner '{}' cannot update in place",
+                            owner.provider
+                        ));
+                    }
+                    Err(error) => {
+                        plan.notes.push(format!("skipping '{id}': {error}"));
+                    }
+                }
+                continue;
+            }
+
             let (cmd, target, reason) = match (&app.def.pin, ignore_pin) {
                 (Some(pin), false) => (
                     res.install.clone(),

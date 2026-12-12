@@ -381,4 +381,152 @@ mod tests {
         assert_eq!(registry.nix_checks.load(Ordering::SeqCst), 0);
         assert_eq!(sx.cached_latest("jq").as_deref(), Some("1.7.2"));
     }
+
+    #[test]
+    fn adopted_uninstall_releases_claim_only() {
+        let fx = Fx::new();
+        let app_dir = fx.tmp.path().join("s/apps/jq");
+        std::fs::create_dir_all(&app_dir).unwrap();
+        std::fs::write(
+            app_dir.join("jq.md"),
+            "---\nschema: 1\nlabel: jq\nenabled: true\ndescription: d\nexposes: [jq]\nsource: { type: nix, package: jq }\nsudo: true\nuninstall: sudo apt-get remove -y jq\n---\n",
+        )
+        .unwrap();
+        let bin_dir = fx.tmp.path().join("usr/bin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        let binary = bin_dir.join("jq");
+        std::fs::write(&binary, "#!/bin/sh\necho jq\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let mut sx = Stackr::open(fx.tmp.path().join("s")).unwrap();
+        sx.set_path(format!("{}:/usr/bin:/bin", bin_dir.display()));
+        sx.state.record_adoption(
+            "jq",
+            Some(Owner {
+                provider: "apt".into(),
+                package: "jq".into(),
+                reference: Some("1.7.1".into()),
+            }),
+        );
+        sx.state.save(&sx.layout.state()).unwrap();
+
+        let plan = sx
+            .plan_uninstall(
+                &["jq".into()],
+                &UninstallOpts {
+                    purge: false,
+                    cascade: false,
+                    force: false,
+                },
+            )
+            .unwrap();
+
+        assert!(plan.disable.contains(&"jq".into()));
+        assert_eq!(plan.steps.len(), 1);
+        assert_eq!(plan.steps[0].action, crate::plan::Action::Uninstall);
+        assert!(
+            plan.steps[0].reason.contains("release claim"),
+            "{}",
+            plan.steps[0].reason
+        );
+        assert!(
+            !plan.steps[0].command.display().contains("apt-get remove"),
+            "{}",
+            plan.steps[0].command.display()
+        );
+        assert!(plan.sudo_apps.is_empty());
+    }
+
+    #[test]
+    fn adopted_apt_update_requires_allow_sudo() {
+        let fx = Fx::new();
+        let app_dir = fx.tmp.path().join("s/apps/jq");
+        std::fs::create_dir_all(&app_dir).unwrap();
+        std::fs::write(
+            app_dir.join("jq.md"),
+            "---\nschema: 1\nlabel: jq\nenabled: true\ndescription: d\nexposes: [jq]\nsource: { type: nix, package: jq }\nversion: \"false\"\n---\n",
+        )
+        .unwrap();
+        let mut sx = Stackr::open(fx.tmp.path().join("s")).unwrap();
+        sx.state.record_adoption(
+            "jq",
+            Some(Owner {
+                provider: "apt".into(),
+                package: "jq".into(),
+                reference: Some("1.7.1".into()),
+            }),
+        );
+        let selected = vec![crate::check::CheckResult {
+            id: "jq".into(),
+            current: Some("1.7.1".into()),
+            latest: Some("1.7.2".into()),
+            pin: None,
+            status: CheckStatus::UpdateAvailable,
+            cached: false,
+            message: None,
+        }];
+
+        let refused = sx.plan_update(&selected, false).unwrap();
+        assert!(
+            refused.steps.is_empty(),
+            "apt owner update must not run without allow_sudo"
+        );
+        assert!(
+            refused.notes.iter().any(|n| n.contains("allow_sudo")),
+            "{:?}",
+            refused.notes
+        );
+
+        sx.settings.providers.allow_sudo = vec!["apt".into()];
+        let allowed = sx.plan_update(&selected, false).unwrap();
+        assert_eq!(allowed.steps.len(), 1);
+        let cmd = allowed.steps[0].command.display();
+        assert!(
+            cmd.contains("/usr/bin/apt-get") && cmd.contains("--only-upgrade") && cmd.contains("jq"),
+            "{cmd}"
+        );
+        assert!(allowed.sudo_apps.contains(&"jq".into()));
+    }
+
+    #[test]
+    fn adopted_nix_update_uses_owner_not_recipe() {
+        let fx = Fx::new();
+        let app_dir = fx.tmp.path().join("s/apps/jq");
+        std::fs::create_dir_all(&app_dir).unwrap();
+        std::fs::write(
+            app_dir.join("jq.md"),
+            "---\nschema: 1\nlabel: jq\nenabled: true\ndescription: d\nexposes: [jq]\nsource: { type: apt, package: jq }\nsudo: true\nupdate: sudo apt-get install -y --only-upgrade jq\n---\n",
+        )
+        .unwrap();
+        let mut sx = Stackr::open(fx.tmp.path().join("s")).unwrap();
+        sx.state.record_adoption(
+            "jq",
+            Some(Owner {
+                provider: "nix".into(),
+                package: "jq".into(),
+                reference: None,
+            }),
+        );
+        let selected = vec![crate::check::CheckResult {
+            id: "jq".into(),
+            current: Some("1.7.1".into()),
+            latest: Some("1.7.2".into()),
+            pin: None,
+            status: CheckStatus::UpdateAvailable,
+            cached: false,
+            message: None,
+        }];
+
+        let plan = sx.plan_update(&selected, false).unwrap();
+        assert_eq!(plan.steps.len(), 1);
+        let cmd = plan.steps[0].command.display();
+        assert!(
+            cmd.contains("profile") && cmd.contains("nixpkgs#jq"),
+            "{cmd}"
+        );
+        assert!(!cmd.contains("apt-get"), "{cmd}");
+    }
 }

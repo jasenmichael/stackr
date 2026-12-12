@@ -13,6 +13,7 @@ const OWNER_TIMEOUT: Duration = Duration::from_secs(10);
 const DPKG_QUERY: &str = "/usr/bin/dpkg-query";
 const DPKG: &str = "/usr/bin/dpkg";
 const APT_CACHE: &str = "/usr/bin/apt-cache";
+const APT_GET: &str = "/usr/bin/apt-get";
 
 pub(super) struct BuiltinProvider {
     id: &'static str,
@@ -132,6 +133,44 @@ impl Provider for BuiltinProvider {
             "nix" => client
                 .nixhub_latest(&owner.package)
                 .map(|latest| Some(crate::version::normalize(&latest))),
+            _ => Ok(None),
+        }
+    }
+
+    fn owner_update_needs_sudo(&self) -> bool {
+        matches!(self.id, "apt" | "dnf" | "pacman" | "apk")
+    }
+
+    fn plan_owner_update(
+        &self,
+        owner: &Owner,
+        allow_sudo: &[String],
+    ) -> Result<Option<Cmd>, String> {
+        self.validate_owner(owner)?;
+        match self.id {
+            "apt" => {
+                if !allow_sudo.iter().any(|id| id == "apt") {
+                    return Err(
+                        "apt owner update needs 'apt' in providers.allow_sudo".into(),
+                    );
+                }
+                let package = source::sh_quote(&owner.package);
+                Ok(Some(Cmd::shell(format!(
+                    "sudo {APT_GET} install -y --only-upgrade {package}"
+                ))))
+            }
+            "nix" => {
+                let flake = source::sh_quote(&format!("nixpkgs#{}", owner.package));
+                let package_q = source::sh_quote(&owner.package);
+                let install = format!("{} profile add {flake}", source::NIX);
+                Ok(Some(Cmd::cached_shell(
+                    format!(
+                        "{} profile remove --regex {package_q} || true\n{install}",
+                        source::NIX
+                    ),
+                    InstallCache::Nix,
+                )))
+            }
             _ => Ok(None),
         }
     }
