@@ -47,8 +47,9 @@ build/                        git-ignored; mirrors src/ (stackr, stackr-website,
 - stackr changes only the `enabled:` and `pin:` lines of an app file, through
   `frontmatter::set_field`. It never re-serializes YAML.
 - The CLI never auto-writes `stackr.yml` **except** surgical `skills:` edits from
-  `stackr skills add|remove|sync` (ADR 0005). Gui and webui Settings may Save intentional
-  full-file edits. Do not claim “stackr never edits config” in UI copy.
+  `stackr skills add|remove|sync` (ADR 0005) and the surgical `providers:` block from
+  `stackr init` (ADR 0006). Gui and webui Settings may Save intentional full-file edits.
+  Do not claim “stackr never edits config” in UI copy.
 - **Docs stay tip-accurate.** Every user-facing commit updates `CHANGELOG.md` `[Unreleased]`,
   human `docs/` / SPEC / ADR / ROADMAP as needed, and refreshes the open draft release PR
   (`development` → `main`, `release vX.Y.Z`; v0.6.2 is the current release PR): summary, changelog bullets,

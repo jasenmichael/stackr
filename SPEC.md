@@ -690,7 +690,7 @@ release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `
 3. **`exposes` is the catalog** of what an app offers (PATH commands and/or service links). **Installed** is probed: no PATH exposes → `version`; with PATH exposes → all names on a fresh login-shell PATH **and** `version` succeeds when a version probe exists. No binary-location config. Service-kind exposes do not participate in the PATH probe; they select start/stop targets via `services:`.
 4. `state.json` only records which apps stackr installed (ownership). `adopt` / provenance classify foreign PATH hits; they do not redefine "installed".
 5. Purge is the `--purge` flag (plus a per-app toggle in `setup`). The `id::purge` syntax was dropped.
-6. `stackr.yml` holds global settings only. The CLI never auto-writes it except surgical `skills:` edits from `stackr skills`; UIs may save user edits.
+6. `stackr.yml` holds global settings only. The CLI writes only surgical `skills:` edits from `stackr skills` and the surgical `providers:` block from `stackr init`; UIs may save user edits.
 7. `install <id>` also enables the app.
 8. `services:` is the only process definition; service-kind `exposes` are link-only (`kind` + `service`).
 9. Linux and macOS are both in scope (`platforms` on recipes; CI runs `cargo test` on both).

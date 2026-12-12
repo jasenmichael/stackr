@@ -74,10 +74,16 @@ see [release.md](release.md).
 ### Maintain
 
 ```sh
+stackr init [--bootstrap nix]       # write detected user-level provider preferences
 stackr doctor [--fix]               # includes PATH shadow warnings (informational)
 stackr setup [--apps a,b] [--purge c] [--yes]
 stackr core sync [--replace-all|--keep-all]
 ```
+
+`stackr init --yes` writes a surgical `providers:` block to `stackr.yml`. It enables
+only detected user-level managers and writes `allow_sudo: []`; it does not install a
+missing manager. Use `stackr init --bootstrap nix` to explicitly install Nix through
+the verified core Nix app recipe.
 
 ### Download cache (recipes)
 

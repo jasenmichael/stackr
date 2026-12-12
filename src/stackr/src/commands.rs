@@ -204,6 +204,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     startup_sync(&mut sx, &ui, &cli.command)?;
 
     match cli.command {
+        Command::Init { bootstrap } => init(&mut sx, &ui, &g, &bootstrap),
         Command::List {
             enabled,
             disabled,
@@ -311,6 +312,76 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         | Command::Cache { .. }
         | Command::Host { .. } => Ok(0),
     }
+}
+
+fn init(sx: &mut Stackr, ui: &Ui, g: &Global, bootstrap: &[String]) -> Result<i32> {
+    let mut bootstrap_ids = Vec::new();
+    for id in bootstrap {
+        if id != "nix" {
+            bail!(UsageError(format!(
+                "unsupported bootstrap manager '{id}'; supported: nix"
+            )));
+        }
+        if !bootstrap_ids.contains(id) {
+            bootstrap_ids.push(id.clone());
+        }
+    }
+
+    sx.host = if g.dry_run {
+        stackr_core::host::scan()
+    } else {
+        stackr_core::host::rescan(&sx.layout.host_cache())?
+    };
+    let mut enabled = stackr_core::provider::detected_user_level_managers(&sx.host);
+    for id in &bootstrap_ids {
+        if !enabled.contains(id) {
+            enabled.push(id.clone());
+        }
+    }
+    let providers = stackr_core::settings::ProviderSettings {
+        prefer: enabled.clone(),
+        enabled,
+        allow_sudo: Vec::new(),
+        min_trust: stackr_core::provider::TrustTier::Community,
+    };
+    let path = sx.layout.settings();
+
+    if g.dry_run {
+        let original = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(error) => return Err(error).with_context(|| format!("reading {}", path.display())),
+        };
+        stackr_core::settings::set_providers_yaml(&original, &providers)
+            .map_err(|message| anyhow::anyhow!("{}: {message}", path.display()))?;
+        if bootstrap_ids.is_empty() && ui.json {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "path": path,
+                    "providers": providers,
+                }))?
+            );
+        } else if !ui.json {
+            ui.info(&format!("would write providers to {}", path.display()));
+        }
+    } else {
+        let _lock = sx.lock_checked()?;
+        let original = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(error) => return Err(error).with_context(|| format!("reading {}", path.display())),
+        };
+        stackr_core::settings::write_providers(&path, &original, &providers)?;
+        sx.settings.providers = providers;
+        ui.info(&format!("wrote providers to {}", path.display()));
+    }
+
+    if bootstrap_ids.is_empty() {
+        return Ok(0);
+    }
+    let plan = sx.plan_install(&bootstrap_ids, &InstallOpts::default())?;
+    run_plan(sx, ui, g, plan, "init-bootstrap")
 }
 
 const PACKAGE_VERSION: &str = env!("CARGO_PKG_VERSION");

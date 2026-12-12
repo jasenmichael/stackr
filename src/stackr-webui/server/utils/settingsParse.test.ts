@@ -45,6 +45,13 @@ describe('parseStackrYml', () => {
     const { skills } = parseStackrYml('shell: bash\n')
     assert.deepEqual(skills, [])
   })
+
+  it('accepts the providers block written by stackr init', () => {
+    const { unknown } = parseStackrYml(
+      'providers:\n  enabled: [npm, nix]\n  prefer: [npm, nix]\n  allow_sudo: []\n  min_trust: community\n',
+    )
+    assert.deepEqual(unknown, [])
+  })
 })
 
 describe('mcp-server.yml shape', () => {

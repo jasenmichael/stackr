@@ -1,5 +1,6 @@
-//! Global settings: `stackr.yml` (§3). The CLI never auto-writes this file except surgical
-//! `skills:` edits from `stackr skills` (ADR 0005); UIs may save intentional full-file edits.
+//! Global settings: `stackr.yml` (§3). The CLI only writes surgical `skills:` edits
+//! (ADR 0005) and `providers:` initialization (ADR 0006); UIs may save intentional
+//! full-file edits.
 
 use crate::error::{Error, Result};
 use crate::provider::TrustTier;
@@ -238,6 +239,43 @@ pub fn remove_skill_yaml(text: &str, pkg: &str) -> String {
     set_skills_yaml(text, &s.skills)
 }
 
+/// Replace the top-level `providers:` block while preserving every other byte.
+pub fn set_providers_yaml(
+    text: &str,
+    providers: &ProviderSettings,
+) -> std::result::Result<String, String> {
+    Settings::parse(text)?;
+    let block = format_providers_block(providers);
+    let mut out = if let Some((start, end)) = top_level_block_span(text, "providers") {
+        let mut out = String::with_capacity(text.len() + block.len());
+        out.push_str(&text[..start]);
+        out.push_str(&block);
+        out.push_str(&text[end..]);
+        out
+    } else {
+        let mut out = text.to_string();
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str(&block);
+        out
+    };
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    Settings::parse(&out)?;
+    Ok(out)
+}
+
+/// Atomically write only the `providers:` initialization block.
+pub fn write_providers(path: &Path, text: &str, providers: &ProviderSettings) -> Result<()> {
+    let updated = set_providers_yaml(text, providers).map_err(|message| Error::Settings {
+        path: path.to_path_buf(),
+        message,
+    })?;
+    crate::fsutil::write_atomic(path, updated.as_bytes())
+}
+
 fn format_skills_block(skills: &[String]) -> String {
     let mut b = String::from("skills:\n");
     if skills.is_empty() {
@@ -250,6 +288,50 @@ fn format_skills_block(skills: &[String]) -> String {
         b.push('\n');
     }
     b
+}
+
+fn format_providers_block(providers: &ProviderSettings) -> String {
+    let list = |values: &[String]| format!("[{}]", values.join(", "));
+    let trust = match providers.min_trust {
+        TrustTier::Untrusted => "untrusted",
+        TrustTier::Community => "community",
+        TrustTier::Verified => "verified",
+        TrustTier::System => "system",
+    };
+    format!(
+        "providers:\n  enabled: {}\n  prefer: {}\n  allow_sudo: {}\n  min_trust: {trust}\n",
+        list(&providers.enabled),
+        list(&providers.prefer),
+        list(&providers.allow_sudo),
+    )
+}
+
+fn top_level_block_span(text: &str, key: &str) -> Option<(usize, usize)> {
+    let prefix = format!("{key}:");
+    let mut offset = 0usize;
+    let mut start = None;
+    let mut end = None;
+    for line in text.split_inclusive('\n') {
+        let content = line.trim_end_matches(['\n', '\r']);
+        if start.is_none() {
+            if !content.starts_with(char::is_whitespace) && content.starts_with(&prefix) {
+                start = Some(offset);
+                end = Some(offset + line.len());
+            }
+        } else if content.starts_with(char::is_whitespace) && !content.is_empty() {
+            end = Some(offset + line.len());
+        } else if content.is_empty() {
+            // Keep trailing blank lines outside the replacement span. If another
+            // indented line follows, its end offset naturally includes this gap.
+        } else {
+            break;
+        }
+        offset += line.len();
+    }
+    match (start, end) {
+        (Some(start), Some(end)) => Some((start, end)),
+        _ => None,
+    }
 }
 
 /// Byte span of a top-level `skills:` block (from `skills:` through the last list item).
@@ -428,5 +510,22 @@ mod tests {
         let s = Settings::parse(&removed).unwrap();
         assert!(s.skills.is_empty());
         assert!(removed.contains("shell: bash"));
+    }
+
+    #[test]
+    fn set_providers_yaml_replaces_only_that_top_level_block() {
+        let text = "shell: zsh\nproviders:\n  enabled: [cargo]\n  # old comment\n  allow_sudo: [apt]\n\nskills:\n  - example/skills\n";
+        let providers = ProviderSettings {
+            enabled: vec!["npm".into(), "nix".into()],
+            prefer: vec!["npm".into(), "nix".into()],
+            allow_sudo: Vec::new(),
+            min_trust: TrustTier::Community,
+        };
+        let out = set_providers_yaml(text, &providers).unwrap();
+        assert_eq!(
+            out,
+            "shell: zsh\nproviders:\n  enabled: [npm, nix]\n  prefer: [npm, nix]\n  allow_sudo: []\n  min_trust: community\n\nskills:\n  - example/skills\n"
+        );
+        assert_eq!(Settings::parse(&out).unwrap().providers, providers);
     }
 }

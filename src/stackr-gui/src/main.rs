@@ -4436,7 +4436,7 @@ impl StackrWindow {
                     .child("Global settings (stackr.yml)"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "CLI never auto-writes this file except surgical skills: edits. Save here (or Open in Editor) is your intentional edit. Same file as webui Settings.",
+                "CLI writes only surgical skills: edits and the providers: block from stackr init. Save here (or Open in Editor) is your intentional edit. Same file as webui Settings.",
             ))
             .child(
                 div()
