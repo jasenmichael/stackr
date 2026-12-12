@@ -475,6 +475,45 @@ mod tests {
     }
 
     #[test]
+    fn core_apps_never_pipe_downloads_to_shells() {
+        let apps = core_apps();
+        for app in &apps {
+            for (index, line) in app.md.lines().enumerate() {
+                let Some((download, shell)) = line.split_once('|') else {
+                    continue;
+                };
+                let shell = shell.trim_start();
+                assert!(
+                    !download.contains("curl")
+                        || !(shell.starts_with("sh") || shell.starts_with("bash")),
+                    "{}:{} pipes curl into a shell",
+                    app.id,
+                    index + 1
+                );
+            }
+        }
+
+        for (id, pinned_url) in [
+            ("nix", "https://releases.nixos.org/nix/nix-"),
+            ("cursor", "https://downloads.cursor.com/lab/"),
+        ] {
+            let app = apps
+                .iter()
+                .find(|app| app.id == id)
+                .unwrap_or_else(|| panic!("missing core app {id}"));
+            assert!(
+                app.md.contains(pinned_url),
+                "{id}: installer URL is not pinned"
+            );
+            assert!(app.md.contains(".sha256"), "{id}: checksum URL missing");
+            assert!(
+                app.md.contains("sha256sum"),
+                "{id}: SHA-256 verification missing"
+            );
+        }
+    }
+
+    #[test]
     fn core_apps_declare_service_exposes_without_synthesize() {
         // Core recipes must link services explicitly; the synthesize shim is for
         // user/stack apps only (Flint review).
