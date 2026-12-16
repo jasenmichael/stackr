@@ -213,6 +213,11 @@ pub enum Command {
         #[command(subcommand)]
         cmd: SkillsCmd,
     },
+    /// Manage desired-state packages (`stackr.yml` packages:)
+    Packages {
+        #[command(subcommand)]
+        cmd: PackagesCmd,
+    },
     /// Open the desktop window. Installs stackr-gui first when it is not installed.
     Gui,
     /// Start the local web UI (`stackr-webui` on PATH, or `npm run dev` in src/stackr-webui when developing).
@@ -285,6 +290,22 @@ pub enum AppCmd {
         version: Option<String>,
         #[arg(long, conflicts_with = "version")]
         clear: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PackagesCmd {
+    /// List desired-state package names
+    List,
+    /// Add a package name to `packages:`
+    Add {
+        /// Package name (e.g. ripgrep, jq)
+        name: String,
+    },
+    /// Remove a package name from `packages:`
+    Remove {
+        /// Package name
+        name: String,
     },
 }
 

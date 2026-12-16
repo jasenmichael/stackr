@@ -498,3 +498,31 @@ fn app_pin_line_edit() {
         .success();
     assert_eq!(e.read(e.app_file("alpha")), before);
 }
+
+#[test]
+fn packages_list_add_remove_round_trip() {
+    let e = Env::new();
+    e.cmd()
+        .args(["packages", "list"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("packages: (empty)"));
+    e.cmd()
+        .args(["packages", "add", "ripgrep"])
+        .assert()
+        .success();
+    e.cmd()
+        .args(["packages", "add", "jq"])
+        .assert()
+        .success();
+    let yml = e.read(e.dir().join("stackr.yml"));
+    assert!(yml.contains("packages:\n  - ripgrep\n  - jq\n"), "{yml}");
+    let listed = e.json(&["packages", "list"]);
+    assert_eq!(listed, serde_json::json!(["ripgrep", "jq"]));
+    e.cmd()
+        .args(["packages", "remove", "ripgrep"])
+        .assert()
+        .success();
+    let listed = e.json(&["packages", "list"]);
+    assert_eq!(listed, serde_json::json!(["jq"]));
+}

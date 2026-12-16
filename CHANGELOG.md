@@ -14,7 +14,8 @@ A merge to `main` creates the next tag from the commits. Signing is in
 ### Added
 
 - `stackr.yml` `packages:` desired-state list (empty by default) with surgical
-  add/remove helpers — portable package names for machine setup (#41).
+  add/remove helpers and `stackr packages list|add|remove` — portable package
+  names for machine setup (#41).
 - Web UI Settings: host profile, providers editor, cache status, and `stackr init`. Apps: override badges, adopt/override actions, and optional `how`/`owner` from status JSON. Doctor/Dashboard show the host card. App status JSON includes schema-2 `how`/`owner` when recorded.
 - Desktop GUI mirrors the same host/providers/cache surfaces and Apps override/adopt actions via CLI JSON.
 - MCP stdio/HTTP tool parity with major CLI commands via shared `stackr_core::cliwrap::mcp_tools`

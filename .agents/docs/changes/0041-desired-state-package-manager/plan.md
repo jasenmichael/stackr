@@ -5,7 +5,7 @@ Spec: [spec.md](spec.md) · Issue: #41 · Branch: `feat/0041-desired-state-packa
 ## Phase 1: Settings + CLI surface
 
 - [x] T1 [data] Add `packages:` desired-state to settings + surgical YAML helper (R1) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test -p stackr-core --manifest-path src/Cargo.toml settings
-- [ ] T2 [api] CLI `stackr packages list|add|remove` (R1) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test -p stackr-cli --manifest-path src/Cargo.toml packages — depends: T1
+- [x] T2 [api] CLI `stackr packages list|add|remove` (R1) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test -p stackr-cli --manifest-path src/Cargo.toml packages — depends: T1
 - [ ] T3 [api] CLI reorder/show `providers.prefer` as ordered preference list (R2) — skills: test-driven-development, incremental-implementation — review: code-review-and-quality — verify: cargo test -p stackr-cli --manifest-path src/Cargo.toml — depends: T1
 
 ## Phase 2: Search + resolve + install without recipe

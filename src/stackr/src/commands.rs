@@ -2,7 +2,7 @@
 
 use crate::cli::{
     AppCmd, CacheCmd, Cli, Command, ConflictArg, CoreCmd, Global, HostCmd, OverrideModeArg,
-    SkillsCmd, StackCmd,
+    PackagesCmd, SkillsCmd, StackCmd,
 };
 use crate::render;
 use crate::ui::{Ui, UsageError};
@@ -165,6 +165,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             return Ok(0);
         }
         Command::Skills { cmd } => return skills_cmd(&ui, &g, cmd),
+        Command::Packages { cmd } => return packages_cmd(&ui, &g, cmd),
         Command::Gui => return launch_gui(g.dir.as_deref(), g.dry_run),
         Command::Webui => return launch_webui(g.dir.as_deref(), g.dry_run),
         Command::Mcp { args } => {
@@ -315,6 +316,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         Command::Dir
         | Command::Schema
         | Command::Skills { .. }
+        | Command::Packages { .. }
         | Command::Gui
         | Command::Webui
         | Command::Mcp { .. }
@@ -2393,6 +2395,93 @@ fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Res
         ui.info("core apps are up to date");
     }
     Ok(0)
+}
+
+fn packages_cmd(ui: &Ui, g: &Global, cmd: &PackagesCmd) -> Result<i32> {
+    let dir = resolve_stackr_dir(&DirInputs::from_env(g.dir.clone()));
+    std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+    let yml_path = dir.join("stackr.yml");
+    let yml_text = std::fs::read_to_string(&yml_path).unwrap_or_default();
+    let settings = stackr_core::settings::Settings::load(&yml_path)?;
+    match cmd {
+        PackagesCmd::List => {
+            if ui.json {
+                println!("{}", serde_json::to_string_pretty(&settings.packages)?);
+            } else if settings.packages.is_empty() {
+                println!("packages: (empty)");
+            } else {
+                for name in &settings.packages {
+                    println!("{name}");
+                }
+            }
+            Ok(0)
+        }
+        PackagesCmd::Add { name } | PackagesCmd::Remove { name } => {
+            let name = name.trim();
+            if name.is_empty() {
+                anyhow::bail!("package name required");
+            }
+            let updated = match cmd {
+                PackagesCmd::Add { .. } => {
+                    stackr_core::settings::add_package_yaml(&yml_text, name)
+                }
+                PackagesCmd::Remove { .. } => {
+                    stackr_core::settings::remove_package_yaml(&yml_text, name)
+                }
+                PackagesCmd::List => unreachable!(),
+            };
+            if updated == yml_text {
+                if ui.json {
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "ok": true,
+                            "changed": false,
+                            "packages": settings.packages,
+                        })
+                    );
+                } else {
+                    ui.info("no change");
+                }
+                return Ok(0);
+            }
+            if g.dry_run {
+                if ui.json {
+                    let next = stackr_core::settings::Settings::parse(&updated)
+                        .unwrap_or_default()
+                        .packages;
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "ok": true,
+                            "dry_run": true,
+                            "packages": next,
+                        })
+                    );
+                } else {
+                    ui.info(&format!("would write {}", yml_path.display()));
+                }
+                return Ok(0);
+            }
+            let next = stackr_core::settings::Settings::parse(&updated)
+                .map_err(|m| anyhow::anyhow!("{m}"))?
+                .packages;
+            stackr_core::settings::write_packages(&yml_path, &yml_text, &next)?;
+            if ui.json {
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "ok": true,
+                        "changed": true,
+                        "packages": next,
+                    })
+                );
+            } else {
+                ui.info(&format!("wrote {}", yml_path.display()));
+            }
+            Ok(0)
+        }
+    }
 }
 
 fn skills_cmd(ui: &Ui, g: &Global, cmd: &SkillsCmd) -> Result<i32> {
