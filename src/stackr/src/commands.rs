@@ -208,6 +208,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
 
     match cli.command {
         Command::Init { bootstrap } => init(&mut sx, &ui, &g, &bootstrap),
+        Command::Search { query } => search_cmd(&sx, &ui, &query),
         Command::List {
             enabled,
             disabled,
@@ -2395,6 +2396,50 @@ fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Res
     offer_reinstalls(sx, ui, &out.recipe_changed, &out.backups)?;
     if out.added.is_empty() && out.replaced.is_empty() && out.kept.is_empty() {
         ui.info("core apps are up to date");
+    }
+    Ok(0)
+}
+
+fn search_cmd(sx: &Stackr, ui: &Ui, query: &str) -> Result<i32> {
+    use stackr_core::pkgsearch::{self, probes};
+    let client = sx.client();
+    let npm = probes::NpmExact {
+        client: client.as_ref(),
+    };
+    let cargo = probes::CargoExact {
+        client: client.as_ref(),
+    };
+    let nix = probes::NixExact {
+        client: client.as_ref(),
+    };
+    let brew = probes::BrewExact;
+    let flatpak = probes::FlatpakExact;
+    let apt = probes::AptCache;
+    let dnf = probes::DnfSearch;
+    let pacman = probes::PacmanSearch;
+    let apk = probes::ApkSearch;
+    let backends: Vec<&dyn pkgsearch::SearchBackend> = vec![
+        &npm, &cargo, &nix, &brew, &flatpak, &apt, &dnf, &pacman, &apk,
+    ];
+    let hits = pkgsearch::search(query, &sx.host, &backends, Some(&sx.registry))?;
+    if ui.json {
+        println!("{}", serde_json::to_string_pretty(&hits)?);
+    } else if hits.is_empty() {
+        ui.info("no matches");
+    } else {
+        for hit in &hits {
+            let ver = hit.version.as_deref().unwrap_or("-");
+            let installed = if hit.manager_installed {
+                "installed"
+            } else {
+                "not-installed"
+            };
+            let desc = hit.description.as_deref().unwrap_or("");
+            println!(
+                "{:<12} {:<24} {:<10} {:<14} {desc}",
+                hit.provider, hit.name, ver, installed
+            );
+        }
     }
     Ok(0)
 }

@@ -500,6 +500,31 @@ fn app_pin_line_edit() {
 }
 
 #[test]
+fn search_includes_custom_recipe_matches() {
+    let e = Env::new();
+    e.write_app(
+        "my-custom-tool",
+        r#"schema: 1
+label: My Custom Tool
+enabled: false
+description: unique-custom-needle-xyz
+exposes: [my-custom-tool]
+source: { type: script }
+install: "true"
+uninstall: "true"
+"#,
+    );
+    let v = e.json(&["search", "unique-custom-needle-xyz"]);
+    let arr = v.as_array().expect("array");
+    assert!(
+        arr.iter().any(|h| {
+            h["kind"] == "recipe" && h["name"] == "my-custom-tool" && h["provider"] == "recipe"
+        }),
+        "{v}"
+    );
+}
+
+#[test]
 fn providers_prefer_show_and_set_order() {
     let e = Env::new();
     e.cmd()

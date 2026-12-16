@@ -36,7 +36,11 @@ Today almost every install needs a Markdown recipe. Users want Pop Shop–style 
 
 - R1 Settings grow a `packages:` desired-state list (names); default empty; surgical CLI read/write; portable with `stackr.yml`.
 - R2 `providers.prefer` is the authoritative ordered PM preference list; CLI can show and reorder it; apply uses that order.
-- R3 `stackr search <query>` returns matches from available PMs (at least npm, cargo, and apt when present) plus custom recipe apps that match; results show source/PM.
+- R3 `stackr search <query>` returns matches from:
+  - **Host system PMs** when already present (apt, and other distro PMs like dnf/pacman/apk when detected).
+  - **Portable / bootstrapable PMs** that stackr can install as core apps even if not on PATH yet (nix, brew, npm, cargo, flatpak, and other viable managers with a searchable API or index).
+  - **Custom recipe apps** that match the query (how non-PM packages appear).
+  Results show source/PM and whether that manager is currently installed.
 - R4 `stackr install-package <name>` (or equivalent) resolves via prefer order (first PM that can provide wins); installs without creating a recipe; records ownership in state.
 - R5 `stackr apply` (headless with `--yes`) installs every desired-state package; interactive first-setup path uses the same apply core.
 - R6 During apply, if a preferred PM is missing and bootstrap is allowed for that PM (nix first), install the PM then continue.

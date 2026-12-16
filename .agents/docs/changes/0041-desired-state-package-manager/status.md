@@ -14,11 +14,16 @@ Updated: 2026-12-16
 
 ## Now
 
-- T1: `packages:` settings + surgical YAML
+- T4: `stackr search` — host PMs if present; nix/brew/npm/cargo/… always (core-app / API), even if not installed
 
 ## Next
 
-- T2–T8 per plan
+- T5–T8 per plan
+
+## Clarifications (owner)
+
+- Distro PMs (apt/dnf/pacman/apk): search only when already on the system.
+- Portable PMs (nix, brew, …): search even if missing, as long as stackr can install them (core apps / viable managers).
 
 ## Blockers
 

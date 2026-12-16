@@ -223,6 +223,11 @@ pub enum Command {
         #[command(subcommand)]
         cmd: ProvidersCmd,
     },
+    /// Search package managers and custom recipes for a package name
+    Search {
+        /// Query string (package name fragment)
+        query: String,
+    },
     /// Open the desktop window. Installs stackr-gui first when it is not installed.
     Gui,
     /// Start the local web UI (`stackr-webui` on PATH, or `npm run dev` in src/stackr-webui when developing).
