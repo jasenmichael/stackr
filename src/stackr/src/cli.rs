@@ -218,6 +218,11 @@ pub enum Command {
         #[command(subcommand)]
         cmd: PackagesCmd,
     },
+    /// Manage provider policy (`stackr.yml` providers:)
+    Providers {
+        #[command(subcommand)]
+        cmd: ProvidersCmd,
+    },
     /// Open the desktop window. Installs stackr-gui first when it is not installed.
     Gui,
     /// Start the local web UI (`stackr-webui` on PATH, or `npm run dev` in src/stackr-webui when developing).
@@ -306,6 +311,16 @@ pub enum PackagesCmd {
     Remove {
         /// Package name
         name: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ProvidersCmd {
+    /// Show or set the ordered preferred package-manager list
+    Prefer {
+        /// New preference order (e.g. npm cargo nix). Omit to list current order.
+        #[arg(num_args = 0..)]
+        order: Vec<String>,
     },
 }
 

@@ -2,7 +2,7 @@
 
 use crate::cli::{
     AppCmd, CacheCmd, Cli, Command, ConflictArg, CoreCmd, Global, HostCmd, OverrideModeArg,
-    PackagesCmd, SkillsCmd, StackCmd,
+    PackagesCmd, ProvidersCmd, SkillsCmd, StackCmd,
 };
 use crate::render;
 use crate::ui::{Ui, UsageError};
@@ -166,6 +166,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         }
         Command::Skills { cmd } => return skills_cmd(&ui, &g, cmd),
         Command::Packages { cmd } => return packages_cmd(&ui, &g, cmd),
+        Command::Providers { cmd } => return providers_cmd(&ui, &g, cmd),
         Command::Gui => return launch_gui(g.dir.as_deref(), g.dry_run),
         Command::Webui => return launch_webui(g.dir.as_deref(), g.dry_run),
         Command::Mcp { args } => {
@@ -317,6 +318,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         | Command::Schema
         | Command::Skills { .. }
         | Command::Packages { .. }
+        | Command::Providers { .. }
         | Command::Gui
         | Command::Webui
         | Command::Mcp { .. }
@@ -2395,6 +2397,70 @@ fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Res
         ui.info("core apps are up to date");
     }
     Ok(0)
+}
+
+fn providers_cmd(ui: &Ui, g: &Global, cmd: &ProvidersCmd) -> Result<i32> {
+    let dir = resolve_stackr_dir(&DirInputs::from_env(g.dir.clone()));
+    std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+    let yml_path = dir.join("stackr.yml");
+    let yml_text = std::fs::read_to_string(&yml_path).unwrap_or_default();
+    let mut settings = stackr_core::settings::Settings::load(&yml_path)?;
+    match cmd {
+        ProvidersCmd::Prefer { order } => {
+            if order.is_empty() {
+                if ui.json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&settings.providers.prefer)?
+                    );
+                } else if settings.providers.prefer.is_empty() {
+                    println!("providers.prefer: (empty — recipe/source order)");
+                } else {
+                    for (i, id) in settings.providers.prefer.iter().enumerate() {
+                        println!("{}. {id}", i + 1);
+                    }
+                }
+                return Ok(0);
+            }
+            let cleaned: Vec<String> = order
+                .iter()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
+            if cleaned.is_empty() {
+                anyhow::bail!("prefer order required");
+            }
+            settings.providers.prefer = cleaned.clone();
+            if g.dry_run {
+                if ui.json {
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "ok": true,
+                            "dry_run": true,
+                            "prefer": cleaned,
+                        })
+                    );
+                } else {
+                    ui.info(&format!("would set providers.prefer to {}", cleaned.join(", ")));
+                }
+                return Ok(0);
+            }
+            stackr_core::settings::write_providers(&yml_path, &yml_text, &settings.providers)?;
+            if ui.json {
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "ok": true,
+                        "prefer": cleaned,
+                    })
+                );
+            } else {
+                ui.info(&format!("wrote providers.prefer → {}", cleaned.join(", ")));
+            }
+            Ok(0)
+        }
+    }
 }
 
 fn packages_cmd(ui: &Ui, g: &Global, cmd: &PackagesCmd) -> Result<i32> {

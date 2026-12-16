@@ -500,6 +500,24 @@ fn app_pin_line_edit() {
 }
 
 #[test]
+fn providers_prefer_show_and_set_order() {
+    let e = Env::new();
+    e.cmd()
+        .args(["providers", "prefer"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("providers.prefer: (empty"));
+    e.cmd()
+        .args(["providers", "prefer", "npm", "cargo", "nix"])
+        .assert()
+        .success();
+    let listed = e.json(&["providers", "prefer"]);
+    assert_eq!(listed, serde_json::json!(["npm", "cargo", "nix"]));
+    let yml = e.read(e.dir().join("stackr.yml"));
+    assert!(yml.contains("prefer: [npm, cargo, nix]"), "{yml}");
+}
+
+#[test]
 fn packages_list_add_remove_round_trip() {
     let e = Env::new();
     e.cmd()
