@@ -17,4 +17,4 @@ Spec: [spec.md](spec.md) · Issue: #41 · Branch: `feat/0041-desired-state-packa
 ## Phase 3: Bootstrap + close-out
 
 - [x] T7 [security] Apply may bootstrap missing preferred nix when allowed (R6) — skills: test-driven-development, security-and-hardening — review: security-and-hardening — verify: mise run test — depends: T6
-- [ ] T8 [docs] SPEC/docs/CHANGELOG/status close-out (R1–R8) — skills: documentation-and-adrs, workspace-changes — review: code-review-and-quality — verify: mise run lint && mise run test — depends: T7
+- [x] T8 [docs] SPEC/docs/CHANGELOG/status close-out (R1–R8) — skills: documentation-and-adrs, workspace-changes — review: code-review-and-quality — verify: mise run lint && mise run test — depends: T7

@@ -301,7 +301,13 @@ pub mod probes {
             SearchGate::HostPresent
         }
         fn search(&self, query: &str) -> Result<Vec<SearchHit>> {
-            host_cli_search("dnf", "/usr/bin/dnf", &["search", "-q"], query, parse_dash_desc)
+            host_cli_search(
+                "dnf",
+                "/usr/bin/dnf",
+                &["search", "-q"],
+                query,
+                parse_dash_desc,
+            )
         }
     }
 

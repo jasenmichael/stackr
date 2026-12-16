@@ -2432,8 +2432,7 @@ fn search_backends<'a>(
 fn search_cmd(sx: &Stackr, ui: &Ui, query: &str) -> Result<i32> {
     use stackr_core::pkgsearch;
     let client = sx.client();
-    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) =
-        search_backends(client.as_ref());
+    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) = search_backends(client.as_ref());
     let backends: Vec<&dyn pkgsearch::SearchBackend> = vec![
         &npm, &cargo, &nix, &brew, &flatpak, &apt, &dnf, &pacman, &apk,
     ];
@@ -2463,8 +2462,7 @@ fn search_cmd(sx: &Stackr, ui: &Ui, query: &str) -> Result<i32> {
 fn install_package_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, name: &str) -> Result<i32> {
     use stackr_core::pkginstall;
     let client = sx.client();
-    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) =
-        search_backends(client.as_ref());
+    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) = search_backends(client.as_ref());
     let backends: Vec<&dyn stackr_core::pkgsearch::SearchBackend> = vec![
         &npm, &cargo, &nix, &brew, &flatpak, &apt, &dnf, &pacman, &apk,
     ];
@@ -2513,8 +2511,7 @@ fn apply_cmd(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
         return Ok(0);
     }
     let client = sx.client();
-    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) =
-        search_backends(client.as_ref());
+    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) = search_backends(client.as_ref());
     let backends: Vec<&dyn stackr_core::pkgsearch::SearchBackend> = vec![
         &npm, &cargo, &nix, &brew, &flatpak, &apt, &dnf, &pacman, &apk,
     ];
@@ -2523,9 +2520,9 @@ fn apply_cmd(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
     let mut missing = Vec::new();
     let bootstrap_nix = pkginstall::needs_nix_bootstrap(&sx.settings.providers, &sx.host);
     if bootstrap_nix {
-        combined.notes.push(
-            "nix preferred/enabled but missing — will install core nix app first".into(),
-        );
+        combined
+            .notes
+            .push("nix preferred/enabled but missing — will install core nix app first".into());
         let nix_plan = sx.plan_install(&["nix".into()], &InstallOpts::default())?;
         combined.enable.extend(nix_plan.enable);
         combined.notes.extend(nix_plan.notes);
@@ -2537,12 +2534,7 @@ fn apply_cmd(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
         }
     }
     for name in &packages {
-        match pkginstall::plan_install_package(
-            name,
-            &sx.settings.providers,
-            &sx.host,
-            &backends,
-        )? {
+        match pkginstall::plan_install_package(name, &sx.settings.providers, &sx.host, &backends)? {
             Some((resolution, plan)) => {
                 combined.notes.extend(plan.notes);
                 combined.sudo_apps.extend(plan.sudo_apps);
@@ -2632,7 +2624,10 @@ fn providers_cmd(ui: &Ui, g: &Global, cmd: &ProvidersCmd) -> Result<i32> {
                         })
                     );
                 } else {
-                    ui.info(&format!("would set providers.prefer to {}", cleaned.join(", ")));
+                    ui.info(&format!(
+                        "would set providers.prefer to {}",
+                        cleaned.join(", ")
+                    ));
                 }
                 return Ok(0);
             }
@@ -2678,9 +2673,7 @@ fn packages_cmd(ui: &Ui, g: &Global, cmd: &PackagesCmd) -> Result<i32> {
                 anyhow::bail!("package name required");
             }
             let updated = match cmd {
-                PackagesCmd::Add { .. } => {
-                    stackr_core::settings::add_package_yaml(&yml_text, name)
-                }
+                PackagesCmd::Add { .. } => stackr_core::settings::add_package_yaml(&yml_text, name),
                 PackagesCmd::Remove { .. } => {
                     stackr_core::settings::remove_package_yaml(&yml_text, name)
                 }

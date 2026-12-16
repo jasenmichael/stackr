@@ -75,6 +75,11 @@ see [release.md](release.md).
 
 ```sh
 stackr init [--bootstrap nix]       # write detected user-level provider preferences
+stackr providers prefer [npm cargo nix…]  # show or set ordered PM preference
+stackr packages list|add|remove <name>    # desired-state package names in stackr.yml
+stackr search <query>               # host PMs if present + portable PMs + recipes
+stackr install-package <name>       # install via prefer order (no recipe required)
+stackr apply                        # install every packages: entry (--yes for headless)
 stackr doctor [--fix]               # includes PATH shadow warnings (informational)
 stackr setup [--apps a,b] [--purge c] [--yes]
 stackr core sync [--replace-all|--keep-all]
@@ -84,6 +89,12 @@ stackr core sync [--replace-all|--keep-all]
 only detected user-level managers and writes `allow_sudo: []`; it does not install a
 missing manager. Use `stackr init --bootstrap nix` to explicitly install Nix through
 the verified core Nix app recipe.
+
+Desired-state flow: add names with `packages add`, set `providers prefer`, then
+`apply --yes` (VM/Docker first boot) or `install-package` one at a time. Search uses
+distro PMs only when already installed; nix/brew/npm/cargo/flatpak stay searchable
+even when missing (stackr can install them as core apps). Custom recipes appear in
+search when they match — that is how non-PM packages show up.
 
 ### Download cache (recipes)
 

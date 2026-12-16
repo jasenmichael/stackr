@@ -109,8 +109,7 @@ pub fn source_for(provider: &str, name: &str) -> Result<Source> {
             bin: None,
         }),
         "brew" => Err(Error::Other(
-            "brew recipe-free install uses a direct brew command (see plan_install_package)"
-                .into(),
+            "brew recipe-free install uses a direct brew command (see plan_install_package)".into(),
         )),
         other => Err(Error::Other(format!(
             "no recipe-free install mapping for provider '{other}'"

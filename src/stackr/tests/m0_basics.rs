@@ -514,7 +514,11 @@ fn install_package_dry_run_reports_when_unresolved() {
     let e = Env::new();
     // Offline registries: nothing resolves.
     e.cmd()
-        .args(["--dry-run", "install-package", "definitely-not-a-real-pkg-zzzz"])
+        .args([
+            "--dry-run",
+            "install-package",
+            "definitely-not-a-real-pkg-zzzz",
+        ])
         .assert()
         .code(2)
         .stderr(predicate::str::contains("no provider"));
@@ -575,10 +579,7 @@ fn packages_list_add_remove_round_trip() {
         .args(["packages", "add", "ripgrep"])
         .assert()
         .success();
-    e.cmd()
-        .args(["packages", "add", "jq"])
-        .assert()
-        .success();
+    e.cmd().args(["packages", "add", "jq"]).assert().success();
     let yml = e.read(e.dir().join("stackr.yml"));
     assert!(yml.contains("packages:\n  - ripgrep\n  - jq\n"), "{yml}");
     let listed = e.json(&["packages", "list"]);
