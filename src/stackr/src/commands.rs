@@ -210,6 +210,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         Command::Init { bootstrap } => init(&mut sx, &ui, &g, &bootstrap),
         Command::Search { query } => search_cmd(&sx, &ui, &query),
         Command::InstallPackage { name } => install_package_cmd(&mut sx, &ui, &g, &name),
+        Command::Apply => apply_cmd(&mut sx, &ui, &g),
         Command::List {
             enabled,
             disabled,
@@ -2490,9 +2491,7 @@ fn install_package_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, name: &str) -> Resu
         sx.state
             .record_adoption(&resolution.name, Some(resolution.owner.clone()));
         sx.state.save(&sx.layout.state())?;
-        if ui.json {
-            // report already printed by run_plan when json
-        } else {
+        if !ui.json {
             ui.info(&format!(
                 "recorded ownership of '{}' via {}",
                 resolution.name, resolution.provider
@@ -2500,6 +2499,79 @@ fn install_package_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, name: &str) -> Resu
         }
     }
     Ok(code)
+}
+
+fn apply_cmd(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
+    use stackr_core::pkginstall;
+    let packages = sx.settings.packages.clone();
+    if packages.is_empty() {
+        if ui.json {
+            println!("{}", serde_json::json!({ "ok": true, "packages": [] }));
+        } else {
+            ui.info("packages: (empty) — nothing to apply");
+        }
+        return Ok(0);
+    }
+    let client = sx.client();
+    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) =
+        search_backends(client.as_ref());
+    let backends: Vec<&dyn stackr_core::pkgsearch::SearchBackend> = vec![
+        &npm, &cargo, &nix, &brew, &flatpak, &apt, &dnf, &pacman, &apk,
+    ];
+    let mut combined = stackr_core::plan::Plan::default();
+    let mut resolutions = Vec::new();
+    let mut missing = Vec::new();
+    for name in &packages {
+        match pkginstall::plan_install_package(
+            name,
+            &sx.settings.providers,
+            &sx.host,
+            &backends,
+        )? {
+            Some((resolution, plan)) => {
+                combined.notes.extend(plan.notes);
+                combined.sudo_apps.extend(plan.sudo_apps);
+                let base = combined.steps.len();
+                for mut step in plan.steps {
+                    step.after = step.after.into_iter().map(|i| i + base).collect();
+                    combined.steps.push(step);
+                }
+                resolutions.push(resolution);
+            }
+            None => missing.push(name.clone()),
+        }
+    }
+    if !missing.is_empty() {
+        for name in &missing {
+            ui.warn(&format!("unresolved package: {name}"));
+        }
+        if resolutions.is_empty() {
+            return Ok(2);
+        }
+    }
+    if ui.json && g.dry_run {
+        println!(
+            "{}",
+            serde_json::json!({
+                "resolutions": resolutions,
+                "missing": missing,
+                "plan": combined,
+            })
+        );
+        return Ok(0);
+    }
+    let code = run_plan(sx, ui, g, combined, "apply")?;
+    if code == 0 && !g.dry_run {
+        for resolution in &resolutions {
+            sx.state
+                .record_adoption(&resolution.name, Some(resolution.owner.clone()));
+        }
+        sx.state.save(&sx.layout.state())?;
+        if !ui.json {
+            ui.info(&format!("applied {} package(s)", resolutions.len()));
+        }
+    }
+    Ok(if missing.is_empty() { code } else { 2 })
 }
 
 fn providers_cmd(ui: &Ui, g: &Global, cmd: &ProvidersCmd) -> Result<i32> {

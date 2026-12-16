@@ -233,6 +233,8 @@ pub enum Command {
         /// Package name (e.g. ripgrep, cowsay)
         name: String,
     },
+    /// Install every desired-state package from `stackr.yml` packages:
+    Apply,
     /// Open the desktop window. Installs stackr-gui first when it is not installed.
     Gui,
     /// Start the local web UI (`stackr-webui` on PATH, or `npm run dev` in src/stackr-webui when developing).

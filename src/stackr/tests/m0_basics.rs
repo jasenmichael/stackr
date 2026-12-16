@@ -500,6 +500,16 @@ fn app_pin_line_edit() {
 }
 
 #[test]
+fn apply_empty_desired_state_is_noop() {
+    let e = Env::new();
+    e.cmd()
+        .args(["apply"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("nothing to apply"));
+}
+
+#[test]
 fn install_package_dry_run_reports_when_unresolved() {
     let e = Env::new();
     // Offline registries: nothing resolves.
