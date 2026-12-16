@@ -1,6 +1,6 @@
 //! Global settings: `stackr.yml` (§3). The CLI only writes surgical `skills:` edits
-//! (ADR 0005) and `providers:` initialization (ADR 0006); UIs may save intentional
-//! full-file edits.
+//! (ADR 0005), `providers:` initialization (ADR 0006), and `packages:` desired-state
+//! (#41); UIs may save intentional full-file edits.
 
 use crate::error::{Error, Result};
 use crate::provider::TrustTier;
@@ -31,6 +31,8 @@ pub struct Settings {
     pub step_timeout: Duration,
     /// Skill packages managed via `npx skills` (source of truth in `stackr.yml`).
     pub skills: Vec<String>,
+    /// Desired-state package names (PM-resolvable; default empty).
+    pub packages: Vec<String>,
     /// Enabled providers, preference order, sudo allowlist and trust floor.
     pub providers: ProviderSettings,
 }
@@ -90,6 +92,7 @@ impl Default for Settings {
             require_checksum: None,
             step_timeout: Duration::from_secs(60 * 60),
             skills: Vec::new(),
+            packages: Vec::new(),
             providers: ProviderSettings::default(),
         }
     }
@@ -106,6 +109,7 @@ struct RawSettings {
     require_checksum: Option<bool>,
     step_timeout: Option<String>,
     skills: Option<Vec<String>>,
+    packages: Option<Vec<String>>,
     providers: Option<RawProviderSettings>,
 }
 
@@ -164,6 +168,9 @@ impl Settings {
                 .map(|x| x.trim().to_string())
                 .filter(|x| !x.is_empty())
                 .collect();
+        }
+        if let Some(v) = raw.packages {
+            s.packages = clean_list(v);
         }
         if let Some(providers) = raw.providers {
             if let Some(values) = providers.enabled {
@@ -239,6 +246,62 @@ pub fn remove_skill_yaml(text: &str, pkg: &str) -> String {
     set_skills_yaml(text, &s.skills)
 }
 
+/// Replace the `packages:` list in `stackr.yml` text, preserving other keys.
+pub fn set_packages_yaml(text: &str, packages: &[String]) -> String {
+    let block = format_packages_block(packages);
+    if let Some((start, end)) = top_level_block_span(text, "packages") {
+        let mut out = String::new();
+        out.push_str(&text[..start]);
+        out.push_str(&block);
+        if !block.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str(&text[end..]);
+        return out;
+    }
+    let mut out = text.to_string();
+    if !out.is_empty() && !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str(&block);
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out
+}
+
+/// Append `name` to the packages list (no-op if already present).
+pub fn add_package_yaml(text: &str, name: &str) -> String {
+    let mut s = Settings::parse(text).unwrap_or_default();
+    let name = name.trim();
+    if name.is_empty() || s.packages.iter().any(|x| x == name) {
+        return text.to_string();
+    }
+    s.packages.push(name.to_string());
+    set_packages_yaml(text, &s.packages)
+}
+
+/// Remove `name` from the packages list (no-op if absent).
+pub fn remove_package_yaml(text: &str, name: &str) -> String {
+    let mut s = Settings::parse(text).unwrap_or_default();
+    let before = s.packages.len();
+    s.packages.retain(|x| x != name);
+    if s.packages.len() == before {
+        return text.to_string();
+    }
+    set_packages_yaml(text, &s.packages)
+}
+
+/// Atomically write only the `packages:` desired-state block.
+pub fn write_packages(path: &Path, text: &str, packages: &[String]) -> Result<()> {
+    let updated = set_packages_yaml(text, packages);
+    Settings::parse(&updated).map_err(|message| Error::Settings {
+        path: path.to_path_buf(),
+        message,
+    })?;
+    crate::fsutil::write_atomic(path, updated.as_bytes())
+}
+
 /// Replace the top-level `providers:` block while preserving every other byte.
 pub fn set_providers_yaml(
     text: &str,
@@ -285,6 +348,20 @@ fn format_skills_block(skills: &[String]) -> String {
     for s in skills {
         b.push_str("  - ");
         b.push_str(s);
+        b.push('\n');
+    }
+    b
+}
+
+fn format_packages_block(packages: &[String]) -> String {
+    let mut b = String::from("packages:\n");
+    if packages.is_empty() {
+        b.push_str("  []\n");
+        return b;
+    }
+    for name in packages {
+        b.push_str("  - ");
+        b.push_str(name);
         b.push('\n');
     }
     b
@@ -510,6 +587,29 @@ mod tests {
         let s = Settings::parse(&removed).unwrap();
         assert!(s.skills.is_empty());
         assert!(removed.contains("shell: bash"));
+    }
+
+    #[test]
+    fn packages_default_empty_and_parses_list() {
+        assert!(Settings::default().packages.is_empty());
+        let s = Settings::parse("packages:\n  - ripgrep\n  - jq\n").unwrap();
+        assert_eq!(s.packages, vec!["ripgrep".to_string(), "jq".to_string()]);
+    }
+
+    #[test]
+    fn set_packages_yaml_preserves_other_keys_and_round_trips() {
+        let text = "shell: zsh\njobs: 2\n";
+        let out = set_packages_yaml(text, &["ripgrep".into(), "fd".into()]);
+        assert!(out.contains("shell: zsh\n"));
+        assert!(out.contains("jobs: 2\n"));
+        assert!(out.contains("packages:\n  - ripgrep\n  - fd\n"));
+        let added = add_package_yaml(&out, "jq");
+        let again = add_package_yaml(&added, "jq");
+        assert_eq!(added, again);
+        let removed = remove_package_yaml(&added, "fd");
+        let s = Settings::parse(&removed).unwrap();
+        assert_eq!(s.packages, vec!["ripgrep".to_string(), "jq".to_string()]);
+        assert_eq!(s.shell, "zsh");
     }
 
     #[test]

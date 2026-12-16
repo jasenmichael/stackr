@@ -7,7 +7,10 @@
 
 ## 1. What stackr is
 
-stackr is a declarative, user-level tool manager written in Rust. Each tool ("app") is described by one Markdown file with YAML frontmatter. That file is the single source of truth: it holds the install recipe, the user's choices (`enabled`, `pin`), and the human/agent-readable docs page. stackr installs, updates, checks, diagnoses and removes apps based on those files.
+stackr is a declarative, user-level tool manager written in Rust. It manages software in two complementary ways:
+
+1. **Desired-state packages** — package names listed in `stackr.yml` `packages:` (default empty). `stackr search` / `install-package` / `apply` resolve them through preferred package managers (host PMs when present; portable PMs such as nix/brew/npm/cargo/flatpak even when not yet installed). No Markdown recipe is required for ordinary PM packages.
+2. **App recipes** — Markdown files with YAML frontmatter under `apps/<id>/<id>.md`. Required for custom packages that are not in PM search indexes, and still used for core apps, services, and richer lifecycle. Recipes hold `enabled` / `pin` and docs.
 
 stackr ships with **core apps**, which are optional and disabled by default. They're copied into the user's apps directory, and from then on they're ordinary app files the user owns.
 
@@ -37,7 +40,7 @@ stackr ships with **core apps**, which are optional and disabled by default. The
 
 ```
 $STACKR_DIR (default ~/.stackr)
-├── stackr.yml             # global settings (CLI: only surgical skills:; UIs may save)
+├── stackr.yml             # global settings (CLI: surgical skills:/providers:/packages:; UIs may save)
 ├── mcp-server.yml         # optional HTTP MCP bind (both UIs edit/save)
 ├── webui.yml              # reserved name (not consumed yet)
 ├── env.sh                 # shell env lines (rewritten by installs)
@@ -73,9 +76,10 @@ stackr must expand `~` and `$HOME` itself, because `.env` files and quoted shell
 
 ## 3. Global settings: `stackr.yml`
 
-Optional. Plain YAML. The CLI does **not** auto-write this file except the surgical
-`skills:` list from `stackr skills add|remove|sync` (ADR 0005). The desktop and web UIs
-may create or save intentional full-file edits.
+Optional. Plain YAML. The CLI does **not** auto-write this file except surgical
+`skills:` (ADR 0005), `providers:` from `stackr init` / `providers prefer` (ADR 0006),
+and `packages:` from `stackr packages add|remove`. The desktop and web UIs may create
+or save intentional full-file edits.
 
 ```yaml
 shell: bash                    # shell used to run app commands (default: bash)
@@ -85,6 +89,14 @@ github_token_env: GITHUB_TOKEN # env var to read for GitHub API auth (optional)
 path_refresh_timeout: 10s      # §6.3
 skills:                        # packages for npx skills (optional; empty = none managed)
   - jasenmichael/stackr
+packages:                      # desired-state package names (optional; empty = none)
+  - ripgrep
+  - jq
+providers:                     # package-manager policy
+  enabled: [npm, cargo, nix]
+  prefer: [nix, npm, cargo]    # ordered: first that can provide wins
+  allow_sudo: []
+  min_trust: community
 ```
 
 ---
@@ -399,6 +411,11 @@ Global flags: `--dir <path>`, `-y/--yes`, `--dry-run`, `--json` (machine output 
 | `stackr schema` | Prints the JSON Schema for app frontmatter (generated from the Rust types with `schemars`). |
 | `stackr dir` | Prints the resolved stackr directory (§2.2) and does not create it. |
 | `stackr skills list\|add\|remove\|update\|sync\|install` | Manage agent skills via `stackr.yml` `skills:` + `npx skills` (§11.2). `install` aliases `sync`. Needs Node on PATH. |
+| `stackr packages list\|add\|remove` | Desired-state package names in `stackr.yml` `packages:` (default empty). Portable across machines. |
+| `stackr providers prefer [id…]]` | Show or set ordered `providers.prefer` (install resolution order). |
+| `stackr search <query>` | Search host PMs when present (apt/dnf/pacman/apk) and portable PMs always (nix/brew/npm/cargo/flatpak), plus matching custom recipes. |
+| `stackr install-package <name>` | Resolve `<name>` via prefer order and install without a recipe; record ownership in `state.json`. |
+| `stackr apply` | Install every `packages:` entry (headless with `--yes`). Bootstraps core `nix` first when nix is preferred/enabled but missing. |
 
 ### 7.1 `stackr setup` flow
 1. **Select apps.** Multi-select of all apps for this platform, grouped by category, pre-checked = currently enabled. Space toggles, enter confirms.
@@ -707,7 +724,7 @@ release archive into `~/.local/bin` for the matching `VERSION`). Reserved ids: `
 3. **`exposes` is the catalog** of what an app offers (PATH commands and/or service links). **Installed** is probed: no PATH exposes → `version`; with PATH exposes → all names on a fresh login-shell PATH **and** `version` succeeds when a version probe exists. No binary-location config. Service-kind exposes do not participate in the PATH probe; they select start/stop targets via `services:`.
 4. `state.json` only records which apps stackr installed (ownership). `adopt` / provenance classify foreign PATH hits; they do not redefine "installed".
 5. Purge is the `--purge` flag (plus a per-app toggle in `setup`). The `id::purge` syntax was dropped.
-6. `stackr.yml` holds global settings only. The CLI writes only surgical `skills:` edits from `stackr skills` and the surgical `providers:` block from `stackr init`; UIs may save user edits.
+6. `stackr.yml` holds global settings only. The CLI writes surgical `skills:`, `providers:`, and `packages:` blocks; UIs may save user edits. Ordinary PM packages do not require a Markdown recipe; recipes remain for custom/non-indexed software and richer app lifecycle.
 7. `install <id>` also enables the app.
 8. `services:` is the only process definition; service-kind `exposes` are link-only (`kind` + `service`).
 9. Linux and macOS are both in scope (`platforms` on recipes; CI runs `cargo test` on both).

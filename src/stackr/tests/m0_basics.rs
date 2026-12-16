@@ -498,3 +498,96 @@ fn app_pin_line_edit() {
         .success();
     assert_eq!(e.read(e.app_file("alpha")), before);
 }
+
+#[test]
+fn apply_empty_desired_state_is_noop() {
+    let e = Env::new();
+    e.cmd()
+        .args(["apply"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("nothing to apply"));
+}
+
+#[test]
+fn install_package_dry_run_reports_when_unresolved() {
+    let e = Env::new();
+    // Offline registries: nothing resolves.
+    e.cmd()
+        .args([
+            "--dry-run",
+            "install-package",
+            "definitely-not-a-real-pkg-zzzz",
+        ])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("no provider"));
+}
+
+#[test]
+fn search_includes_custom_recipe_matches() {
+    let e = Env::new();
+    e.write_app(
+        "my-custom-tool",
+        r#"schema: 1
+label: My Custom Tool
+enabled: false
+description: unique-custom-needle-xyz
+exposes: [my-custom-tool]
+source: { type: script }
+install: "true"
+uninstall: "true"
+"#,
+    );
+    let v = e.json(&["search", "unique-custom-needle-xyz"]);
+    let arr = v.as_array().expect("array");
+    assert!(
+        arr.iter().any(|h| {
+            h["kind"] == "recipe" && h["name"] == "my-custom-tool" && h["provider"] == "recipe"
+        }),
+        "{v}"
+    );
+}
+
+#[test]
+fn providers_prefer_show_and_set_order() {
+    let e = Env::new();
+    e.cmd()
+        .args(["providers", "prefer"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("providers.prefer: (empty"));
+    e.cmd()
+        .args(["providers", "prefer", "npm", "cargo", "nix"])
+        .assert()
+        .success();
+    let listed = e.json(&["providers", "prefer"]);
+    assert_eq!(listed, serde_json::json!(["npm", "cargo", "nix"]));
+    let yml = e.read(e.dir().join("stackr.yml"));
+    assert!(yml.contains("prefer: [npm, cargo, nix]"), "{yml}");
+}
+
+#[test]
+fn packages_list_add_remove_round_trip() {
+    let e = Env::new();
+    e.cmd()
+        .args(["packages", "list"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("packages: (empty)"));
+    e.cmd()
+        .args(["packages", "add", "ripgrep"])
+        .assert()
+        .success();
+    e.cmd().args(["packages", "add", "jq"]).assert().success();
+    let yml = e.read(e.dir().join("stackr.yml"));
+    assert!(yml.contains("packages:\n  - ripgrep\n  - jq\n"), "{yml}");
+    let listed = e.json(&["packages", "list"]);
+    assert_eq!(listed, serde_json::json!(["ripgrep", "jq"]));
+    e.cmd()
+        .args(["packages", "remove", "ripgrep"])
+        .assert()
+        .success();
+    let listed = e.json(&["packages", "list"]);
+    assert_eq!(listed, serde_json::json!(["jq"]));
+}

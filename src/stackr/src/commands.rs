@@ -2,7 +2,7 @@
 
 use crate::cli::{
     AppCmd, CacheCmd, Cli, Command, ConflictArg, CoreCmd, Global, HostCmd, OverrideModeArg,
-    SkillsCmd, StackCmd,
+    PackagesCmd, ProvidersCmd, SkillsCmd, StackCmd,
 };
 use crate::render;
 use crate::ui::{Ui, UsageError};
@@ -165,6 +165,8 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
             return Ok(0);
         }
         Command::Skills { cmd } => return skills_cmd(&ui, &g, cmd),
+        Command::Packages { cmd } => return packages_cmd(&ui, &g, cmd),
+        Command::Providers { cmd } => return providers_cmd(&ui, &g, cmd),
         Command::Gui => return launch_gui(g.dir.as_deref(), g.dry_run),
         Command::Webui => return launch_webui(g.dir.as_deref(), g.dry_run),
         Command::Mcp { args } => {
@@ -206,6 +208,9 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
 
     match cli.command {
         Command::Init { bootstrap } => init(&mut sx, &ui, &g, &bootstrap),
+        Command::Search { query } => search_cmd(&sx, &ui, &query),
+        Command::InstallPackage { name } => install_package_cmd(&mut sx, &ui, &g, &name),
+        Command::Apply => apply_cmd(&mut sx, &ui, &g),
         Command::List {
             enabled,
             disabled,
@@ -315,6 +320,8 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
         Command::Dir
         | Command::Schema
         | Command::Skills { .. }
+        | Command::Packages { .. }
+        | Command::Providers { .. }
         | Command::Gui
         | Command::Webui
         | Command::Mcp { .. }
@@ -2393,6 +2400,337 @@ fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Res
         ui.info("core apps are up to date");
     }
     Ok(0)
+}
+
+fn search_backends<'a>(
+    client: &'a dyn stackr_core::check::RegistryClient,
+) -> (
+    stackr_core::pkgsearch::probes::NpmExact<'a>,
+    stackr_core::pkgsearch::probes::CargoExact<'a>,
+    stackr_core::pkgsearch::probes::NixExact<'a>,
+    stackr_core::pkgsearch::probes::BrewExact,
+    stackr_core::pkgsearch::probes::FlatpakExact,
+    stackr_core::pkgsearch::probes::AptCache,
+    stackr_core::pkgsearch::probes::DnfSearch,
+    stackr_core::pkgsearch::probes::PacmanSearch,
+    stackr_core::pkgsearch::probes::ApkSearch,
+) {
+    use stackr_core::pkgsearch::probes;
+    (
+        probes::NpmExact { client },
+        probes::CargoExact { client },
+        probes::NixExact { client },
+        probes::BrewExact,
+        probes::FlatpakExact,
+        probes::AptCache,
+        probes::DnfSearch,
+        probes::PacmanSearch,
+        probes::ApkSearch,
+    )
+}
+
+fn search_cmd(sx: &Stackr, ui: &Ui, query: &str) -> Result<i32> {
+    use stackr_core::pkgsearch;
+    let client = sx.client();
+    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) = search_backends(client.as_ref());
+    let backends: Vec<&dyn pkgsearch::SearchBackend> = vec![
+        &npm, &cargo, &nix, &brew, &flatpak, &apt, &dnf, &pacman, &apk,
+    ];
+    let hits = pkgsearch::search(query, &sx.host, &backends, Some(&sx.registry))?;
+    if ui.json {
+        println!("{}", serde_json::to_string_pretty(&hits)?);
+    } else if hits.is_empty() {
+        ui.info("no matches");
+    } else {
+        for hit in &hits {
+            let ver = hit.version.as_deref().unwrap_or("-");
+            let installed = if hit.manager_installed {
+                "installed"
+            } else {
+                "not-installed"
+            };
+            let desc = hit.description.as_deref().unwrap_or("");
+            println!(
+                "{:<12} {:<24} {:<10} {:<14} {desc}",
+                hit.provider, hit.name, ver, installed
+            );
+        }
+    }
+    Ok(0)
+}
+
+fn install_package_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, name: &str) -> Result<i32> {
+    use stackr_core::pkginstall;
+    let client = sx.client();
+    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) = search_backends(client.as_ref());
+    let backends: Vec<&dyn stackr_core::pkgsearch::SearchBackend> = vec![
+        &npm, &cargo, &nix, &brew, &flatpak, &apt, &dnf, &pacman, &apk,
+    ];
+    let Some((resolution, plan)) =
+        pkginstall::plan_install_package(name, &sx.settings.providers, &sx.host, &backends)?
+    else {
+        ui.warn(&format!(
+            "no provider in prefer/active list can supply '{name}'"
+        ));
+        return Ok(2);
+    };
+    if ui.json && g.dry_run {
+        println!(
+            "{}",
+            serde_json::json!({
+                "resolution": resolution,
+                "plan": plan,
+            })
+        );
+        return Ok(0);
+    }
+    let code = run_plan(sx, ui, g, plan, "install-package")?;
+    if code == 0 && !g.dry_run {
+        sx.state
+            .record_adoption(&resolution.name, Some(resolution.owner.clone()));
+        sx.state.save(&sx.layout.state())?;
+        if !ui.json {
+            ui.info(&format!(
+                "recorded ownership of '{}' via {}",
+                resolution.name, resolution.provider
+            ));
+        }
+    }
+    Ok(code)
+}
+
+fn apply_cmd(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
+    use stackr_core::pkginstall;
+    let packages = sx.settings.packages.clone();
+    if packages.is_empty() {
+        if ui.json {
+            println!("{}", serde_json::json!({ "ok": true, "packages": [] }));
+        } else {
+            ui.info("packages: (empty) — nothing to apply");
+        }
+        return Ok(0);
+    }
+    let client = sx.client();
+    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) = search_backends(client.as_ref());
+    let backends: Vec<&dyn stackr_core::pkgsearch::SearchBackend> = vec![
+        &npm, &cargo, &nix, &brew, &flatpak, &apt, &dnf, &pacman, &apk,
+    ];
+    let mut combined = stackr_core::plan::Plan::default();
+    let mut resolutions = Vec::new();
+    let mut missing = Vec::new();
+    let bootstrap_nix = pkginstall::needs_nix_bootstrap(&sx.settings.providers, &sx.host);
+    if bootstrap_nix {
+        combined
+            .notes
+            .push("nix preferred/enabled but missing — will install core nix app first".into());
+        let nix_plan = sx.plan_install(&["nix".into()], &InstallOpts::default())?;
+        combined.enable.extend(nix_plan.enable);
+        combined.notes.extend(nix_plan.notes);
+        combined.sudo_apps.extend(nix_plan.sudo_apps);
+        let base = combined.steps.len();
+        for mut step in nix_plan.steps {
+            step.after = step.after.into_iter().map(|i| i + base).collect();
+            combined.steps.push(step);
+        }
+    }
+    for name in &packages {
+        match pkginstall::plan_install_package(name, &sx.settings.providers, &sx.host, &backends)? {
+            Some((resolution, plan)) => {
+                combined.notes.extend(plan.notes);
+                combined.sudo_apps.extend(plan.sudo_apps);
+                let base = combined.steps.len();
+                for mut step in plan.steps {
+                    step.after = step.after.into_iter().map(|i| i + base).collect();
+                    combined.steps.push(step);
+                }
+                resolutions.push(resolution);
+            }
+            None => missing.push(name.clone()),
+        }
+    }
+    if !missing.is_empty() {
+        for name in &missing {
+            ui.warn(&format!("unresolved package: {name}"));
+        }
+        if resolutions.is_empty() {
+            return Ok(2);
+        }
+    }
+    if ui.json && g.dry_run {
+        println!(
+            "{}",
+            serde_json::json!({
+                "resolutions": resolutions,
+                "missing": missing,
+                "plan": combined,
+            })
+        );
+        return Ok(0);
+    }
+    let code = run_plan(sx, ui, g, combined, "apply")?;
+    if code == 0 && !g.dry_run {
+        for resolution in &resolutions {
+            sx.state
+                .record_adoption(&resolution.name, Some(resolution.owner.clone()));
+        }
+        sx.state.save(&sx.layout.state())?;
+        if !ui.json {
+            ui.info(&format!("applied {} package(s)", resolutions.len()));
+        }
+    }
+    Ok(if missing.is_empty() { code } else { 2 })
+}
+
+fn providers_cmd(ui: &Ui, g: &Global, cmd: &ProvidersCmd) -> Result<i32> {
+    let dir = resolve_stackr_dir(&DirInputs::from_env(g.dir.clone()));
+    std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+    let yml_path = dir.join("stackr.yml");
+    let yml_text = std::fs::read_to_string(&yml_path).unwrap_or_default();
+    let mut settings = stackr_core::settings::Settings::load(&yml_path)?;
+    match cmd {
+        ProvidersCmd::Prefer { order } => {
+            if order.is_empty() {
+                if ui.json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&settings.providers.prefer)?
+                    );
+                } else if settings.providers.prefer.is_empty() {
+                    println!("providers.prefer: (empty — recipe/source order)");
+                } else {
+                    for (i, id) in settings.providers.prefer.iter().enumerate() {
+                        println!("{}. {id}", i + 1);
+                    }
+                }
+                return Ok(0);
+            }
+            let cleaned: Vec<String> = order
+                .iter()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
+            if cleaned.is_empty() {
+                anyhow::bail!("prefer order required");
+            }
+            settings.providers.prefer = cleaned.clone();
+            if g.dry_run {
+                if ui.json {
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "ok": true,
+                            "dry_run": true,
+                            "prefer": cleaned,
+                        })
+                    );
+                } else {
+                    ui.info(&format!(
+                        "would set providers.prefer to {}",
+                        cleaned.join(", ")
+                    ));
+                }
+                return Ok(0);
+            }
+            stackr_core::settings::write_providers(&yml_path, &yml_text, &settings.providers)?;
+            if ui.json {
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "ok": true,
+                        "prefer": cleaned,
+                    })
+                );
+            } else {
+                ui.info(&format!("wrote providers.prefer → {}", cleaned.join(", ")));
+            }
+            Ok(0)
+        }
+    }
+}
+
+fn packages_cmd(ui: &Ui, g: &Global, cmd: &PackagesCmd) -> Result<i32> {
+    let dir = resolve_stackr_dir(&DirInputs::from_env(g.dir.clone()));
+    std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+    let yml_path = dir.join("stackr.yml");
+    let yml_text = std::fs::read_to_string(&yml_path).unwrap_or_default();
+    let settings = stackr_core::settings::Settings::load(&yml_path)?;
+    match cmd {
+        PackagesCmd::List => {
+            if ui.json {
+                println!("{}", serde_json::to_string_pretty(&settings.packages)?);
+            } else if settings.packages.is_empty() {
+                println!("packages: (empty)");
+            } else {
+                for name in &settings.packages {
+                    println!("{name}");
+                }
+            }
+            Ok(0)
+        }
+        PackagesCmd::Add { name } | PackagesCmd::Remove { name } => {
+            let name = name.trim();
+            if name.is_empty() {
+                anyhow::bail!("package name required");
+            }
+            let updated = match cmd {
+                PackagesCmd::Add { .. } => stackr_core::settings::add_package_yaml(&yml_text, name),
+                PackagesCmd::Remove { .. } => {
+                    stackr_core::settings::remove_package_yaml(&yml_text, name)
+                }
+                PackagesCmd::List => unreachable!(),
+            };
+            if updated == yml_text {
+                if ui.json {
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "ok": true,
+                            "changed": false,
+                            "packages": settings.packages,
+                        })
+                    );
+                } else {
+                    ui.info("no change");
+                }
+                return Ok(0);
+            }
+            if g.dry_run {
+                if ui.json {
+                    let next = stackr_core::settings::Settings::parse(&updated)
+                        .unwrap_or_default()
+                        .packages;
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "ok": true,
+                            "dry_run": true,
+                            "packages": next,
+                        })
+                    );
+                } else {
+                    ui.info(&format!("would write {}", yml_path.display()));
+                }
+                return Ok(0);
+            }
+            let next = stackr_core::settings::Settings::parse(&updated)
+                .map_err(|m| anyhow::anyhow!("{m}"))?
+                .packages;
+            stackr_core::settings::write_packages(&yml_path, &yml_text, &next)?;
+            if ui.json {
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "ok": true,
+                        "changed": true,
+                        "packages": next,
+                    })
+                );
+            } else {
+                ui.info(&format!("wrote {}", yml_path.display()));
+            }
+            Ok(0)
+        }
+    }
 }
 
 fn skills_cmd(ui: &Ui, g: &Global, cmd: &SkillsCmd) -> Result<i32> {

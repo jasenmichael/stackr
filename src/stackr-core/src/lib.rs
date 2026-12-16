@@ -21,6 +21,8 @@ pub mod graph;
 pub mod host;
 pub mod lock;
 pub mod pathenv;
+pub mod pkginstall;
+pub mod pkgsearch;
 pub mod plan;
 pub mod planner;
 pub mod platform;

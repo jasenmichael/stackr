@@ -213,6 +213,28 @@ pub enum Command {
         #[command(subcommand)]
         cmd: SkillsCmd,
     },
+    /// Manage desired-state packages (`stackr.yml` packages:)
+    Packages {
+        #[command(subcommand)]
+        cmd: PackagesCmd,
+    },
+    /// Manage provider policy (`stackr.yml` providers:)
+    Providers {
+        #[command(subcommand)]
+        cmd: ProvidersCmd,
+    },
+    /// Search package managers and custom recipes for a package name
+    Search {
+        /// Query string (package name fragment)
+        query: String,
+    },
+    /// Install a package by name via preferred PMs (no recipe required)
+    InstallPackage {
+        /// Package name (e.g. ripgrep, cowsay)
+        name: String,
+    },
+    /// Install every desired-state package from `stackr.yml` packages:
+    Apply,
     /// Open the desktop window. Installs stackr-gui first when it is not installed.
     Gui,
     /// Start the local web UI (`stackr-webui` on PATH, or `npm run dev` in src/stackr-webui when developing).
@@ -285,6 +307,32 @@ pub enum AppCmd {
         version: Option<String>,
         #[arg(long, conflicts_with = "version")]
         clear: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PackagesCmd {
+    /// List desired-state package names
+    List,
+    /// Add a package name to `packages:`
+    Add {
+        /// Package name (e.g. ripgrep, jq)
+        name: String,
+    },
+    /// Remove a package name from `packages:`
+    Remove {
+        /// Package name
+        name: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ProvidersCmd {
+    /// Show or set the ordered preferred package-manager list
+    Prefer {
+        /// New preference order (e.g. npm cargo nix). Omit to list current order.
+        #[arg(num_args = 0..)]
+        order: Vec<String>,
     },
 }
 
