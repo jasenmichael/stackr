@@ -34,7 +34,7 @@ pub fn resolve_package(
     let active = pkgsearch::active_source_ids(host);
     let mut order: Vec<String> = Vec::new();
     for id in prefer {
-        if active.iter().any(|a| *a == id.as_str()) && !order.iter().any(|x| x == id) {
+        if active.contains(&id.as_str()) && !order.iter().any(|x| x == id) {
             order.push(id.clone());
         }
     }

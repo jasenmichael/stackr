@@ -225,12 +225,14 @@ pub mod probes {
         }
     }
 
+    type LineParse = fn(&str) -> Option<(String, Option<String>)>;
+
     fn host_cli_search(
         provider: &'static str,
         program: &str,
         args: &[&str],
         query: &str,
-        parse: fn(&str) -> Option<(String, Option<String>)>,
+        parse: LineParse,
     ) -> Result<Vec<SearchHit>> {
         let out = std::process::Command::new(program)
             .args(args)
