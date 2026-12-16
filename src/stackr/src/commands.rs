@@ -2521,6 +2521,21 @@ fn apply_cmd(sx: &mut Stackr, ui: &Ui, g: &Global) -> Result<i32> {
     let mut combined = stackr_core::plan::Plan::default();
     let mut resolutions = Vec::new();
     let mut missing = Vec::new();
+    let bootstrap_nix = pkginstall::needs_nix_bootstrap(&sx.settings.providers, &sx.host);
+    if bootstrap_nix {
+        combined.notes.push(
+            "nix preferred/enabled but missing — will install core nix app first".into(),
+        );
+        let nix_plan = sx.plan_install(&["nix".into()], &InstallOpts::default())?;
+        combined.enable.extend(nix_plan.enable);
+        combined.notes.extend(nix_plan.notes);
+        combined.sudo_apps.extend(nix_plan.sudo_apps);
+        let base = combined.steps.len();
+        for mut step in nix_plan.steps {
+            step.after = step.after.into_iter().map(|i| i + base).collect();
+            combined.steps.push(step);
+        }
+    }
     for name in &packages {
         match pkginstall::plan_install_package(
             name,

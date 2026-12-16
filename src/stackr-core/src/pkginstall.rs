@@ -172,6 +172,15 @@ fn install_cmd_for(provider: &str, name: &str) -> Result<(Cmd, bool)> {
     Ok((cmd, def.sudo))
 }
 
+/// Whether apply should install the core `nix` app first.
+///
+/// True when nix is preferred (or enabled) and not present on the host.
+pub fn needs_nix_bootstrap(providers: &ProviderSettings, host: &HostProfile) -> bool {
+    let wants_nix = providers.prefer.iter().any(|id| id == "nix")
+        || providers.enabled.iter().any(|id| id == "nix");
+    wants_nix && !host.manager_available("nix")
+}
+
 /// Plan a recipe-free install for one package name.
 pub fn plan_install_package(
     name: &str,
@@ -288,6 +297,19 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(got.provider, "cargo");
+    }
+
+    #[test]
+    fn needs_nix_bootstrap_when_preferred_and_missing() {
+        let host = host_with(&[("nix", false), ("npm", true)]);
+        let providers = ProviderSettings {
+            prefer: vec!["nix".into(), "npm".into()],
+            enabled: vec!["nix".into(), "npm".into()],
+            ..ProviderSettings::default()
+        };
+        assert!(needs_nix_bootstrap(&providers, &host));
+        let host2 = host_with(&[("nix", true)]);
+        assert!(!needs_nix_bootstrap(&providers, &host2));
     }
 
     #[test]

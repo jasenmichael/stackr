@@ -18,7 +18,8 @@ A merge to `main` creates the next tag from the commits. Signing is in
   PM preference; `stackr search` across host PMs when present (apt/dnf/pacman/apk)
   and portable PMs always (nix/brew/npm/cargo/flatpak), plus custom recipe hits;
   `stackr install-package` resolves via prefer order and installs without a recipe;
-  `stackr apply` installs every desired-state package (headless with `--yes`).
+  `stackr apply` installs every desired-state package (headless with `--yes`) and
+  bootstraps core nix first when nix is preferred/enabled but missing.
 - Web UI Settings: host profile, providers editor, cache status, and `stackr init`. Apps: override badges, adopt/override actions, and optional `how`/`owner` from status JSON. Doctor/Dashboard show the host card. App status JSON includes schema-2 `how`/`owner` when recorded.
 - Desktop GUI mirrors the same host/providers/cache surfaces and Apps override/adopt actions via CLI JSON.
 - MCP stdio/HTTP tool parity with major CLI commands via shared `stackr_core::cliwrap::mcp_tools`
