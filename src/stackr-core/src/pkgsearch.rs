@@ -345,7 +345,7 @@ pub mod probes {
         }
     }
 
-    /// Stub brew backend: exact formula name echo until HTTP formulae search lands.
+    /// Brew via `brew search --formula --desc` when brew is on PATH; empty offline.
     pub struct BrewExact;
 
     impl SearchBackend for BrewExact {
@@ -356,27 +356,36 @@ pub mod probes {
             SearchGate::Always
         }
         fn search(&self, query: &str) -> Result<Vec<SearchHit>> {
-            // Offline-safe: only accept simple formula-like names; real API later.
-            let q = query.trim();
-            if q.is_empty()
-                || !q
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '@')
-            {
+            let out = std::process::Command::new("brew")
+                .args(["search", "--formula", query])
+                .output();
+            let Ok(out) = out else {
+                return Ok(Vec::new());
+            };
+            if !out.status.success() {
                 return Ok(Vec::new());
             }
-            Ok(vec![SearchHit {
-                name: q.to_string(),
-                provider: "brew".into(),
-                version: None,
-                description: Some("homebrew formula (candidate)".into()),
-                manager_installed: false,
-                kind: HitKind::Registry,
-            }])
+            let text = String::from_utf8_lossy(&out.stdout);
+            let mut hits = Vec::new();
+            for line in text.lines().take(25) {
+                let name = line.trim();
+                if name.is_empty() {
+                    continue;
+                }
+                hits.push(SearchHit {
+                    name: name.to_string(),
+                    provider: "brew".into(),
+                    version: None,
+                    description: None,
+                    manager_installed: false,
+                    kind: HitKind::Registry,
+                });
+            }
+            Ok(hits)
         }
     }
 
-    /// Stub flatpak: exact app id candidate.
+    /// Flatpak via `flatpak search` when available; empty otherwise.
     pub struct FlatpakExact;
 
     impl SearchBackend for FlatpakExact {
@@ -387,18 +396,37 @@ pub mod probes {
             SearchGate::Always
         }
         fn search(&self, query: &str) -> Result<Vec<SearchHit>> {
-            let q = query.trim();
-            if q.is_empty() || !q.contains('.') {
+            let out = std::process::Command::new("flatpak")
+                .args(["search", query])
+                .output();
+            let Ok(out) = out else {
+                return Ok(Vec::new());
+            };
+            if !out.status.success() {
                 return Ok(Vec::new());
             }
-            Ok(vec![SearchHit {
-                name: q.to_string(),
-                provider: "flatpak".into(),
-                version: None,
-                description: Some("flatpak app id (candidate)".into()),
-                manager_installed: false,
-                kind: HitKind::Registry,
-            }])
+            let text = String::from_utf8_lossy(&out.stdout);
+            let mut hits = Vec::new();
+            for line in text.lines().skip(1).take(25) {
+                // Application Name  Description  Application ID  Version  Branch  Remotes
+                let cols: Vec<&str> = line.split('\t').map(str::trim).collect();
+                if cols.len() < 3 {
+                    continue;
+                }
+                let id = cols[2];
+                if id.is_empty() {
+                    continue;
+                }
+                hits.push(SearchHit {
+                    name: id.to_string(),
+                    provider: "flatpak".into(),
+                    version: cols.get(3).map(|s| (*s).to_string()),
+                    description: Some(cols[0].to_string()),
+                    manager_installed: false,
+                    kind: HitKind::Registry,
+                });
+            }
+            Ok(hits)
         }
     }
 }

@@ -209,6 +209,7 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     match cli.command {
         Command::Init { bootstrap } => init(&mut sx, &ui, &g, &bootstrap),
         Command::Search { query } => search_cmd(&sx, &ui, &query),
+        Command::InstallPackage { name } => install_package_cmd(&mut sx, &ui, &g, &name),
         Command::List {
             enabled,
             disabled,
@@ -2400,24 +2401,38 @@ fn core_sync(sx: &mut Stackr, ui: &Ui, replace_all: bool, keep_all: bool) -> Res
     Ok(0)
 }
 
+fn search_backends<'a>(
+    client: &'a dyn stackr_core::check::RegistryClient,
+) -> (
+    stackr_core::pkgsearch::probes::NpmExact<'a>,
+    stackr_core::pkgsearch::probes::CargoExact<'a>,
+    stackr_core::pkgsearch::probes::NixExact<'a>,
+    stackr_core::pkgsearch::probes::BrewExact,
+    stackr_core::pkgsearch::probes::FlatpakExact,
+    stackr_core::pkgsearch::probes::AptCache,
+    stackr_core::pkgsearch::probes::DnfSearch,
+    stackr_core::pkgsearch::probes::PacmanSearch,
+    stackr_core::pkgsearch::probes::ApkSearch,
+) {
+    use stackr_core::pkgsearch::probes;
+    (
+        probes::NpmExact { client },
+        probes::CargoExact { client },
+        probes::NixExact { client },
+        probes::BrewExact,
+        probes::FlatpakExact,
+        probes::AptCache,
+        probes::DnfSearch,
+        probes::PacmanSearch,
+        probes::ApkSearch,
+    )
+}
+
 fn search_cmd(sx: &Stackr, ui: &Ui, query: &str) -> Result<i32> {
-    use stackr_core::pkgsearch::{self, probes};
+    use stackr_core::pkgsearch;
     let client = sx.client();
-    let npm = probes::NpmExact {
-        client: client.as_ref(),
-    };
-    let cargo = probes::CargoExact {
-        client: client.as_ref(),
-    };
-    let nix = probes::NixExact {
-        client: client.as_ref(),
-    };
-    let brew = probes::BrewExact;
-    let flatpak = probes::FlatpakExact;
-    let apt = probes::AptCache;
-    let dnf = probes::DnfSearch;
-    let pacman = probes::PacmanSearch;
-    let apk = probes::ApkSearch;
+    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) =
+        search_backends(client.as_ref());
     let backends: Vec<&dyn pkgsearch::SearchBackend> = vec![
         &npm, &cargo, &nix, &brew, &flatpak, &apt, &dnf, &pacman, &apk,
     ];
@@ -2442,6 +2457,49 @@ fn search_cmd(sx: &Stackr, ui: &Ui, query: &str) -> Result<i32> {
         }
     }
     Ok(0)
+}
+
+fn install_package_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, name: &str) -> Result<i32> {
+    use stackr_core::pkginstall;
+    let client = sx.client();
+    let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) =
+        search_backends(client.as_ref());
+    let backends: Vec<&dyn stackr_core::pkgsearch::SearchBackend> = vec![
+        &npm, &cargo, &nix, &brew, &flatpak, &apt, &dnf, &pacman, &apk,
+    ];
+    let Some((resolution, plan)) =
+        pkginstall::plan_install_package(name, &sx.settings.providers, &sx.host, &backends)?
+    else {
+        ui.warn(&format!(
+            "no provider in prefer/active list can supply '{name}'"
+        ));
+        return Ok(2);
+    };
+    if ui.json && g.dry_run {
+        println!(
+            "{}",
+            serde_json::json!({
+                "resolution": resolution,
+                "plan": plan,
+            })
+        );
+        return Ok(0);
+    }
+    let code = run_plan(sx, ui, g, plan, "install-package")?;
+    if code == 0 && !g.dry_run {
+        sx.state
+            .record_adoption(&resolution.name, Some(resolution.owner.clone()));
+        sx.state.save(&sx.layout.state())?;
+        if ui.json {
+            // report already printed by run_plan when json
+        } else {
+            ui.info(&format!(
+                "recorded ownership of '{}' via {}",
+                resolution.name, resolution.provider
+            ));
+        }
+    }
+    Ok(code)
 }
 
 fn providers_cmd(ui: &Ui, g: &Global, cmd: &ProvidersCmd) -> Result<i32> {

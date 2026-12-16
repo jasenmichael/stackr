@@ -500,6 +500,17 @@ fn app_pin_line_edit() {
 }
 
 #[test]
+fn install_package_dry_run_reports_when_unresolved() {
+    let e = Env::new();
+    // Offline registries: nothing resolves.
+    e.cmd()
+        .args(["--dry-run", "install-package", "definitely-not-a-real-pkg-zzzz"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("no provider"));
+}
+
+#[test]
 fn search_includes_custom_recipe_matches() {
     let e = Env::new();
     e.write_app(

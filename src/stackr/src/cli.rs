@@ -228,6 +228,11 @@ pub enum Command {
         /// Query string (package name fragment)
         query: String,
     },
+    /// Install a package by name via preferred PMs (no recipe required)
+    InstallPackage {
+        /// Package name (e.g. ripgrep, cowsay)
+        name: String,
+    },
     /// Open the desktop window. Installs stackr-gui first when it is not installed.
     Gui,
     /// Start the local web UI (`stackr-webui` on PATH, or `npm run dev` in src/stackr-webui when developing).
