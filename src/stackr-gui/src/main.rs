@@ -152,6 +152,7 @@ enum Field {
     ProvidersPrefer,
     ProvidersAllowSudo,
     ProvidersMinTrust,
+    PackageName,
     McpHost,
     McpPort,
     UserConfig,
@@ -226,6 +227,8 @@ struct StackrWindow {
     settings_path: std::path::PathBuf,
     /// In-window draft of `$STACKR_DIR/stackr.yml` (Save writes the file).
     stackr_yml: StackrYmlDraft,
+    /// Package name typed in Settings → Packages.
+    package_draft: String,
     /// In-window draft of `$STACKR_DIR/mcp-server.yml`.
     mcp_draft: McpServerDraft,
     /// Expanded standalone service id on Services (not Apps `expanded`).
@@ -318,6 +321,7 @@ impl StackrWindow {
             settings: load_settings(&settings_path),
             settings_path,
             stackr_yml: StackrYmlDraft::default(),
+            package_draft: String::new(),
             mcp_draft: McpServerDraft::default(),
             svc_expanded: None,
             host_svc_is_new: false,
@@ -549,6 +553,9 @@ impl StackrWindow {
                         self.field = Field::Search;
                     }
                     self.push_log(finish_line(&cmd, code));
+                    if cmd.starts_with("packages ") {
+                        self.reload_packages();
+                    }
                     self.start_list_load();
                     self.load_doctor();
                     self.load_stacks();
@@ -870,6 +877,38 @@ impl StackrWindow {
         };
         self.stackr_yml = load_stackr_yml_draft(&root);
         self.mcp_draft = load_mcp_server_draft(&root);
+    }
+
+    /// Re-read only `packages:` after `stackr packages add|remove`, so unsaved edits in
+    /// the other stackr.yml fields survive.
+    fn reload_packages(&mut self) {
+        if let Some(root) = self.stack_root() {
+            self.stackr_yml.packages = load_stackr_yml_draft(&root).packages;
+        }
+    }
+
+    /// Typed package name, or a log hint when empty.
+    fn package_name(&mut self) -> Option<String> {
+        let name = self.package_draft.trim().to_string();
+        if name.is_empty() {
+            self.push_log("enter a package name, for example ripgrep".into());
+            self.field = Field::PackageName;
+            return None;
+        }
+        Some(name)
+    }
+
+    fn add_package(&mut self) {
+        if let Some(name) = self.package_name() {
+            self.package_draft.clear();
+            self.ask(vec!["packages".into(), "add".into(), name]);
+        }
+    }
+
+    fn install_package_now(&mut self) {
+        if let Some(name) = self.package_name() {
+            self.ask(vec!["install-package".into(), name]);
+        }
     }
 
     fn save_stackr_yml(&mut self) {
@@ -1334,6 +1373,7 @@ impl StackrWindow {
                 Field::ProvidersPrefer,
                 Field::ProvidersAllowSudo,
                 Field::ProvidersMinTrust,
+                Field::PackageName,
                 Field::McpHost,
                 Field::McpPort,
                 Field::Editor,
@@ -1432,6 +1472,7 @@ impl StackrWindow {
                 | Field::ProvidersAllowSudo
                 | Field::ProvidersMinTrust => self.save_stackr_yml(),
                 Field::McpHost | Field::McpPort => self.save_mcp_yml(),
+                Field::PackageName => self.add_package(),
                 Field::UserConfig => self.save_user_cfg(),
                 Field::HostSvc => self.save_host_svc(),
                 Field::Search => {}
@@ -1525,6 +1566,7 @@ impl StackrWindow {
             Field::ProvidersPrefer => &mut self.stackr_yml.providers_prefer,
             Field::ProvidersAllowSudo => &mut self.stackr_yml.providers_allow_sudo,
             Field::ProvidersMinTrust => &mut self.stackr_yml.providers_min_trust,
+            Field::PackageName => &mut self.package_draft,
             Field::McpHost => &mut self.mcp_draft.host,
             Field::McpPort => &mut self.mcp_draft.port,
             Field::Search => &mut self.query,
@@ -4513,7 +4555,7 @@ impl StackrWindow {
                     .child("Global settings (stackr.yml)"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "CLI writes only surgical skills: edits and the providers: block from stackr init. Save here (or Open in Editor) is your intentional edit. Same file as webui Settings.",
+                "The CLI edits stackr.yml only surgically (skills:, packages:, providers). Save here (or Open in Editor) is your intentional full-file edit; it keeps packages: and skills:. Same file as webui Settings.",
             ))
             .child(
                 div()
@@ -4622,6 +4664,87 @@ impl StackrWindow {
                                 cx.notify();
                             })),
                     ),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Packages"),
+            )
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
+                "packages: in stackr.yml. Apply installs each one with the first available manager in prefer order. Remove takes a package off the list; it does not uninstall it.",
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(12.))
+                    .bg(rgb(c_card()))
+                    .border_1()
+                    .border_color(rgb(c_border()))
+                    .rounded(px(10.))
+                    .children(if yml.packages.is_empty() {
+                        vec![div()
+                            .text_xs()
+                            .text_color(rgb(c_muted()))
+                            .child("No packages yet. Add one by name, then Apply.")
+                            .into_any_element()]
+                    } else {
+                        yml.packages
+                            .iter()
+                            .map(|name| {
+                                let remove = name.clone();
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap(px(8.))
+                                    .child(div().text_sm().font_family(mono_font()).child(name.clone()))
+                                    .child(outline_btn("Remove", cx, move |this, cx| {
+                                        this.ask(vec![
+                                            "packages".into(),
+                                            "remove".into(),
+                                            remove.clone(),
+                                        ]);
+                                        cx.notify();
+                                    }))
+                                    .into_any_element()
+                            })
+                            .collect()
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(self.text_field(
+                                Field::PackageName,
+                                &self.package_draft,
+                                "package name (e.g. ripgrep)",
+                                220.,
+                                cx,
+                            ))
+                            .child(outline_btn("Add package", cx, |this, cx| {
+                                this.add_package();
+                                cx.notify();
+                            }))
+                            .child(outline_btn("Install now", cx, |this, cx| {
+                                this.install_package_now();
+                                cx.notify();
+                            }))
+                            .child(primary_btn("Apply packages", cx, |this, cx| {
+                                if this.stackr_yml.packages.is_empty() {
+                                    this.push_log("packages: is empty; add a package first".into());
+                                } else {
+                                    this.ask(vec!["apply".into()]);
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(div().text_xs().text_color(rgb(c_muted())).child(
+                        "Install now installs the typed name without adding it to the list. Install and Apply show the plan first.",
+                    )),
             )
             .child(
                 div()

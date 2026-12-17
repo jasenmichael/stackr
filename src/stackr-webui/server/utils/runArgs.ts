@@ -20,6 +20,9 @@ const ROOTS = new Set([
   'init',
   'override',
   'adopt',
+  'packages',
+  'apply',
+  'install-package',
 ])
 
 const SAFE = /^[A-Za-z0-9._@/:+=~,-]+$/
@@ -57,6 +60,9 @@ export function normalizeRunArgs(
       || (root === 'stack' && ['add', 'sync', 'remove'].includes(args[1] || ''))
       || (root === 'core' && args[1] === 'sync')
       || (root === 'app' && ['pin', 'reset'].includes(args[1] || ''))
+      || root === 'apply'
+      || root === 'install-package'
+      || (root === 'packages' && ['add', 'remove'].includes(args[1] || ''))
       || (root === 'skills'
         && ['install', 'sync', 'add', 'remove', 'update'].includes(args[1] || ''))
   const needsYes = mutate && root !== 'check' && root !== 'doctor'

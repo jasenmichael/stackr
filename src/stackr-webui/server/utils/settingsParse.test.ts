@@ -41,6 +41,16 @@ describe('parseStackrYml', () => {
     assert.ok(!unknown.includes('skills'))
   })
 
+  it('parses packages block and flow lists without marking them unknown', () => {
+    const block = parseStackrYml('shell: bash\npackages:\n  - ripgrep\n  - "jq"\nskills:\n  - a/b\n')
+    assert.deepEqual(block.packages, ['ripgrep', 'jq'])
+    assert.deepEqual(block.skills, ['a/b'])
+    assert.ok(!block.unknown.includes('packages'))
+    assert.deepEqual(parseStackrYml('packages: [fd, bat]\n').packages, ['fd', 'bat'])
+    assert.deepEqual(parseStackrYml('packages:\n  []\n').packages, [])
+    assert.deepEqual(parseStackrYml('shell: bash\n').packages, [])
+  })
+
   it('defaults skills to empty', () => {
     const { skills } = parseStackrYml('shell: bash\n')
     assert.deepEqual(skills, [])

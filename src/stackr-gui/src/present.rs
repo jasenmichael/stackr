@@ -1097,7 +1097,7 @@ pub fn wants_plan(args: &[String]) -> bool {
     match args.first().map(String::as_str) {
         Some(
             "enable" | "disable" | "install" | "uninstall" | "update" | "setup" | "init" | "adopt"
-            | "override",
+            | "override" | "apply" | "install-package",
         ) => true,
         Some("stack") => matches!(
             args.get(1).map(String::as_str),
@@ -1356,7 +1356,7 @@ impl GuiSettings {
 }
 
 /// Editable `$STACKR_DIR/stackr.yml` fields (SPEC §3). UI may write; CLI only writes
-/// surgical `skills:` and init `providers:` blocks.
+/// surgical `skills:` / `packages:` entries, `providers.prefer`, and init `providers:`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StackrYmlDraft {
     pub shell: String,
@@ -1372,6 +1372,8 @@ pub struct StackrYmlDraft {
     pub providers_allow_sudo: String,
     pub providers_min_trust: String,
     pub skills: Vec<String>,
+    /// Desired-state `packages:` (edited via `stackr packages add|remove`; kept on Save).
+    pub packages: Vec<String>,
 }
 
 impl Default for StackrYmlDraft {
@@ -1389,6 +1391,7 @@ impl Default for StackrYmlDraft {
             providers_allow_sudo: String::new(),
             providers_min_trust: "untrusted".into(),
             skills: Vec::new(),
+            packages: Vec::new(),
         }
     }
 }
@@ -1397,6 +1400,7 @@ impl StackrYmlDraft {
     pub fn from_yaml(text: &str) -> Self {
         let mut d = Self::default();
         let mut in_skills = false;
+        let mut in_packages = false;
         let mut in_providers = false;
         for raw in text.lines() {
             let trimmed = raw.split('#').next().unwrap_or("");
@@ -1407,6 +1411,7 @@ impl StackrYmlDraft {
             }
             if indent == 0 {
                 in_skills = false;
+                in_packages = false;
                 in_providers = false;
                 let Some((key, val)) = line.split_once(':') else {
                     continue;
@@ -1422,6 +1427,15 @@ impl StackrYmlDraft {
                     "step_timeout" => d.step_timeout = val,
                     "require_checksum" => d.require_checksum = val,
                     "skills" => in_skills = true,
+                    "packages" => {
+                        in_packages = true;
+                        d.packages.extend(
+                            yaml_list_to_csv(&val)
+                                .split(", ")
+                                .filter(|s| !s.is_empty())
+                                .map(str::to_string),
+                        );
+                    }
                     "providers" => in_providers = true,
                     _ => {}
                 }
@@ -1431,6 +1445,13 @@ impl StackrYmlDraft {
                 let item = unquote_yaml(line[2..].trim());
                 if !item.is_empty() {
                     d.skills.push(item);
+                }
+                continue;
+            }
+            if in_packages && indent >= 2 && line.starts_with("- ") {
+                let item = unquote_yaml(line[2..].trim());
+                if !item.is_empty() {
+                    d.packages.push(item);
                 }
                 continue;
             }
@@ -1491,6 +1512,12 @@ impl StackrYmlDraft {
                     self.providers_min_trust.trim()
                 }
             ));
+        }
+        if !self.packages.is_empty() {
+            lines.push("packages:".into());
+            for name in &self.packages {
+                lines.push(format!("  - {name}"));
+            }
         }
         if !self.skills.is_empty() {
             lines.push("skills:".into());
@@ -2271,6 +2298,33 @@ mod tests {
     }
 
     #[test]
+    fn stackr_yml_draft_keeps_packages_on_save() {
+        let block = StackrYmlDraft::from_yaml(
+            "shell: bash\npackages:\n  - ripgrep\n  - \"jq\"\nskills:\n  - a/b\n",
+        );
+        assert_eq!(block.packages, ["ripgrep", "jq"]);
+        assert_eq!(block.skills, ["a/b"]);
+        let out = block.to_yaml();
+        assert!(out.contains("packages:\n  - ripgrep\n  - jq\n"), "{out}");
+        assert_eq!(StackrYmlDraft::from_yaml(&out).packages, ["ripgrep", "jq"]);
+        let flow = StackrYmlDraft::from_yaml("packages: [fd, bat]\n");
+        assert_eq!(flow.packages, ["fd", "bat"]);
+        assert!(
+            StackrYmlDraft::from_yaml("packages: []\n")
+                .packages
+                .is_empty()
+        );
+        assert!(!StackrYmlDraft::default().to_yaml().contains("packages"));
+    }
+
+    #[test]
+    fn desired_state_installs_show_a_plan_first() {
+        assert!(wants_plan(&["apply".into()]));
+        assert!(wants_plan(&["install-package".into(), "jq".into()]));
+        assert!(!wants_plan(&["packages".into(), "add".into(), "jq".into()]));
+    }
+
+    #[test]
     fn stackr_yml_draft_roundtrip() {
         let dir = std::env::temp_dir().join(format!(
             "stackr-yml-{}-{}",
@@ -2294,12 +2348,14 @@ mod tests {
             providers_allow_sudo: String::new(),
             providers_min_trust: "community".into(),
             skills: vec!["example/skills".into()],
+            packages: vec!["ripgrep".into(), "jq".into()],
         };
         save_stackr_yml_draft(&dir, &draft).unwrap();
         let loaded = load_stackr_yml_draft(&dir);
         assert_eq!(loaded.shell, "zsh");
         assert_eq!(loaded.jobs, "4");
         assert_eq!(loaded.require_checksum, "true");
+        assert_eq!(loaded.packages, ["ripgrep", "jq"]);
         assert!(dir.join("stackr.yml").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }

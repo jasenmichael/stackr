@@ -37,16 +37,18 @@ export type ProvidersPrefs = {
 const KNOWN = new Set(Object.keys(SETTINGS_DEFAULTS))
 const PROVIDER_KEYS = new Set(['enabled', 'prefer', 'allow_sudo', 'min_trust'])
 
-/** Tiny key: value YAML for stackr.yml (scalars plus `skills:` and `providers:` blocks). */
+/** Tiny key: value YAML for stackr.yml (scalars plus `skills:`, `packages:` and `providers:` blocks). */
 export function parseStackrYml(text: string): {
   values: Record<string, string | number | boolean | null>
   unknown: string[]
   skills: string[]
+  packages: string[]
   providers: ProvidersPrefs
 } {
   const values: Record<string, string | number | boolean | null> = { ...SETTINGS_DEFAULTS }
   const unknown: string[] = []
   const skills: string[] = []
+  const packages: string[] = []
   const providers: ProvidersPrefs = {
     enabled: [...PROVIDERS_DEFAULTS.enabled],
     prefer: [...PROVIDERS_DEFAULTS.prefer],
@@ -54,6 +56,7 @@ export function parseStackrYml(text: string): {
     min_trust: PROVIDERS_DEFAULTS.min_trust,
   }
   let inSkills = false
+  let inPackages = false
   let inProviders = false
   let sawProviders = false
   for (const raw of text.split('\n')) {
@@ -64,6 +67,7 @@ export function parseStackrYml(text: string): {
 
     if (indent === 0) {
       inSkills = false
+      inPackages = false
       inProviders = false
       const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
       if (!m) continue
@@ -74,6 +78,11 @@ export function parseStackrYml(text: string): {
       }
       if (key === 'skills') {
         inSkills = true
+        continue
+      }
+      if (key === 'packages') {
+        packages.push(...parseYamlList(val))
+        inPackages = true
         continue
       }
       if (key === 'providers') {
@@ -108,6 +117,12 @@ export function parseStackrYml(text: string): {
       continue
     }
 
+    if (inPackages && indent >= 2 && line.startsWith('- ')) {
+      const item = unquote(line.slice(2).trim())
+      if (item) packages.push(item)
+      continue
+    }
+
     if (inProviders && indent >= 2) {
       const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
       if (!m) continue
@@ -133,7 +148,7 @@ export function parseStackrYml(text: string): {
     providers.allow_sudo = [...PROVIDERS_DEFAULTS.allow_sudo]
     providers.min_trust = PROVIDERS_DEFAULTS.min_trust
   }
-  return { values, unknown, skills, providers }
+  return { values, unknown, skills, packages, providers }
 }
 
 /** Format the surgical `providers:` block (same shape as stackr init). */

@@ -63,17 +63,19 @@ watch(
   { immediate: true },
 )
 
-async function act(label: string, args: string[], withPlan = false) {
+async function act(label: string, args: string[], withPlan = false): Promise<boolean> {
   busy.value = label
   note.value = ''
   try {
     const res = await stackrRun(args, { withPlan })
-    if (!res) return
+    if (!res) return false
     note.value = res.output || `${label} ok`
     await Promise.all([refresh(), refreshAll(), refreshMcpCfg(), refreshMcpRun()])
+    return res.ok
   }
   catch (e: unknown) {
     note.value = e instanceof Error ? e.message : String(e)
+    return false
   }
   finally {
     busy.value = ''
@@ -170,6 +172,37 @@ async function mcpAction(action: 'start' | 'stop') {
   }
 }
 
+const packageName = ref('')
+
+function packageInput(): string | null {
+  const name = packageName.value.trim()
+  if (!name) {
+    note.value = 'Enter a package name, for example ripgrep.'
+    return null
+  }
+  return name
+}
+
+async function addPackage() {
+  const name = packageInput()
+  if (!name) return
+  if (await act('packages', ['packages', 'add', name], false)) packageName.value = ''
+}
+
+async function removePackage(name: string) {
+  await act('packages', ['packages', 'remove', name], false)
+}
+
+async function installPackageNow() {
+  const name = packageInput()
+  if (!name) return
+  await act('install-package', ['install-package', name], true)
+}
+
+async function applyPackages() {
+  await act('apply', ['apply'], true)
+}
+
 async function syncSkills() {
   await act('skills', ['skills', 'sync'], false)
 }
@@ -192,6 +225,7 @@ async function removeSkillPackage(pkg: string) {
 }
 
 const effective = computed(() => data.value?.settings?.effective ?? {})
+const desiredPackages = computed(() => (data.value?.settings?.packages as string[] | undefined) ?? [])
 const skillPackages = computed(() => (data.value?.settings?.skills as string[] | undefined) ?? [])
 const host = computed(() => (data.value?.host || null) as Record<string, unknown> | null)
 const cache = computed(() => (data.value?.cache || null) as Record<string, unknown> | null)
@@ -201,7 +235,7 @@ const cache = computed(() => (data.value?.cache || null) as Record<string, unkno
   <div>
     <header class="header">
       <h1>Settings</h1>
-      <p>Host, providers, cache, stackr.yml, MCP, skills, and CLI. Same surfaces as the desktop window.</p>
+      <p>Host, providers, packages, cache, stackr.yml, MCP, skills, and CLI. Same surfaces as the desktop window.</p>
     </header>
     <div class="content">
       <div class="toolbar">
@@ -306,6 +340,61 @@ const cache = computed(() => (data.value?.cache || null) as Record<string, unkno
       </div>
 
       <div class="card">
+        <strong>Packages</strong>
+        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
+          <code>packages:</code> in stackr.yml. Apply installs each one with the first available
+          manager in <code>prefer</code> order. Remove takes a package off the list; it does not uninstall it.
+        </div>
+        <div v-if="!desiredPackages.length" class="muted" style="margin-top: 0.65rem; font-size: 0.85rem">
+          No packages yet. Add one by name, then Apply.
+        </div>
+        <ul v-else style="list-style: none; margin: 0.65rem 0 0; padding: 0" aria-label="Desired packages">
+          <li
+            v-for="pkg in desiredPackages"
+            :key="pkg"
+            class="settings-row"
+            style="margin-top: 0.45rem"
+          >
+            <code translate="no" style="overflow-wrap: anywhere">{{ pkg }}</code>
+            <button
+              type="button"
+              class="btn"
+              :disabled="!!busy"
+              :aria-label="`Remove ${pkg} from packages`"
+              @click="removePackage(pkg)"
+            >
+              Remove
+            </button>
+          </li>
+        </ul>
+        <form class="toolbar" style="margin-top: 0.75rem; flex-wrap: wrap" @submit.prevent="addPackage">
+          <label class="sr-only" for="package-name">Package name</label>
+          <input
+            id="package-name"
+            v-model="packageName"
+            class="input"
+            name="package-name"
+            placeholder="ripgrep…"
+            autocomplete="off"
+            spellcheck="false"
+            translate="no"
+          >
+          <button type="submit" class="btn" :disabled="!!busy">
+            {{ busy === 'packages' ? 'Saving…' : 'Add package' }}
+          </button>
+          <button type="button" class="btn" :disabled="!!busy" @click="installPackageNow">
+            {{ busy === 'install-package' ? 'Installing…' : 'Install now' }}
+          </button>
+          <button type="button" class="btn primary" :disabled="!!busy || !desiredPackages.length" @click="applyPackages">
+            {{ busy === 'apply' ? 'Applying…' : 'Apply packages' }}
+          </button>
+        </form>
+        <div class="muted" style="margin-top: 0.4rem; font-size: 0.8rem">
+          Install now installs the typed name without adding it to the list. Install and Apply show the plan first.
+        </div>
+      </div>
+
+      <div class="card">
         <strong>Download cache</strong>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
           Content-addressed cache (<code>stackr cache status</code>).
@@ -338,7 +427,7 @@ const cache = computed(() => (data.value?.cache || null) as Record<string, unkno
         <strong>Global settings</strong>
         <span class="pill" style="margin-left: 0.5rem">{{ data?.settings?.exists ? 'stackr.yml' : 'defaults' }}</span>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          {{ data?.settings?.note || 'CLI writes only surgical skills: edits and the providers: block from stackr init. Save here is your intentional edit.' }}
+          {{ data?.settings?.note || 'The CLI edits stackr.yml only surgically (skills:, packages:, providers). Save here is your intentional full-file edit.' }}
         </div>
         <div class="settings-grid" style="margin-top: 0.75rem">
           <div v-for="(val, key) in effective" :key="String(key)" class="settings-row">
@@ -368,7 +457,7 @@ const cache = computed(() => (data.value?.cache || null) as Record<string, unkno
       <div class="card">
         <strong>MCP HTTP Server</strong>
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
-          <code translate="no">mcp-server.yml</code> · tools today: <code translate="no">list_apps</code>, <code translate="no">info_app</code>.
+          <code translate="no">mcp-server.yml</code> · same tools as stdio MCP (apps, plans, packages, search, stacks, skills).
           Stdio MCP: run <code translate="no">stackr mcp</code> from the agent config (not a long-lived UI process).
         </div>
         <div class="toolbar" style="margin-top: 0.75rem">

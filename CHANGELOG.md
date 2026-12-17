@@ -29,6 +29,7 @@ Compare [v0.6.2...v1.0.0](https://github.com/jasenmichael/stackr/compare/v0.6.2.
   `stackr apply` installs every desired-state package (headless with `--yes`) and
   bootstraps core nix first when nix is preferred/enabled but missing.
 - Web UI Settings: host profile, providers editor, cache status, and `stackr init`. Apps: override badges, adopt/override actions, and optional `how`/`owner` from status JSON. Doctor/Dashboard show the host card. App status JSON includes schema-2 `how`/`owner` when recorded.
+- Web UI and desktop GUI Settings: **Packages** card to list/add/remove `stackr.yml` `packages:`, install one package by name (`install-package`), and Apply all (`apply`), each behind a dry-run plan confirm.
 - Desktop GUI mirrors the same host/providers/cache surfaces and Apps override/adopt actions via CLI JSON.
 - MCP stdio/HTTP tool parity with major CLI commands via shared `stackr_core::cliwrap::mcp_tools`
   (`plan`/`install`/`update`/`uninstall`/`enable`/`disable`, host/cache/init/override/adopt,
@@ -60,6 +61,8 @@ Compare [v0.6.2...v1.0.0](https://github.com/jasenmichael/stackr/compare/v0.6.2.
 
 ### Fixed
 
+- Desktop GUI **Save stackr.yml** no longer drops the `packages:` list (the form rewrote the
+  file without it).
 - `pacman` recipe update no longer runs `pacman -Syu` (full system upgrade). Install and
   update both use `pacman -S --noconfirm --needed <pkg>`.
 - Web UI now requires a loopback `Host` (and same-origin `Origin` when sent) on every

@@ -4,7 +4,7 @@ import { extractJson, stackr, stackrBin, stackrDir } from '../utils/stackr'
 import { parseStackrYml, SETTINGS_DEFAULTS } from '../utils/settingsParse'
 
 const PATH_BLURBS: Record<string, string> = {
-  'stackr.yml': 'global CLI settings (jobs, timeouts, shell, providers)',
+  'stackr.yml': 'global CLI settings (jobs, timeouts, shell, providers, packages, skills)',
   'webui.yml': 'reserved — not consumed yet',
   'mcp-server.yml': 'HTTP MCP host/port (edit in MCP card above)',
   'env.sh': 'rewritten by installs — hand-edit only if you know why',
@@ -59,6 +59,7 @@ export default defineEventHandler(async () => {
   let effective = { ...SETTINGS_DEFAULTS }
   let unknown: string[] = []
   let skills: string[] = []
+  let packages: string[] = []
   let providers = parseStackrYml('').providers
   let fromFile = false
   if (existsSync(settingsPath)) {
@@ -68,6 +69,7 @@ export default defineEventHandler(async () => {
       effective = parsed.values
       unknown = parsed.unknown
       skills = parsed.skills
+      packages = parsed.packages
       providers = parsed.providers
       fromFile = true
     }
@@ -97,10 +99,11 @@ export default defineEventHandler(async () => {
       raw,
       effective,
       skills,
+      packages,
       providers,
       unknown,
       defaults: SETTINGS_DEFAULTS,
-      note: 'CLI writes only surgical skills: edits and the providers: block from stackr init. Save below is your intentional edit (same as Save stackr.yml on desktop).',
+      note: 'The CLI edits stackr.yml only surgically: skills: and packages: entries, providers.prefer, and the providers: block from stackr init. Save below is your intentional full-file edit (same as Save stackr.yml on desktop).',
     },
     paths: [
       pathInfo(dir, 'stackr.yml'),

@@ -31,6 +31,17 @@ describe('normalizeRunArgs', () => {
     assert.ok(args.includes('--yes'))
   })
 
+  it('treats desired-state package commands as mutates', () => {
+    for (const raw of [['apply'], ['install-package', 'jq'], ['packages', 'add', 'jq'], ['packages', 'remove', 'jq']]) {
+      const live = normalizeRunArgs(raw, false)
+      assert.equal(live.mutate, true, raw.join(' '))
+      assert.ok(live.args.includes('--yes'), raw.join(' '))
+      const plan = normalizeRunArgs(raw, true)
+      assert.ok(plan.args.includes('--dry-run') && plan.args.includes('--json'), raw.join(' '))
+    }
+    assert.equal(normalizeRunArgs(['packages', 'list'], false).mutate, false)
+  })
+
   it('adds --dry-run --json for plan', () => {
     const { args, mutate } = normalizeRunArgs(['install', 'jq'], true)
     assert.equal(mutate, true)
