@@ -42,16 +42,19 @@ grep -q HOME/bin "$HOME/.bash_profile" || echo 'export PATH="$HOME/bin:$PATH"' >
         .unwrap();
 }
 
-fn git(dir: &Path, args: &[&str]) -> String {
-    let mut cmd = std::process::Command::new("git");
-    // Git hooks (e.g. pre-push running `mise run test`) export GIT_DIR,
-    // GIT_INDEX_FILE, GIT_WORK_TREE, ... which would redirect these fixture
-    // commands at the developer's own repository. Drop every GIT_* var.
+/// Drop every `GIT_*` var so fixture git never inherits hook env (pre-push sets
+/// `GIT_DIR` / `GIT_INDEX_FILE` / `GIT_WORK_TREE` and would redirect commits).
+fn clear_leaked_git_env(cmd: &mut std::process::Command) {
     for (key, _) in std::env::vars_os() {
         if key.to_string_lossy().starts_with("GIT_") {
             cmd.env_remove(key);
         }
     }
+}
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let mut cmd = std::process::Command::new("git");
+    clear_leaked_git_env(&mut cmd);
     let out = cmd
         .args([
             "-c",
@@ -74,6 +77,77 @@ fn git(dir: &Path, args: &[&str]) -> String {
         String::from_utf8_lossy(&out.stderr)
     );
     String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// Prove pre-push-style `GIT_*` poison cannot redirect fixture git into another path.
+#[test]
+fn git_helper_ignores_leaked_pre_push_git_env() {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _lock = LOCK.lock().unwrap();
+
+    let tmp = tempfile::tempdir().unwrap();
+    let fixture = tmp.path().join("fixture");
+    std::fs::create_dir_all(&fixture).unwrap();
+    let poison_dir = tmp.path().join("poison.git");
+    let poison_index = tmp.path().join("poison.index");
+    let poison_wt = tmp.path().join("poison-wt");
+
+    let keys = ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"];
+    let prev: Vec<_> = keys.iter().map(|k| (*k, std::env::var_os(k))).collect();
+    struct Restore(Vec<(&'static str, Option<std::ffi::OsString>)>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            for (k, v) in self.0.drain(..) {
+                // SAFETY: held under LOCK; only this test mutates these keys; restored here.
+                unsafe {
+                    match v {
+                        Some(val) => std::env::set_var(k, val),
+                        None => std::env::remove_var(k),
+                    }
+                }
+            }
+        }
+    }
+    let _restore = Restore(prev);
+    // SAFETY: see Restore; serialized by LOCK.
+    unsafe {
+        std::env::set_var("GIT_DIR", &poison_dir);
+        std::env::set_var("GIT_INDEX_FILE", &poison_index);
+        std::env::set_var("GIT_WORK_TREE", &poison_wt);
+    }
+
+    // Control: unsanitized git inherits the poison and inits at GIT_DIR, not cwd.
+    let unsanitized = std::process::Command::new("git")
+        .args(["-c", "init.defaultBranch=main", "init"])
+        .current_dir(&fixture)
+        .output()
+        .unwrap();
+    assert!(
+        unsanitized.status.success(),
+        "git init under GIT_DIR poison: {}",
+        String::from_utf8_lossy(&unsanitized.stderr)
+    );
+    assert!(
+        poison_dir.is_dir(),
+        "unsanitized git should create the poisoned GIT_DIR"
+    );
+    assert!(
+        !fixture.join(".git").exists(),
+        "unsanitized git must not init inside the fixture cwd"
+    );
+    std::fs::remove_dir_all(&poison_dir).unwrap();
+
+    // Helper scrubs GIT_* — init/commit must land in the fixture only.
+    git(&fixture, &["init"]);
+    std::fs::write(fixture.join("f"), "x").unwrap();
+    git(&fixture, &["add", "f"]);
+    git(&fixture, &["commit", "-m", "t"]);
+    assert!(fixture.join(".git").is_dir());
+    assert!(
+        !poison_dir.exists(),
+        "fixture git must not recreate the poisoned GIT_DIR"
+    );
+    assert!(!git(&fixture, &["rev-parse", "HEAD"]).is_empty());
 }
 
 fn stack_json(e: &Env) -> serde_json::Value {
