@@ -209,7 +209,9 @@ pub fn run(cli: Cli, ui: Ui) -> Result<i32> {
     match cli.command {
         Command::Init { bootstrap } => init(&mut sx, &ui, &g, &bootstrap),
         Command::Search { query } => search_cmd(&sx, &ui, &query),
-        Command::InstallPackage { name } => install_package_cmd(&mut sx, &ui, &g, &name),
+        Command::InstallPackage { name, provider } => {
+            install_package_cmd(&mut sx, &ui, &g, &name, provider.as_deref())
+        }
         Command::Apply => apply_cmd(&mut sx, &ui, &g),
         Command::List {
             enabled,
@@ -2459,19 +2461,35 @@ fn search_cmd(sx: &Stackr, ui: &Ui, query: &str) -> Result<i32> {
     Ok(0)
 }
 
-fn install_package_cmd(sx: &mut Stackr, ui: &Ui, g: &Global, name: &str) -> Result<i32> {
+fn install_package_cmd(
+    sx: &mut Stackr,
+    ui: &Ui,
+    g: &Global,
+    name: &str,
+    provider: Option<&str>,
+) -> Result<i32> {
     use stackr_core::pkginstall;
     let client = sx.client();
     let (npm, cargo, nix, brew, flatpak, apt, dnf, pacman, apk) = search_backends(client.as_ref());
     let backends: Vec<&dyn stackr_core::pkgsearch::SearchBackend> = vec![
         &npm, &cargo, &nix, &brew, &flatpak, &apt, &dnf, &pacman, &apk,
     ];
-    let Some((resolution, plan)) =
-        pkginstall::plan_install_package(name, &sx.settings.providers, &sx.host, &backends)?
+    let Some((resolution, plan)) = pkginstall::plan_install_package_via(
+        name,
+        provider,
+        &sx.settings.providers,
+        &sx.host,
+        &backends,
+    )?
     else {
-        ui.warn(&format!(
-            "no provider in prefer/active list can supply '{name}'"
-        ));
+        match provider {
+            Some(p) => ui.warn(&format!(
+                "provider '{p}' is not active on this host or cannot supply '{name}'"
+            )),
+            None => ui.warn(&format!(
+                "no provider in prefer/active list can supply '{name}'"
+            )),
+        }
         return Ok(2);
     };
     if ui.json && g.dry_run {

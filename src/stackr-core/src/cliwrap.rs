@@ -361,13 +361,19 @@ pub fn search(dir: Option<&Path>, query: &str) -> Result<Value> {
 }
 
 /// Install one package via preferred PMs (no recipe).
-pub fn install_package(dir: Option<&Path>, name: &str, yes: bool, dry_run: bool) -> Result<Value> {
-    run_json_owned(
-        dir,
-        yes,
-        dry_run,
-        vec!["install-package".into(), name.into()],
-    )
+pub fn install_package(
+    dir: Option<&Path>,
+    name: &str,
+    provider: Option<&str>,
+    yes: bool,
+    dry_run: bool,
+) -> Result<Value> {
+    let mut rest = vec!["install-package".to_string(), name.into()];
+    if let Some(p) = provider {
+        rest.push("--provider".into());
+        rest.push(p.into());
+    }
+    run_json_owned(dir, yes, dry_run, rest)
 }
 
 /// Install every desired-state package from `packages:`.
@@ -670,8 +676,8 @@ pub mod mcp_tools {
             ),
             tool(
                 "install_package",
-                "Install a package by name via preferred PMs, no recipe (mutate; stdio needs yes:true)",
-                json!({ "type": "object", "properties": { "name": { "type": "string" }, "yes": { "type": "boolean" }, "dry_run": { "type": "boolean" } }, "required": ["name"] }),
+                "Install a package by name via preferred PMs (or only `provider`), no recipe (mutate; stdio needs yes:true)",
+                json!({ "type": "object", "properties": { "name": { "type": "string" }, "provider": { "type": "string", "description": "Use only this package manager (e.g. a search hit provider)" }, "yes": { "type": "boolean" }, "dry_run": { "type": "boolean" } }, "required": ["name"] }),
             ),
             tool(
                 "apply",
@@ -1026,7 +1032,13 @@ pub mod mcp_tools {
             "install_package" => {
                 let name = require_str(args, "name")?;
                 let flags = mutate_flags(args, policy)?;
-                super::install_package(dir, name, flags.yes, flags.dry_run)
+                super::install_package(
+                    dir,
+                    name,
+                    args.get("provider").and_then(|v| v.as_str()),
+                    flags.yes,
+                    flags.dry_run,
+                )
             }
             "apply" => {
                 let flags = mutate_flags(args, policy)?;

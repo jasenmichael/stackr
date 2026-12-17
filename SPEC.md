@@ -414,7 +414,7 @@ Global flags: `--dir <path>`, `-y/--yes`, `--dry-run`, `--json` (machine output 
 | `stackr packages list\|add\|remove` | Desired-state package names in `stackr.yml` `packages:` (default empty). Portable across machines. |
 | `stackr providers prefer [id…]]` | Show or set ordered `providers.prefer` (install resolution order). |
 | `stackr search <query>` | Search host PMs when present (apt/dnf/pacman/apk) and portable PMs always (nix/brew/npm/cargo/flatpak), plus matching custom recipes. |
-| `stackr install-package <name>` | Resolve `<name>` via prefer order and install without a recipe; record ownership in `state.json`. |
+| `stackr install-package <name> [--provider <id>]` | Resolve `<name>` via prefer order (or only `<id>`, which must be an active source; no fallback) and install without a recipe; record ownership in `state.json`. |
 | `stackr apply` | Install every `packages:` entry (headless with `--yes`). Bootstraps core `nix` first when nix is preferred/enabled but missing. |
 
 ### 7.1 `stackr setup` flow

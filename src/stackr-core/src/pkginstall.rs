@@ -43,6 +43,16 @@ pub fn resolve_package(
             order.push((*id).to_string());
         }
     }
+    resolve_in_order(name, order, host, backends)
+}
+
+/// Try each provider in `order` and return the first exact-name hit.
+fn resolve_in_order(
+    name: &str,
+    order: Vec<String>,
+    host: &HostProfile,
+    backends: &[&dyn SearchBackend],
+) -> Result<Option<PackageResolution>> {
     for provider in order {
         let Some(backend) = backends.iter().find(|b| b.id() == provider) else {
             continue;
@@ -187,7 +197,32 @@ pub fn plan_install_package(
     host: &HostProfile,
     backends: &[&dyn SearchBackend],
 ) -> Result<Option<(PackageResolution, Plan)>> {
-    let Some(resolution) = resolve_package(name, &providers.prefer, host, backends)? else {
+    plan_install_package_via(name, None, providers, host, backends)
+}
+
+/// Like [`plan_install_package`], but `only` pins one provider (e.g. the manager a
+/// search hit came from). A pinned provider must be an active source on this host;
+/// otherwise nothing resolves.
+pub fn plan_install_package_via(
+    name: &str,
+    only: Option<&str>,
+    providers: &ProviderSettings,
+    host: &HostProfile,
+    backends: &[&dyn SearchBackend],
+) -> Result<Option<(PackageResolution, Plan)>> {
+    let resolved = match only {
+        None => resolve_package(name, &providers.prefer, host, backends)?,
+        Some(provider) => {
+            let name = name.trim();
+            let active = pkgsearch::active_source_ids(host);
+            if name.is_empty() || !active.contains(&provider) {
+                None
+            } else {
+                resolve_in_order(name, vec![provider.to_string()], host, backends)?
+            }
+        }
+    };
+    let Some(resolution) = resolved else {
         return Ok(None);
     };
     let (cmd, sudo) = install_cmd_for(&resolution.provider, &resolution.name)?;
@@ -330,5 +365,63 @@ mod tests {
         assert_eq!(plan.steps.len(), 1);
         assert_eq!(plan.steps[0].action, Action::Install);
         assert!(plan.notes[0].contains("no recipe"));
+    }
+
+    #[test]
+    fn pinned_provider_overrides_prefer_order() {
+        let host = host_with(&[("npm", true), ("cargo", true)]);
+        let npm = Fake {
+            id: "npm",
+            gate: SearchGate::Always,
+            names: vec!["left-pad"],
+        };
+        let cargo = Fake {
+            id: "cargo",
+            gate: SearchGate::Always,
+            names: vec!["left-pad"],
+        };
+        let providers = ProviderSettings {
+            prefer: vec!["npm".into(), "cargo".into()],
+            ..ProviderSettings::default()
+        };
+        let (res, _) = plan_install_package_via(
+            "left-pad",
+            Some("cargo"),
+            &providers,
+            &host,
+            &[&npm, &cargo],
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(res.provider, "cargo");
+        // A pinned provider that cannot supply the name does not fall back to another one.
+        let only_npm = Fake {
+            id: "cargo",
+            gate: SearchGate::Always,
+            names: vec![],
+        };
+        assert!(
+            plan_install_package_via(
+                "left-pad",
+                Some("cargo"),
+                &providers,
+                &host,
+                &[&npm, &only_npm]
+            )
+            .unwrap()
+            .is_none()
+        );
+        // Unknown / inactive providers resolve to nothing.
+        assert!(
+            plan_install_package_via(
+                "left-pad",
+                Some("bogus"),
+                &providers,
+                &host,
+                &[&npm, &cargo]
+            )
+            .unwrap()
+            .is_none()
+        );
     }
 }

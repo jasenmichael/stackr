@@ -38,7 +38,7 @@ Doctor → Settings.
 | **Dashboard** | Same tiles and Versions controls as desktop; attention = enabled but not installed, or a broken app file |
 | **Apps** | Same as desktop: search/Refresh; status chips; Refresh versions / Update all; Category; Sort; Stack; always-visible card actions; expand for info / Validate / Enable+install / Diff/Reset / pin / user-config form |
 | **Services** | Add service (form → Save); standalone Config form; Start/Stop; app → User config. MCP on Settings only |
-| **Settings** | Edit/save `stackr.yml`; MCP host/port save + **Start/Stop mcp-server**; host profile, providers editor, cache; **Packages** list/add/remove (`stackr.yml` `packages:`), **Install now** (`stackr install-package`) and **Apply packages** (`stackr apply`), both behind a dry-run plan confirm; skills list/add/remove/update/sync (`stackr.yml` `skills:` + npx); path inventory (`webui.yml` reserved/unused); appearance note (theme toggle in sidebar). Same contract as desktop (gui also offers Open in editor) |
+| **Settings** | Edit/save `stackr.yml`; MCP host/port save + **Start/Stop mcp-server**; host profile, providers editor, cache; **Packages** list/add/remove (`stackr.yml` `packages:`), **Install now** (`stackr install-package`) and **Apply packages** (`stackr apply`), both behind a dry-run plan confirm; **Search** (`GET /api/packages/search?q=` → `stackr search --json`) lists hits by manager with **Add** (name to `packages:`) and **Install** (`install-package --provider <hit's manager>`, or `enable --install` for stackr app hits); skills list/add/remove/update/sync (`stackr.yml` `skills:` + npx); path inventory (`webui.yml` reserved/unused); appearance note (theme toggle in sidebar). Same contract as desktop (gui also offers Open in editor) |
 
 ### APIs
 
@@ -47,6 +47,7 @@ Doctor → Settings.
 | `POST /api/run` | Allowlisted CLI argv + dry-run. Requires bearer auth; never accepts `sudoPassword`. |
 | `WS /ws/run` | Authenticated live mutate stream: client sends `{type:"run",args,sudoPassword?}`; server emits JSON `{type:"line"\|"done"\|"error",…}` (stdout/stderr lines). |
 | `GET /api/run-stream` | Authenticated SSE fallback when WebSocket is blocked (`?args=` JSON array; no sudo password). |
+| `GET /api/packages/search?q=` | `stackr --json search <q>` hits (query must look like a package name) |
 | `GET /api/settings` | dir, bin, effective stackr.yml, `skills`, `packages`, `providers`, host, cache, paths |
 | `PUT /api/config/stackr-yml` | save user-edited stackr.yml |
 | `GET/PUT /api/config/mcp-server` | mcp-server.yml |

@@ -199,6 +199,58 @@ async function installPackageNow() {
   await act('install-package', ['install-package', name], true)
 }
 
+type PackageHit = {
+  name: string
+  provider: string
+  version?: string
+  description?: string
+  managerInstalled: boolean
+  kind: 'registry' | 'recipe'
+}
+
+const searchQuery = ref('')
+const searching = ref(false)
+const searchError = ref('')
+const searchedFor = ref('')
+const searchHits = ref<PackageHit[]>([])
+
+async function searchPackages() {
+  const q = searchQuery.value.trim()
+  if (!q) {
+    searchError.value = 'Enter a package name to search for.'
+    return
+  }
+  searching.value = true
+  searchError.value = ''
+  try {
+    const res = await $fetch<{ ok: boolean; query: string; hits: PackageHit[]; error: string | null }>(
+      '/api/packages/search',
+      { query: { q } },
+    )
+    searchedFor.value = res.query
+    searchHits.value = res.hits
+    if (!res.ok) searchError.value = res.error || 'Search failed. Try again.'
+  }
+  catch (e: unknown) {
+    searchError.value = e instanceof Error ? e.message : String(e)
+  }
+  finally {
+    searching.value = false
+  }
+}
+
+async function addHit(hit: PackageHit) {
+  await act('packages', ['packages', 'add', hit.name], false)
+}
+
+async function installHit(hit: PackageHit) {
+  if (hit.kind === 'recipe') {
+    await act('install-package', ['enable', hit.name, '--install'], true)
+    return
+  }
+  await act('install-package', ['install-package', hit.name, '--provider', hit.provider], true)
+}
+
 async function applyPackages() {
   await act('apply', ['apply'], true)
 }
@@ -344,6 +396,7 @@ const cache = computed(() => (data.value?.cache || null) as Record<string, unkno
         <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">
           <code>packages:</code> in stackr.yml. Apply installs each one with the first available
           manager in <code>prefer</code> order. Remove takes a package off the list; it does not uninstall it.
+          Search finds a package across managers. Install on a result uses that result's manager; Add saves only the name, so Apply still picks the manager from <code>prefer</code>.
         </div>
         <div v-if="!desiredPackages.length" class="muted" style="margin-top: 0.65rem; font-size: 0.85rem">
           No packages yet. Add one by name, then Apply.
@@ -392,6 +445,74 @@ const cache = computed(() => (data.value?.cache || null) as Record<string, unkno
         <div class="muted" style="margin-top: 0.4rem; font-size: 0.8rem">
           Install now installs the typed name without adding it to the list. Install and Apply show the plan first.
         </div>
+
+        <form role="search" class="toolbar" style="margin-top: 1rem; flex-wrap: wrap" @submit.prevent="searchPackages">
+          <label class="sr-only" for="package-search">Search package managers</label>
+          <input
+            id="package-search"
+            v-model="searchQuery"
+            class="input"
+            type="search"
+            name="package-search"
+            placeholder="Search packages, e.g. ripgrep…"
+            autocomplete="off"
+            spellcheck="false"
+            translate="no"
+          >
+          <button type="submit" class="btn" :disabled="searching">
+            {{ searching ? 'Searching…' : 'Search' }}
+          </button>
+        </form>
+        <div class="muted" role="status" aria-live="polite" style="margin-top: 0.4rem; font-size: 0.8rem">
+          <template v-if="searching">
+            Searching host and portable package managers. This can take up to a minute.
+          </template>
+          <template v-else-if="searchedFor && !searchError">
+            {{ searchHits.length ? `${searchHits.length} result${searchHits.length === 1 ? '' : 's'} for “${searchedFor}”.` : `No matches for “${searchedFor}”. Check the spelling or try a shorter name.` }}
+          </template>
+        </div>
+        <div v-if="searchError" class="err" style="margin-top: 0.5rem">
+          {{ searchError }}
+        </div>
+        <ul v-if="searchHits.length" style="list-style: none; margin: 0.5rem 0 0; padding: 0" aria-label="Search results">
+          <li
+            v-for="hit in searchHits"
+            :key="`${hit.provider}:${hit.name}`"
+            class="settings-row"
+            style="align-items: start; margin-top: 0.45rem"
+          >
+            <div style="min-width: 0">
+              <code translate="no" style="overflow-wrap: anywhere">{{ hit.name }}</code>
+              <span class="pill" style="margin-left: 0.4rem" translate="no">{{ hit.kind === 'recipe' ? 'stackr app' : hit.provider }}</span>
+              <span v-if="hit.version" class="muted" style="margin-left: 0.4rem; font-size: 0.8rem; font-variant-numeric: tabular-nums" translate="no">{{ hit.version }}</span>
+              <span v-if="!hit.managerInstalled" class="muted" style="margin-left: 0.4rem; font-size: 0.8rem">{{ hit.provider }} not installed</span>
+              <div v-if="hit.description && hit.description !== hit.name" class="muted" style="font-size: 0.8rem; margin-top: 0.15rem">
+                {{ hit.description }}
+              </div>
+            </div>
+            <div class="toolbar" style="flex-shrink: 0">
+              <button
+                v-if="hit.kind === 'registry'"
+                type="button"
+                class="btn"
+                :disabled="!!busy || desiredPackages.includes(hit.name)"
+                :aria-label="desiredPackages.includes(hit.name) ? `${hit.name} is already in packages` : `Add ${hit.name} to packages`"
+                @click="addHit(hit)"
+              >
+                {{ desiredPackages.includes(hit.name) ? 'In packages' : 'Add' }}
+              </button>
+              <button
+                type="button"
+                class="btn"
+                :disabled="!!busy"
+                :aria-label="hit.kind === 'recipe' ? `Enable and install the ${hit.name} app` : `Install ${hit.name} with ${hit.provider}`"
+                @click="installHit(hit)"
+              >
+                {{ hit.kind === 'recipe' ? 'Enable and install' : 'Install' }}
+              </button>
+            </div>
+          </li>
+        </ul>
       </div>
 
       <div class="card">

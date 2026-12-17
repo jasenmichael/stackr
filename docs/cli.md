@@ -78,7 +78,7 @@ stackr init [--bootstrap nix]       # write detected user-level provider prefere
 stackr providers prefer [npm cargo nix…]  # show or set ordered PM preference
 stackr packages list|add|remove <name>    # desired-state package names in stackr.yml
 stackr search <query>               # host PMs if present + portable PMs + recipes
-stackr install-package <name>       # install via prefer order (no recipe required)
+stackr install-package <name> [--provider <id>]  # install via prefer order, or only <id> (no recipe)
 stackr apply                        # install every packages: entry (--yes for headless)
 stackr doctor [--fix]               # includes PATH shadow warnings (informational)
 stackr setup [--apps a,b] [--purge c] [--yes]

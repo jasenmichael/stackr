@@ -232,6 +232,10 @@ pub enum Command {
     InstallPackage {
         /// Package name (e.g. ripgrep, cowsay)
         name: String,
+        /// Use only this package manager (e.g. the provider a search hit came from)
+        /// instead of the prefer order.
+        #[arg(long)]
+        provider: Option<String>,
     },
     /// Install every desired-state package from `stackr.yml` packages:
     Apply,

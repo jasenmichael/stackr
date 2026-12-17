@@ -30,6 +30,10 @@ Compare [v0.6.2...v1.0.0](https://github.com/jasenmichael/stackr/compare/v0.6.2.
   bootstraps core nix first when nix is preferred/enabled but missing.
 - Web UI Settings: host profile, providers editor, cache status, and `stackr init`. Apps: override badges, adopt/override actions, and optional `how`/`owner` from status JSON. Doctor/Dashboard show the host card. App status JSON includes schema-2 `how`/`owner` when recorded.
 - Web UI and desktop GUI Settings: **Packages** card to list/add/remove `stackr.yml` `packages:`, install one package by name (`install-package`), and Apply all (`apply`), each behind a dry-run plan confirm.
+- Package search in web UI and desktop Settings → Packages: search host and portable package
+  managers plus stackr apps, then Add a hit to `packages:` or Install it with that hit's
+  manager. `stackr install-package --provider <id>` (and MCP `install_package` `provider`)
+  pins one manager instead of the prefer order.
 - Desktop GUI mirrors the same host/providers/cache surfaces and Apps override/adopt actions via CLI JSON.
 - MCP stdio/HTTP tool parity with major CLI commands via shared `stackr_core::cliwrap::mcp_tools`
   (`plan`/`install`/`update`/`uninstall`/`enable`/`disable`, host/cache/init/override/adopt,

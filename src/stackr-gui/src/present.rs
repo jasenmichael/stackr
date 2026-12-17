@@ -1554,6 +1554,62 @@ fn csv_to_yaml_list(raw: &str) -> String {
         .join(", ")
 }
 
+/// One `stackr search --json` hit (core `pkgsearch::SearchHit`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PkgHit {
+    pub name: String,
+    pub provider: String,
+    pub version: Option<String>,
+    pub description: Option<String>,
+    pub manager_installed: bool,
+    /// Local stackr app file rather than a package-manager index entry.
+    pub recipe: bool,
+}
+
+/// Package-name style search query: starts with a letter, digit or `@`, then only
+/// `A-Za-z0-9._+@/-`, at most 100 chars. Rejects flags and whitespace.
+pub fn valid_search_query(q: &str) -> bool {
+    let mut chars = q.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    q.len() <= 100
+        && (first.is_ascii_alphanumeric() || first == '@')
+        && chars.all(|c| c.is_ascii_alphanumeric() || "._+@/-".contains(c))
+}
+
+pub fn parse_search_hits(json: &str) -> Result<Vec<PkgHit>> {
+    let v: serde_json::Value = serde_json::from_str(json.trim()).context("search json")?;
+    let rows = v.as_array().context("search json is not a list")?;
+    Ok(rows
+        .iter()
+        .filter_map(|h| {
+            Some(PkgHit {
+                name: h["name"].as_str()?.to_string(),
+                provider: h["provider"].as_str()?.to_string(),
+                version: h["version"].as_str().map(str::to_string),
+                description: h["description"].as_str().map(str::to_string),
+                manager_installed: h["manager-installed"].as_bool().unwrap_or(false),
+                recipe: h["kind"].as_str() == Some("recipe"),
+            })
+        })
+        .collect())
+}
+
+/// Install argv for a hit: pinned provider for registry hits, enable+install for apps.
+pub fn hit_install_args(hit: &PkgHit) -> Vec<String> {
+    if hit.recipe {
+        vec!["enable".into(), hit.name.clone(), "--install".into()]
+    } else {
+        vec![
+            "install-package".into(),
+            hit.name.clone(),
+            "--provider".into(),
+            hit.provider.clone(),
+        ]
+    }
+}
+
 /// Parsed `stackr host scan --json` / `cache/host.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct HostCard {
@@ -2315,6 +2371,40 @@ mod tests {
                 .is_empty()
         );
         assert!(!StackrYmlDraft::default().to_yaml().contains("packages"));
+    }
+
+    #[test]
+    fn search_query_validation() {
+        for ok in ["ripgrep", "@scope/pkg", "g++", "python3.12"] {
+            assert!(valid_search_query(ok), "{ok}");
+        }
+        for bad in ["", "-rf", "--json", "a b", "x;y", ".hidden"] {
+            assert!(!valid_search_query(bad), "{bad}");
+        }
+        assert!(!valid_search_query(&"x".repeat(101)));
+    }
+
+    #[test]
+    fn search_hits_parse_and_pick_install_args() {
+        let hits = parse_search_hits(
+            r#"[{"name":"ripgrep","provider":"cargo","version":"16.0.0","manager-installed":true,"kind":"registry"},
+                {"name":"ripgrep","provider":"recipe","description":"ripgrep","manager-installed":true,"kind":"recipe"},
+                {"provider":"npm"}]"#,
+        )
+        .unwrap();
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].version.as_deref(), Some("16.0.0"));
+        assert!(hits[0].manager_installed && !hits[0].recipe);
+        assert_eq!(
+            hit_install_args(&hits[0]),
+            ["install-package", "ripgrep", "--provider", "cargo"]
+        );
+        assert_eq!(
+            hit_install_args(&hits[1]),
+            ["enable", "ripgrep", "--install"]
+        );
+        assert!(wants_plan(&hit_install_args(&hits[1])));
+        assert!(parse_search_hits("{}").is_err());
     }
 
     #[test]
