@@ -105,4 +105,21 @@ grep -q 'refusing leftover CLI archive stackr-cli-x86_64-unknown-linux-musl.tar.
   fail "leftover stackr-cli archive: unexpected message:
 $out"
 
+# --- Case 4: short archives present but a .sha256 sidecar missing must fail.
+c4="$tmp/missing-sha"
+mkdir -p "$c4"
+for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do
+  make_fake "$c4" "stackr-$t"
+done
+"$script" "$c4" >/dev/null
+rm -f "$c4/stackr-x86_64-linux.tar.gz.sha256"
+set +e
+out=$("$script" "$c4" 2>&1)
+rc=$?
+set -e
+[ "$rc" -ne 0 ] || fail "missing .sha256 sidecar: expected non-zero exit, got 0"
+grep -q 'missing CLI checksum stackr-x86_64-linux.tar.gz.sha256' <<<"$out" ||
+  fail "missing .sha256 sidecar: message does not name the checksum:
+$out"
+
 echo "rename-cli-archives.test.sh: ok"

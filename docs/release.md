@@ -101,9 +101,10 @@ The npm package downloads `stackr-<arch>-linux|darwin.tar.gz` for its own versio
 cargo-dist triple to `stackr-<arch>-linux|darwin.tar.gz` before signing. Leftover detection
 matches **CLI** names only (`stackr-{x86_64,aarch64}-<triple>` / `stackr-cli-*`) so package
 archives that keep cargo-dist names are left alone; rename then requires every name in
-`scripts/cli-archive-names.sh` (all four short CLI archives) before signing. `install.sh`,
-`src/npm/install.js`, and `stackr update stackr` all request those short names
-(`Platform::cli_archive_name`). `scripts/rewrite-cli-release-notes.sh` rewrites the
+`scripts/cli-archive-names.sh` (all four short CLI archives) and each archive's `.sha256`
+sidecar before signing. `install.sh`, `src/npm/install.js`, and `stackr update stackr` all
+request those short names (`Platform::cli_archive_name`). npm verifies `SHA256SUMS` before
+extract and caps redirects. `scripts/rewrite-cli-release-notes.sh` rewrites the
 GitHub Release download table to match. `scripts/check-cli-archive-contract.sh` (in
 `mise run lint`; sources the same `cli-archive-names.sh`) locks the consumer/publisher
 contract. Releases on the short-name line publish `stackr-<arch>-linux|darwin.tar.gz`;

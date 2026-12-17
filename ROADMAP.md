@@ -3,7 +3,7 @@
 Where stackr is headed. [SPEC.md](SPEC.md) is the source of truth;
 [decisions.md](.agents/docs/decisions.md) records why things are the way they are.
 
-## Done (last tag v0.6.0; development tip → release v0.6.2)
+## Done (last tag v0.6.2; development tip → release v1.0.0)
 
 Milestones M0–M4 from SPEC §14: app files and core sync, the runner with PATH refresh,
 plans and locking, version checks and pins, `github-release`, `doctor` and `setup`, external
