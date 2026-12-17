@@ -32,7 +32,8 @@ Compare [v0.6.2...v1.0.0](https://github.com/jasenmichael/stackr/compare/v0.6.2.
 - Desktop GUI mirrors the same host/providers/cache surfaces and Apps override/adopt actions via CLI JSON.
 - MCP stdio/HTTP tool parity with major CLI commands via shared `stackr_core::cliwrap::mcp_tools`
   (`plan`/`install`/`update`/`uninstall`/`enable`/`disable`, host/cache/init/override/adopt,
-  stacks, schema/app_validate). stdio mutates require `yes: true`; HTTP keeps bearer auth.
+  stacks, schema/app_validate, and desired-state `packages_list`/`packages_add`/
+  `packages_remove`/`providers_prefer`/`search`/`install_package`/`apply`). stdio mutates require `yes: true`; HTTP keeps bearer auth.
 - Per-app `provider`, `local`, and `external` overrides in
   `$STACKR_DIR/config/apps/<id>.yml`, managed by `stackr override` and shown by
   app status/list output and `stackr info`. Override files reject shell and unknown fields.

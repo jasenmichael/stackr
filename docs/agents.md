@@ -87,6 +87,10 @@ Or `"command": "stackr-mcp"` if that binary is on `PATH` / `STACKR_MCP`.
 | `override` / `adopt` | Per-app override / claim PATH installs (mutate gated like install) |
 | `skills_*` | `stackr skills …` (needs Node) |
 | `stacks_*` | `stackr stack list\|add\|sync\|remove` (mutate gated) |
+| `packages_list` / `search` | Read desired-state `packages:` / search PMs and custom recipes |
+| `packages_add` / `packages_remove` | Edit `stackr.yml` `packages:` only (no install/uninstall); mutate gated |
+| `providers_prefer` | No `order`: read `providers.prefer`. With `order`: set it (mutate gated) |
+| `install_package` / `apply` | Install one package by name / every `packages:` entry via preferred PMs (mutate gated) |
 
 stdio and HTTP MCP expose the **same** tool names. HTTP still requires loopback `Host` +
 bearer token. MCP does **not** collect sudo passwords; for `sudo: true` apps prefer CLI /

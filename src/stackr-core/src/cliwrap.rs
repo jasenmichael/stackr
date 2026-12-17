@@ -314,6 +314,67 @@ pub fn adopt(
     run_json_owned(dir, yes, dry_run, rest)
 }
 
+/// Desired-state package names from `stackr.yml` `packages:`.
+pub fn packages_list(dir: Option<&Path>) -> Result<Value> {
+    run_json(dir, &["packages", "list"])
+}
+
+/// Add or remove one `packages:` entry (surgical `stackr.yml` edit; no install).
+pub fn packages_edit(
+    dir: Option<&Path>,
+    op: &str,
+    name: &str,
+    yes: bool,
+    dry_run: bool,
+) -> Result<Value> {
+    if !matches!(op, "add" | "remove") {
+        return Err(Error::Other(format!(
+            "packages op must be add|remove, got {op}"
+        )));
+    }
+    run_json_owned(
+        dir,
+        yes,
+        dry_run,
+        vec!["packages".into(), op.into(), name.into()],
+    )
+}
+
+/// Show (empty `order`) or set `providers.prefer`.
+pub fn providers_prefer(
+    dir: Option<&Path>,
+    order: &[&str],
+    yes: bool,
+    dry_run: bool,
+) -> Result<Value> {
+    let mut rest = vec!["providers".to_string(), "prefer".into()];
+    rest.extend(order.iter().map(|s| (*s).to_string()));
+    if order.is_empty() {
+        return run_json_owned(dir, false, false, rest);
+    }
+    run_json_owned(dir, yes, dry_run, rest)
+}
+
+/// Search host/portable package managers and custom recipes.
+pub fn search(dir: Option<&Path>, query: &str) -> Result<Value> {
+    run_json(dir, &["search", query])
+}
+
+/// Install one package via preferred PMs (no recipe).
+pub fn install_package(dir: Option<&Path>, name: &str, yes: bool, dry_run: bool) -> Result<Value> {
+    run_json_owned(
+        dir,
+        yes,
+        dry_run,
+        vec!["install-package".into(), name.into()],
+    )
+}
+
+/// Install every desired-state package from `packages:`.
+pub fn apply(dir: Option<&Path>, yes: bool, dry_run: bool) -> Result<Value> {
+    run_json_owned(dir, yes, dry_run, vec!["apply".into()])
+}
+
 pub fn stacks_list(dir: Option<&Path>) -> Result<Value> {
     run_json(dir, &["stack", "list"])
 }
@@ -583,6 +644,41 @@ pub mod mcp_tools {
                 json!({ "type": "object", "properties": { "names": { "type": "array", "items": { "type": "string" } } } }),
             ),
             tool(
+                "packages_list",
+                "List desired-state packages (stackr.yml packages:)",
+                json!({ "type": "object", "properties": {} }),
+            ),
+            tool(
+                "packages_add",
+                "Add a package name to stackr.yml packages: (no install; mutate; stdio needs yes:true)",
+                json!({ "type": "object", "properties": { "name": { "type": "string" }, "yes": { "type": "boolean" }, "dry_run": { "type": "boolean" } }, "required": ["name"] }),
+            ),
+            tool(
+                "packages_remove",
+                "Remove a package name from stackr.yml packages: (does not uninstall; mutate; stdio needs yes:true)",
+                json!({ "type": "object", "properties": { "name": { "type": "string" }, "yes": { "type": "boolean" }, "dry_run": { "type": "boolean" } }, "required": ["name"] }),
+            ),
+            tool(
+                "providers_prefer",
+                "Show providers.prefer, or set it when order is non-empty (set is a mutate; stdio needs yes:true)",
+                json!({ "type": "object", "properties": { "order": { "type": "array", "items": { "type": "string" } }, "yes": { "type": "boolean" }, "dry_run": { "type": "boolean" } } }),
+            ),
+            tool(
+                "search",
+                "Search package managers and custom recipes (stackr --json search <query>)",
+                json!({ "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"] }),
+            ),
+            tool(
+                "install_package",
+                "Install a package by name via preferred PMs, no recipe (mutate; stdio needs yes:true)",
+                json!({ "type": "object", "properties": { "name": { "type": "string" }, "yes": { "type": "boolean" }, "dry_run": { "type": "boolean" } }, "required": ["name"] }),
+            ),
+            tool(
+                "apply",
+                "Install every desired-state package from packages: (mutate; stdio needs yes:true)",
+                json!({ "type": "object", "properties": { "yes": { "type": "boolean" }, "dry_run": { "type": "boolean" } } }),
+            ),
+            tool(
                 "stacks_list",
                 "List external stacks (stackr --json stack list)",
                 json!({ "type": "object", "properties": {} }),
@@ -652,6 +748,13 @@ pub mod mcp_tools {
             "skills_add",
             "skills_remove",
             "skills_update",
+            "packages_list",
+            "packages_add",
+            "packages_remove",
+            "providers_prefer",
+            "search",
+            "install_package",
+            "apply",
             "stacks_list",
             "stacks_add",
             "stacks_sync",
@@ -898,6 +1001,37 @@ pub mod mcp_tools {
                 let refs: Vec<&str> = names.iter().map(String::as_str).collect();
                 super::skills_update(dir, &refs)
             }
+            "packages_list" => super::packages_list(dir),
+            "packages_add" | "packages_remove" => {
+                let package = require_str(args, "name")?;
+                let flags = mutate_flags(args, policy)?;
+                let op = if name == "packages_add" {
+                    "add"
+                } else {
+                    "remove"
+                };
+                super::packages_edit(dir, op, package, flags.yes, flags.dry_run)
+            }
+            "providers_prefer" => {
+                let order = str_list(args, "order");
+                let refs: Vec<&str> = order.iter().map(String::as_str).collect();
+                if refs.is_empty() {
+                    super::providers_prefer(dir, &[], false, false)
+                } else {
+                    let flags = mutate_flags(args, policy)?;
+                    super::providers_prefer(dir, &refs, flags.yes, flags.dry_run)
+                }
+            }
+            "search" => super::search(dir, require_str(args, "query")?),
+            "install_package" => {
+                let name = require_str(args, "name")?;
+                let flags = mutate_flags(args, policy)?;
+                super::install_package(dir, name, flags.yes, flags.dry_run)
+            }
+            "apply" => {
+                let flags = mutate_flags(args, policy)?;
+                super::apply(dir, flags.yes, flags.dry_run)
+            }
             "stacks_list" => super::stacks_list(dir),
             "stacks_add" => {
                 let flags = mutate_flags(args, policy)?;
@@ -965,6 +1099,65 @@ pub mod mcp_tools {
             )
             .unwrap_err();
             assert!(err.to_string().contains("yes:true"), "{err}");
+        }
+
+        #[test]
+        fn catalog_includes_desired_state_tools() {
+            let tools = tools_list();
+            let listed: Vec<_> = tools
+                .iter()
+                .filter_map(|t| t.get("name").and_then(|n| n.as_str()))
+                .collect();
+            for want in [
+                "packages_list",
+                "packages_add",
+                "packages_remove",
+                "providers_prefer",
+                "search",
+                "install_package",
+                "apply",
+            ] {
+                assert!(listed.contains(&want), "tools/list missing {want}");
+                assert!(tool_names().contains(&want), "tool_names missing {want}");
+            }
+            assert_eq!(listed.len(), tool_names().len());
+        }
+
+        #[test]
+        fn stdio_desired_state_mutates_require_yes() {
+            for (tool, args) in [
+                ("packages_add", json!({ "name": "jq" })),
+                ("packages_remove", json!({ "name": "jq" })),
+                ("providers_prefer", json!({ "order": ["nix", "apt"] })),
+                ("install_package", json!({ "name": "jq" })),
+                ("apply", json!({})),
+            ] {
+                let err =
+                    call_tool(None, tool, &args, MutatePolicy::RequireExplicitYes).unwrap_err();
+                assert!(err.to_string().contains("yes:true"), "{tool}: {err}");
+            }
+        }
+
+        #[test]
+        fn desired_state_tools_require_their_arguments() {
+            for (tool, key) in [
+                ("packages_add", "name"),
+                ("packages_remove", "name"),
+                ("install_package", "name"),
+                ("search", "query"),
+            ] {
+                let err = call_tool(
+                    None,
+                    tool,
+                    &json!({ "yes": true }),
+                    MutatePolicy::RequireExplicitYes,
+                )
+                .unwrap_err();
+                assert!(
+                    err.to_string().contains(&format!("{key} required")),
+                    "{tool}: {err}"
+                );
+            }
         }
 
         #[test]

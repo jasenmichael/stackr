@@ -131,9 +131,33 @@ mod tests {
             "stacks_list",
             "schema",
             "app_validate",
+            "packages_list",
+            "packages_add",
+            "packages_remove",
+            "providers_prefer",
+            "search",
+            "install_package",
+            "apply",
         ] {
             assert!(names.contains(&want), "missing {want} in {names:?}");
         }
+    }
+
+    #[test]
+    fn apply_without_yes_is_tool_error() {
+        let resp = handle(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": { "name": "apply", "arguments": {} }
+            }),
+            None,
+        )
+        .unwrap();
+        assert_eq!(resp["result"]["isError"], true);
+        let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("yes:true"), "{text}");
     }
 
     #[test]
