@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md) · Issue: #40 · Branch: `1.0.0` · PR: —
 
-Flint implements. Forge reviews. **Integrator** (router) owns CHANGELOG/plan/status merges.
+Forge implements. Flint reviews. **Integrator** (router) owns CHANGELOG/plan/status merges.
 
 Security gates G0→G5 in spec. T2+T3 first; T1/T4 wait for G0.
 
@@ -13,7 +13,7 @@ Security gates G0→G5 in spec. T2+T3 first; T1/T4 wait for G0.
 
 ## Checkpoint G0
 
-- [x] T2+T3 merged to `1.0.0`; Forge review; no unauthenticated mutate route remains
+- [x] T2+T3 merged to `1.0.0`; Flint review; no unauthenticated mutate route remains
 
 ## Phase 0b: After G0
 

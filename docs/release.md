@@ -12,6 +12,12 @@ the stackr CLI). That script reads commits since the last `v*` tag, writes
 `VERSION`, `src/Cargo.toml`, `src/Cargo.lock`, and `src/npm/package.json`, commits
 `chore: release vX.Y.Z`, pushes that tag, and starts `.github/workflows/release.yml`.
 
+To cut a major while still on `0.x` (for example **1.0.0**), run
+`node scripts/workspace/release.mjs prepare --bump major` on the ship lane first.
+That moves `[Unreleased]` into a dated `## [X.Y.Z]` section and sets `VERSION`.
+`version-bump.mjs` then prefers that prepared `VERSION` over the auto minor bump
+when the changelog already has that release heading.
+
 The GitHub Release title is always the tag itself (`v0.6.2`), never the changelog
 heading (`0.6.2 - 2026-12-08`). The release notes still come from `CHANGELOG.md`.
 

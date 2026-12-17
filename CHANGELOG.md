@@ -11,6 +11,11 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
+Release [v1.0.0](https://github.com/jasenmichael/stackr/releases/tag/v1.0.0).
+Compare [v0.6.2...v1.0.0](https://github.com/jasenmichael/stackr/compare/v0.6.2...v1.0.0).
+
 ### Added
 
 - Desired-state package manager foundation (#41): `stackr.yml` `packages:` list
@@ -25,7 +30,6 @@ A merge to `main` creates the next tag from the commits. Signing is in
 - MCP stdio/HTTP tool parity with major CLI commands via shared `stackr_core::cliwrap::mcp_tools`
   (`plan`/`install`/`update`/`uninstall`/`enable`/`disable`, host/cache/init/override/adopt,
   stacks, schema/app_validate). stdio mutates require `yes: true`; HTTP keeps bearer auth.
-
 - Per-app `provider`, `local`, and `external` overrides in
   `$STACKR_DIR/config/apps/<id>.yml`, managed by `stackr override` and shown by
   app status/list output and `stackr info`. Override files reject shell and unknown fields.
@@ -37,19 +41,6 @@ A merge to `main` creates the next tag from the commits. Signing is in
   with Cargo. It supports an HTTPS `STACKR_REPO`, optional `STACKR_BRANCH` and
   commit-pinning `STACKR_REF`, prints the resolved SHA with an unsigned warning,
   and installs only the CLI.
-
-### Security
-
-- Downloads now use a SHA-256 content-addressed cache under
-  `$STACKR_CACHE_DIR` or the XDG cache directory. Cache reads and writes verify
-  content, use atomic mode-`0600` files, enforce HTTPS redirects and a 10 GiB
-  default blob cap, and admit only recipe-checksummed artifacts to `shared/`.
-- Core Nix and Cursor installers no longer pipe network responses into shells. They use
-  pinned release URLs, separately published SHA-256 files, and stackr-pinned checksums.
-- Loopback control planes now use per-process 256-bit tokens stored mode `0600` under
-  `$STACKR_DIR/run/`: HTTP MCP requires bearer auth, a loopback `Host`, and bounded
-  request bodies; every Web UI mutation requires bearer auth, a loopback `Host`, and
-  same-origin browser requests. Sudo passwords are WebSocket-only.
 
 ### Changed
 
@@ -75,10 +66,18 @@ A merge to `main` creates the next tag from the commits. Signing is in
   chips did nothing.
 - GitHub release titles now match the tag (e.g. `v0.6.2`) instead of the changelog heading.
 
-### Commits
+### Security
 
-Commits since `v0.6.2` will be listed on the next release PR.
-Compare: [v0.6.2...development](https://github.com/jasenmichael/stackr/compare/v0.6.2...development).
+- Downloads now use a SHA-256 content-addressed cache under
+  `$STACKR_CACHE_DIR` or the XDG cache directory. Cache reads and writes verify
+  content, use atomic mode-`0600` files, enforce HTTPS redirects and a 10 GiB
+  default blob cap, and admit only recipe-checksummed artifacts to `shared/`.
+- Core Nix and Cursor installers no longer pipe network responses into shells. They use
+  pinned release URLs, separately published SHA-256 files, and stackr-pinned checksums.
+- Loopback control planes now use per-process 256-bit tokens stored mode `0600` under
+  `$STACKR_DIR/run/`: HTTP MCP requires bearer auth, a loopback `Host`, and bounded
+  request bodies; every Web UI mutation requires bearer auth, a loopback `Host`, and
+  same-origin browser requests. Sudo passwords are WebSocket-only.
 
 ## [0.6.2] - 2026-12-08
 
@@ -277,7 +276,8 @@ Full tag history: [commits on `v0.0.1`](https://github.com/jasenmichael/stackr/c
 - **CLI core.** Declarative app files, core sync, plans, PATH probe, doctor, setup, stacks,
   self-update foundations.
 
-[Unreleased]: https://github.com/jasenmichael/stackr/compare/v0.6.2...development
+[unreleased]: https://github.com/jasenmichael/stackr/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/jasenmichael/stackr/compare/v0.6.2...v1.0.0
 [0.6.2]: https://github.com/jasenmichael/stackr/compare/v0.4.2...v0.6.2
 [0.4.2]: https://github.com/jasenmichael/stackr/releases/tag/v0.4.2
 [0.4.1]: https://github.com/jasenmichael/stackr/releases/tag/v0.4.1

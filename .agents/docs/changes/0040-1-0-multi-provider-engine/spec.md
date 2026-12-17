@@ -39,8 +39,8 @@ Linux-first multi-provider declarative engine on branch `1.0.0`: harden loopback
 ## Locked decisions
 
 1. Name stays `stackr` / `stackr-core`.
-2. Work on branch `1.0.0`; PRs into it stay draft until Forge reviews.
-3. Flint implements; Forge reviews.
+2. Ship lane is `development` (former `1.0.0` tip fast-forwarded); the single PR into `main` stays draft until Flint reviews.
+3. Forge implements; Flint reviews.
 4. Adopted uninstall = release claim only (forever default).
 5. `--yes` may run `sudo apt-get --only-upgrade` only when `apt ∈ providers.allow_sudo` **and** loopback mutate auth (R2) has shipped.
 6. **No `curl | sh` in any core app** (managers and non-managers). Exceptions need an ADR.
@@ -130,7 +130,7 @@ pub trait Provider: Send + Sync {
 - **G2:** R5/R6 + R10 before R9 bootstrap and R12.
 - **G3:** R14 + R9 + R11 Compose lint.
 - **G4:** R12 apt repos.
-- **G5:** Forge full-branch review + SPEC merge.
+- **G5:** Flint full-branch review + SPEC merge.
 
 ## Impact on SPEC.md
 

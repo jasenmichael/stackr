@@ -28,14 +28,14 @@ Release notes rewritten for short CLI archive names (v0.6.0); CLI archive names 
 `stackr-<arch>-linux|darwin.tar.gz` across rename / install.sh / npm / self-update
 (`check-cli-archive-contract.sh`); pending on `fix/cli-archive-guards`: leftover globs
 CLI-only + require all four short archives (`cli-archive-names.sh`). Last published tag
-`v0.6.0`. Tip on `development` is the draft cut **release v0.6.2** (after PR #34 merge repair). Day-to-day
+`v0.6.2`. Tip on `development` is the draft cut **release v1.0.0** (PR #39). Day-to-day
 staging on `development`; release via draft PR → `main`.
 
 ## Next
 
-- Branch `1.0.0`: multi-provider engine (host scan, CAS cache, dir/compose/repo,
-  apt/dnf/pacman/apk, adopt-by-owner, `install.sh` `STACKR_SOURCE`) — issue #40.
-  Forge review; schemas soak on 0.x before cutting a real `v1.0.0` tag.
+- Draft PR #39 `release v1.0.0` (`development` → `main`): multi-provider engine
+  (#40), desired-state packages (#41), adopt-by-owner (#29), apt repo/keyring (#28).
+  Forge implements; Flint reviews; Founder merges when Ready.
 
 ## Later
 

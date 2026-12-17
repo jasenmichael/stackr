@@ -5719,7 +5719,7 @@ dependencies = [
 
 [[package]]
 name = "stackr-cli"
-version = "0.6.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -5741,7 +5741,7 @@ dependencies = [
 
 [[package]]
 name = "stackr-core"
-version = "0.6.2"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "dirs 7.0.0",
@@ -5774,7 +5774,7 @@ dependencies = [
 
 [[package]]
 name = "stackr-gui"
-version = "0.6.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "gpui",
@@ -5786,7 +5786,7 @@ dependencies = [
 
 [[package]]
 name = "stackr-mcp"
-version = "0.6.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -5797,7 +5797,7 @@ dependencies = [
 
 [[package]]
 name = "stackr-mcp-server"
-version = "0.6.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -5811,7 +5811,7 @@ dependencies = [
 
 [[package]]
 name = "stackr-services"
-version = "0.6.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "clap",

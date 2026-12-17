@@ -15,6 +15,39 @@ import {
   UserError, bumpSemver, emit, git, isMain, main, parseArgs, parseSemver, readText, rootFrom,
 } from './lib.mjs';
 
+/** -1 / 0 / 1 like strcmp. Pre-release sorts below the same core. */
+export function cmpSemver(a, b) {
+  const left = parseSemver(a);
+  const right = parseSemver(b);
+  if (!left || !right) throw new UserError(`Not a semantic version: "${!left ? a : b}"`);
+  for (const key of ['major', 'minor', 'patch']) {
+    if (left[key] !== right[key]) return left[key] < right[key] ? -1 : 1;
+  }
+  if (left.pre === right.pre) return 0;
+  if (!left.pre) return 1;
+  if (!right.pre) return -1;
+  return left.pre < right.pre ? -1 : left.pre > right.pre ? 1 : 0;
+}
+
+/** True when CHANGELOG has a dated Keep-a-Changelog heading for this version. */
+export function changelogHasRelease(text, version) {
+  const escaped = String(version).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^## \\[${escaped}\\](?:\\s+-\\s+\\S+)?`, 'm').test(String(text ?? ''));
+}
+
+/**
+ * Prefer a prepared VERSION (from `release.mjs prepare --bump major`) when it is
+ * ahead of both the last tag and the conventional-commit auto bump. That is how
+ * 0.x → 1.0.0 ships: auto bump stays minor while major is 0.
+ */
+export function preferPreparedVersion(tagVersion, autoNext, prepared, changelogText) {
+  if (!prepared || prepared === tagVersion) return autoNext;
+  if (!parseSemver(prepared) || cmpSemver(prepared, tagVersion) <= 0) return autoNext;
+  if (!changelogHasRelease(changelogText, prepared)) return autoNext;
+  if (!autoNext || cmpSemver(prepared, autoNext) > 0) return prepared;
+  return autoNext;
+}
+
 const LOCK_NAMES = [
   'stackr-cli',
   'stackr-core',
@@ -211,8 +244,23 @@ export function planFromGit(root) {
   }
   const log = git(root, ['log', `${tag}..HEAD`, '--pretty=format:%x1e%B'], { allowFail: true }) || '';
   const messages = splitCommits(log);
-  const next = nextVersion(tagVersion, messages);
-  return { tag, current: tagVersion, next, messages: messages.length };
+  const autoNext = nextVersion(tagVersion, messages);
+  let prepared = null;
+  try {
+    prepared = versionFileValue(readText(path.join(root, 'VERSION'), '') || '');
+  } catch {
+    prepared = null;
+  }
+  const changelogText = readText(path.join(root, 'CHANGELOG.md'), '') || '';
+  const next = preferPreparedVersion(tagVersion, autoNext, prepared, changelogText);
+  return {
+    tag,
+    current: tagVersion,
+    next,
+    autoNext,
+    prepared,
+    messages: messages.length,
+  };
 }
 
 export function writeVersionFiles(root, next) {
