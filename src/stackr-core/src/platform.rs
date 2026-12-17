@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::{Error, Result};
+
 /// An OS/arch pair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Platform {
@@ -24,17 +26,29 @@ impl Platform {
     /// Short platform id used in CLI release asset names
     /// (`stackr-<arch>-linux|darwin.tar.gz`). Build triples stay musl / apple-darwin;
     /// published GitHub CLI assets never include `unknown`, `musl`, or `stackr-cli-`.
-    pub fn release_target(&self) -> String {
-        match self.os {
-            "macos" => format!("{}-darwin", self.arch),
-            _ => format!("{}-linux", self.arch),
+    /// Unsupported OS/arch pairs are an error (never silently mapped to linux).
+    pub fn release_target(&self) -> Result<String> {
+        let os = match self.os {
+            "linux" => "linux",
+            "macos" => "darwin",
+            other => {
+                return Err(Error::Other(format!(
+                    "unsupported OS '{other}' (stackr supports linux and macos)"
+                )));
+            }
+        };
+        match self.arch {
+            "x86_64" | "aarch64" => Ok(format!("{}-{os}", self.arch)),
+            other => Err(Error::Other(format!(
+                "unsupported CPU architecture '{other}' (stackr supports x86_64 and aarch64)"
+            ))),
         }
     }
 
     /// Published CLI archive for this platform: `stackr-<arch>-linux|darwin.tar.gz`.
     /// Same string as `scripts/install.sh` and `src/npm/install.js`.
-    pub fn cli_archive_name(&self) -> String {
-        format!("stackr-{}.tar.gz", self.release_target())
+    pub fn cli_archive_name(&self) -> Result<String> {
+        Ok(format!("stackr-{}.tar.gz", self.release_target()?))
     }
 
     /// Whether an app's `platforms` list allows this platform (empty = any).
@@ -70,7 +84,7 @@ mod tests {
         assert!(p.allowed_by(&[]));
         assert!(p.allowed_by(&["linux-x86_64".into()]));
         assert!(!p.allowed_by(&["macos-aarch64".into()]));
-        assert_eq!(p.release_target(), "x86_64-linux");
+        assert_eq!(p.release_target().unwrap(), "x86_64-linux");
     }
 
     /// Contract with install.sh / npm / rename-cli-archives: short names only.
@@ -104,8 +118,8 @@ mod tests {
         ];
         for (os, arch, target, archive) in cases {
             let p = Platform { os, arch };
-            assert_eq!(p.release_target(), target);
-            assert_eq!(p.cli_archive_name(), archive);
+            assert_eq!(p.release_target().unwrap(), target);
+            assert_eq!(p.cli_archive_name().unwrap(), archive);
             assert!(
                 !archive.contains("musl")
                     && !archive.contains("unknown")
@@ -113,5 +127,28 @@ mod tests {
                 "CLI archive must be short: {archive}"
             );
         }
+    }
+
+    #[test]
+    fn release_target_refuses_unsupported_os_and_arch() {
+        let win = Platform {
+            os: "windows",
+            arch: "x86_64",
+        };
+        let err = win.release_target().unwrap_err().to_string();
+        assert!(err.contains("unsupported OS"), "{err}");
+        assert!(err.contains("windows"), "{err}");
+
+        let riscv = Platform {
+            os: "linux",
+            arch: "riscv64",
+        };
+        let err = riscv.release_target().unwrap_err().to_string();
+        assert!(err.contains("unsupported CPU architecture"), "{err}");
+        assert!(err.contains("riscv64"), "{err}");
+
+        // Must not silently map non-macOS to linux.
+        assert!(win.cli_archive_name().is_err());
+        assert!(riscv.cli_archive_name().is_err());
     }
 }

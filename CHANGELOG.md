@@ -11,6 +11,18 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
+### Security
+
+- npm postinstall (`src/npm/install.js`) downloads and checks the release `SHA256SUMS`
+  before extracting, refuses non-HTTPS / downgrade redirects, and caps redirect hops.
+- `Platform::release_target` / `cli_archive_name` refuse unsupported OS/arch instead of
+  silently mapping every non-macOS host to linux.
+
+### Fixed
+
+- `rename-cli-archives.sh` completeness check also requires each CLI archive's `.sha256`
+  sidecar (`install.sh` falls back to that file when minisign is missing).
+
 ## [1.0.0] - 2026-12-16
 
 Release [v1.0.0](https://github.com/jasenmichael/stackr/releases/tag/v1.0.0).

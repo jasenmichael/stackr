@@ -153,7 +153,7 @@ pub fn update_release_binary_with_key(
     let release = client
         .github_release(STACKR_REPO, None)
         .map_err(Error::Network)?;
-    let glob = platform.cli_archive_name();
+    let glob = platform.cli_archive_name()?;
     let asset = github::select_asset(&release, &glob)?;
     let expected = verified_checksum(&key, current_version, client, &release, &asset.name)?;
     out(&format!(
@@ -727,7 +727,7 @@ mod tests {
     };
 
     fn archive_name() -> String {
-        P.cli_archive_name()
+        P.cli_archive_name().unwrap()
     }
 
     #[test]
