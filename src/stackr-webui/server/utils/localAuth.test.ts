@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  checkLocalRequest,
   createLocalToken,
   requiresLocalAuth,
   validateLocalHeaders,
@@ -89,9 +90,75 @@ describe('requiresLocalAuth', () => {
     assert.equal(requiresLocalAuth('/api/run-stream?args=[]', 'GET'), true)
   })
 
-  it('leaves read-only API requests public', () => {
+  it('does not require a token for read-only API requests', () => {
     assert.equal(requiresLocalAuth('/api/apps', 'GET'), false)
     assert.equal(requiresLocalAuth('/api/health', 'HEAD'), false)
+  })
+})
+
+describe('checkLocalRequest', () => {
+  it('rejects non-loopback Host on GET /api/settings without a token', () => {
+    for (const host of ['evil.example', 'evil.example:7437', '192.168.1.5:7437']) {
+      assert.equal(
+        checkLocalRequest('/api/settings', 'GET', new Headers({ host }), TOKEN),
+        'loopback Host required',
+        host,
+      )
+    }
+  })
+
+  it('rejects non-loopback Host on SSR document and asset requests', () => {
+    for (const path of ['/', '/apps', '/settings', '/_nuxt/entry.js']) {
+      assert.equal(
+        checkLocalRequest(path, 'GET', new Headers({ host: 'rebind.example:7437' }), TOKEN),
+        'loopback Host required',
+        path,
+      )
+    }
+  })
+
+  it('rejects missing Host on reads', () => {
+    assert.equal(
+      checkLocalRequest('/api/settings', 'GET', new Headers(), TOKEN),
+      'loopback Host required',
+    )
+  })
+
+  it('rejects cross-origin reads', () => {
+    assert.equal(
+      checkLocalRequest('/api/settings', 'GET', new Headers({
+        host: '127.0.0.1:7437',
+        origin: 'http://evil.example',
+      }), TOKEN),
+      'same-origin request required',
+    )
+  })
+
+  it('allows loopback reads and documents without a token', () => {
+    for (const path of ['/api/settings', '/api/apps', '/']) {
+      assert.equal(
+        checkLocalRequest(path, 'GET', new Headers({ host: '127.0.0.1:7437' }), TOKEN),
+        undefined,
+        path,
+      )
+    }
+  })
+
+  it('still requires the bearer token for mutates, WebSocket and SSE', () => {
+    const host = new Headers({ host: '127.0.0.1:7437' })
+    assert.equal(checkLocalRequest('/api/run', 'POST', host, TOKEN), 'local token required')
+    assert.equal(checkLocalRequest('/ws/run', 'GET', host, TOKEN), 'local token required')
+    assert.equal(
+      checkLocalRequest('/api/run-stream', 'GET', host, TOKEN),
+      'local token required',
+    )
+    assert.equal(
+      checkLocalRequest('/api/run', 'POST', new Headers({
+        host: '127.0.0.1:7437',
+        authorization: `Bearer ${TOKEN}`,
+      }), TOKEN),
+      undefined,
+    )
   })
 })
 

@@ -61,9 +61,12 @@ At each Web UI start, stackr replaces `$STACKR_DIR/run/webui.token` with a rando
 256-bit token and mode `0600`. The server injects it into the same-origin SSR payload;
 there is no token HTTP endpoint. The UI sends bearer auth on every non-GET `/api/**`
 request and the SSE fallback. Browser WebSockets carry the token in a private
-subprotocol because the WebSocket API cannot set custom headers. These routes also
-reject non-loopback `Host` values and cross-origin browser requests. Same-user local
-clients may read the token file and send `Authorization: Bearer <token>`.
+subprotocol because the WebSocket API cannot set custom headers. Every request (pages,
+assets, and GET `/api/**` reads included) must carry a loopback `Host`
+(`localhost`, `127.x.x.x`, `[::1]`); a supplied `Origin` must match it. Other hosts get
+`403`, which blocks DNS-rebinding reads of settings or of the page that carries the
+token. Same-user local clients may read the token file and send
+`Authorization: Bearer <token>`.
 
 ### Sudo
 

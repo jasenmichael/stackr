@@ -38,7 +38,11 @@ function suppliedToken(headers: Headers): string | undefined {
   return websocketToken(headers.get('sec-websocket-protocol'))
 }
 
-/** Central auth policy for browser-facing mutate surfaces. */
+/**
+ * Whether a request needs the bearer token (mutates, WebSocket, SSE run stream).
+ * Every request — including GET `/api/**` and SSR documents — still needs a
+ * loopback `Host` and same-origin `Origin`; see `checkLocalRequest`.
+ */
 export function requiresLocalAuth(path: string, method: string): boolean {
   const pathname = path.split('?', 1)[0]
   if (pathname.startsWith('/ws/') || pathname === '/api/run-stream') {
@@ -46,6 +50,22 @@ export function requiresLocalAuth(path: string, method: string): boolean {
   }
   return pathname.startsWith('/api/')
     && !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
+}
+
+/**
+ * Full request policy used by the server middleware. Every request (GET API,
+ * SSR document, assets) must carry a loopback `Host` and, when present, a
+ * same-origin `Origin` — this blocks DNS-rebinding reads of settings and of the
+ * SSR payload that carries the per-boot token. Mutates, WebSocket and the SSE
+ * run stream additionally need the bearer token.
+ */
+export function checkLocalRequest(
+  path: string,
+  method: string,
+  headers: Headers,
+  expectedToken: string,
+): string | undefined {
+  return validateLocalHeaders(headers, expectedToken, requiresLocalAuth(path, method))
 }
 
 /**

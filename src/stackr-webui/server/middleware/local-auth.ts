@@ -1,19 +1,15 @@
-import {
-  ensureLocalToken,
-  requiresLocalAuth,
-  validateLocalHeaders,
-} from '../utils/localAuth'
+import { checkLocalRequest, ensureLocalToken } from '../utils/localAuth'
 
-/** Authenticate every browser-facing mutation before route code can run. */
+/**
+ * Gate every request before route code or SSR runs: loopback Host + same-origin
+ * on all requests, bearer token on mutates / WebSocket / SSE.
+ */
 export default defineEventHandler((event) => {
-  const path = getRequestURL(event).pathname
-  const method = getMethod(event)
-  if (!requiresLocalAuth(path, method)) return
-
-  const error = validateLocalHeaders(
+  const error = checkLocalRequest(
+    getRequestURL(event).pathname,
+    getMethod(event),
     new Headers(getRequestHeaders(event) as HeadersInit),
     ensureLocalToken(),
-    true,
   )
   if (error) {
     throw createError({ statusCode: 403, statusMessage: error })

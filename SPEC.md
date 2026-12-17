@@ -204,7 +204,7 @@ Core `cargo` declares `{ kind: cli, name: cargo }` for the catalog; installed st
 | `flatpak` | `id`, optional `remote` (default `flathub`), `branch`, `bin` | ensure remote; `flatpak install -y --user`; PATH shim(s) in `~/.local/bin` / `flatpak update --user` / uninstall + remove shims | `flatpak info --user` Version | none |
 | `apt` | `package`, optional `repo` + `keyring` (HTTPS uris, fingerprint pin, `/etc/apt/keyrings` + `signed-by`; reject `trusted=yes` / http) | `sudo /usr/bin/apt-get install -y` / `--only-upgrade` / `remove -y` (recipe **must** set `sudo: true`) | `/usr/bin/dpkg-query -W` | none |
 | `dnf` | `package` | `sudo /usr/bin/dnf install/upgrade/remove -y` (recipe **must** set `sudo: true`) | `rpm -q` | none |
-| `pacman` | `package` | `sudo /usr/bin/pacman -S/-Syu/-R --noconfirm` (recipe **must** set `sudo: true`) | `pacman -Q` | none |
+| `pacman` | `package` | `sudo /usr/bin/pacman -S --noconfirm --needed` (install **and** update; single package, never `-Syu`) / `-R --noconfirm` (recipe **must** set `sudo: true`) | `pacman -Q` | none |
 | `apk` | `package` | `sudo /sbin/apk add/upgrade/del` (recipe **must** set `sudo: true`) | `apk version` | none |
 
 **Install lifecycle (Install action):** optional `pre_install` → `install` (or source default) → optional `setup` → `env.sh` + PATH refresh → optional `post_install` → PATH refresh again. **Update:** `update`/`install` → optional `setup` → `env.sh` + PATH refresh (no `pre_install` / `post_install`).
@@ -307,7 +307,7 @@ Ownership claims for apps stackr installed or adopted. Never the installed probe
 - Schema 2 adds `how: installed|adopted|legacy-unknown` and optional `owner: { provider, package, ref? }` while keeping `installed_by_stackr` for older readers. Schema-1 claims migrate to `how: legacy-unknown` until redetected. Unknown newer schemas are read-only.
 - Written when a stackr install or adopt claim succeeds. Removed when a stackr uninstall succeeds **or** an adopted claim is released.
 - **Adopted uninstall** releases the claim only (does not run the recipe/`apt-get remove`). Doctor **Release** does the same without touching the binary.
-- **Adopted check/update** route through `owner` (apt needs `apt ∈ providers.allow_sudo` for `--only-upgrade`).
+- **Adopted check/update** route through `owner`. System-PM owner updates are single-package and need the owner's id in `providers.allow_sudo`: apt `--only-upgrade`, dnf `upgrade -y <pkg>`, pacman `-S --noconfirm --needed <pkg>` (never `-Syu`), apk `upgrade <pkg>`. Without it the planner skips the app with a note. Owner **detection** is apt + nix only today; dnf/pacman/apk owners can update when recorded but are not auto-detected yet (#29).
 - Example: the user disables `ripgrep`, but `rg` is on PATH from apt. Because `installed_by_stackr` isn't set, `doctor` reports it but doesn't run the cargo-based `uninstall` by default (§7.2).
 - Writes are atomic (write to a temp file, fsync, rename).
 

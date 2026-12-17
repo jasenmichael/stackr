@@ -124,6 +124,7 @@ impl Provider for BuiltinProvider {
         }
         let valid = match self.id {
             "apt" => crate::registry::valid_apt_package(&owner.package),
+            "dnf" | "pacman" | "apk" => crate::registry::valid_linux_pm_package(&owner.package),
             "nix" => crate::registry::valid_nix_package(&owner.package),
             _ => true,
         };
@@ -179,6 +180,16 @@ impl Provider for BuiltinProvider {
                 Ok(Some(Cmd::shell(format!(
                     "sudo {APT_GET} install -y --only-upgrade {package}"
                 ))))
+            }
+            "dnf" | "pacman" | "apk" => {
+                if !allow_sudo.iter().any(|id| id == self.id) {
+                    return Err(format!(
+                        "{id} owner update needs '{id}' in providers.allow_sudo",
+                        id = self.id
+                    ));
+                }
+                let package = source::sh_quote(&owner.package);
+                Ok(linux_pm_update_cmd(self.id, &package).map(Cmd::shell))
             }
             "nix" => {
                 let flake = source::sh_quote(&format!("nixpkgs#{}", owner.package));
@@ -1118,6 +1129,20 @@ fn validate_apk(source: &Source, def: &AppDef) -> Vec<String> {
     validate_linux_pm(source, def, "apk")
 }
 
+/// Single-package update for system package managers. `package` must already be
+/// shell-quoted. Never a full-system upgrade: pacman uses `-S --needed` (no `-y`/`-u`),
+/// apk upgrades only the named package, dnf upgrades only the named package.
+fn linux_pm_update_cmd(pm: &str, package: &str) -> Option<String> {
+    match pm {
+        "dnf" => Some(format!("sudo /usr/bin/dnf upgrade -y {package}")),
+        "pacman" => Some(format!(
+            "sudo /usr/bin/pacman -S --noconfirm --needed {package}"
+        )),
+        "apk" => Some(format!("sudo /sbin/apk upgrade {package}")),
+        _ => None,
+    }
+}
+
 fn resolve_dnf(source: &Source, _def: &AppDef) -> Resolved {
     let Source::Dnf { package } = source else {
         return Resolved::default();
@@ -1127,9 +1152,7 @@ fn resolve_dnf(source: &Source, _def: &AppDef) -> Resolved {
         install: Some(Cmd::shell(format!(
             "sudo /usr/bin/dnf install -y {package}"
         ))),
-        update: Some(Cmd::shell(format!(
-            "sudo /usr/bin/dnf upgrade -y {package}"
-        ))),
+        update: linux_pm_update_cmd("dnf", &package).map(Cmd::shell),
         uninstall: Some(Cmd::shell(format!("sudo /usr/bin/dnf remove -y {package}"))),
         version: Some(VersionProbe::Shell {
             script: format!(
@@ -1147,11 +1170,9 @@ fn resolve_pacman(source: &Source, _def: &AppDef) -> Resolved {
     let package = source::sh_quote(package);
     Resolved {
         install: Some(Cmd::shell(format!(
-            "sudo /usr/bin/pacman -S --noconfirm {package}"
+            "sudo /usr/bin/pacman -S --noconfirm --needed {package}"
         ))),
-        update: Some(Cmd::shell(format!(
-            "sudo /usr/bin/pacman -Syu --noconfirm {package}"
-        ))),
+        update: linux_pm_update_cmd("pacman", &package).map(Cmd::shell),
         uninstall: Some(Cmd::shell(format!(
             "sudo /usr/bin/pacman -R --noconfirm {package}"
         ))),
@@ -1171,7 +1192,7 @@ fn resolve_apk(source: &Source, _def: &AppDef) -> Resolved {
     let package = source::sh_quote(package);
     Resolved {
         install: Some(Cmd::shell(format!("sudo /sbin/apk add {package}"))),
-        update: Some(Cmd::shell(format!("sudo /sbin/apk upgrade {package}"))),
+        update: linux_pm_update_cmd("apk", &package).map(Cmd::shell),
         uninstall: Some(Cmd::shell(format!("sudo /sbin/apk del {package}"))),
         version: Some(VersionProbe::Shell {
             script: format!(
@@ -1559,6 +1580,67 @@ mod tests {
             )
             .iter()
             .any(|e| e.contains("sudo")));
+    }
+
+    #[test]
+    fn pacman_update_never_full_system_upgrade() {
+        let pac = crate::app::parse_app_text(
+            "---\nschema: 1\nlabel: jq\nenabled: true\ndescription: d\nsudo: true\nsource: { type: pacman, package: jq }\n---\n",
+        )
+        .unwrap()
+        .0;
+        let p = PACMAN.resolve_defaults(pac.source.as_ref().unwrap(), &pac);
+        for cmd in [p.install.as_ref().unwrap(), p.update.as_ref().unwrap()] {
+            let text = cmd.display();
+            assert!(!text.contains("-Syu"), "{text}");
+            assert!(!text.contains("-Sy "), "{text}");
+            assert!(!text.contains("-Su"), "{text}");
+            assert!(text.contains("pacman -S --noconfirm --needed"), "{text}");
+            assert!(text.contains("jq"), "{text}");
+        }
+        let owner = Owner {
+            provider: "pacman".into(),
+            package: "jq".into(),
+            reference: None,
+        };
+        let cmd = PACMAN
+            .plan_owner_update(&owner, &["pacman".into()])
+            .unwrap()
+            .unwrap();
+        assert!(!cmd.display().contains("-Syu"), "{}", cmd.display());
+    }
+
+    #[test]
+    fn linux_pm_owner_update_requires_allow_sudo_and_is_single_package() {
+        for (provider, needle) in [
+            (&DNF, "/usr/bin/dnf upgrade -y jq"),
+            (&PACMAN, "/usr/bin/pacman -S --noconfirm --needed jq"),
+            (&APK, "/sbin/apk upgrade jq"),
+        ] {
+            let owner = Owner {
+                provider: provider.id.into(),
+                package: "jq".into(),
+                reference: None,
+            };
+            let err = provider.plan_owner_update(&owner, &[]).unwrap_err();
+            assert!(err.contains("allow_sudo"), "{err}");
+            assert!(provider.plan_owner_update(&owner, &["apt".into()]).is_err());
+            let cmd = provider
+                .plan_owner_update(&owner, &[provider.id.into()])
+                .unwrap()
+                .unwrap();
+            assert!(cmd.display().contains(needle), "{}", cmd.display());
+            assert!(provider.owner_update_needs_sudo());
+            let bad = Owner {
+                package: "--all".into(),
+                ..owner
+            };
+            assert!(
+                provider
+                    .plan_owner_update(&bad, &[provider.id.into()])
+                    .is_err()
+            );
+        }
     }
 
     #[test]

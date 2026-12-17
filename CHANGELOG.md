@@ -11,6 +11,20 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
+### Added
+
+- Adopted dnf/pacman/apk owner updates: single-package (`dnf upgrade -y <pkg>`,
+  `pacman -S --noconfirm --needed <pkg>`, `apk upgrade <pkg>`), gated on the owner's
+  id in `providers.allow_sudo` like apt.
+
+### Fixed
+
+- `pacman` recipe update no longer runs `pacman -Syu` (full system upgrade). Install and
+  update both use `pacman -S --noconfirm --needed <pkg>`.
+- Web UI now requires a loopback `Host` (and same-origin `Origin` when sent) on every
+  request, including GET `/api/**` and server-rendered pages, not only mutates. The
+  bearer token is still required for mutates, WebSocket, and the SSE run stream.
+
 ## [1.0.0] - 2026-12-16
 
 Release [v1.0.0](https://github.com/jasenmichael/stackr/releases/tag/v1.0.0).
