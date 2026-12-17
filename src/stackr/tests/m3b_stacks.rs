@@ -43,7 +43,16 @@ grep -q HOME/bin "$HOME/.bash_profile" || echo 'export PATH="$HOME/bin:$PATH"' >
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+    let mut cmd = std::process::Command::new("git");
+    // Git hooks (e.g. pre-push running `mise run test`) export GIT_DIR,
+    // GIT_INDEX_FILE, GIT_WORK_TREE, ... which would redirect these fixture
+    // commands at the developer's own repository. Drop every GIT_* var.
+    for (key, _) in std::env::vars_os() {
+        if key.to_string_lossy().starts_with("GIT_") {
+            cmd.env_remove(key);
+        }
+    }
+    let out = cmd
         .args([
             "-c",
             "user.name=t",
