@@ -11,20 +11,6 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
-### Added
-
-- Adopted dnf/pacman/apk owner updates: single-package (`dnf upgrade -y <pkg>`,
-  `pacman -S --noconfirm --needed <pkg>`, `apk upgrade <pkg>`), gated on the owner's
-  id in `providers.allow_sudo` like apt.
-
-### Fixed
-
-- `pacman` recipe update no longer runs `pacman -Syu` (full system upgrade). Install and
-  update both use `pacman -S --noconfirm --needed <pkg>`.
-- Web UI now requires a loopback `Host` (and same-origin `Origin` when sent) on every
-  request, including GET `/api/**` and server-rendered pages, not only mutates. The
-  bearer token is still required for mutates, WebSocket, and the SSE run stream.
-
 ## [1.0.0] - 2026-12-16
 
 Release [v1.0.0](https://github.com/jasenmichael/stackr/releases/tag/v1.0.0).
@@ -32,6 +18,9 @@ Compare [v0.6.2...v1.0.0](https://github.com/jasenmichael/stackr/compare/v0.6.2.
 
 ### Added
 
+- Adopted dnf/pacman/apk owner updates: single-package (`dnf upgrade -y <pkg>`,
+  `pacman -S --noconfirm --needed <pkg>`, `apk upgrade <pkg>`), gated on the owner's
+  id in `providers.allow_sudo` like apt.
 - Desired-state package manager foundation (#41): `stackr.yml` `packages:` list
   with `stackr packages list|add|remove`; `stackr providers prefer` for ordered
   PM preference; `stackr search` across host PMs when present (apt/dnf/pacman/apk)
@@ -70,6 +59,11 @@ Compare [v0.6.2...v1.0.0](https://github.com/jasenmichael/stackr/compare/v0.6.2.
 
 ### Fixed
 
+- `pacman` recipe update no longer runs `pacman -Syu` (full system upgrade). Install and
+  update both use `pacman -S --noconfirm --needed <pkg>`.
+- Web UI now requires a loopback `Host` (and same-origin `Origin` when sent) on every
+  request, including GET `/api/**` and server-rendered pages, not only mutates. The
+  bearer token is still required for mutates, WebSocket, and the SSE run stream.
 - `stackr adopt` now refuses installs with unknown provenance unless `--reinstall` or
   `--allow-unmanaged` is used.
   Doctor reports stale ownership claims for unknown or foreign installs and can release the
