@@ -42,6 +42,9 @@ grep -q HOME/bin "$HOME/.bash_profile" || echo 'export PATH="$HOME/bin:$PATH"' >
         .unwrap();
 }
 
+/// Serializes fixture git with the leak test that mutates process `GIT_*`.
+static GIT_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Drop every `GIT_*` var so fixture git never inherits hook env (pre-push sets
 /// `GIT_DIR` / `GIT_INDEX_FILE` / `GIT_WORK_TREE` and would redirect commits).
 fn clear_leaked_git_env(cmd: &mut std::process::Command) {
@@ -53,6 +56,11 @@ fn clear_leaked_git_env(cmd: &mut std::process::Command) {
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
+    let _lock = GIT_ENV_LOCK.lock().unwrap();
+    git_unlocked(dir, args)
+}
+
+fn git_unlocked(dir: &Path, args: &[&str]) -> String {
     let mut cmd = std::process::Command::new("git");
     clear_leaked_git_env(&mut cmd);
     let out = cmd
@@ -82,8 +90,7 @@ fn git(dir: &Path, args: &[&str]) -> String {
 /// Prove pre-push-style `GIT_*` poison cannot redirect fixture git into another path.
 #[test]
 fn git_helper_ignores_leaked_pre_push_git_env() {
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _lock = LOCK.lock().unwrap();
+    let _lock = GIT_ENV_LOCK.lock().unwrap();
 
     let tmp = tempfile::tempdir().unwrap();
     let fixture = tmp.path().join("fixture");
@@ -138,16 +145,16 @@ fn git_helper_ignores_leaked_pre_push_git_env() {
     std::fs::remove_dir_all(&poison_dir).unwrap();
 
     // Helper scrubs GIT_* — init/commit must land in the fixture only.
-    git(&fixture, &["init"]);
+    git_unlocked(&fixture, &["init"]);
     std::fs::write(fixture.join("f"), "x").unwrap();
-    git(&fixture, &["add", "f"]);
-    git(&fixture, &["commit", "-m", "t"]);
+    git_unlocked(&fixture, &["add", "f"]);
+    git_unlocked(&fixture, &["commit", "-m", "t"]);
     assert!(fixture.join(".git").is_dir());
     assert!(
         !poison_dir.exists(),
         "fixture git must not recreate the poisoned GIT_DIR"
     );
-    assert!(!git(&fixture, &["rev-parse", "HEAD"]).is_empty());
+    assert!(!git_unlocked(&fixture, &["rev-parse", "HEAD"]).is_empty());
 }
 
 fn stack_json(e: &Env) -> serde_json::Value {
