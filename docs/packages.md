@@ -1,6 +1,10 @@
 # Packages
 
-**Packages** are the workspace libs and independent binaries that ship beside the CLI —
+This page is about **stackr’s own release binaries**, not desired-state `packages:`
+names in `stackr.yml`. For search / `packages add` / `apply`, see [cli.md](cli.md)
+and Settings in [webui.md](webui.md) / [desktop.md](desktop.md).
+
+**Packages** here are the workspace libs and independent binaries that ship beside the CLI —
 `stackr-core` (lib), `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`,
 `stackr-webui`, plus the npm wrapper and docs site. Release binaries for gui / mcp /
 mcp-server / services / webui ship on the **same GitHub Release** as the CLI

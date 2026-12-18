@@ -47,10 +47,10 @@ allows removing something stackr did not record as its install.
 exposes → names on a fresh-shell PATH and `version` when present. `state.json`
 is ownership only.
 
-`adopt` claims an already-on-PATH tool when provenance looks compatible (or unknown
-for script sources). Foreign layouts refuse unless `--reinstall` (uninstall `--force`
-then install with stackr). Use during app audits: `stackr info <id> --json` shows
-`provenance` + `installed_by_stackr`.
+`adopt` claims a PATH install only when ownership is proven (apt or Nix profile
+today). Unknown provenance refuses unless `--allow-unmanaged` or `--reinstall`.
+`--reinstall` uninstalls `--force` then installs with stackr. Adopt does not rewrite
+the live install. Audits: `stackr info <id> --json` shows provenance and owner.
 
 ### Versions
 

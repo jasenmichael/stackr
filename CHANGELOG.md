@@ -11,18 +11,6 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
-### Security
-
-- npm postinstall (`src/npm/install.js`) downloads and checks the release `SHA256SUMS`
-  before extracting, refuses non-HTTPS / downgrade redirects, and caps redirect hops.
-- `Platform::release_target` / `cli_archive_name` refuse unsupported OS/arch instead of
-  silently mapping every non-macOS host to linux.
-
-### Fixed
-
-- `rename-cli-archives.sh` completeness check also requires each CLI archive's `.sha256`
-  sidecar (`install.sh` falls back to that file when minisign is missing).
-
 ## [1.0.0] - 2026-12-16
 
 Release [v1.0.0](https://github.com/jasenmichael/stackr/releases/tag/v1.0.0).
@@ -74,6 +62,9 @@ Compare [v0.6.2...v1.0.0](https://github.com/jasenmichael/stackr/compare/v0.6.2.
   Schema-1 claims migrate conservatively; unknown newer schemas are never rewritten.
 - Internally route existing install sources through a `Provider` trait and registry,
   without changing schema-1 app YAML or resolved commands.
+- Human docs, README, and the website homepage now describe desired-state packages
+  (`search` / `packages:` / `apply`) as the default path; Markdown recipes remain for
+  custom tools.
 
 ### Fixed
 
@@ -93,8 +84,15 @@ Compare [v0.6.2...v1.0.0](https://github.com/jasenmichael/stackr/compare/v0.6.2.
   JSON 404 with the real file's `Content-Length`, so the logo never loaded and filter
   chips did nothing.
 - GitHub release titles now match the tag (e.g. `v0.6.2`) instead of the changelog heading.
+- `rename-cli-archives.sh` completeness check also requires each CLI archive's `.sha256`
+  sidecar (`install.sh` falls back to that file when minisign is missing).
 
 ### Security
+
+- npm postinstall (`src/npm/install.js`) downloads and checks the release `SHA256SUMS`
+  before extracting, refuses non-HTTPS / downgrade redirects, and caps redirect hops.
+- `Platform::release_target` / `cli_archive_name` refuse unsupported OS/arch instead of
+  silently mapping every non-macOS host to linux.
 
 - Downloads now use a SHA-256 content-addressed cache under
   `$STACKR_CACHE_DIR` or the XDG cache directory. Cache reads and writes verify
@@ -104,8 +102,9 @@ Compare [v0.6.2...v1.0.0](https://github.com/jasenmichael/stackr/compare/v0.6.2.
   pinned release URLs, separately published SHA-256 files, and stackr-pinned checksums.
 - Loopback control planes now use per-process 256-bit tokens stored mode `0600` under
   `$STACKR_DIR/run/`: HTTP MCP requires bearer auth, a loopback `Host`, and bounded
-  request bodies; every Web UI mutation requires bearer auth, a loopback `Host`, and
-  same-origin browser requests. Sudo passwords are WebSocket-only.
+  request bodies; every Web UI request (GET, SSR, mutates, WS, SSE) requires a loopback
+  `Host` and same-origin `Origin` when sent; mutates, WebSocket, and SSE also require the
+  bearer token. Sudo passwords are WebSocket-only.
 
 ## [0.6.2] - 2026-12-08
 

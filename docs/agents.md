@@ -43,10 +43,11 @@ stackr services --dir ~/.stackr list
 
 Good standing instructions for an agent:
 
-- Never invent install commands for tools stackr already manages; use `stackr install <id>`.
+- Never invent install commands for tools stackr already manages; use `stackr install <id>` for recipe apps, or `stackr search` / `install-package` / `apply` for desired-state package names.
 - Preview with `--dry-run` before `--yes` when the plan is large.
 - Use `--json` when parsing output.
 - Do not edit `enabled:` / `pin:` by hand if `stackr enable` / `app pin` exist.
+- Edit `packages:` with `stackr packages add|remove` (or MCP `packages_add` / `packages_remove`), not by rewriting `stackr.yml` wholesale unless you are a UI Save.
 
 ## 3. stdio MCP (`stackr mcp`)
 

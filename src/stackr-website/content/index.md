@@ -1,7 +1,7 @@
 ---
 seo:
   title: stackr
-  description: Install, update, and remove your tools from Markdown files. CLI, Linux window, web UI, and MCP for agents — one versioned release.
+  description: Search, install, update, and remove tools from desired-state package names and optional app recipes. CLI, Linux window, web UI, and MCP for agents — one versioned release.
 ---
 
 ::u-page-hero
@@ -9,7 +9,7 @@ seo:
 stackr
 
 #description
-Install, update, and remove the tools on your machine from a folder of Markdown files. One CLI. Packages for a window, a local web UI, and agents over MCP. Current cut: **v0.6.2**.
+Search package managers, keep a desired-state `packages:` list, and install without a recipe for ordinary packages. Recipes stay for custom tools. One CLI, plus a Linux window, web UI, and MCP. This cut: **v1.0.0**.
 
 #links
   :::u-button
@@ -39,7 +39,7 @@ Install, update, and remove the tools on your machine from a folder of Markdown 
   to: /docs/guide/changelog
   variant: outline
   ---
-  v0.6.2 changelog
+  v1.0.0 changelog
   :::
 
 #default
@@ -62,16 +62,16 @@ curl -fsSL https://jasenmichael.github.io/stackr/install.sh |
 
 ::u-page-section
 #title
-Get started in three commands
+Search, list, apply
 
 #description
-Core apps copy into `~/.stackr` on first run, disabled. Enable what you want.
+Desired-state package names live in `stackr.yml`. Core apps still copy in disabled for recipe-based tools.
 
 :::div{class="max-w-3xl mx-auto"}
 ```bash
-stackr list
-stackr install jq --yes
-stackr doctor
+stackr search ripgrep
+stackr packages add ripgrep
+stackr apply --yes
 ```
 :::
 
@@ -136,7 +136,7 @@ CLI and desktop. Agents attach through MCP the same way.
 Agents drive stackr
 
 #description
-Skills author apps. MCP lists and inspects. Services keep long-running processes. All mutate through the CLI.
+Skills author apps. MCP lists, searches, and applies packages. Services keep long-running processes. All mutate through the CLI.
 
 #features
   :::u-page-feature
