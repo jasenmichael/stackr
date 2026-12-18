@@ -23,6 +23,35 @@ impl Captured {
     }
 }
 
+/// Injectable boundary for short-lived command capture.
+pub trait CommandRunner: Send + Sync + std::fmt::Debug {
+    fn capture(
+        &self,
+        program: &Path,
+        args: &[&str],
+        cwd: Option<&Path>,
+        env: &Env,
+        timeout: Option<Duration>,
+    ) -> std::io::Result<Captured>;
+}
+
+/// Real process-backed command runner.
+#[derive(Debug, Default)]
+pub struct SystemCommandRunner;
+
+impl CommandRunner for SystemCommandRunner {
+    fn capture(
+        &self,
+        program: &Path,
+        args: &[&str],
+        cwd: Option<&Path>,
+        env: &Env,
+        timeout: Option<Duration>,
+    ) -> std::io::Result<Captured> {
+        capture(&program.to_string_lossy(), args, cwd, env, timeout)
+    }
+}
+
 /// Environment for a command: PATH plus extra variables.
 #[derive(Debug, Clone, Default)]
 pub struct Env {

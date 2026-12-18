@@ -12,6 +12,15 @@ the stackr CLI). That script reads commits since the last `v*` tag, writes
 `VERSION`, `src/Cargo.toml`, `src/Cargo.lock`, and `src/npm/package.json`, commits
 `chore: release vX.Y.Z`, pushes that tag, and starts `.github/workflows/release.yml`.
 
+To cut a major while still on `0.x` (for example **1.0.0**), run
+`node scripts/workspace/release.mjs prepare --bump major` on the ship lane first.
+That moves `[Unreleased]` into a dated `## [X.Y.Z]` section and sets `VERSION`.
+`version-bump.mjs` then prefers that prepared `VERSION` over the auto minor bump
+when the changelog already has that release heading.
+
+The GitHub Release title is always the tag itself (`v0.6.2`), never the changelog
+heading (`0.6.2 - 2026-12-08`). The release notes still come from `CHANGELOG.md`.
+
 Commits need conventional `feat:` / `fix:` / `perf:` subjects in
 `git log <last-v-tag>..HEAD`. A **merge commit** (like release PR #11) keeps each
 subject as its own commit. A **squash** whose body lists those subjects as lines or
@@ -73,7 +82,9 @@ Packages ship on the same tag as the CLI: `stackr-gui`, `stackr-mcp`,
 `<bin>-<arch>-unknown-linux-gnu.tar.gz`. `stackr webui|mcp|mcp-server|services|gui`
 download the matching archive when the binary is missing (same signature check as
 self-update). Webui release pack (`scripts/pack-webui-release.sh`) prefers
-`bun build --compile` of the Nitro server; release CI sets
+`bun build --compile` of the Nitro server (`src/stackr-webui/nuxt.config.ts` sets
+`nitro.serveStatic: 'inline'` so compiled binaries serve `public/` assets such as
+`icon.png`, favicons, and `/_nuxt` without reading `/$bunfs/public`); release CI sets
 `STACKR_WEBUI_REQUIRE_COMPILE=1` so a compile failure fails the job instead of
 silently shipping a Bun/Node launcher + `stackr-webui.d`. Local packs still fall
 back unless that env is set. Host prefers a release binary, then Bun, then pnpm.
@@ -90,9 +101,10 @@ The npm package downloads `stackr-<arch>-linux|darwin.tar.gz` for its own versio
 cargo-dist triple to `stackr-<arch>-linux|darwin.tar.gz` before signing. Leftover detection
 matches **CLI** names only (`stackr-{x86_64,aarch64}-<triple>` / `stackr-cli-*`) so package
 archives that keep cargo-dist names are left alone; rename then requires every name in
-`scripts/cli-archive-names.sh` (all four short CLI archives) before signing. `install.sh`,
-`src/npm/install.js`, and `stackr update stackr` all request those short names
-(`Platform::cli_archive_name`). `scripts/rewrite-cli-release-notes.sh` rewrites the
+`scripts/cli-archive-names.sh` (all four short CLI archives) and each archive's `.sha256`
+sidecar before signing. `install.sh`, `src/npm/install.js`, and `stackr update stackr` all
+request those short names (`Platform::cli_archive_name`). npm verifies `SHA256SUMS` before
+extract and caps redirects. `scripts/rewrite-cli-release-notes.sh` rewrites the
 GitHub Release download table to match. `scripts/check-cli-archive-contract.sh` (in
 `mise run lint`; sources the same `cli-archive-names.sh`) locks the consumer/publisher
 contract. Releases on the short-name line publish `stackr-<arch>-linux|darwin.tar.gz`;
@@ -266,7 +278,11 @@ There is no `NPM_TOKEN` secret on this repo. Nothing to delete.
 `dist-workspace.toml` sets `allow-dirty = ["ci"]` because of the hand-added steps
 (`dtolnay/rust-toolchain@stable` then "Sign release checksums (minisign)" in the
 `host` job, before "Create GitHub Release", plus `environment: release` on that job).
-After any `dist generate`, put those back. The toolchain step is required: signing
+After any `dist generate`, put those back. In "Create GitHub Release", also restore the
+title: `dist` passes `--title "$ANNOUNCEMENT_TITLE"` (the changelog heading, e.g.
+`0.6.2 - 2026-12-08`); stackr passes `--title "$RELEASE_TAG"` with
+`RELEASE_TAG: ${{ needs.plan.outputs.tag }}`, so the GitHub release title is the tag
+(`v0.6.2`). The notes still come from the changelog. The toolchain step is required: signing
 uses `cargo run --example sign_release`, and ubuntu runners have no apt `minisign`. Also delete the `pull_request:` trigger `dist`
 adds under `on:`, and keep `workflow_dispatch:`. A pull request must not start the
 release builders. Keep the `build-packages` job, the `registries` job, and the `npm` job. The `npm` job

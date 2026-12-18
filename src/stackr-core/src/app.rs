@@ -2,12 +2,13 @@
 
 use crate::frontmatter;
 use schemars::JsonSchema;
+use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The current frontmatter schema version.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 /// The reserved id for stackr itself.
 pub const RESERVED_ID: &str = "stackr";
 /// Ids no app may use: stackr itself and its future packages
@@ -19,12 +20,104 @@ pub fn is_reserved(id: &str) -> bool {
     RESERVED_IDS.contains(&id)
 }
 
+/// Ordered schema-2 provider coordinates. YAML keys are provider ids and values omit `type`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Sources(Vec<Source>);
+
+impl Sources {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Source> {
+        self.0.iter()
+    }
+
+    pub fn as_slice(&self) -> &[Source] {
+        &self.0
+    }
+}
+
+impl From<Vec<Source>> for Sources {
+    fn from(sources: Vec<Source>) -> Self {
+        Self(sources)
+    }
+}
+
+impl<'de> Deserialize<'de> for Sources {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = Sources;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a map of provider ids to provider coordinates")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut sources = Vec::new();
+                let mut seen = std::collections::BTreeSet::new();
+                while let Some(kind) = map.next_key::<String>()? {
+                    if !seen.insert(kind.clone()) {
+                        return Err(serde::de::Error::custom(format!(
+                            "duplicate provider '{kind}' in sources"
+                        )));
+                    }
+                    let mut coordinate = map.next_value::<serde_json::Value>()?;
+                    let object = coordinate.as_object_mut().ok_or_else(|| {
+                        serde::de::Error::custom(format!(
+                            "sources.{kind} must be a provider coordinate map"
+                        ))
+                    })?;
+                    if let Some(value) = object.get("type") {
+                        let declared = value.as_str().ok_or_else(|| {
+                            serde::de::Error::custom(format!(
+                                "sources.{kind}.type must be a string when set"
+                            ))
+                        })?;
+                        if declared != kind {
+                            return Err(serde::de::Error::custom(format!(
+                                "sources.{kind}.type is '{declared}'; omit type or make it match the key"
+                            )));
+                        }
+                    }
+                    object.insert("type".into(), serde_json::Value::String(kind.clone()));
+                    let source = serde_json::from_value(coordinate).map_err(|error| {
+                        serde::de::Error::custom(format!("sources.{kind}: {error}"))
+                    })?;
+                    sources.push(source);
+                }
+                Ok(Sources(sources))
+            }
+        }
+        deserializer.deserialize_map(Visitor)
+    }
+}
+
+impl Serialize for Sources {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for source in &self.0 {
+            let mut coordinate = serde_json::to_value(source).map_err(serde::ser::Error::custom)?;
+            let object = coordinate
+                .as_object_mut()
+                .ok_or_else(|| serde::ser::Error::custom("source did not serialize as a map"))?;
+            object.remove("type");
+            map.serialize_entry(source.kind(), &coordinate)?;
+        }
+        map.end()
+    }
+}
+
 /// YAML frontmatter of an app file.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(title = "stackr app frontmatter")]
 pub struct AppDef {
-    /// Schema version, currently 1.
+    /// Schema version. Schema 1 uses `source`; schema 2 may use ordered `sources`.
     pub schema: u32,
     /// Display name.
     pub label: String,
@@ -66,8 +159,13 @@ pub struct AppDef {
     /// Service-kind entries must link to (or inline-define) a `services:` entry.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exposes: Vec<Expose>,
-    /// Install source; determines default commands.
-    pub source: Source,
+    /// Legacy install source. Required by schema 1; optional in schema 2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
+    /// Ordered provider coordinates keyed by provider id (schema 2).
+    #[serde(default, skip_serializing_if = "Sources::is_empty")]
+    #[schemars(with = "BTreeMap<String, serde_json::Value>")]
+    pub sources: Sources,
     /// Shell command printing the installed version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
@@ -120,6 +218,16 @@ pub struct AppDef {
 }
 
 impl AppDef {
+    /// Explicit source coordinates in recipe order: legacy `source`, then `sources`.
+    pub fn sources_in_recipe_order(&self) -> impl Iterator<Item = &Source> {
+        self.source.iter().chain(self.sources.iter())
+    }
+
+    /// First source coordinate, used only where no host/settings context exists.
+    pub fn first_source(&self) -> Option<&Source> {
+        self.sources_in_recipe_order().next()
+    }
+
     /// PATH command names from `exposes` (`cli`/`gui` and bare-string shorthand).
     /// Service-kind exposes are not included — those are managed via `services`.
     pub fn path_commands(&self) -> Vec<&str> {
@@ -429,11 +537,11 @@ pub enum Source {
         /// Binary name(s) inside the asset to place in ~/.local/bin.
         bin: BinSpec,
     },
-    /// Download an AppImage URL (cached beside the app md) and link `bin` in ~/.local/bin.
+    /// Download an AppImage through the CAS and link `bin` in ~/.local/bin.
     Appimage {
         /// Download URL, or per-platform map (`{os}` / `{arch}` placeholders ok).
         url: AssetSpec,
-        /// Command name(s) on PATH (symlink to the cached AppImage).
+        /// Command name(s) on PATH (symlink to the verified app-local copy).
         bin: BinSpec,
         /// Optional digest: `sha256:<hex>`, `sha512:<hex>`, or bare hex (len picks algo).
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -460,6 +568,24 @@ pub enum Source {
         /// Clone destination. Default: `$STACKR_DIR/repos/$STACKR_APP_ID`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         path: Option<String>,
+        /// Optional post-clone runtime preset (`npm` → `npm ci --ignore-scripts`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        runtime: Option<String>,
+    },
+    /// Existing directory app: probe path exists; optionally link bins into `~/.local/bin`.
+    Dir {
+        /// Directory path. Supports `$STACKR_DIR` / `$HOME`.
+        path: String,
+        /// Binary names under `path` to symlink into `~/.local/bin`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        link_bins: Vec<String>,
+    },
+    /// Docker Compose project (`docker compose -f … -p …`).
+    Compose {
+        /// Compose file path (absolute or relative to the app directory).
+        file: String,
+        /// Compose project name (`-p`).
+        project: String,
     },
     /// Flatpak app (`flatpak install --user`). Optional PATH shims in `~/.local/bin`.
     Flatpak {
@@ -479,6 +605,27 @@ pub enum Source {
     Apt {
         /// Package name (e.g. `docker.io`).
         package: String,
+        /// Optional third-party apt repository (requires `keyring.fingerprint`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        repo: Option<AptRepo>,
+        /// Optional signed-by keyring (fingerprint required when `repo` is set).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        keyring: Option<AptKeyring>,
+    },
+    /// Fedora/RHEL dnf package. Requires recipe `sudo: true`.
+    Dnf {
+        /// Package name.
+        package: String,
+    },
+    /// Arch pacman package. Requires recipe `sudo: true`.
+    Pacman {
+        /// Package name.
+        package: String,
+    },
+    /// Alpine apk package. Requires recipe `sudo: true`.
+    Apk {
+        /// Package name.
+        package: String,
     },
 }
 
@@ -489,19 +636,32 @@ fn default_true() -> bool {
 impl Source {
     /// The `type` string.
     pub fn kind(&self) -> &'static str {
-        match self {
-            Source::Script => "script",
-            Source::Npm { .. } => "npm",
-            Source::Cargo { .. } => "cargo",
-            Source::Nix { .. } => "nix",
-            Source::GithubRelease { .. } => "github-release",
-            Source::Appimage { .. } => "appimage",
-            Source::Deb { .. } => "deb",
-            Source::Repo { .. } => "repo",
-            Source::Flatpak { .. } => "flatpak",
-            Source::Apt { .. } => "apt",
-        }
+        crate::provider::for_source(self).id()
     }
+}
+
+/// Apt repository coordinate for [`Source::Apt`].
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AptRepo {
+    /// HTTPS repository URIs.
+    pub uris: Vec<String>,
+    /// Suite names (e.g. `stable`, `noble`).
+    pub suites: Vec<String>,
+    /// Components (e.g. `main`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub components: Vec<String>,
+}
+
+/// Apt keyring pin for [`Source::Apt`].
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AptKeyring {
+    /// Expected key fingerprint (hex; spaces/colons allowed).
+    pub fingerprint: String,
+    /// HTTPS URL of the keyring/key material written under `/etc/apt/keyrings`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 /// Asset glob: one for all platforms, or per platform.
@@ -611,6 +771,16 @@ pub fn parse_app_text(text: &str) -> Result<(AppDef, String), String> {
 pub fn parse_app_text_opts(text: &str, synthesize: bool) -> Result<(AppDef, String), String> {
     let sp = frontmatter::split(text)?;
     let mut def: AppDef = serde_saphyr::from_str(sp.yaml).map_err(|e| e.to_string())?;
+    if def.schema == 1 {
+        if def.source.is_none() {
+            return Err("schema 1 requires source".into());
+        }
+        if !def.sources.is_empty() {
+            return Err("sources is available in schema 2; schema 1 uses source".into());
+        }
+    } else if def.schema == 2 && def.first_source().is_none() {
+        return Err("schema 2 requires source or sources".into());
+    }
     if synthesize {
         def.synthesize_service_exposes();
     }
@@ -658,13 +828,42 @@ mod tests {
         let (d, body) = parse_app_text(t).unwrap();
         assert_eq!(
             d.source,
-            Source::Npm {
+            Some(Source::Npm {
                 package: "@anthropic-ai/claude-code".into()
-            }
+            })
         );
         assert_eq!(d.depends, vec!["node"]);
         assert_eq!(body, "# Claude\n");
         assert!(d.services.is_empty());
+    }
+
+    #[test]
+    fn parses_schema_two_source_map_without_legacy_source() {
+        let t = "---\nschema: 2\nlabel: ripgrep\nenabled: false\ndescription: d\nexposes: [rg]\nsources:\n  cargo: { package: ripgrep }\n  nix: { package: ripgrep }\n---\n";
+        let (def, _) = parse_app_text(t).unwrap();
+        assert!(def.source.is_none());
+        assert_eq!(
+            def.sources.iter().map(Source::kind).collect::<Vec<_>>(),
+            ["cargo", "nix"]
+        );
+        let json = serde_json::to_value(&def).unwrap();
+        assert_eq!(json["sources"]["cargo"]["package"], "ripgrep");
+        assert!(json["sources"]["cargo"].get("type").is_none());
+        assert!(parse_app_text(
+            "---\nschema: 2\nlabel: x\nenabled: false\ndescription: d\nsources:\n  cargo: { type: npm, package: x }\n---\n"
+        )
+        .is_err());
+        let both = parse_app_text(
+            "---\nschema: 2\nlabel: x\nenabled: false\ndescription: d\nsource: { type: appimage, url: \"https://example.com/x.AppImage\", bin: x }\nsources:\n  github-release: { repo: a/x, asset: \"x.tgz\", bin: x }\n---\n",
+        )
+        .unwrap()
+        .0;
+        assert_eq!(
+            both.sources_in_recipe_order()
+                .map(Source::kind)
+                .collect::<Vec<_>>(),
+            ["appimage", "github-release"]
+        );
     }
 
     #[test]
@@ -726,18 +925,19 @@ mod tests {
         let (d, _) = parse_app_text(t).unwrap();
         assert_eq!(
             d.source,
-            Source::Repo {
+            Some(Source::Repo {
                 url: None,
                 git_ref: Some("main".into()),
                 path: Some("~/src/demo".into()),
-            }
+                runtime: None,
+            })
         );
         assert_eq!(d.pre_install.as_deref(), Some("echo pre"));
         assert_eq!(d.setup.as_deref(), Some("npm install"));
         assert_eq!(d.post_install.as_deref(), Some("npm link"));
         let t2 = "---\nschema: 1\nlabel: x\nenabled: false\ndescription: d\nsource: { type: repo, url: \"https://example.com/a.git\" }\n---\n";
         let (d2, _) = parse_app_text(t2).unwrap();
-        assert!(matches!(d2.source, Source::Repo { url: Some(_), .. }));
+        assert!(matches!(d2.source, Some(Source::Repo { url: Some(_), .. })));
     }
 
     #[test]
@@ -746,10 +946,10 @@ mod tests {
         let (d, _) = parse_app_text(t).unwrap();
         assert_eq!(
             d.source,
-            Source::Cargo {
+            Some(Source::Cargo {
                 package: "ripgrep".into(),
                 locked: true
-            }
+            })
         );
     }
 
@@ -758,11 +958,11 @@ mod tests {
         let t = "---\nschema: 1\nlabel: x\nenabled: true\ndescription: d\nsource:\n  type: github-release\n  repo: a/b\n  asset:\n    linux-x86_64: \"x-*-linux.tar.gz\"\n  bin: [x, z]\n---\n";
         let (d, _) = parse_app_text(t).unwrap();
         match d.source {
-            Source::GithubRelease {
+            Some(Source::GithubRelease {
                 asset: AssetSpec::PerPlatform(m),
                 bin,
                 ..
-            } => {
+            }) => {
                 assert_eq!(m.len(), 1);
                 assert_eq!(bin.names(), vec!["x", "z"]);
             }
@@ -772,11 +972,11 @@ mod tests {
         let (d, _) = parse_app_text(t2).unwrap();
         assert!(matches!(
             d.source,
-            Source::GithubRelease {
+            Some(Source::GithubRelease {
                 asset: AssetSpec::One(_),
                 bin: BinSpec::One(_),
                 ..
-            }
+            })
         ));
     }
 
@@ -808,12 +1008,12 @@ mod tests {
             "{base}exposes: [x]\nsource: {{ type: deb, url: \"https://example.com/x.deb\", bin: x }}\n---\n"
         ))
         .unwrap();
-        assert!(matches!(d.source, Source::Deb { .. }));
+        assert!(matches!(d.source, Some(Source::Deb { .. })));
         let (d, _) = parse_app_text(&format!(
             "{base}exposes: [x]\nsource: {{ type: appimage, url: \"https://example.com/x.AppImage\", bin: x }}\n---\n"
         ))
         .unwrap();
-        assert!(matches!(d.source, Source::Appimage { .. }));
+        assert!(matches!(d.source, Some(Source::Appimage { .. })));
     }
 
     #[test]
@@ -824,6 +1024,7 @@ mod tests {
         assert!(s.to_string().contains("\"deb\"") || s.to_string().contains("deb"));
         assert!(s.to_string().contains("pre_install"));
         assert!(s.to_string().contains("\"repo\""));
+        assert!(s.to_string().contains("\"sources\""));
     }
 }
 

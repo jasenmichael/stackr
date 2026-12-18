@@ -1,9 +1,9 @@
 # stackr
 
-**Install, update, and remove the tools on your machine from a folder of Markdown files.**
+**Search, install, update, and remove the tools on your machine from a desired-state package list and optional Markdown recipes.**
 
 One CLI. Packages: Linux window, local web UI, MCP for agents, service manager. Same release tag.
-Gui ≡ webui (same pages; Settings edit/save `stackr.yml` + MCP).
+Gui ≡ webui (same pages; Settings search/add/apply `packages:` and edit/save `stackr.yml` + MCP).
 
 Docs: **[jasenmichael.github.io/stackr](https://jasenmichael.github.io/stackr/)**
 
@@ -26,8 +26,9 @@ The crate is `stackr-cli` because `stackr` on crates.io is a different crate. Th
 ## Quick start
 
 ```sh
-stackr list
-stackr install jq --yes
+stackr search ripgrep
+stackr packages add ripgrep
+stackr apply --yes
 stackr gui                 # Linux window
 stackr webui               # local web UI
 stackr mcp                 # stdio MCP for agents

@@ -44,6 +44,12 @@ pub struct Global {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Initialize provider preferences for this host
+    Init {
+        /// Explicitly install an absent manager (currently: nix)
+        #[arg(long, value_delimiter = ',', value_name = "MANAGERS")]
+        bootstrap: Vec<String>,
+    },
     /// List apps with probed status
     List {
         #[arg(long, group = "filter")]
@@ -55,6 +61,18 @@ pub enum Command {
     },
     /// Show an app: summary, resolved commands, path and docs
     Info { id: String },
+    /// Set this machine's allowlisted provider/path override for an app
+    Override {
+        id: String,
+        #[arg(long, value_enum)]
+        mode: OverrideModeArg,
+        #[arg(long)]
+        provider: Option<String>,
+        #[arg(long)]
+        path: Option<String>,
+        #[arg(long)]
+        reason: Option<String>,
+    },
     /// Enable apps (and their dependencies)
     Enable {
         #[arg(required = true)]
@@ -103,6 +121,9 @@ pub enum Command {
         /// Uninstall foreign/existing layout and install with stackr
         #[arg(long)]
         reinstall: bool,
+        /// Claim a bare/unmanaged binary (check-only; no package-manager owner)
+        #[arg(long)]
+        allow_unmanaged: bool,
     },
     /// Uninstall apps and disable them
     Uninstall {
@@ -144,6 +165,16 @@ pub enum Command {
         #[arg(long)]
         fix: bool,
     },
+    /// Inspect host facts used for provider selection
+    Host {
+        #[command(subcommand)]
+        cmd: HostCmd,
+    },
+    /// Inspect and maintain the shared download cache
+    Cache {
+        #[command(subcommand)]
+        cmd: CacheCmd,
+    },
     /// Core app management
     Core {
         #[command(subcommand)]
@@ -159,17 +190,17 @@ pub enum Command {
         #[command(subcommand)]
         cmd: AppCmd,
     },
-    /// Download a URL into the app dir (next to the app markdown), skipping if present.
+    /// Download a URL through the content-addressed cache into the app dir.
     ///
     /// Needs `STACKR_APP_DIR` (set during install/update) or `--app-dir`. Does not
     /// take the stackr lock.
     Download {
-        /// URL to fetch (redirects followed; final basename is the cache key)
+        /// URL to fetch (HTTPS redirects followed; SHA-256 is the cache key)
         url: String,
         /// App directory that holds the markdown file (default: `$STACKR_APP_DIR`)
         #[arg(long)]
         app_dir: Option<PathBuf>,
-        /// Re-download even when the file already exists
+        /// Re-download and replace the URL-to-digest mapping
         #[arg(long)]
         force: bool,
     },
@@ -182,6 +213,32 @@ pub enum Command {
         #[command(subcommand)]
         cmd: SkillsCmd,
     },
+    /// Manage desired-state packages (`stackr.yml` packages:)
+    Packages {
+        #[command(subcommand)]
+        cmd: PackagesCmd,
+    },
+    /// Manage provider policy (`stackr.yml` providers:)
+    Providers {
+        #[command(subcommand)]
+        cmd: ProvidersCmd,
+    },
+    /// Search package managers and custom recipes for a package name
+    Search {
+        /// Query string (package name fragment)
+        query: String,
+    },
+    /// Install a package by name via preferred PMs (no recipe required)
+    InstallPackage {
+        /// Package name (e.g. ripgrep, cowsay)
+        name: String,
+        /// Use only this package manager (e.g. the provider a search hit came from)
+        /// instead of the prefer order.
+        #[arg(long)]
+        provider: Option<String>,
+    },
+    /// Install every desired-state package from `stackr.yml` packages:
+    Apply,
     /// Open the desktop window. Installs stackr-gui first when it is not installed.
     Gui,
     /// Start the local web UI (`stackr-webui` on PATH, or `npm run dev` in src/stackr-webui when developing).
@@ -218,6 +275,22 @@ pub enum CoreCmd {
 }
 
 #[derive(Debug, Subcommand)]
+pub enum HostCmd {
+    /// Rescan the host and replace cache/host.json
+    Scan,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CacheCmd {
+    /// Show CAS and package-manager mirror usage
+    Status,
+    /// Hash every CAS blob and validate every index
+    Verify,
+    /// Remove unreferenced local CAS blobs
+    Prune,
+}
+
+#[derive(Debug, Subcommand)]
 pub enum AppCmd {
     /// Scaffold a new app file
     New { id: String },
@@ -238,6 +311,32 @@ pub enum AppCmd {
         version: Option<String>,
         #[arg(long, conflicts_with = "version")]
         clear: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PackagesCmd {
+    /// List desired-state package names
+    List,
+    /// Add a package name to `packages:`
+    Add {
+        /// Package name (e.g. ripgrep, jq)
+        name: String,
+    },
+    /// Remove a package name from `packages:`
+    Remove {
+        /// Package name
+        name: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ProvidersCmd {
+    /// Show or set the ordered preferred package-manager list
+    Prefer {
+        /// New preference order (e.g. npm cargo nix). Omit to list current order.
+        #[arg(num_args = 0..)]
+        order: Vec<String>,
     },
 }
 
@@ -275,6 +374,13 @@ pub enum ConflictArg {
     Keep,
     /// Take them over (backup written, enabled/pin kept)
     Replace,
+}
+
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub enum OverrideModeArg {
+    Provider,
+    Local,
+    External,
 }
 
 #[derive(Debug, Subcommand)]

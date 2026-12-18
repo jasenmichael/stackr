@@ -11,10 +11,100 @@ A merge to `main` creates the next tag from the commits. Signing is in
 
 ## [Unreleased]
 
-### Commits
+## [1.0.0] - 2026-12-16
 
-Commits since `v0.6.2` will be listed on the next release PR.
-Compare: [v0.6.2...development](https://github.com/jasenmichael/stackr/compare/v0.6.2...development).
+Release [v1.0.0](https://github.com/jasenmichael/stackr/releases/tag/v1.0.0).
+Compare [v0.6.2...v1.0.0](https://github.com/jasenmichael/stackr/compare/v0.6.2...v1.0.0).
+
+### Added
+
+- Adopted dnf/pacman/apk owner updates: single-package (`dnf upgrade -y <pkg>`,
+  `pacman -S --noconfirm --needed <pkg>`, `apk upgrade <pkg>`), gated on the owner's
+  id in `providers.allow_sudo` like apt.
+- Desired-state package manager foundation (#41): `stackr.yml` `packages:` list
+  with `stackr packages list|add|remove`; `stackr providers prefer` for ordered
+  PM preference; `stackr search` across host PMs when present (apt/dnf/pacman/apk)
+  and portable PMs always (nix/brew/npm/cargo/flatpak), plus custom recipe hits;
+  `stackr install-package` resolves via prefer order and installs without a recipe;
+  `stackr apply` installs every desired-state package (headless with `--yes`) and
+  bootstraps core nix first when nix is preferred/enabled but missing.
+- Web UI Settings: host profile, providers editor, cache status, and `stackr init`. Apps: override badges, adopt/override actions, and optional `how`/`owner` from status JSON. Doctor/Dashboard show the host card. App status JSON includes schema-2 `how`/`owner` when recorded.
+- Web UI and desktop GUI Settings: **Packages** card to list/add/remove `stackr.yml` `packages:`, install one package by name (`install-package`), and Apply all (`apply`), each behind a dry-run plan confirm.
+- Package search in web UI and desktop Settings → Packages: search host and portable package
+  managers plus stackr apps, then Add a hit to `packages:` or Install it with that hit's
+  manager. `stackr install-package --provider <id>` (and MCP `install_package` `provider`)
+  pins one manager instead of the prefer order.
+- Desktop GUI mirrors the same host/providers/cache surfaces and Apps override/adopt actions via CLI JSON.
+- MCP stdio/HTTP tool parity with major CLI commands via shared `stackr_core::cliwrap::mcp_tools`
+  (`plan`/`install`/`update`/`uninstall`/`enable`/`disable`, host/cache/init/override/adopt,
+  stacks, schema/app_validate, and desired-state `packages_list`/`packages_add`/
+  `packages_remove`/`providers_prefer`/`search`/`install_package`/`apply`). stdio mutates require `yes: true`; HTTP keeps bearer auth.
+- Per-app `provider`, `local`, and `external` overrides in
+  `$STACKR_DIR/config/apps/<id>.yml`, managed by `stackr override` and shown by
+  app status/list output and `stackr info`. Override files reject shell and unknown fields.
+- Linux host profiles cached at `$STACKR_DIR/cache/host.json` (`0600`), `stackr host
+  scan`, provider policy in `stackr.yml`, and schema-2 ordered multi-provider app
+  sources with host-aware preference resolution. Schema-1 `source:` apps remain
+  compatible.
+- `install.sh` source mode: set `STACKR_SOURCE=1` to clone and install the CLI
+  with Cargo. It supports an HTTPS `STACKR_REPO`, optional `STACKR_BRANCH` and
+  commit-pinning `STACKR_REF`, prints the resolved SHA with an unsigned warning,
+  and installs only the CLI.
+
+### Changed
+
+- `stackr adopt` now detects apt and Nix profile package ownership, records the
+  detected owner even when it differs from the recipe source, and routes adopted
+  app checks/updates through that owner. Adopted uninstall releases the claim only;
+  apt owner upgrades need `apt` in `providers.allow_sudo`.
+- `state.json` now uses schema 2 ownership records with `how` and optional
+  provider/package/ref details while retaining `installed_by_stackr` for older readers.
+  Schema-1 claims migrate conservatively; unknown newer schemas are never rewritten.
+- Internally route existing install sources through a `Provider` trait and registry,
+  without changing schema-1 app YAML or resolved commands.
+- Human docs, README, and the website homepage now describe desired-state packages
+  (`search` / `packages:` / `apply`) as the default path; Markdown recipes remain for
+  custom tools.
+
+### Fixed
+
+- Desktop GUI **Save stackr.yml** no longer drops the `packages:` list (the form rewrote the
+  file without it).
+- `pacman` recipe update no longer runs `pacman -Syu` (full system upgrade). Install and
+  update both use `pacman -S --noconfirm --needed <pkg>`.
+- Web UI now requires a loopback `Host` (and same-origin `Origin` when sent) on every
+  request, including GET `/api/**` and server-rendered pages, not only mutates. The
+  bearer token is still required for mutates, WebSocket, and the SSE run stream.
+- `stackr adopt` now refuses installs with unknown provenance unless `--reinstall` or
+  `--allow-unmanaged` is used.
+  Doctor reports stale ownership claims for unknown or foreign installs and can release the
+  claim without removing the binary.
+- Web UI release binary: public files (icon, `/_nuxt` scripts) are inlined into the
+  bundle. `bun --compile` was looking for them at `/$bunfs/public`, returning a short
+  JSON 404 with the real file's `Content-Length`, so the logo never loaded and filter
+  chips did nothing.
+- GitHub release titles now match the tag (e.g. `v0.6.2`) instead of the changelog heading.
+- `rename-cli-archives.sh` completeness check also requires each CLI archive's `.sha256`
+  sidecar (`install.sh` falls back to that file when minisign is missing).
+
+### Security
+
+- npm postinstall (`src/npm/install.js`) downloads and checks the release `SHA256SUMS`
+  before extracting, refuses non-HTTPS / downgrade redirects, and caps redirect hops.
+- `Platform::release_target` / `cli_archive_name` refuse unsupported OS/arch instead of
+  silently mapping every non-macOS host to linux.
+
+- Downloads now use a SHA-256 content-addressed cache under
+  `$STACKR_CACHE_DIR` or the XDG cache directory. Cache reads and writes verify
+  content, use atomic mode-`0600` files, enforce HTTPS redirects and a 10 GiB
+  default blob cap, and admit only recipe-checksummed artifacts to `shared/`.
+- Core Nix and Cursor installers no longer pipe network responses into shells. They use
+  pinned release URLs, separately published SHA-256 files, and stackr-pinned checksums.
+- Loopback control planes now use per-process 256-bit tokens stored mode `0600` under
+  `$STACKR_DIR/run/`: HTTP MCP requires bearer auth, a loopback `Host`, and bounded
+  request bodies; every Web UI request (GET, SSR, mutates, WS, SSE) requires a loopback
+  `Host` and same-origin `Origin` when sent; mutates, WebSocket, and SSE also require the
+  bearer token. Sudo passwords are WebSocket-only.
 
 ## [0.6.2] - 2026-12-08
 
@@ -213,7 +303,8 @@ Full tag history: [commits on `v0.0.1`](https://github.com/jasenmichael/stackr/c
 - **CLI core.** Declarative app files, core sync, plans, PATH probe, doctor, setup, stacks,
   self-update foundations.
 
-[Unreleased]: https://github.com/jasenmichael/stackr/compare/v0.6.2...development
+[unreleased]: https://github.com/jasenmichael/stackr/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/jasenmichael/stackr/compare/v0.6.2...v1.0.0
 [0.6.2]: https://github.com/jasenmichael/stackr/compare/v0.4.2...v0.6.2
 [0.4.2]: https://github.com/jasenmichael/stackr/releases/tag/v0.4.2
 [0.4.1]: https://github.com/jasenmichael/stackr/releases/tag/v0.4.1

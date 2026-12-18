@@ -151,13 +151,16 @@ function handleStreamEvent(
 }
 
 /** Mutate over WebSocket `/ws/run` with live line events. */
-function stackrMutateWs(
+async function stackrMutateWs(
   args: string[],
   sudoPassword?: string,
 ): Promise<StackrActionResult> {
   return new Promise((resolve, reject) => {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const ws = new WebSocket(`${proto}//${location.host}/ws/run`)
+    const ws = new WebSocket(
+      `${proto}//${location.host}/ws/run`,
+      ['stackr', `stackr-token.${localAuthToken()}`],
+    )
     const collected: string[] = []
     let settled = false
     let password = sudoPassword ?? ''
@@ -213,19 +216,10 @@ function stackrMutateWs(
   })
 }
 
-/** SSE fallback via GET `/api/run-stream` (sudo in `x-stackr-sudo`, never logged). */
-async function stackrMutateSse(
-  args: string[],
-  sudoPassword?: string,
-): Promise<StackrActionResult> {
+/** SSE fallback for mutations that do not need a sudo password. */
+async function stackrMutateSse(args: string[]): Promise<StackrActionResult> {
   const url = `/api/run-stream?args=${encodeURIComponent(JSON.stringify(args))}`
-  const headers: Record<string, string> = {}
-  let password = sudoPassword ?? ''
-  if (password) headers['x-stackr-sudo'] = password
-  password = ''
-
-  const res = await fetch(url, { headers })
-  if (headers['x-stackr-sudo']) headers['x-stackr-sudo'] = ''
+  const res = await fetch(url, { headers: localAuthHeaders() })
   if (!res.ok || !res.body) {
     throw new Error(res.statusText || 'SSE stream failed')
   }
@@ -265,28 +259,16 @@ async function stackrMutateSse(
 
 export async function stackrAction(
   args: string[],
-  opts: { dryRun?: boolean; confirm?: string; sudoPassword?: string } = {},
+  opts: { dryRun?: boolean; confirm?: string } = {},
 ): Promise<StackrActionResult | null> {
   if (opts.confirm && !window.confirm(opts.confirm)) {
     return null
   }
-  const body: { args: string[]; dryRun: boolean; sudoPassword?: string } = {
-    args,
-    dryRun: opts.dryRun === true,
-  }
-  if (opts.sudoPassword != null && opts.sudoPassword !== '') {
-    body.sudoPassword = opts.sudoPassword
-  }
-  try {
-    return await $fetch<StackrActionResult>('/api/run', {
-      method: 'POST',
-      body,
-    })
-  }
-  finally {
-    // encourage GC of password copy on the body object
-    if (body.sudoPassword) body.sudoPassword = ''
-  }
+  return await $fetch<StackrActionResult>('/api/run', {
+    method: 'POST',
+    body: { args, dryRun: opts.dryRun === true },
+    headers: localAuthHeaders(),
+  })
 }
 
 /**
@@ -300,19 +282,22 @@ export async function stackrMutateLive(
   const log = liveLog()
   log.start(args.join(' '))
   try {
-    try {
+    if (sudoPassword) {
       return await stackrMutateWs(args, sudoPassword)
+    }
+    try {
+      return await stackrMutateWs(args)
     }
     catch {
       /* try SSE */
     }
     try {
-      return await stackrMutateSse(args, sudoPassword)
+      return await stackrMutateSse(args)
     }
     catch {
       /* POST fallback (no live lines beyond start marker) */
     }
-    const res = await stackrAction(args, { sudoPassword })
+    const res = await stackrAction(args)
     if (!res) throw new Error('cancelled')
     if (res.output) {
       for (const line of res.output.split('\n')) log.append(line)

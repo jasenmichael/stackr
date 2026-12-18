@@ -21,18 +21,19 @@ use gpui::{
     WindowBounds, WindowOptions, div, prelude::*, px, rgb, size, svg,
 };
 use present::{
-    AppInfo, AppRow, CardAction, DoctorIssue, GuiSettings, HostServiceDraft, HostSvcFocus,
-    McpServerDraft, SortKey, StackrYmlDraft, StatusFilter, UserConfigDraft, UserFocus, attention,
-    can_install, card_actions, card_error, caret_text, categories, command_line, confirm_blurb,
-    counts, delete_host_service, delete_word, detail_lines, editor_program,
-    empty_user_config_draft, finish_line, host_svc_focus_value, host_svc_focus_value_mut,
-    info_lines, load_host_service_draft, load_mcp_server_draft, load_settings,
-    load_stackr_yml_draft, load_user_config_draft, missing_count, one_line, parse_doctor,
-    parse_info, parse_list, paste_line, pin_button, pin_label, pin_version_arg, plan_lines,
-    plan_step_count, platform_note, preview_error, progress_lines, save_host_service_draft,
-    save_mcp_server_draft, save_settings, save_stackr_yml_draft, save_user_config_draft,
-    settings_path, sudo_needed, sudo_reply, update_available, update_count, user_focus_value,
-    user_focus_value_mut, version_label, view_rows, wants_plan,
+    AppInfo, AppRow, CacheCard, CardAction, DoctorIssue, GuiSettings, HostCard, HostServiceDraft,
+    HostSvcFocus, McpServerDraft, PkgHit, SortKey, StackrYmlDraft, StatusFilter, UserConfigDraft,
+    UserFocus, attention, can_install, card_actions, card_error, caret_text, categories,
+    command_line, confirm_blurb, counts, delete_host_service, delete_word, detail_lines,
+    editor_program, empty_user_config_draft, finish_line, hit_install_args, host_svc_focus_value,
+    host_svc_focus_value_mut, info_lines, load_host_service_draft, load_mcp_server_draft,
+    load_settings, load_stackr_yml_draft, load_user_config_draft, missing_count, one_line,
+    parse_cache_status, parse_doctor, parse_host_json, parse_info, parse_list, parse_search_hits,
+    paste_line, pin_button, pin_label, pin_version_arg, plan_lines, plan_step_count, platform_note,
+    preview_error, progress_lines, save_host_service_draft, save_mcp_server_draft, save_settings,
+    save_stackr_yml_draft, save_user_config_draft, settings_path, sudo_needed, sudo_reply,
+    update_available, update_count, user_focus_value, user_focus_value_mut, valid_search_query,
+    version_label, view_rows, wants_plan,
 };
 use run::{LineKind, Outcome, Run, elapsed_label};
 use services::{ServiceRow, parse_services};
@@ -147,6 +148,12 @@ enum Field {
     StackrPathRefresh,
     StackrStepTimeout,
     StackrRequireChecksum,
+    ProvidersEnabled,
+    ProvidersPrefer,
+    ProvidersAllowSudo,
+    ProvidersMinTrust,
+    PackageName,
+    PackageSearch,
     McpHost,
     McpPort,
     UserConfig,
@@ -167,6 +174,10 @@ enum Msg {
     Dir(String),
     Stacks(u64, Result<String, String>),
     Services(u64, Result<String, String>),
+    Host(Result<String, String>),
+    /// `stackr search --json` result for a ticket (stale tickets are dropped).
+    PkgSearch(u64, Result<String, String>),
+    Cache(Result<String, String>),
 }
 
 struct StackrWindow {
@@ -219,6 +230,15 @@ struct StackrWindow {
     settings_path: std::path::PathBuf,
     /// In-window draft of `$STACKR_DIR/stackr.yml` (Save writes the file).
     stackr_yml: StackrYmlDraft,
+    /// Package name typed in Settings → Packages.
+    package_draft: String,
+    /// Settings → Packages search: query, in-flight ticket, results.
+    pkg_query: String,
+    pkg_ticket: u64,
+    pkg_searching: bool,
+    pkg_searched: String,
+    pkg_hits: Vec<PkgHit>,
+    pkg_error: Option<String>,
     /// In-window draft of `$STACKR_DIR/mcp-server.yml`.
     mcp_draft: McpServerDraft,
     /// Expanded standalone service id on Services (not Apps `expanded`).
@@ -230,6 +250,8 @@ struct StackrWindow {
     host_svc_focus: HostSvcFocus,
     /// Second click confirms delete of this standalone id.
     host_svc_delete_confirm: bool,
+    host_card: HostCard,
+    cache_card: CacheCard,
     status: SharedString,
     stack_dir: String,
     rx: Receiver<Msg>,
@@ -309,6 +331,13 @@ impl StackrWindow {
             settings: load_settings(&settings_path),
             settings_path,
             stackr_yml: StackrYmlDraft::default(),
+            package_draft: String::new(),
+            pkg_query: String::new(),
+            pkg_ticket: 0,
+            pkg_searching: false,
+            pkg_searched: String::new(),
+            pkg_hits: Vec::new(),
+            pkg_error: None,
             mcp_draft: McpServerDraft::default(),
             svc_expanded: None,
             host_svc_is_new: false,
@@ -316,6 +345,8 @@ impl StackrWindow {
             host_svc: HostServiceDraft::default(),
             host_svc_focus: HostSvcFocus::Start,
             host_svc_delete_confirm: false,
+            host_card: HostCard::default(),
+            cache_card: CacheCard::default(),
             status: "Loading apps…".into(),
             stack_dir: String::new(),
             rx,
@@ -398,7 +429,25 @@ impl StackrWindow {
         self.load_doctor();
         self.load_stacks();
         self.load_services();
+        self.load_host_and_cache();
         cx.notify();
+    }
+
+    fn load_host_and_cache(&mut self) {
+        let dir = self.dir.clone();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let host = match run_collect(&dir, &["host", "scan", "--json"]) {
+                Ok(out) => Msg::Host(Ok(out)),
+                Err(e) => Msg::Host(Err(format!("{e:#}"))),
+            };
+            let _ = tx.send(host);
+            let cache = match run_collect(&dir, &["cache", "status", "--json"]) {
+                Ok(out) => Msg::Cache(Ok(out)),
+                Err(e) => Msg::Cache(Err(format!("{e:#}"))),
+            };
+            let _ = tx.send(cache);
+        });
     }
 
     fn start_list_load(&mut self) {
@@ -520,10 +569,14 @@ impl StackrWindow {
                         self.field = Field::Search;
                     }
                     self.push_log(finish_line(&cmd, code));
+                    if cmd.starts_with("packages ") {
+                        self.reload_packages();
+                    }
                     self.start_list_load();
                     self.load_doctor();
                     self.load_stacks();
                     self.load_services();
+                    self.load_host_and_cache();
                 }
                 Msg::Doctor(ticket, body) => {
                     if ticket == self.doctor_gen {
@@ -542,6 +595,7 @@ impl StackrWindow {
                 Msg::Dir(path) => {
                     self.stack_dir = path;
                     self.load_config_drafts();
+                    self.load_host_and_cache();
                 }
                 Msg::Stacks(ticket, body) => {
                     if ticket == self.stacks_gen {
@@ -571,6 +625,35 @@ impl StackrWindow {
                         }
                     }
                 }
+                Msg::PkgSearch(ticket, body) => {
+                    if ticket == self.pkg_ticket {
+                        self.pkg_searching = false;
+                        match body
+                            .and_then(|json| parse_search_hits(&json).map_err(|e| format!("{e:#}")))
+                        {
+                            Ok(hits) => {
+                                self.pkg_hits = hits;
+                                self.pkg_error = None;
+                            }
+                            Err(e) => {
+                                self.pkg_hits.clear();
+                                self.pkg_error = Some(e);
+                            }
+                        }
+                    }
+                }
+                Msg::Host(body) => match body
+                    .and_then(|json| parse_host_json(&json).map_err(|e| format!("{e:#}")))
+                {
+                    Ok(card) => self.host_card = card,
+                    Err(e) => self.push_log(format!("host scan: {e}")),
+                },
+                Msg::Cache(body) => match body
+                    .and_then(|json| parse_cache_status(&json).map_err(|e| format!("{e:#}")))
+                {
+                    Ok(card) => self.cache_card = card,
+                    Err(e) => self.push_log(format!("cache status: {e}")),
+                },
                 Msg::Preview(ticket, body) => {
                     if ticket == self.plan_ticket && self.confirm.is_some() {
                         self.plan_loading = false;
@@ -827,6 +910,62 @@ impl StackrWindow {
         };
         self.stackr_yml = load_stackr_yml_draft(&root);
         self.mcp_draft = load_mcp_server_draft(&root);
+    }
+
+    /// Re-read only `packages:` after `stackr packages add|remove`, so unsaved edits in
+    /// the other stackr.yml fields survive.
+    fn reload_packages(&mut self) {
+        if let Some(root) = self.stack_root() {
+            self.stackr_yml.packages = load_stackr_yml_draft(&root).packages;
+        }
+    }
+
+    /// Typed package name, or a log hint when empty.
+    fn package_name(&mut self) -> Option<String> {
+        let name = self.package_draft.trim().to_string();
+        if name.is_empty() {
+            self.push_log("enter a package name, for example ripgrep".into());
+            self.field = Field::PackageName;
+            return None;
+        }
+        Some(name)
+    }
+
+    fn add_package(&mut self) {
+        if let Some(name) = self.package_name() {
+            self.package_draft.clear();
+            self.ask(vec!["packages".into(), "add".into(), name]);
+        }
+    }
+
+    /// Run `stackr search <q> --json` off the UI thread. Registry lookups can be slow.
+    fn search_packages(&mut self) {
+        let q = self.pkg_query.trim().to_string();
+        if !valid_search_query(&q) {
+            self.pkg_error = Some(
+                "Enter a package name: letters, digits, and . _ + @ / - (no leading dash or dot)."
+                    .into(),
+            );
+            self.field = Field::PackageSearch;
+            return;
+        }
+        self.pkg_ticket = self.pkg_ticket.wrapping_add(1);
+        let ticket = self.pkg_ticket;
+        self.pkg_searching = true;
+        self.pkg_error = None;
+        self.pkg_searched = q.clone();
+        let dir = self.dir.clone();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let body = run_collect(&dir, &["search", &q, "--json"]).map_err(|e| format!("{e:#}"));
+            let _ = tx.send(Msg::PkgSearch(ticket, body));
+        });
+    }
+
+    fn install_package_now(&mut self) {
+        if let Some(name) = self.package_name() {
+            self.ask(vec!["install-package".into(), name]);
+        }
     }
 
     fn save_stackr_yml(&mut self) {
@@ -1221,6 +1360,7 @@ impl StackrWindow {
         } else if matches!(page, Page::Settings) {
             self.load_config_drafts();
             self.load_services();
+            self.load_host_and_cache();
             self.field = Field::StackrShell;
         } else {
             self.field = Field::Search;
@@ -1286,6 +1426,12 @@ impl StackrWindow {
                 Field::StackrPathRefresh,
                 Field::StackrStepTimeout,
                 Field::StackrRequireChecksum,
+                Field::ProvidersEnabled,
+                Field::ProvidersPrefer,
+                Field::ProvidersAllowSudo,
+                Field::ProvidersMinTrust,
+                Field::PackageName,
+                Field::PackageSearch,
                 Field::McpHost,
                 Field::McpPort,
                 Field::Editor,
@@ -1378,8 +1524,14 @@ impl StackrWindow {
                 | Field::StackrGithubToken
                 | Field::StackrPathRefresh
                 | Field::StackrStepTimeout
-                | Field::StackrRequireChecksum => self.save_stackr_yml(),
+                | Field::StackrRequireChecksum
+                | Field::ProvidersEnabled
+                | Field::ProvidersPrefer
+                | Field::ProvidersAllowSudo
+                | Field::ProvidersMinTrust => self.save_stackr_yml(),
                 Field::McpHost | Field::McpPort => self.save_mcp_yml(),
+                Field::PackageName => self.add_package(),
+                Field::PackageSearch => self.search_packages(),
                 Field::UserConfig => self.save_user_cfg(),
                 Field::HostSvc => self.save_host_svc(),
                 Field::Search => {}
@@ -1469,6 +1621,12 @@ impl StackrWindow {
             Field::StackrPathRefresh => &mut self.stackr_yml.path_refresh_timeout,
             Field::StackrStepTimeout => &mut self.stackr_yml.step_timeout,
             Field::StackrRequireChecksum => &mut self.stackr_yml.require_checksum,
+            Field::ProvidersEnabled => &mut self.stackr_yml.providers_enabled,
+            Field::ProvidersPrefer => &mut self.stackr_yml.providers_prefer,
+            Field::ProvidersAllowSudo => &mut self.stackr_yml.providers_allow_sudo,
+            Field::ProvidersMinTrust => &mut self.stackr_yml.providers_min_trust,
+            Field::PackageName => &mut self.package_draft,
+            Field::PackageSearch => &mut self.pkg_query,
             Field::McpHost => &mut self.mcp_draft.host,
             Field::McpPort => &mut self.mcp_draft.port,
             Field::Search => &mut self.query,
@@ -2807,6 +2965,7 @@ impl StackrWindow {
         let id = row.id.clone();
         let enable_id = row.id.clone();
         let disable_id = row.id.clone();
+        let adopt_id = row.id.clone();
         let purge_id = row.id.clone();
         let uninstall_id = row.id.clone();
         let check_id = row.id.clone();
@@ -2925,6 +3084,12 @@ impl StackrWindow {
                 if show.contains(&CardAction::Disable) {
                     actions = actions.child(outline_btn("Disable", cx, move |this, cx| {
                         this.ask(vec!["disable".into(), disable_id.clone(), "--yes".into()]);
+                        cx.notify();
+                    }));
+                }
+                if show.contains(&CardAction::Adopt) {
+                    actions = actions.child(outline_btn("Adopt", cx, move |this, cx| {
+                        this.ask(vec!["adopt".into(), adopt_id.clone(), "--yes".into()]);
                         cx.notify();
                     }));
                 }
@@ -3096,11 +3261,14 @@ impl StackrWindow {
             .child({
                 let validate_id = open_id.clone();
                 let enable_install_id = open_id.clone();
+                let adopt_unmanaged_id = open_id.clone();
                 let diff_id = open_id.clone();
                 let reset_id = open_id.clone();
                 let recipe_id = open_id.clone();
                 let user_id = open_id;
                 let show_enable_install = !row.enabled && row.valid && row.platform_ok;
+                let show_adopt_unmanaged =
+                    row.installed && !row.installed_by_stackr && row.valid && row.platform_ok;
                 let mut extras =
                     div()
                         .pt(px(8.))
@@ -3117,6 +3285,17 @@ impl StackrWindow {
                             "enable".into(),
                             enable_install_id.clone(),
                             "--install".into(),
+                            "--yes".into(),
+                        ]);
+                        cx.notify();
+                    }));
+                }
+                if show_adopt_unmanaged {
+                    extras = extras.child(outline_btn("Adopt unmanaged", cx, move |this, cx| {
+                        this.ask(vec![
+                            "adopt".into(),
+                            adopt_unmanaged_id.clone(),
+                            "--allow-unmanaged".into(),
                             "--yes".into(),
                         ]);
                         cx.notify();
@@ -4436,7 +4615,7 @@ impl StackrWindow {
                     .child("Global settings (stackr.yml)"),
             )
             .child(div().text_xs().text_color(rgb(c_muted())).child(
-                "CLI never auto-writes this file except surgical skills: edits. Save here (or Open in Editor) is your intentional edit. Same file as webui Settings.",
+                "The CLI edits stackr.yml only surgically (skills:, packages:, providers). Save here (or Open in Editor) is your intentional full-file edit; it keeps packages: and skills:. Same file as webui Settings.",
             ))
             .child(
                 div()
@@ -4502,6 +4681,40 @@ impl StackrWindow {
                             .flex()
                             .flex_wrap()
                             .gap(px(8.))
+                            .child(self.text_field(
+                                Field::ProvidersEnabled,
+                                &yml.providers_enabled,
+                                "providers.enabled (csv)",
+                                200.,
+                                cx,
+                            ))
+                            .child(self.text_field(
+                                Field::ProvidersPrefer,
+                                &yml.providers_prefer,
+                                "providers.prefer (csv)",
+                                200.,
+                                cx,
+                            ))
+                            .child(self.text_field(
+                                Field::ProvidersAllowSudo,
+                                &yml.providers_allow_sudo,
+                                "providers.allow_sudo (csv)",
+                                220.,
+                                cx,
+                            ))
+                            .child(self.text_field(
+                                Field::ProvidersMinTrust,
+                                &yml.providers_min_trust,
+                                "providers.min_trust",
+                                160.,
+                                cx,
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
                             .child(primary_btn("Save stackr.yml", cx, |this, cx| {
                                 this.save_stackr_yml();
                                 cx.notify();
@@ -4511,6 +4724,286 @@ impl StackrWindow {
                                 cx.notify();
                             })),
                     ),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Packages"),
+            )
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
+                "packages: in stackr.yml. Apply installs each one with the first available manager in prefer order. Remove takes a package off the list; it does not uninstall it.",
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(12.))
+                    .bg(rgb(c_card()))
+                    .border_1()
+                    .border_color(rgb(c_border()))
+                    .rounded(px(10.))
+                    .children(if yml.packages.is_empty() {
+                        vec![div()
+                            .text_xs()
+                            .text_color(rgb(c_muted()))
+                            .child("No packages yet. Add one by name, then Apply.")
+                            .into_any_element()]
+                    } else {
+                        yml.packages
+                            .iter()
+                            .map(|name| {
+                                let remove = name.clone();
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap(px(8.))
+                                    .child(div().text_sm().font_family(mono_font()).child(name.clone()))
+                                    .child(outline_btn("Remove", cx, move |this, cx| {
+                                        this.ask(vec![
+                                            "packages".into(),
+                                            "remove".into(),
+                                            remove.clone(),
+                                        ]);
+                                        cx.notify();
+                                    }))
+                                    .into_any_element()
+                            })
+                            .collect()
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(self.text_field(
+                                Field::PackageName,
+                                &self.package_draft,
+                                "package name (e.g. ripgrep)",
+                                220.,
+                                cx,
+                            ))
+                            .child(outline_btn("Add package", cx, |this, cx| {
+                                this.add_package();
+                                cx.notify();
+                            }))
+                            .child(outline_btn("Install now", cx, |this, cx| {
+                                this.install_package_now();
+                                cx.notify();
+                            }))
+                            .child(primary_btn("Apply packages", cx, |this, cx| {
+                                if this.stackr_yml.packages.is_empty() {
+                                    this.push_log("packages: is empty; add a package first".into());
+                                } else {
+                                    this.ask(vec!["apply".into()]);
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(div().text_xs().text_color(rgb(c_muted())).child(
+                        "Install now installs the typed name without adding it to the list. Install and Apply show the plan first.",
+                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .mt(px(8.))
+                            .child(self.text_field(
+                                Field::PackageSearch,
+                                &self.pkg_query,
+                                "search packages (e.g. ripgrep)",
+                                260.,
+                                cx,
+                            ))
+                            .child(outline_btn(
+                                if self.pkg_searching { "Searching…" } else { "Search" },
+                                cx,
+                                |this, cx| {
+                                    if !this.pkg_searching {
+                                        this.search_packages();
+                                    }
+                                    cx.notify();
+                                },
+                            )),
+                    )
+                    .child(div().text_xs().text_color(rgb(c_muted())).child(
+                        if self.pkg_searching {
+                            "Searching host and portable package managers. This can take up to a minute.".to_string()
+                        } else if self.pkg_error.is_none() && !self.pkg_searched.is_empty() {
+                            if self.pkg_hits.is_empty() {
+                                format!("No matches for \u{201c}{}\u{201d}. Check the spelling or try a shorter name.", self.pkg_searched)
+                            } else {
+                                format!(
+                                    "{} result{} for \u{201c}{}\u{201d}. Install uses that result's manager; Add saves only the name (Apply picks the manager from prefer).",
+                                    self.pkg_hits.len(),
+                                    if self.pkg_hits.len() == 1 { "" } else { "s" },
+                                    self.pkg_searched
+                                )
+                            }
+                        } else {
+                            "Search finds a package across managers.".to_string()
+                        },
+                    ))
+                    .children(self.pkg_error.clone().map(|e| {
+                        div()
+                            .text_xs()
+                            .text_color(rgb(c_red()))
+                            .child(format!("Search failed: {e}"))
+                    }))
+                    .children(self.pkg_hits.iter().map(|hit| {
+                        let in_list = !hit.recipe && yml.packages.iter().any(|p| p == &hit.name);
+                        let add_name = hit.name.clone();
+                        let install = hit_install_args(hit);
+                        let mut meta = vec![if hit.recipe {
+                            "stackr app".to_string()
+                        } else {
+                            hit.provider.clone()
+                        }];
+                        if let Some(v) = &hit.version {
+                            meta.push(v.clone());
+                        }
+                        if !hit.manager_installed {
+                            meta.push(format!("{} not installed", hit.provider));
+                        }
+                        let mut left = div()
+                            .flex()
+                            .flex_col()
+                            .min_w(px(0.))
+                            .child(div().text_sm().font_family(mono_font()).child(hit.name.clone()))
+                            .child(div().text_xs().text_color(rgb(c_muted())).child(meta.join(" · ")));
+                        if let Some(d) = hit.description.as_ref().filter(|d| **d != hit.name) {
+                            left = left.child(div().text_xs().text_color(rgb(c_muted())).child(d.clone()));
+                        }
+                        let mut actions = div().flex().gap(px(8.)).flex_none();
+                        if !hit.recipe {
+                            actions = actions.child(if in_list {
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(c_muted()))
+                                    .child("In packages")
+                                    .into_any_element()
+                            } else {
+                                outline_btn("Add", cx, move |this, cx| {
+                                    this.ask(vec!["packages".into(), "add".into(), add_name.clone()]);
+                                    cx.notify();
+                                })
+                                .into_any_element()
+                            });
+                        }
+                        actions = actions.child(outline_btn(
+                            if hit.recipe { "Enable and install" } else { "Install" },
+                            cx,
+                            move |this, cx| {
+                                this.ask(install.clone());
+                                cx.notify();
+                            },
+                        ));
+                        div()
+                            .flex()
+                            .items_start()
+                            .justify_between()
+                            .gap(px(8.))
+                            .pt(px(6.))
+                            .border_t_1()
+                            .border_color(rgb(c_border()))
+                            .child(left)
+                            .child(actions)
+                    })),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Host"),
+            )
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
+                "From stackr host scan --json (cache/host.json).",
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(12.))
+                    .bg(rgb(c_card()))
+                    .border_1()
+                    .border_color(rgb(c_border()))
+                    .rounded(px(10.))
+                    .child(
+                        div().text_sm().child(if self.host_card.line.is_empty() {
+                            "Not scanned yet".to_string()
+                        } else {
+                            self.host_card.line.clone()
+                        }),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(c_muted()))
+                            .child(if self.host_card.managers.is_empty() {
+                                "managers: —".to_string()
+                            } else {
+                                format!("managers: {}", self.host_card.managers)
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(c_muted()))
+                            .child(if self.host_card.scanned_at.is_empty() {
+                                "scanned_at: —".to_string()
+                            } else {
+                                format!("scanned_at: {}", self.host_card.scanned_at)
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(outline_btn("Rescan host", cx, |this, cx| {
+                                this.load_host_and_cache();
+                                cx.notify();
+                            }))
+                            .child(outline_btn("Init providers", cx, |this, cx| {
+                                this.ask(vec!["init".into(), "--yes".into()]);
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .child("Cache"),
+            )
+            .child(div().text_xs().text_color(rgb(c_muted())).child(
+                "From stackr cache status --json.",
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(12.))
+                    .bg(rgb(c_card()))
+                    .border_1()
+                    .border_color(rgb(c_border()))
+                    .rounded(px(10.))
+                    .child(
+                        div().text_sm().child(if self.cache_card.line.is_empty() {
+                            "Unknown".to_string()
+                        } else {
+                            self.cache_card.line.clone()
+                        }),
+                    )
+                    .child(outline_btn("Cache status", cx, |this, cx| {
+                        this.load_host_and_cache();
+                        cx.notify();
+                    })),
             )
             .child(
                 div()

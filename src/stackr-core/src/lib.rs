@@ -18,13 +18,17 @@ pub mod frontmatter;
 mod fsutil;
 pub mod github;
 pub mod graph;
+pub mod host;
 pub mod lock;
 pub mod pathenv;
+pub mod pkginstall;
+pub mod pkgsearch;
 pub mod plan;
 pub mod planner;
 pub mod platform;
 pub mod probe;
 pub mod provenance;
+pub mod provider;
 pub mod registry;
 pub mod runner;
 pub mod selfupdate;
@@ -64,6 +68,7 @@ pub struct Stackr {
     pub registry: Registry,
     pub state: State,
     pub platform: Platform,
+    pub host: host::HostProfile,
     /// The PATH used for probes and commands (§6.3).
     path: String,
     /// PATH the process started with.
@@ -71,6 +76,7 @@ pub struct Stackr {
     /// The user's `$SHELL` (for PATH refresh).
     user_shell: Option<String>,
     client: std::sync::Arc<dyn check::RegistryClient>,
+    command_runner: std::sync::Arc<dyn runner::CommandRunner>,
     /// Fingerprint of apps/ + state.json + stacks.json when last loaded.
     loaded_fp: String,
 }
@@ -82,9 +88,17 @@ pub struct AppStatus {
     pub label: String,
     pub description: String,
     pub category: Option<String>,
+    #[serde(rename = "override", skip_serializing_if = "Option::is_none")]
+    pub override_config: Option<userconfig::AppOverride>,
     pub enabled: bool,
     pub installed: bool,
     pub installed_by_stackr: bool,
+    /// Schema-2 ownership path when a state record exists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub how: Option<state::InstallHow>,
+    /// Detected package owner when recorded (adopted installs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<state::Owner>,
     pub version: Option<String>,
     pub pin: Option<String>,
     /// Latest version from the cache only (no network).
@@ -99,12 +113,14 @@ pub struct AppStatus {
 }
 
 impl Stackr {
-    /// Load settings, apps and state from `dir`. Does not create anything.
+    /// Load settings, apps, state and the cached host profile from `dir`.
+    /// Host discovery creates or refreshes `cache/host.json` when needed.
     pub fn open(dir: impl Into<PathBuf>) -> Result<Stackr> {
         let layout = Layout::new(dir);
         let settings = Settings::load(&layout.settings())?;
         let registry = Registry::load(&layout.apps())?;
         let state = State::load(&layout.state())?;
+        let host = host::load_or_scan(&layout.host_cache())?;
         let path = std::env::var("PATH").unwrap_or_default();
         let loaded_fp = disk_fingerprint(&layout);
         Ok(Stackr {
@@ -113,10 +129,12 @@ impl Stackr {
             registry,
             state,
             platform: Platform::current(),
+            host,
             initial_path: path.clone(),
             path,
             user_shell: std::env::var("SHELL").ok().filter(|s| !s.is_empty()),
             client: std::sync::Arc::new(check::HttpRegistry::from_env(&settings.github_token_env)),
+            command_runner: std::sync::Arc::new(runner::SystemCommandRunner),
             settings,
         })
     }
@@ -129,6 +147,11 @@ impl Stackr {
     /// Replace the registry client (tests, embedding).
     pub fn set_client(&mut self, c: std::sync::Arc<dyn check::RegistryClient>) {
         self.client = c;
+    }
+
+    /// Replace the command runner used for package-owner detection (tests, embedding).
+    pub fn set_command_runner(&mut self, runner: std::sync::Arc<dyn runner::CommandRunner>) {
+        self.command_runner = runner;
     }
 
     /// Re-read apps and state from disk.
@@ -191,6 +214,7 @@ impl Stackr {
             path: self.path.clone(),
             shell: self.settings.shell.clone(),
             stackr_dir: self.layout.root.clone(),
+            command_runner: self.command_runner.clone(),
         }
     }
 
@@ -214,7 +238,44 @@ impl Stackr {
 
     /// Resolved commands for an app.
     pub fn resolved(&self, id: &str) -> Result<Resolved> {
-        Ok(source::resolve(&self.app(id)?.def))
+        self.resolve_app_def(id, &self.app(id)?.def)
+    }
+
+    /// Provider coordinate selected for this host and settings.
+    pub fn selected_source<'a>(&self, def: &'a app::AppDef) -> Result<&'a app::Source> {
+        provider::select_source(def, &self.settings.providers, &self.host)
+            .map_err(|message| Error::Other(format!("provider selection failed: {message}")))
+    }
+
+    /// Provider coordinate selected with this machine's per-app override.
+    pub fn selected_source_for<'a>(
+        &self,
+        id: &str,
+        def: &'a app::AppDef,
+    ) -> Result<&'a app::Source> {
+        let app_override = self.app_override(id)?;
+        let provider_override = app_override.as_ref().and_then(|value| {
+            (value.mode == userconfig::OverrideMode::Provider)
+                .then_some(value.provider.as_deref())
+                .flatten()
+        });
+        provider::select_source_with_override(
+            def,
+            &self.settings.providers,
+            &self.host,
+            provider_override,
+        )
+        .map_err(|message| Error::Other(format!("provider selection failed: {message}")))
+    }
+
+    /// Machine-local override for one app.
+    pub fn app_override(&self, id: &str) -> Result<Option<userconfig::AppOverride>> {
+        Ok(userconfig::load_for(&self.layout, id)?.override_config)
+    }
+
+    pub(crate) fn resolve_app_def(&self, id: &str, def: &app::AppDef) -> Result<Resolved> {
+        let selected = self.selected_source_for(id, def)?;
+        Ok(source::resolve_for(def, selected))
     }
 
     /// All known ids (parsed and broken), sorted.
@@ -240,12 +301,28 @@ impl Stackr {
 
     /// Validation errors for an app (empty = valid).
     pub fn validation_errors(&self, id: &str) -> Vec<String> {
-        self.registry.errors_for(id)
+        let mut errors = self.registry.errors_for(id);
+        if errors.is_empty()
+            && let Some(app) = self.registry.apps.get(id)
+            && let Err(error) = self.selected_source_for(id, &app.def)
+        {
+            errors.push(error.to_string());
+        }
+        errors
     }
 
     /// Validate given ids (or all).
     pub fn validate(&self, ids: &[String]) -> Result<Vec<registry::Validation>> {
-        let all = self.registry.validate_all();
+        let mut all = self.registry.validate_all();
+        for validation in &mut all {
+            if validation.valid {
+                let errors = self.validation_errors(&validation.id);
+                if !errors.is_empty() {
+                    validation.valid = false;
+                    validation.errors = errors;
+                }
+            }
+        }
         if ids.is_empty() {
             return Ok(all);
         }
@@ -263,15 +340,22 @@ impl Stackr {
 
     /// Probe one app.
     pub fn status_of(&self, id: &str) -> Result<AppStatus> {
+        let (how, owner) = match self.state.apps.get(id) {
+            Some(record) => (Some(record.how), record.owner.clone()),
+            None => (None, None),
+        };
         if let Some(b) = self.registry.broken.get(id) {
             return Ok(AppStatus {
                 id: id.to_string(),
                 label: id.to_string(),
                 description: String::new(),
                 category: None,
+                override_config: None,
                 enabled: false,
                 installed: false,
                 installed_by_stackr: self.state.installed_by_stackr(id),
+                how,
+                owner: owner.clone(),
                 version: None,
                 pin: None,
                 latest: None,
@@ -283,7 +367,32 @@ impl Stackr {
             });
         }
         let app = self.app(id)?;
-        let resolved = source::resolve(&app.def);
+        let override_config = self.app_override(id)?;
+        let resolved = match self.resolve_app_def(id, &app.def) {
+            Ok(resolved) => resolved,
+            Err(error) => {
+                return Ok(AppStatus {
+                    id: id.to_string(),
+                    label: app.def.label.clone(),
+                    description: app.def.description.clone(),
+                    category: app.def.category.clone(),
+                    override_config,
+                    enabled: app.def.enabled,
+                    installed: false,
+                    installed_by_stackr: self.state.installed_by_stackr(id),
+                    how,
+                    owner: owner.clone(),
+                    version: None,
+                    pin: app.def.pin.clone(),
+                    latest: None,
+                    platform_ok: self.platform.allowed_by(&app.def.platforms),
+                    valid: false,
+                    errors: vec![error.to_string()],
+                    notes: vec!["invalid".into()],
+                    provenance: None,
+                });
+            }
+        };
         let ctx = self.probe_ctx();
         let errors = self.validation_errors(id);
         let platform_ok = self.platform.allowed_by(&app.def.platforms);
@@ -300,7 +409,14 @@ impl Stackr {
         if !errors.is_empty() {
             notes.push("invalid".into());
         }
-        let provenance = installed.then(|| provenance::classify(app, &ctx.path));
+        if let Some(app_override) = &override_config {
+            notes.push(format!("override: {}", app_override.label()));
+        }
+        let provenance = installed.then(|| {
+            self.selected_source_for(id, &app.def)
+                .map(|source| provenance::classify_for(app, source, &ctx.path))
+                .unwrap_or_else(|_| provenance::classify(app, &ctx.path))
+        });
         if let Some(p) = &provenance {
             notes.push(format!("provenance: {} ({})", p.kind_label(), p.reason));
         }
@@ -309,9 +425,12 @@ impl Stackr {
             label: app.def.label.clone(),
             description: app.def.description.clone(),
             category: app.def.category.clone(),
+            override_config,
             enabled: app.def.enabled,
             installed,
             installed_by_stackr: self.state.installed_by_stackr(id),
+            how,
+            owner,
             version,
             pin: app.def.pin.clone(),
             latest: self.cached_latest(id),

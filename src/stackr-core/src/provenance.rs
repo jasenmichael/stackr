@@ -13,7 +13,7 @@ pub enum Kind {
     Compatible,
     /// Paths look like a different install method — require `--reinstall` to take over.
     Foreign,
-    /// Not enough signal (script sources, odd prefixes) — claim allowed, reinstall optional.
+    /// Not enough signal (script sources, odd prefixes) — ownership cannot be claimed.
     Unknown,
 }
 
@@ -52,7 +52,8 @@ pub fn managed_prefixes(source: &Source, home: &Path) -> Vec<PathBuf> {
         Source::GithubRelease { .. }
         | Source::Appimage { .. }
         | Source::Deb { .. }
-        | Source::Flatpak { .. } => {
+        | Source::Flatpak { .. }
+        | Source::Dir { .. } => {
             vec![home.join(".local/bin")]
         }
         Source::Nix { .. } => vec![
@@ -60,7 +61,13 @@ pub fn managed_prefixes(source: &Source, home: &Path) -> Vec<PathBuf> {
             home.join(".nix-profile"),
             home.join(".nix-profile/bin"),
         ],
-        Source::Script | Source::Repo { .. } | Source::Apt { .. } => Vec::new(),
+        Source::Script
+        | Source::Repo { .. }
+        | Source::Compose { .. }
+        | Source::Apt { .. }
+        | Source::Dnf { .. }
+        | Source::Pacman { .. }
+        | Source::Apk { .. } => Vec::new(),
     }
 }
 
@@ -80,6 +87,18 @@ pub fn path_is_managed(source: &Source, home: &Path, bin: &Path) -> bool {
 
 /// Classify an app that is already on PATH.
 pub fn classify(app: &App, path: &str) -> Provenance {
+    let Some(source) = app.def.first_source() else {
+        return Provenance {
+            kind: Kind::Unknown,
+            reason: "app has no source coordinate".into(),
+            locations: Vec::new(),
+        };
+    };
+    classify_for(app, source, path)
+}
+
+/// Classify against the provider coordinate selected for this host.
+pub fn classify_for(app: &App, source: &Source, path: &str) -> Provenance {
     let locations: Vec<(String, PathBuf)> = probe::locate_exposes(app, path)
         .into_iter()
         .filter_map(|(c, p)| p.map(|p| (c, p)))
@@ -92,7 +111,7 @@ pub fn classify(app: &App, path: &str) -> Provenance {
         };
     }
     let home = dirs_home();
-    let (kind, reason) = match &app.def.source {
+    let (kind, reason) = match source {
         Source::Npm { .. } => classify_npm(&locations, home.as_deref()),
         Source::Cargo { .. } => classify_prefix(&locations, home.as_deref(), ".cargo/bin", "cargo"),
         Source::GithubRelease { .. } => {
@@ -105,12 +124,19 @@ pub fn classify(app: &App, path: &str) -> Provenance {
         Source::Flatpak { .. } => {
             classify_prefix(&locations, home.as_deref(), ".local/bin", "flatpak")
         }
+        Source::Dir { .. } => classify_prefix(&locations, home.as_deref(), ".local/bin", "dir"),
         Source::Nix { .. } => classify_nix_profile(&locations, home.as_deref()),
-        Source::Script | Source::Repo { .. } | Source::Apt { .. } => (
+        Source::Script
+        | Source::Repo { .. }
+        | Source::Compose { .. }
+        | Source::Apt { .. }
+        | Source::Dnf { .. }
+        | Source::Pacman { .. }
+        | Source::Apk { .. } => (
             Kind::Unknown,
             format!(
-                "source type '{}' has no fixed bin dir; claim allowed, prefer --reinstall for a clean layout",
-                app.def.source.kind()
+                "source type '{}' has no fixed bin dir; ownership cannot be proven",
+                source.kind()
             ),
         ),
     };
@@ -237,8 +263,12 @@ mod tests {
 
     #[test]
     fn npm_under_global_is_compatible() {
+        let _env = crate::testutil::ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let app = app_with("{ type: npm, package: x }", "exposes: [x]");
         let home = tempfile::tempdir().unwrap();
+        let old_home = std::env::var_os("HOME");
         // SAFETY: test-only HOME override for path classification.
         unsafe { std::env::set_var("HOME", home.path()) };
         let bin = home.path().join(".npm-global/bin/x");
@@ -253,13 +283,22 @@ mod tests {
             &app,
             &format!("{}:/usr/bin", home.path().join(".npm-global/bin").display()),
         );
+        if let Some(home) = old_home {
+            unsafe { std::env::set_var("HOME", home) };
+        } else {
+            unsafe { std::env::remove_var("HOME") };
+        }
         assert_eq!(p.kind, Kind::Compatible, "{p:?}");
     }
 
     #[test]
     fn cargo_outside_cargo_bin_is_foreign() {
+        let _env = crate::testutil::ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let app = app_with("{ type: cargo, package: x }", "exposes: [x]");
         let home = tempfile::tempdir().unwrap();
+        let old_home = std::env::var_os("HOME");
         // SAFETY: test-only HOME override for path classification.
         unsafe { std::env::set_var("HOME", home.path()) };
         let bin = home.path().join("elsewhere/x");
@@ -274,6 +313,11 @@ mod tests {
             &app,
             &format!("{}:/usr/bin", home.path().join("elsewhere").display()),
         );
+        if let Some(home) = old_home {
+            unsafe { std::env::set_var("HOME", home) };
+        } else {
+            unsafe { std::env::remove_var("HOME") };
+        }
         assert_eq!(p.kind, Kind::Foreign, "{p:?}");
     }
 }

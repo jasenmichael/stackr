@@ -118,11 +118,11 @@ fn doctor_reports_each_issue_read_only() {
     );
     assert!(
         e.bin().join("stackr-fx-external").exists(),
-        "external adopt keeps the binary"
+        "unproven external install defaults to leave"
     );
     assert!(
-        e.read(e.app_file("external")).contains("enabled: true"),
-        "external default fix adopts (enables + claims)"
+        e.read(e.app_file("external")).contains("enabled: false"),
+        "unknown provenance must not be adopted"
     );
     assert!(
         e.bin().join("stackr-fx-vanished").exists(),
@@ -141,9 +141,76 @@ fn doctor_reports_each_issue_read_only() {
     assert!(!has(&v, Some("missing"), "enabled-not-installed"));
     assert!(!has(&v, Some("leftover"), "disabled-installed-by-stackr"));
     assert!(
-        !has(&v, Some("external"), "disabled-installed-external"),
-        "adopted external is no longer an issue"
+        has(&v, Some("external"), "disabled-installed-external"),
+        "unproven external install remains an issue"
     );
+}
+
+#[test]
+fn doctor_releases_unproven_claim_without_removing_binary() {
+    let e = Env::new();
+    e.write_app(
+        "jq",
+        "schema: 1\nlabel: jq\nenabled: true\ndescription: d\nexposes: [jq]\nsource: { type: nix, package: jq }\n",
+    );
+    let apt_bin = e.tmp.path().join("usr/bin");
+    std::fs::create_dir_all(&apt_bin).unwrap();
+    let binary = apt_bin.join("jq");
+    std::fs::write(&binary, "#!/bin/sh\necho 'jq-1.7'\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    std::fs::write(
+        e.dir().join("state.json"),
+        r#"{
+  "schema": 1,
+  "apps": {
+    "jq": {
+      "installed_by_stackr": true,
+      "installed_at": "2026-01-01T00:00:00Z"
+    }
+  }
+}
+"#,
+    )
+    .unwrap();
+    let path = format!("{}:/usr/bin:/bin", apt_bin.display());
+
+    let out = e
+        .cmd()
+        .env("PATH", &path)
+        .args(["doctor", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "doctor failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let issues: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let issue = issues
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|issue| issue["app"] == "jq")
+        .unwrap_or_else(|| panic!("missing jq issue: {issues}"));
+    assert_eq!(issue["kind"], "recorded-provenance-mismatch");
+    assert_eq!(issue["provenance"]["kind"], "unknown");
+    assert_eq!(issue["choices"][0], "release");
+
+    e.cmd()
+        .env("PATH", path)
+        .args(["doctor", "--fix", "--yes"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "jq: released claim; kept installed binary",
+        ));
+
+    assert!(binary.exists(), "Release must not remove the binary");
+    assert!(e.state()["apps"].get("jq").is_none());
 }
 
 #[test]

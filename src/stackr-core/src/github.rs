@@ -141,11 +141,20 @@ pub fn parse_checksum(s: &str) -> Result<Checksum> {
 /// Hash `path` with `algo` and compare to `want`.
 pub fn verify_file(path: &Path, want: &Checksum) -> Result<()> {
     let mut f = std::fs::File::open(path).at(path)?;
-    let mut buf = Vec::new();
-    f.read_to_end(&mut buf).at(path)?;
+    let mut sha256 = sha2::Sha256::new();
+    let mut sha512 = sha2::Sha512::new();
+    let mut buf = [0_u8; 64 * 1024];
+    loop {
+        let read = f.read(&mut buf).at(path)?;
+        if read == 0 {
+            break;
+        }
+        sha256.update(&buf[..read]);
+        sha512.update(&buf[..read]);
+    }
     let got = match want.algo {
-        Algo::Sha256 => sha256_hex(&buf),
-        Algo::Sha512 => hex(&sha2::Sha512::digest(&buf)),
+        Algo::Sha256 => hex(&sha256.finalize()),
+        Algo::Sha512 => hex(&sha512.finalize()),
     };
     if got != want.hex {
         return Err(Error::Other(format!(
@@ -258,6 +267,42 @@ pub fn download_verified(
         )));
     }
     download_expected(client, asset, dir, expected, out)
+}
+
+fn download_cached(
+    client: &dyn RegistryClient,
+    release: &Release,
+    asset: &Asset,
+    cache: &crate::download::Cache,
+    require: bool,
+    out: &mut dyn FnMut(&str),
+) -> Result<PathBuf> {
+    let expected = expected_checksum(client, release, asset).map_err(Error::Other)?;
+    if expected.is_none() && require {
+        return Err(Error::Other(format!(
+            "release {} publishes no checksum for {}, and checksums are required for this app (require_checksum)",
+            release.tag_name, asset.name
+        )));
+    }
+    // GitHub checksums are published by the same mutable release response, not
+    // pinned in the recipe. Verify them, but never use them to admit a blob to
+    // the shared cache.
+    let artifact = cache.fetch_local_with(
+        &format!("github:{}", asset.browser_download_url),
+        expected.as_ref(),
+        false,
+        |writer| {
+            client
+                .download_to(&asset.browser_download_url, writer)
+                .map_err(Error::Network)?;
+            Ok(asset.name.clone())
+        },
+    )?;
+    match expected {
+        Some(want) => out(&format!("{} verified ({})", want.algo.name(), want.hex)),
+        None => out("no checksum published for this asset; cached locally only"),
+    }
+    Ok(artifact.path)
 }
 
 /// Stream `asset` into a unique temp file under `dir` while hashing it, and check it
@@ -384,6 +429,8 @@ pub struct InstallSpec<'a> {
     pub path: &'a str,
     /// Fail when the release publishes no checksum for the asset.
     pub require_checksum: bool,
+    /// Override the default CAS root. Tests use an isolated directory.
+    pub cache_dir: Option<PathBuf>,
 }
 
 /// Fetch the release (trying `v<version>` then `<version>` for pins).
@@ -423,8 +470,15 @@ pub fn install(
         "downloading {} ({})",
         asset.name, release.tag_name
     ));
+    let cache = match &spec.cache_dir {
+        Some(root) => crate::download::Cache::new(crate::download::CacheConfig {
+            root: root.clone(),
+            max_blob_bytes: Some(crate::download::DEFAULT_MAX_BLOB_BYTES),
+        }),
+        None => crate::download::Cache::from_env()?,
+    };
     let work = crate::fsutil::unique_temp_dir(spec.work_dir, "gh")?;
-    let result = download_verified(client, &release, asset, &work, spec.require_checksum, out)
+    let result = download_cached(client, &release, asset, &cache, spec.require_checksum, out)
         .and_then(|file| place(&asset.name, &file, &work.join("x"), spec, out));
     let _ = std::fs::remove_dir_all(&work);
     result
@@ -621,6 +675,7 @@ pub(crate) mod tests {
             work_dir: work,
             path: "/usr/bin:/bin",
             require_checksum: false,
+            cache_dir: Some(work.join("cas")),
         }
     }
 

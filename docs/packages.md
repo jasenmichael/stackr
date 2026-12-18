@@ -1,6 +1,10 @@
 # Packages
 
-**Packages** are the workspace libs and independent binaries that ship beside the CLI —
+This page is about **stackr’s own release binaries**, not desired-state `packages:`
+names in `stackr.yml`. For search / `packages add` / `apply`, see [cli.md](cli.md)
+and Settings in [webui.md](webui.md) / [desktop.md](desktop.md).
+
+**Packages** here are the workspace libs and independent binaries that ship beside the CLI —
 `stackr-core` (lib), `stackr-gui`, `stackr-mcp`, `stackr-mcp-server`, `stackr-services`,
 `stackr-webui`, plus the npm wrapper and docs site. Release binaries for gui / mcp /
 mcp-server / services / webui ship on the **same GitHub Release** as the CLI
@@ -25,8 +29,8 @@ signed archive into `~/.local/bin` when the binary is missing (same idea as `sta
 | — | `stackr-core` | `src/stackr-core` | Library (no prompts, no TTY) |
 | `stackr gui` | `stackr-gui` | `src/stackr-gui` | Linux desktop (gpui) |
 | `stackr webui` | `stackr-webui` | `src/stackr-webui` | Local Nuxt UI (`:7437`) |
-| `stackr mcp` | `stackr-mcp` | `src/stackr-mcp` | stdio MCP |
-| `stackr mcp-server` | `stackr-mcp-server` | `src/stackr-mcp-server` | HTTP MCP (loopback) |
+| `stackr mcp` | `stackr-mcp` | `src/stackr-mcp` | stdio MCP (CLI-parity tools; mutates need `yes`) |
+| `stackr mcp-server` | `stackr-mcp-server` | `src/stackr-mcp-server` | HTTP MCP (same tools; bearer auth) |
 | `stackr services` | `stackr-services` | `src/stackr-services` | Service manager |
 | npm | `@jasenmichael/stackr` | `src/npm` | Installs CLI from release |
 | — | docs site | `src/stackr-website` | This documentation |

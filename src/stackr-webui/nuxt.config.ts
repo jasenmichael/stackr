@@ -20,6 +20,10 @@ export default defineNuxtConfig({
   // Build outputs live under the repo's build/, one folder per src/ package.
   nitro: {
     output: { dir: '../../build/stackr-webui' },
+    // bun --compile rewrites import.meta.url to /$bunfs/root, so the default
+    // public-dir read looks for /$bunfs/public and 404s (filters and icon die).
+    // Inline embeds each public file in the server bundle instead.
+    serveStatic: 'inline',
     // Live mutate lines: /ws/run (see server/routes/ws/run.ts).
     experimental: { websocket: true },
   },

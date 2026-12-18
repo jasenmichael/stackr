@@ -17,10 +17,34 @@ pub struct AppRow {
     pub enabled: bool,
     pub installed: bool,
     pub installed_by_stackr: bool,
+    pub how: Option<String>,
+    pub owner: Option<String>,
+    /// Human label for `override` from list/info JSON, when set.
+    pub override_label: Option<String>,
     pub platform_ok: bool,
     pub valid: bool,
     pub errors: Vec<String>,
     pub notes: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct RawOwner {
+    #[serde(default)]
+    provider: Option<String>,
+    #[serde(default)]
+    package: Option<String>,
+    #[serde(rename = "ref", default)]
+    reference: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct RawOverride {
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    provider: Option<String>,
+    #[serde(default)]
+    path: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -40,6 +64,12 @@ struct RawStatus {
     installed: bool,
     #[serde(default)]
     installed_by_stackr: bool,
+    #[serde(default)]
+    how: Option<String>,
+    #[serde(default)]
+    owner: Option<RawOwner>,
+    #[serde(rename = "override", default)]
+    override_config: Option<RawOverride>,
     #[serde(default = "default_true")]
     platform_ok: bool,
     #[serde(default = "default_true")]
@@ -48,6 +78,41 @@ struct RawStatus {
     errors: Vec<String>,
     #[serde(default)]
     notes: Vec<String>,
+}
+
+fn owner_label(owner: Option<RawOwner>) -> Option<String> {
+    let owner = owner?;
+    let provider = owner.provider.unwrap_or_default();
+    let package = owner.package.unwrap_or_default();
+    if provider.is_empty() && package.is_empty() {
+        return None;
+    }
+    let base = [provider.as_str(), package.as_str()]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("/");
+    match owner.reference.filter(|r| !r.is_empty()) {
+        Some(r) => Some(format!("{base}@{r}")),
+        None => Some(base),
+    }
+}
+
+fn override_label(ov: Option<RawOverride>) -> Option<String> {
+    let ov = ov?;
+    let mode = ov.mode?.to_ascii_lowercase();
+    if mode.is_empty() {
+        return None;
+    }
+    let detail = if mode == "provider" {
+        ov.provider.filter(|s| !s.is_empty())
+    } else {
+        ov.path.filter(|s| !s.is_empty())
+    };
+    Some(match detail {
+        Some(d) => format!("{mode} ({d})"),
+        None => mode,
+    })
 }
 
 fn default_true() -> bool {
@@ -70,6 +135,9 @@ pub fn parse_list(json: &str) -> Result<Vec<AppRow>> {
             enabled: r.enabled,
             installed: r.installed,
             installed_by_stackr: r.installed_by_stackr,
+            how: r.how.filter(|s| !s.is_empty()),
+            owner: owner_label(r.owner),
+            override_label: override_label(r.override_config),
             platform_ok: r.platform_ok,
             valid: r.valid,
             errors: r.errors,
@@ -273,6 +341,9 @@ pub fn detail_lines(row: &AppRow) -> Vec<(String, String)> {
         ("enabled".into(), yes_no(row.enabled)),
         ("installed".into(), yes_no(row.installed)),
         ("by stackr".into(), yes_no(row.installed_by_stackr)),
+        ("how".into(), dash(&row.how)),
+        ("owner".into(), dash(&row.owner)),
+        ("override".into(), dash(&row.override_label)),
         ("version".into(), dash(&row.version)),
         ("pin".into(), dash(&row.pin)),
         ("latest".into(), dash(&row.latest)),
@@ -786,6 +857,7 @@ pub enum CardAction {
     Config,
     Enable,
     Disable,
+    Adopt,
     Uninstall,
     Purge,
     Check,
@@ -811,6 +883,9 @@ pub fn card_actions(row: &AppRow, has_purge: bool) -> Vec<CardAction> {
             out.push(CardAction::Uninstall);
         }
         return out;
+    }
+    if row.installed && !row.installed_by_stackr {
+        out.push(CardAction::Adopt);
     }
     if row.installed {
         out.push(CardAction::Uninstall);
@@ -1020,7 +1095,10 @@ fn choice_command(
 /// Enable, disable, install, uninstall, and update print a plan. Check does not.
 pub fn wants_plan(args: &[String]) -> bool {
     match args.first().map(String::as_str) {
-        Some("enable" | "disable" | "install" | "uninstall" | "update" | "setup") => true,
+        Some(
+            "enable" | "disable" | "install" | "uninstall" | "update" | "setup" | "init" | "adopt"
+            | "override" | "apply" | "install-package",
+        ) => true,
         Some("stack") => matches!(
             args.get(1).map(String::as_str),
             Some("add" | "sync" | "remove")
@@ -1277,7 +1355,8 @@ impl GuiSettings {
     }
 }
 
-/// Editable `$STACKR_DIR/stackr.yml` fields (SPEC §3). UI may write; CLI only surgical `skills:`.
+/// Editable `$STACKR_DIR/stackr.yml` fields (SPEC §3). UI may write; CLI only writes
+/// surgical `skills:` / `packages:` entries, `providers.prefer`, and init `providers:`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StackrYmlDraft {
     pub shell: String,
@@ -1288,6 +1367,13 @@ pub struct StackrYmlDraft {
     pub step_timeout: String,
     /// Empty = omit key (core default None); `"true"` / `"false"`.
     pub require_checksum: String,
+    pub providers_enabled: String,
+    pub providers_prefer: String,
+    pub providers_allow_sudo: String,
+    pub providers_min_trust: String,
+    pub skills: Vec<String>,
+    /// Desired-state `packages:` (edited via `stackr packages add|remove`; kept on Save).
+    pub packages: Vec<String>,
 }
 
 impl Default for StackrYmlDraft {
@@ -1300,6 +1386,12 @@ impl Default for StackrYmlDraft {
             path_refresh_timeout: "10s".into(),
             step_timeout: "1h".into(),
             require_checksum: String::new(),
+            providers_enabled: String::new(),
+            providers_prefer: String::new(),
+            providers_allow_sudo: String::new(),
+            providers_min_trust: "untrusted".into(),
+            skills: Vec::new(),
+            packages: Vec::new(),
         }
     }
 }
@@ -1307,25 +1399,75 @@ impl Default for StackrYmlDraft {
 impl StackrYmlDraft {
     pub fn from_yaml(text: &str) -> Self {
         let mut d = Self::default();
+        let mut in_skills = false;
+        let mut in_packages = false;
+        let mut in_providers = false;
         for raw in text.lines() {
-            let line = raw.split('#').next().unwrap_or("").trim();
+            let trimmed = raw.split('#').next().unwrap_or("");
+            let indent = trimmed.chars().take_while(|c| *c == ' ').count();
+            let line = trimmed.trim();
             if line.is_empty() {
                 continue;
             }
-            let Some((key, val)) = line.split_once(':') else {
+            if indent == 0 {
+                in_skills = false;
+                in_packages = false;
+                in_providers = false;
+                let Some((key, val)) = line.split_once(':') else {
+                    continue;
+                };
+                let key = key.trim();
+                let val = unquote_yaml(val.trim());
+                match key {
+                    "shell" => d.shell = val,
+                    "jobs" => d.jobs = val,
+                    "check_ttl" => d.check_ttl = val,
+                    "github_token_env" => d.github_token_env = val,
+                    "path_refresh_timeout" => d.path_refresh_timeout = val,
+                    "step_timeout" => d.step_timeout = val,
+                    "require_checksum" => d.require_checksum = val,
+                    "skills" => in_skills = true,
+                    "packages" => {
+                        in_packages = true;
+                        d.packages.extend(
+                            yaml_list_to_csv(&val)
+                                .split(", ")
+                                .filter(|s| !s.is_empty())
+                                .map(str::to_string),
+                        );
+                    }
+                    "providers" => in_providers = true,
+                    _ => {}
+                }
                 continue;
-            };
-            let key = key.trim();
-            let val = unquote_yaml(val.trim());
-            match key {
-                "shell" => d.shell = val,
-                "jobs" => d.jobs = val,
-                "check_ttl" => d.check_ttl = val,
-                "github_token_env" => d.github_token_env = val,
-                "path_refresh_timeout" => d.path_refresh_timeout = val,
-                "step_timeout" => d.step_timeout = val,
-                "require_checksum" => d.require_checksum = val,
-                _ => {}
+            }
+            if in_skills && indent >= 2 && line.starts_with("- ") {
+                let item = unquote_yaml(line[2..].trim());
+                if !item.is_empty() {
+                    d.skills.push(item);
+                }
+                continue;
+            }
+            if in_packages && indent >= 2 && line.starts_with("- ") {
+                let item = unquote_yaml(line[2..].trim());
+                if !item.is_empty() {
+                    d.packages.push(item);
+                }
+                continue;
+            }
+            if in_providers && indent >= 2 {
+                let Some((key, val)) = line.split_once(':') else {
+                    continue;
+                };
+                let key = key.trim();
+                let val = val.trim();
+                match key {
+                    "enabled" => d.providers_enabled = yaml_list_to_csv(val),
+                    "prefer" => d.providers_prefer = yaml_list_to_csv(val),
+                    "allow_sudo" => d.providers_allow_sudo = yaml_list_to_csv(val),
+                    "min_trust" => d.providers_min_trust = unquote_yaml(val),
+                    _ => {}
+                }
             }
         }
         d
@@ -1350,8 +1492,184 @@ impl StackrYmlDraft {
             )),
             _ => {}
         }
+        let enabled = csv_to_yaml_list(&self.providers_enabled);
+        let prefer = csv_to_yaml_list(&self.providers_prefer);
+        let allow_sudo = csv_to_yaml_list(&self.providers_allow_sudo);
+        if !enabled.is_empty()
+            || !prefer.is_empty()
+            || !allow_sudo.is_empty()
+            || !self.providers_min_trust.trim().is_empty()
+        {
+            lines.push("providers:".into());
+            lines.push(format!("  enabled: [{enabled}]"));
+            lines.push(format!("  prefer: [{prefer}]"));
+            lines.push(format!("  allow_sudo: [{allow_sudo}]"));
+            lines.push(format!(
+                "  min_trust: {}",
+                if self.providers_min_trust.trim().is_empty() {
+                    "untrusted"
+                } else {
+                    self.providers_min_trust.trim()
+                }
+            ));
+        }
+        if !self.packages.is_empty() {
+            lines.push("packages:".into());
+            for name in &self.packages {
+                lines.push(format!("  - {name}"));
+            }
+        }
+        if !self.skills.is_empty() {
+            lines.push("skills:".into());
+            for skill in &self.skills {
+                lines.push(format!("  - {skill}"));
+            }
+        }
         format!("{}\n", lines.join("\n"))
     }
+}
+
+fn yaml_list_to_csv(raw: &str) -> String {
+    let t = raw.trim();
+    if t.is_empty() || t == "[]" {
+        return String::new();
+    }
+    let inner = t
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .unwrap_or(t);
+    inner
+        .split(',')
+        .map(|s| unquote_yaml(s.trim()))
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn csv_to_yaml_list(raw: &str) -> String {
+    raw.split([',', ' '])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// One `stackr search --json` hit (core `pkgsearch::SearchHit`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PkgHit {
+    pub name: String,
+    pub provider: String,
+    pub version: Option<String>,
+    pub description: Option<String>,
+    pub manager_installed: bool,
+    /// Local stackr app file rather than a package-manager index entry.
+    pub recipe: bool,
+}
+
+/// Package-name style search query: starts with a letter, digit or `@`, then only
+/// `A-Za-z0-9._+@/-`, at most 100 chars. Rejects flags and whitespace.
+pub fn valid_search_query(q: &str) -> bool {
+    let mut chars = q.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    q.len() <= 100
+        && (first.is_ascii_alphanumeric() || first == '@')
+        && chars.all(|c| c.is_ascii_alphanumeric() || "._+@/-".contains(c))
+}
+
+pub fn parse_search_hits(json: &str) -> Result<Vec<PkgHit>> {
+    let v: serde_json::Value = serde_json::from_str(json.trim()).context("search json")?;
+    let rows = v.as_array().context("search json is not a list")?;
+    Ok(rows
+        .iter()
+        .filter_map(|h| {
+            Some(PkgHit {
+                name: h["name"].as_str()?.to_string(),
+                provider: h["provider"].as_str()?.to_string(),
+                version: h["version"].as_str().map(str::to_string),
+                description: h["description"].as_str().map(str::to_string),
+                manager_installed: h["manager-installed"].as_bool().unwrap_or(false),
+                recipe: h["kind"].as_str() == Some("recipe"),
+            })
+        })
+        .collect())
+}
+
+/// Install argv for a hit: pinned provider for registry hits, enable+install for apps.
+pub fn hit_install_args(hit: &PkgHit) -> Vec<String> {
+    if hit.recipe {
+        vec!["enable".into(), hit.name.clone(), "--install".into()]
+    } else {
+        vec![
+            "install-package".into(),
+            hit.name.clone(),
+            "--provider".into(),
+            hit.provider.clone(),
+        ]
+    }
+}
+
+/// Parsed `stackr host scan --json` / `cache/host.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct HostCard {
+    pub line: String,
+    pub managers: String,
+    pub scanned_at: String,
+}
+
+pub fn parse_host_json(json: &str) -> Result<HostCard> {
+    let v: serde_json::Value = serde_json::from_str(json).context("host json")?;
+    let distro = &v["distro"];
+    let distro_bit = match (
+        distro["id"].as_str().unwrap_or(""),
+        distro["version_id"].as_str(),
+    ) {
+        ("", _) => String::new(),
+        (id, Some(ver)) => format!("{id} {ver}"),
+        (id, None) => id.to_string(),
+    };
+    let line = [
+        v["os"].as_str().unwrap_or(""),
+        v["arch"].as_str().unwrap_or(""),
+        distro_bit.as_str(),
+        v["libc"].as_str().unwrap_or(""),
+        v["env"].as_str().unwrap_or(""),
+    ]
+    .into_iter()
+    .filter(|s| !s.is_empty())
+    .collect::<Vec<_>>()
+    .join(" · ");
+    let mut managers = Vec::new();
+    if let Some(obj) = v["managers"].as_object() {
+        for (id, status) in obj {
+            if status["available"].as_bool() == Some(true) {
+                managers.push(id.clone());
+            }
+        }
+    }
+    managers.sort();
+    Ok(HostCard {
+        line,
+        managers: managers.join(", "),
+        scanned_at: v["scanned_at"].as_str().unwrap_or("").to_string(),
+    })
+}
+
+/// Parsed `stackr cache status --json`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CacheCard {
+    pub line: String,
+}
+
+pub fn parse_cache_status(json: &str) -> Result<CacheCard> {
+    let v: serde_json::Value = serde_json::from_str(json).context("cache status json")?;
+    let root = v["root"].as_str().unwrap_or("—");
+    let blobs = v["blobs"].as_u64().unwrap_or(0);
+    let bytes = v["blob_bytes"].as_u64().unwrap_or(0);
+    Ok(CacheCard {
+        line: format!("{root} · {blobs} blobs · {bytes} bytes"),
+    })
 }
 
 /// Editable `$STACKR_DIR/mcp-server.yml` (loopback host/port).
@@ -1893,6 +2211,14 @@ mod tests {
             "jq".into(),
             "--refresh".into()
         ]));
+        assert!(wants_plan(&["init".into(), "--yes".into()]));
+        assert!(wants_plan(&["adopt".into(), "jq".into(), "--yes".into()]));
+        assert!(wants_plan(&[
+            "override".into(),
+            "jq".into(),
+            "--mode".into(),
+            "external".into()
+        ]));
         let rows = parse_list(LIST).unwrap();
         let (label, args) = pin_button(&rows[0]).unwrap();
         assert_eq!(label, "Unpin");
@@ -2028,6 +2354,67 @@ mod tests {
     }
 
     #[test]
+    fn stackr_yml_draft_keeps_packages_on_save() {
+        let block = StackrYmlDraft::from_yaml(
+            "shell: bash\npackages:\n  - ripgrep\n  - \"jq\"\nskills:\n  - a/b\n",
+        );
+        assert_eq!(block.packages, ["ripgrep", "jq"]);
+        assert_eq!(block.skills, ["a/b"]);
+        let out = block.to_yaml();
+        assert!(out.contains("packages:\n  - ripgrep\n  - jq\n"), "{out}");
+        assert_eq!(StackrYmlDraft::from_yaml(&out).packages, ["ripgrep", "jq"]);
+        let flow = StackrYmlDraft::from_yaml("packages: [fd, bat]\n");
+        assert_eq!(flow.packages, ["fd", "bat"]);
+        assert!(
+            StackrYmlDraft::from_yaml("packages: []\n")
+                .packages
+                .is_empty()
+        );
+        assert!(!StackrYmlDraft::default().to_yaml().contains("packages"));
+    }
+
+    #[test]
+    fn search_query_validation() {
+        for ok in ["ripgrep", "@scope/pkg", "g++", "python3.12"] {
+            assert!(valid_search_query(ok), "{ok}");
+        }
+        for bad in ["", "-rf", "--json", "a b", "x;y", ".hidden"] {
+            assert!(!valid_search_query(bad), "{bad}");
+        }
+        assert!(!valid_search_query(&"x".repeat(101)));
+    }
+
+    #[test]
+    fn search_hits_parse_and_pick_install_args() {
+        let hits = parse_search_hits(
+            r#"[{"name":"ripgrep","provider":"cargo","version":"16.0.0","manager-installed":true,"kind":"registry"},
+                {"name":"ripgrep","provider":"recipe","description":"ripgrep","manager-installed":true,"kind":"recipe"},
+                {"provider":"npm"}]"#,
+        )
+        .unwrap();
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].version.as_deref(), Some("16.0.0"));
+        assert!(hits[0].manager_installed && !hits[0].recipe);
+        assert_eq!(
+            hit_install_args(&hits[0]),
+            ["install-package", "ripgrep", "--provider", "cargo"]
+        );
+        assert_eq!(
+            hit_install_args(&hits[1]),
+            ["enable", "ripgrep", "--install"]
+        );
+        assert!(wants_plan(&hit_install_args(&hits[1])));
+        assert!(parse_search_hits("{}").is_err());
+    }
+
+    #[test]
+    fn desired_state_installs_show_a_plan_first() {
+        assert!(wants_plan(&["apply".into()]));
+        assert!(wants_plan(&["install-package".into(), "jq".into()]));
+        assert!(!wants_plan(&["packages".into(), "add".into(), "jq".into()]));
+    }
+
+    #[test]
     fn stackr_yml_draft_roundtrip() {
         let dir = std::env::temp_dir().join(format!(
             "stackr-yml-{}-{}",
@@ -2046,12 +2433,19 @@ mod tests {
             path_refresh_timeout: "5s".into(),
             step_timeout: "30m".into(),
             require_checksum: "true".into(),
+            providers_enabled: "npm, nix".into(),
+            providers_prefer: "npm".into(),
+            providers_allow_sudo: String::new(),
+            providers_min_trust: "community".into(),
+            skills: vec!["example/skills".into()],
+            packages: vec!["ripgrep".into(), "jq".into()],
         };
         save_stackr_yml_draft(&dir, &draft).unwrap();
         let loaded = load_stackr_yml_draft(&dir);
         assert_eq!(loaded.shell, "zsh");
         assert_eq!(loaded.jobs, "4");
         assert_eq!(loaded.require_checksum, "true");
+        assert_eq!(loaded.packages, ["ripgrep", "jq"]);
         assert!(dir.join("stackr.yml").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2150,6 +2544,26 @@ mod tests {
                 .iter()
                 .any(|(k, v)| k == "update" && v.contains("jqlang/jq"))
         );
+    }
+
+    #[test]
+    fn host_and_cache_json_parse() {
+        let host = parse_host_json(
+            r#"{"os":"linux","arch":"x86_64","distro":{"id":"ubuntu","version_id":"24.04"},
+            "libc":"gnu","env":"bare","managers":{"npm":{"available":true},"apt":{"available":false}},
+            "machine_key":"abc","scanned_at":"2026-01-01T00:00:00Z"}"#,
+        )
+        .unwrap();
+        assert!(host.line.contains("linux"));
+        assert!(host.line.contains("ubuntu 24.04"));
+        assert_eq!(host.managers, "npm");
+        assert!(!host.scanned_at.is_empty());
+        let cache = parse_cache_status(
+            r#"{"root":"/tmp/cache","blobs":2,"indexes":1,"blob_bytes":10,"mirror_bytes":0}"#,
+        )
+        .unwrap();
+        assert!(cache.line.contains("/tmp/cache"));
+        assert!(cache.line.contains("2 blobs"));
     }
 
     #[test]

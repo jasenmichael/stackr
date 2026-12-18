@@ -18,9 +18,33 @@ check: github:NixOS/nix
 # $HOME, no daemon or /etc state, so it survives a container with both mounted.
 # macOS only supports the multi-user (daemon) install.
 install: |
+  set -euo pipefail
   mode=--no-daemon
   [ "$STACKR_OS" = macos ] && mode=--daemon
-  curl --proto '=https' --tlsv1.2 -sSfL https://nixos.org/nix/install | sh -s -- "$mode" --yes --no-modify-profile
+  version=2.36.0
+  installer_sha256=8388dfd4d3c3a0c2dc79f764d453eafcc244255f47c93c1958f4775af22f0353
+  base="https://releases.nixos.org/nix/nix-${version}"
+  tmp="$(mktemp -d)" && trap 'rm -rf "$tmp"' EXIT
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/install" "$base/install"
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/install.sha256" "$base/install.sha256"
+  published="$(tr -d '[:space:]' <"$tmp/install.sha256")"
+  if [ "$published" != "$installer_sha256" ]; then
+    echo "Nix installer checksum manifest changed (expected $installer_sha256, got $published)" >&2
+    exit 1
+  fi
+  if command -v sha256sum >/dev/null 2>&1; then
+    got="$(sha256sum "$tmp/install" | awk '{print $1}')"
+  elif command -v shasum >/dev/null 2>&1; then
+    got="$(shasum -a 256 "$tmp/install" | awk '{print $1}')"
+  else
+    echo "Nix install requires sha256sum or shasum" >&2
+    exit 1
+  fi
+  if [ "$got" != "$published" ]; then
+    echo "Nix installer checksum mismatch (expected $published, got $got)" >&2
+    exit 1
+  fi
+  sh "$tmp/install" "$mode" --yes --no-modify-profile
 # stackr loads Nix in new shells through env.sh (the installer's own rc edits are off).
 # nix.sh only sets PATH when $USER is set, and containers often leave it unset.
 env:
@@ -43,7 +67,9 @@ sudo: true
 # Nix
 
 The package store behind every `source: nix` core app (`nix profile add nixpkgs#…`
-links into `~/.nix-profile`). Installed with the official Nix installer.
+links into `~/.nix-profile`). Installs pinned Nix 2.36.0 from the official release,
+after its installer matches both the separately published `install.sha256` and stackr's
+pinned SHA-256.
 
 **Needs sudo, once.** On Linux this is a single-user install: Nix keeps its store in
 `/nix`, and creating that directory needs root (the installer runs `sudo mkdir /nix`

@@ -23,7 +23,7 @@ Choices the spec left open (§16), or places where the implementation departs fr
      password line, and passes it to the system `sudo -S -v`. An empty read
      falls through to that same preflight. A real terminal is unchanged. The
      password is not logged. Gui and webui set that variable (webui password dialog →
-     `POST /api/run` `sudoPassword`, scrubbed, not stored). MCP stays read-only — no
+     authenticated `/ws/run` `sudoPassword`, scrubbed, not stored). MCP stays read-only — no
      sudo password over MCP. See "sudo" under
      Implementation choices.
 4. **Running as root:** stackr warns and continues.
@@ -141,9 +141,12 @@ Details: `spec-gui.md`.
   in the root `tests/` shown in §10.1.
 - **`.core-version`** holds the version on line 1, followed by the ids of the core apps synced.
   The id list is how "core apps removed upstream" are detected.
+- **CLI writes to `stackr.yml`:** surgical `skills:` edits from `stackr skills`
+  (ADR 0005), plus the surgical `providers:` initialization block from `stackr init`
+  (ADR 0006). Gui/webui Settings may save intentional full-file edits.
 - **Skills:** root `skills/`; `stackr.yml` `skills:` lists packages; install with `npx skills`
-  or `stackr skills` (CLI/MCP/UI; drives `npx skills`). CLI may edit only `skills:`. Default
-  package `jasenmichael/stackr`. Needs Node. ADR 0005.
+  or `stackr skills` (CLI/MCP/UI; drives `npx skills`). Default package
+  `jasenmichael/stackr`. Needs Node. ADR 0005.
 - **User skills (agents using stackr):** `stackr-new-app`, `stackr-app-improve`,
   `stackr-troubleshoot`, `stackr-migrate-apps` (post-upgrade `core sync` repair),
   `stackr-create-issue` (consent + repro + code-level proposed fix on

@@ -47,11 +47,12 @@ build/                        git-ignored; mirrors src/ (stackr, stackr-website,
 - stackr changes only the `enabled:` and `pin:` lines of an app file, through
   `frontmatter::set_field`. It never re-serializes YAML.
 - The CLI never auto-writes `stackr.yml` **except** surgical `skills:` edits from
-  `stackr skills add|remove|sync` (ADR 0005). Gui and webui Settings may Save intentional
-  full-file edits. Do not claim “stackr never edits config” in UI copy.
+  `stackr skills add|remove|sync` (ADR 0005) and the surgical `providers:` block from
+  `stackr init` (ADR 0006). Gui and webui Settings may Save intentional full-file edits.
+  Do not claim “stackr never edits config” in UI copy.
 - **Docs stay tip-accurate.** Every user-facing commit updates `CHANGELOG.md` `[Unreleased]`,
   human `docs/` / SPEC / ADR / ROADMAP as needed, and refreshes the open draft release PR
-  (`development` → `main`, `release vX.Y.Z`; v0.6.2 is the current release PR): summary, changelog bullets,
+  (`development` → `main`, `release vX.Y.Z`; v1.0.0 is the current release PR): summary, changelog bullets,
   commit list through tip. Do not leave bookkeeping for “later.”
 - "Installed" is always probed (PATH `exposes` on fresh-shell PATH **and** `version` when a version probe exists; or `version` alone when no PATH exposes), never read from `state.json`. `exposes` is the catalog (PATH + service-kind links); see SPEC §1.1 / §4.2.1 / §6.4.
 - Never hard-code binary locations. The exception: `github-release` / `appimage` / `deb` place bins in `~/.local/bin`.

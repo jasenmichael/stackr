@@ -1,8 +1,10 @@
 # Getting started
 
-stackr installs, updates, and removes the tools on your machine from a folder of
-Markdown files. One CLI. Packages for a Linux window, a local web UI, MCP for
-agents, and a service manager — all version-matched on the same release.
+stackr installs, updates, and removes the tools on your machine. Desired-state
+package names live in `stackr.yml` `packages:` and resolve through preferred
+package managers. Markdown app recipes stay for custom tools, core apps, and
+services. One CLI. Packages for a Linux window, a local web UI, MCP for agents,
+and a service manager — all version-matched on the same release.
 
 ## Install (production)
 
@@ -20,6 +22,22 @@ cargo install stackr-cli   # crates.io name; the command is still `stackr`
 Put `~/.local/bin` on your `PATH` if the shell installer says so. Then
 `stackr gui` / `stackr webui` / `stackr mcp` download into that dir when missing.
 
+To build and install the CLI from git instead of downloading release binaries,
+install `git` and Rust's `cargo`, then enable source mode:
+
+```sh
+curl -fsSL https://jasenmichael.github.io/stackr/install.sh |
+  STACKR_SOURCE=1 STACKR_BRANCH=main sh
+```
+
+`STACKR_BRANCH` defaults to `main`. `STACKR_REPO` defaults to
+`https://github.com/jasenmichael/stackr.git`; custom repositories must use HTTPS.
+Set `STACKR_REF` to a full commit SHA to pin the install instead of using the
+branch tip. The installer always prints the resolved commit SHA and warns that
+source installs are unsigned. `STACKR_INSTALL_DIR` controls the destination and
+defaults to `~/.local/bin`. Source mode installs only `stackr`, not release
+archives or the Linux window.
+
 **Development** is different: clone the repo and run from the repo root with
 `cargo run --manifest-path src/Cargo.toml -p stackr-cli -- …`. Dev never puts package bins on `PATH`. Details:
 [development.md](development.md).
@@ -27,14 +45,18 @@ Put `~/.local/bin` on your `PATH` if the shell installer says so. Then
 ## First five minutes
 
 ```sh
+stackr search ripgrep           # host PMs if present + portable PMs + recipes
+stackr packages add ripgrep     # desired-state name in stackr.yml
+stackr install-package ripgrep --yes
+# or: stackr apply --yes        # every packages: entry
 stackr list                     # core apps appear on first run, all disabled
-stackr info jq
-stackr install jq --yes         # enables jq + deps (nix), then installs
-stackr check
+stackr install jq --yes         # recipe app: enables jq + deps, then installs
 stackr doctor
 ```
 
-That is enough to use stackr day to day. Everything else is optional.
+That is enough to use stackr day to day. Settings in `stackr gui` / `stackr webui`
+can search, add, install, and apply the same list. MCP tools match those verbs.
+Everything else is optional.
 
 ## What you get
 
@@ -67,7 +89,7 @@ The stackr directory (first match wins): `--dir`, `STACKR_DIR`, then `~/.stackr`
 
 ```text
 ~/.stackr/
-  stackr.yml              # optional settings (CLI: only surgical skills:; UIs may save)
+  stackr.yml              # optional settings (CLI: surgical skills: / providers: / packages:; UIs may save)
   state.json              # what stackr installed (not “is it on PATH”)
   apps/<id>/<id>.md       # recipes (core sync + your apps)
   config/apps/<id>.yml    # optional user overrides (cwd, service_env, ports)
@@ -90,10 +112,11 @@ long-running services). **“Installed”** is always **probed**, never taken fr
 - Service-kind exposes (`webui` / `api` / …) are not part of that probe; they
   select what `stackr-services` starts/stops.
 
-If a tool is already on PATH from the same kind of install the recipe uses,
-`stackr adopt <id>` claims it (writes `state.json`, enables, refreshes `env.sh`).
-Foreign layouts need `stackr adopt <id> --reinstall`. `stackr info <id> --json`
-shows `provenance` and `installed_by_stackr` for audits. Terms: [apps.md](apps.md).
+`stackr adopt <id>` claims a PATH install only when ownership is proven (apt or
+Nix profile today). Unknown or foreign installs refuse unless `--reinstall` or
+`--allow-unmanaged`. Adopt records `how` / `owner` and never rewrites the live
+install. `stackr info <id> --json` shows provenance and owner. Terms:
+[apps.md](apps.md).
 
 **Settings in the UIs:** `stackr gui` and `stackr webui` match — same pages; both
 edit/save `stackr.yml` and `mcp-server.yml`; MCP Start/Stop on Settings; Apps chrome

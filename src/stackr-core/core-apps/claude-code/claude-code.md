@@ -21,8 +21,8 @@ Installed as a global npm package with the `node` app's Node.js. The `node` app
 sets npm's prefix to `~/.npm-global`, so the command lands in `~/.npm-global/bin` and no
 sudo is needed.
 
-Anthropic also offers a native installer (`curl -fsSL https://claude.ai/install.sh | bash`).
-This app uses npm so stackr can version-check and update it like the other npm apps.
+Anthropic also offers a native installer. This app uses npm so stackr can version-check
+and update it like the other npm apps without executing a downloaded shell script.
 
 `--purge` deletes `~/.claude` and `~/.claude.json`, including settings, skills and
 session history.

@@ -43,10 +43,11 @@ stackr services --dir ~/.stackr list
 
 Good standing instructions for an agent:
 
-- Never invent install commands for tools stackr already manages; use `stackr install <id>`.
+- Never invent install commands for tools stackr already manages; use `stackr install <id>` for recipe apps, or `stackr search` / `install-package` / `apply` for desired-state package names.
 - Preview with `--dry-run` before `--yes` when the plan is large.
 - Use `--json` when parsing output.
 - Do not edit `enabled:` / `pin:` by hand if `stackr enable` / `app pin` exist.
+- Edit `packages:` with `stackr packages add|remove` (or MCP `packages_add` / `packages_remove`), not by rewriting `stackr.yml` wholesale unless you are a UI Save.
 
 ## 3. stdio MCP (`stackr mcp`)
 
@@ -75,24 +76,26 @@ Example MCP config (Cursor / Claude-style):
 
 Or `"command": "stackr-mcp"` if that binary is on `PATH` / `STACKR_MCP`.
 
-**Tools** (CLI wrappers; prefer `--json` / `--yes` / `--dry-run`):
+**Tools** (shared `stackr_core::cliwrap::mcp_tools` catalog; CLI via `cliwrap`):
 
 | Tool | Behavior |
 | --- | --- |
-| `list_apps` | `stackr --json list` |
-| `info_app` | `stackr --json info <id>` |
-| `doctor` | `stackr --json doctor` |
-| `check` | `stackr --json check [ids…]` |
-| `status` | Same AppStatus JSON as `stackr --json list` (MCP tool name; there is no `stackr status` CLI) |
-| `skills_list` | `stackr skills list` |
-| `skills_add` | `stackr skills add <package>` (writes `skills:` + `npx skills`) |
-| `skills_remove` | `stackr skills remove <package>` |
-| `skills_update` | `stackr skills update [names…]` |
-| `skills_sync` | `stackr skills sync` (alias of install) |
+| `list_apps` / `info_app` / `status` / `doctor` / `check` | Read-only inspect (`status` filters `list` JSON; no `stackr status` CLI) |
+| `plan` | Always `--dry-run` for install/update/uninstall/enable/disable |
+| `install` / `update` / `uninstall` / `enable` / `disable` | Mutate; **stdio** needs `yes: true` (or `dry_run: true`); **HTTP** bearer auth implies `--yes` |
+| `host_scan` / `cache_status` / `schema` / `app_validate` | Host/cache/schema/validate |
+| `init` | Provider preferences; dry-run unless `yes: true` |
+| `override` / `adopt` | Per-app override / claim PATH installs (mutate gated like install) |
+| `skills_*` | `stackr skills …` (needs Node) |
+| `stacks_*` | `stackr stack list\|add\|sync\|remove` (mutate gated) |
+| `packages_list` / `search` | Read desired-state `packages:` / search PMs and custom recipes |
+| `packages_add` / `packages_remove` | Edit `stackr.yml` `packages:` only (no install/uninstall); mutate gated |
+| `providers_prefer` | No `order`: read `providers.prefer`. With `order`: set it (mutate gated) |
+| `install_package` / `apply` | Install one package by name (optional `provider` pins the manager) / every `packages:` entry via preferred PMs (mutate gated) |
 
-Skills tools need Node on PATH. MCP does **not** collect sudo passwords or run general
-install/update/uninstall for apps. For `sudo: true` apps, tell the user to use the CLI,
-`stackr gui`, or `stackr webui` (those surfaces handle sudo safely).
+stdio and HTTP MCP expose the **same** tool names. HTTP still requires loopback `Host` +
+bearer token. MCP does **not** collect sudo passwords; for `sudo: true` apps prefer CLI /
+gui / webui.
 
 The process speaks MCP JSON-RPC on stdin/stdout. No long-lived port.
 
@@ -116,7 +119,19 @@ port: 3921
 ```
 
 Non-loopback hosts are refused. With `--dir` / `STACKR_DIR`, status lands under
-`$STACKR_DIR/run/`. Webui can show the URL; it does not embed MCP code.
+`$STACKR_DIR/run/`. Each server start replaces `run/mcp-server.token` with a random
+256-bit token and mode `0600`. Send its value as an HTTP bearer token:
+
+```sh
+TOKEN=$(cat "${STACKR_DIR:-$HOME/.stackr}/run/mcp-server.token")
+curl -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+  http://127.0.0.1:3921/mcp
+```
+
+Requests with a missing or non-loopback `Host` are rejected. Webui can show the URL;
+it does not embed MCP code.
 
 Point an HTTP MCP client at that URL. Both UIs edit/save `mcp-server.yml` and
 Start/Stop the server from **Settings only** (not the Services page).

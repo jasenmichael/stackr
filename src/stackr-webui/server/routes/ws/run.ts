@@ -1,6 +1,10 @@
 import { stackrMutate, SUDO_PASSWORD_MAX } from '../../utils/stackr'
 import { normalizeRunArgs } from '../../utils/runArgs'
 import type { StreamEvent } from '../../utils/lineBuffer'
+import {
+  ensureLocalToken,
+  validateLocalHeaders,
+} from '../../utils/localAuth'
 
 type PeerState = {
   abort?: AbortController
@@ -15,6 +19,14 @@ type PeerState = {
  * Dry-run / plan still use POST `/api/run`.
  */
 export default defineWebSocketHandler({
+  upgrade(request) {
+    const headers = new Headers(request.headers)
+    const error = validateLocalHeaders(headers, ensureLocalToken(), true)
+    if (error) {
+      return new Response(error, { status: 403 })
+    }
+  },
+
   open(peer) {
     ;(peer as { _stackr?: PeerState })._stackr = { busy: false }
   },

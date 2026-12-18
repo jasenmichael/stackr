@@ -5,6 +5,7 @@ use crate::runner::{self, Env};
 use crate::source::{Resolved, VersionProbe};
 use crate::version;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Timeout for version probes.
@@ -16,6 +17,7 @@ pub struct ProbeCtx {
     pub path: String,
     pub shell: String,
     pub stackr_dir: PathBuf,
+    pub command_runner: Arc<dyn runner::CommandRunner>,
 }
 
 /// Resolve a command on a PATH string.
@@ -154,6 +156,12 @@ pub fn parse_cargo_list(out: &str, package: &str) -> Option<String> {
         })
 }
 
+/// Whether every declared PATH expose resolves. False when there are no PATH exposes.
+pub fn exposes_installed(app: &App, ctx: &ProbeCtx) -> bool {
+    let locations = locate_exposes(app, &ctx.path);
+    !locations.is_empty() && locations.iter().all(|(_, path)| path.is_some())
+}
+
 /// Installed check (§6.4):
 /// - No PATH `exposes`: `version` must exit 0 and print a version.
 /// - With PATH `exposes`: every name must resolve on PATH. When a version probe
@@ -164,10 +172,7 @@ pub fn is_installed(app: &App, resolved: &Resolved, ctx: &ProbeCtx) -> bool {
         let v = probe_version(app, resolved, ctx);
         return v.ok && v.version.is_some();
     }
-    let paths_ok = locate_exposes(app, &ctx.path)
-        .iter()
-        .all(|(_, p)| p.is_some());
-    if !paths_ok {
+    if !exposes_installed(app, ctx) {
         return false;
     }
     if resolved.version.is_none() {

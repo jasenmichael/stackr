@@ -5,7 +5,7 @@ use crate::events::{Event, EventSink, Stream};
 use crate::lock::LockGuard;
 use crate::plan::{Action, Plan, RunReport, StepResult, StepStatus};
 use crate::source::Cmd;
-use crate::{Stackr, probe, runner, source};
+use crate::{Stackr, probe, runner};
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -242,8 +242,9 @@ impl Stackr {
             } else {
                 StepStatus::Failed
             };
-            if let Ok(app) = self.app(&step.app).cloned() {
-                let resolved = source::resolve(&app.def);
+            if let Ok(app) = self.app(&step.app).cloned()
+                && let Ok(resolved) = self.resolve_app_def(&step.app, &app.def)
+            {
                 let ctx = self.probe_ctx();
                 match step.action {
                     Action::Install | Action::Update if ok => {
@@ -270,8 +271,17 @@ impl Stackr {
                         }
                     }
                     Action::Uninstall if ok => {
+                        let release_only = step.reason.contains("release claim only")
+                            || self.state.apps.get(&step.app).is_some_and(|record| {
+                                matches!(
+                                    record.how,
+                                    crate::state::InstallHow::Adopted
+                                        | crate::state::InstallHow::LegacyUnknown
+                                )
+                            });
                         let rec = self.state.forget(&step.app);
-                        if !app.def.path_commands().is_empty()
+                        if !release_only
+                            && !app.def.path_commands().is_empty()
                             && probe::is_installed(&app, &resolved, &ctx)
                         {
                             if let Some(rec) = rec {
@@ -378,6 +388,18 @@ impl Stackr {
         if let Ok(exe) = std::env::current_exe() {
             vars.push(("STACKR_BIN".into(), exe.display().to_string()));
         }
+        if let Some(adapter) = step.command.cache_adapter() {
+            match crate::download::install_cache_env(adapter) {
+                Ok(cache_vars) => vars.extend(cache_vars),
+                Err(error) => {
+                    return (
+                        false,
+                        Some(format!("could not prepare install cache: {error}")),
+                        vec![],
+                    );
+                }
+            }
+        }
         let env = runner::Env { path, vars };
         let id = app.id.clone();
         if app.def.sudo && !is_root() {
@@ -401,7 +423,7 @@ impl Stackr {
             }
         }
         match &step.command {
-            Cmd::Shell { script } => {
+            Cmd::Shell { script, .. } => {
                 let mut on_line = |s: Stream, l: &str| {
                     log.line(&format!("[{id}] {l}"));
                     sink.event(&Event::Output {
@@ -513,7 +535,8 @@ impl Stackr {
             .into_iter()
             .filter_map(|id| {
                 let app = self.registry.apps.get(&id)?;
-                Some((id, source::resolve(&app.def).env))
+                let resolved = self.resolve_app_def(&id, &app.def).ok()?;
+                Some((id, resolved.env))
             })
             .collect();
         crate::shellenv::write(&self.layout.root, &home, &crate::shellenv::render(&apps))
@@ -569,6 +592,7 @@ impl Stackr {
                                 .owners()
                                 .contains_key(id)
                         }),
+                        cache_dir: None,
                     },
                     out,
                 )

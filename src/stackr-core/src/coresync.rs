@@ -207,6 +207,7 @@ fn recipe_changed(user: &str, core: &str) -> bool {
             c.pin = None;
             let (ru, rc) = (source::resolve(&u), source::resolve(&c));
             u.source != c.source
+                || u.sources != c.sources
                 || ru.install != rc.install
                 || ru.uninstall != rc.uninstall
                 || u.pre_install != c.pre_install
@@ -470,6 +471,45 @@ mod tests {
                 Some("false"),
                 "{}",
                 a.id
+            );
+        }
+    }
+
+    #[test]
+    fn core_apps_never_pipe_downloads_to_shells() {
+        let apps = core_apps();
+        for app in &apps {
+            for (index, line) in app.md.lines().enumerate() {
+                let Some((download, shell)) = line.split_once('|') else {
+                    continue;
+                };
+                let shell = shell.trim_start();
+                assert!(
+                    !download.contains("curl")
+                        || !(shell.starts_with("sh") || shell.starts_with("bash")),
+                    "{}:{} pipes curl into a shell",
+                    app.id,
+                    index + 1
+                );
+            }
+        }
+
+        for (id, pinned_url) in [
+            ("nix", "https://releases.nixos.org/nix/nix-"),
+            ("cursor", "https://downloads.cursor.com/lab/"),
+        ] {
+            let app = apps
+                .iter()
+                .find(|app| app.id == id)
+                .unwrap_or_else(|| panic!("missing core app {id}"));
+            assert!(
+                app.md.contains(pinned_url),
+                "{id}: installer URL is not pinned"
+            );
+            assert!(app.md.contains(".sha256"), "{id}: checksum URL missing");
+            assert!(
+                app.md.contains("sha256sum"),
+                "{id}: SHA-256 verification missing"
             );
         }
     }

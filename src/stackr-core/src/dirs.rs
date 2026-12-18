@@ -133,6 +133,9 @@ impl Layout {
     pub fn cache(&self) -> PathBuf {
         self.root.join("cache")
     }
+    pub fn host_cache(&self) -> PathBuf {
+        self.cache().join("host.json")
+    }
     pub fn logs(&self) -> PathBuf {
         self.root.join("logs")
     }

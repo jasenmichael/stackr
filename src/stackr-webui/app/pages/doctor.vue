@@ -7,11 +7,24 @@ const doctorPayload = inject('doctorPayload') as Ref<{
   error?: string | null
 } | null>
 const refresh = inject('stackrRefresh') as () => Promise<void>
+const { data: settings, refresh: refreshSettings } = await useFetch('/api/settings')
 
 const issues = computed(() => doctorPayload.value?.issues ?? [])
 const busy = ref('')
 const note = ref('')
 const checking = ref(false)
+const host = computed(() => (settings.value?.host || null) as Record<string, unknown> | null)
+
+function hostLine(h: Record<string, unknown> | null) {
+  if (!h) return 'No host profile yet.'
+  const distro = (h.distro || {}) as Record<string, unknown>
+  const distroBit = distro.id ? `${distro.id}${distro.version_id ? ` ${distro.version_id}` : ''}` : ''
+  return [h.os, h.arch, distroBit, h.libc, h.env].filter(Boolean).join(' · ')
+}
+function hostManagers(h: Record<string, unknown> | null) {
+  const managers = (h?.managers || {}) as Record<string, { available?: boolean }>
+  return Object.entries(managers).filter(([, v]) => v?.available).map(([id]) => id).sort()
+}
 
 const heading = computed(() => {
   if (checking.value) return 'Checking the stack…'
@@ -22,10 +35,27 @@ async function check() {
   checking.value = true
   note.value = ''
   try {
-    await refresh()
+    await Promise.all([refresh(), refreshSettings()])
   }
   finally {
     checking.value = false
+  }
+}
+
+async function rescanHost() {
+  busy.value = 'host-scan'
+  note.value = ''
+  try {
+    const res = await stackrRun(['host', 'scan'], { withPlan: false })
+    if (!res) return
+    note.value = res.output || 'host scan ok'
+    await refreshSettings()
+  }
+  catch (e: unknown) {
+    note.value = e instanceof Error ? e.message : String(e)
+  }
+  finally {
+    busy.value = ''
   }
 }
 
@@ -33,7 +63,7 @@ async function runFix(key: string, args: string[]) {
   busy.value = key
   note.value = ''
   try {
-    const wantsPlan = ['enable', 'disable', 'install', 'uninstall', 'update', 'setup', 'core'].includes(args[0] || '')
+    const wantsPlan = ['enable', 'disable', 'install', 'uninstall', 'update', 'setup', 'core', 'adopt', 'init'].includes(args[0] || '')
       || (args[0] === 'stack')
     const res = await stackrRun(args, { withPlan: wantsPlan })
     if (!res) return
@@ -72,6 +102,19 @@ function detailOf(issue: Record<string, unknown>): string {
         <button type="button" class="btn" :disabled="checking" @click="check">
           {{ checking ? '…' : 'Check' }}
         </button>
+      </div>
+      <div class="card host-card">
+        <strong>Host</strong>
+        <div class="muted" style="margin-top: 0.35rem; font-size: 0.85rem">{{ hostLine(host) }}</div>
+        <div v-if="hostManagers(host).length" class="muted" style="margin-top: 0.25rem; font-size: 0.8rem">
+          Managers: {{ hostManagers(host).join(', ') }}
+        </div>
+        <div class="toolbar" style="margin-top: 0.65rem">
+          <button type="button" class="btn" :disabled="!!busy" @click="rescanHost">
+            {{ busy === 'host-scan' ? '…' : 'Rescan host' }}
+          </button>
+          <NuxtLink class="btn" to="/settings">Settings</NuxtLink>
+        </div>
       </div>
       <p v-if="note" class="muted note" role="status" aria-live="polite">{{ note }}</p>
       <div v-if="doctorPayload && doctorPayload.ok === false" class="err">

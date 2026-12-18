@@ -47,10 +47,10 @@ allows removing something stackr did not record as its install.
 exposes → names on a fresh-shell PATH and `version` when present. `state.json`
 is ownership only.
 
-`adopt` claims an already-on-PATH tool when provenance looks compatible (or unknown
-for script sources). Foreign layouts refuse unless `--reinstall` (uninstall `--force`
-then install with stackr). Use during app audits: `stackr info <id> --json` shows
-`provenance` + `installed_by_stackr`.
+`adopt` claims a PATH install only when ownership is proven (apt or Nix profile
+today). Unknown provenance refuses unless `--allow-unmanaged` or `--reinstall`.
+`--reinstall` uninstalls `--force` then installs with stackr. Adopt does not rewrite
+the live install. Audits: `stackr info <id> --json` shows provenance and owner.
 
 ### Versions
 
@@ -74,10 +74,27 @@ see [release.md](release.md).
 ### Maintain
 
 ```sh
+stackr init [--bootstrap nix]       # write detected user-level provider preferences
+stackr providers prefer [npm cargo nix…]  # show or set ordered PM preference
+stackr packages list|add|remove <name>    # desired-state package names in stackr.yml
+stackr search <query>               # host PMs if present + portable PMs + recipes
+stackr install-package <name> [--provider <id>]  # install via prefer order, or only <id> (no recipe)
+stackr apply                        # install every packages: entry (--yes for headless)
 stackr doctor [--fix]               # includes PATH shadow warnings (informational)
 stackr setup [--apps a,b] [--purge c] [--yes]
 stackr core sync [--replace-all|--keep-all]
 ```
+
+`stackr init --yes` writes a surgical `providers:` block to `stackr.yml`. It enables
+only detected user-level managers and writes `allow_sudo: []`; it does not install a
+missing manager. Use `stackr init --bootstrap nix` to explicitly install Nix through
+the verified core Nix app recipe.
+
+Desired-state flow: add names with `packages add`, set `providers prefer`, then
+`apply --yes` (VM/Docker first boot) or `install-package` one at a time. Search uses
+distro PMs only when already installed; nix/brew/npm/cargo/flatpak stay searchable
+even when missing (stackr can install them as core apps). Custom recipes appear in
+search when they match — that is how non-PM packages show up.
 
 ### Download cache (recipes)
 
@@ -172,7 +189,7 @@ runs as root; the recipe may call `sudo`.
 | CLI (interactive) | Plan warns; one `sudo -v` ticket, then the recipe’s own `sudo` |
 | CLI `--yes` | No password prompt — needs passwordless sudo or a prior `sudo -v` |
 | `stackr gui` | Sets `STACKR_SUDO_PASSWORD_STDIN=1`; on `sudo needed: <id>` (stderr) shows a password field and writes one line to the CLI stdin |
-| `stackr webui` | Same handshake over loopback: plan → password dialog → `POST /api/run` with `sudoPassword` (never stored or logged) |
+| `stackr webui` | Same handshake over authenticated loopback WebSocket: plan → password dialog → one `sudoPassword` message (never stored or logged) |
 | MCP | Read-only tools only — no install/sudo password channel |
 
 Password is never logged. Empty stdin on the handshake falls through to the non-interactive

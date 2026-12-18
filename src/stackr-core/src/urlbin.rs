@@ -1,5 +1,5 @@
-//! Built-in `appimage` / `deb` installers: download beside the app md, place
-//! bins in `~/.local/bin`. User-level only (no `dpkg -i`, no sudo).
+//! Built-in `appimage` / `deb` installers: download through the CAS, materialize
+//! beside the app md, and place bins in `~/.local/bin`. User-level only.
 
 use crate::download;
 use crate::error::{Error, IoContext, Result};
@@ -51,17 +51,26 @@ fn verify_optional(
     require: bool,
     out: &mut dyn FnMut(&str),
 ) -> Result<()> {
-    match checksum {
-        Some(s) => {
-            let want = crate::github::parse_checksum(s)?;
+    match expected_checksum(checksum, require)? {
+        Some(want) => {
             crate::github::verify_file(path, &want)?;
             out(&format!("{} verified ({})", want.algo.name(), want.hex));
             Ok(())
         }
+        None => Ok(()),
+    }
+}
+
+fn expected_checksum(
+    checksum: Option<&str>,
+    require: bool,
+) -> Result<Option<crate::github::Checksum>> {
+    match checksum {
+        Some(value) => crate::github::parse_checksum(value).map(Some),
         None if require => Err(Error::Other(
             "checksum required for this download (require_checksum) but source has none".into(),
         )),
-        None => Ok(()),
+        None => Ok(None),
     }
 }
 
@@ -71,7 +80,7 @@ pub struct VerifyOpts<'a> {
     pub require: bool,
 }
 
-/// Download an AppImage (cached in `app_dir`) and link `bins` into `~/.local/bin`.
+/// Download an AppImage through the CAS and link `bins` into `~/.local/bin`.
 pub fn install_appimage(
     app_dir: &Path,
     url: &str,
@@ -87,8 +96,9 @@ pub fn install_appimage(
             "appimage source needs at least one bin".into(),
         ));
     }
+    let expected = expected_checksum(verify.checksum, verify.require)?;
     out(&format!("downloading AppImage from {url}"));
-    let cached = download::ensure_cached(app_dir, url, force)?;
+    let cached = download::ensure_cached_verified(app_dir, url, force, expected.as_ref())?;
     verify_optional(&cached, verify.checksum, verify.require, out)?;
     chmod_755(&cached)?;
     let bin_dir = user_bin_dir(home);
@@ -149,8 +159,9 @@ pub fn install_deb(
     if bins.is_empty() {
         return Err(Error::Other("deb source needs at least one bin".into()));
     }
+    let expected = expected_checksum(verify.checksum, verify.require)?;
     out(&format!("downloading .deb from {url}"));
-    let cached = download::ensure_cached(app_dir, url, force)?;
+    let cached = download::ensure_cached_verified(app_dir, url, force, expected.as_ref())?;
     verify_optional(&cached, verify.checksum, verify.require, out)?;
     let root = app_dir.join("root");
     if root.exists() {

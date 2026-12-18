@@ -2,7 +2,7 @@ export default defineAppConfig({
   seo: {
     title: 'stackr',
     description:
-      'Install, update, and remove your tools from Markdown files. CLI, Linux window, web UI, and MCP for agents.',
+      'Search, install, update, and remove tools from desired-state package names and optional app recipes. CLI, Linux window, web UI, and MCP for agents.',
   },
   header: {
     title: 'stackr',

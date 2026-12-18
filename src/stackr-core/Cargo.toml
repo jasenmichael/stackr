@@ -28,6 +28,7 @@ similar.workspace = true
 strsim.workspace = true
 chrono.workspace = true
 ureq.workspace = true
+url.workspace = true
 glob.workspace = true
 flate2.workspace = true
 tar.workspace = true

@@ -79,12 +79,19 @@ if [ "$leftover" -ne 0 ]; then
   exit 1
 fi
 
-# Refuse to ship an incomplete CLI set: every consumer-requested name must exist.
+# Refuse to ship an incomplete CLI set: every consumer-requested name must exist,
+# including its .sha256 sidecar (install.sh falls back to that file without minisign).
 missing=0
 for name in "${expect_cli[@]}"; do
-  [ -f "$name" ] && continue
-  echo "rename-cli-archives: missing CLI archive $name (need all ${#expect_cli[@]}: ${expect_cli[*]})" >&2
-  missing=1
+  if [ ! -f "$name" ]; then
+    echo "rename-cli-archives: missing CLI archive $name (need all ${#expect_cli[@]}: ${expect_cli[*]})" >&2
+    missing=1
+    continue
+  fi
+  if [ ! -f "$name.sha256" ]; then
+    echo "rename-cli-archives: missing CLI checksum $name.sha256 (install.sh needs the sidecar without minisign)" >&2
+    missing=1
+  fi
 done
 if [ "$missing" -ne 0 ]; then
   exit 1

@@ -42,7 +42,9 @@ pub fn valid_package(source: &Source, package: &str) -> bool {
         Source::Npm { .. } => NPM_RE.is_match(package),
         Source::Cargo { .. } => CARGO_RE.is_match(package),
         Source::Nix { .. } => NIX_ATTR_RE.is_match(package),
-        Source::Apt { .. } => APT_RE.is_match(package),
+        Source::Apt { .. } | Source::Dnf { .. } | Source::Pacman { .. } | Source::Apk { .. } => {
+            APT_RE.is_match(package)
+        }
         _ => true,
     }
 }
@@ -53,6 +55,15 @@ pub fn valid_flatpak_id(id: &str) -> bool {
 
 pub fn valid_apt_package(package: &str) -> bool {
     APT_RE.is_match(package)
+}
+
+/// Shared charset for apt/dnf/pacman/apk package names (no leading `-`).
+pub fn valid_linux_pm_package(package: &str) -> bool {
+    APT_RE.is_match(package)
+}
+
+pub fn valid_nix_package(package: &str) -> bool {
+    NIX_ATTR_RE.is_match(package)
 }
 
 /// Whether `pin` can be passed to an installer: non-empty, no leading `-`, no whitespace.
@@ -145,7 +156,13 @@ impl Registry {
     /// when it exists (missing ones may come from the system).
     pub fn depends_of(&self, app: &App) -> Vec<String> {
         let mut d = app.def.depends.clone();
-        if matches!(app.def.source, Source::Nix { .. }) {
+        if app.def.schema == 1
+            && app
+                .def
+                .source
+                .as_ref()
+                .is_some_and(|source| matches!(source, Source::Nix { .. }))
+        {
             let x = "nix";
             let known = self.apps.contains_key(x) || self.broken.contains_key(x);
             if known && x != app.id && !d.iter().any(|e| e == x) {
@@ -249,9 +266,9 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
     if app.file != expected {
         e.push(format!("file must be named {}.md", app.id));
     }
-    if d.schema != SCHEMA_VERSION {
+    if !(1..=SCHEMA_VERSION).contains(&d.schema) {
         e.push(format!(
-            "unsupported schema {} (expected {SCHEMA_VERSION})",
+            "unsupported schema {} (supported: 1..={SCHEMA_VERSION})",
             d.schema
         ));
     }
@@ -268,158 +285,35 @@ pub fn validate_app(app: &App, reg: &Registry) -> (Vec<String>, Vec<String>) {
             "pin '{pin}' must not be empty, start with '-' or contain whitespace"
         ));
     }
-    match &d.source {
-        Source::Npm { package } | Source::Cargo { package, .. } | Source::Nix { package }
-            if package.trim().is_empty() =>
-        {
-            e.push("source.package must not be empty".into())
-        }
-        src @ (Source::Npm { package }
-        | Source::Cargo { package, .. }
-        | Source::Nix { package })
-            if !valid_package(src, package) =>
-        {
-            e.push(format!(
-                "source.package '{package}' is not a valid {} package name (and must not start with '-')",
-                src.kind()
-            ))
-        }
-        Source::GithubRelease { repo, bin, .. } => {
-            if !valid_repo(repo) {
-                e.push(format!(
-                    "source.repo '{repo}' must be owner/repo (letters, digits, '_', '.', '-')"
-                ));
-            }
-            if bin.names().is_empty() {
-                e.push("source.bin must name at least one binary".into());
-            }
-            for b in bin.names() {
-                if !crate::github::valid_bin_name(&b) {
-                    e.push(format!(
-                        "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.'), and not sudo/su/doas"
-                    ));
-                }
-            }
-        }
-        Source::Appimage {
-            url,
-            bin,
-            checksum,
-        }
-        | Source::Deb {
-            url,
-            bin,
-            checksum,
-        } => {
-            let empty_url = match url {
-                crate::app::AssetSpec::One(u) => u.trim().is_empty(),
-                crate::app::AssetSpec::PerPlatform(m) => {
-                    m.is_empty() || m.values().all(|u| u.trim().is_empty())
-                }
-            };
-            if empty_url {
-                e.push("source.url must not be empty".into());
-            }
-            if let Some(c) = checksum
-                && let Err(err) = crate::github::parse_checksum(c)
-            {
-                e.push(format!("source.checksum: {err}"));
-            }
-            if bin.names().is_empty() {
-                e.push("source.bin must name at least one binary".into());
-            }
-            for b in bin.names() {
-                if !crate::github::valid_bin_name(&b) {
-                    e.push(format!(
-                        "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.'), and not sudo/su/doas"
-                    ));
-                }
-            }
-        }
-        Source::Flatpak {
-            id,
-            remote,
-            branch,
-            bin,
-        } => {
-            if !valid_flatpak_id(id) {
-                e.push(format!(
-                    "source.id '{id}' must look like a Flatpak id (e.g. org.gimp.GIMP)"
-                ));
-            }
-            if let Some(r) = remote
-                && r.trim().is_empty()
-            {
-                e.push("source.remote must not be empty when set".into());
-            }
-            if let Some(b) = branch
-                && b.trim().is_empty()
-            {
-                e.push("source.branch must not be empty when set".into());
-            }
-            let bins = match bin {
-                Some(b) => b.names(),
-                None => vec![crate::source::flatpak_default_bin(id)],
-            };
-            if bins.is_empty() {
-                e.push("source.bin must name at least one binary when set".into());
-            }
-            for b in bins {
-                if !crate::github::valid_bin_name(&b) {
-                    e.push(format!(
-                        "source.bin '{b}' must be a plain file name (no '/', '\\', '..' or leading '.'), and not sudo/su/doas"
-                    ));
-                }
-            }
-        }
-        Source::Apt { package } => {
-            if package.trim().is_empty() || !valid_apt_package(package) {
-                e.push(format!(
-                    "source.package '{package}' is not a valid apt package name"
-                ));
-            }
-            if !d.sudo {
-                e.push("source type 'apt' requires sudo: true (system package)".into());
-            }
-        }
-        Source::Repo { url, path, .. } => {
-            if source::repo_clone_url(d, url).is_none() {
-                e.push(
-                    "source type 'repo' needs source.url or frontmatter repo: (git clone URL)"
-                        .into(),
-                );
-            }
-            if let Some(p) = path
-                && p.trim().is_empty()
-            {
-                e.push("source.path must not be empty when set".into());
-            }
-        }
-        _ => {}
-    }
-    let r = source::resolve(d);
     if d.env.iter().any(|l| l.trim().is_empty()) {
         e.push("env lines must not be empty".into());
     }
-    if r.install.is_none() {
-        e.push(format!(
-            "install is required for source type '{}'",
-            d.source.kind()
-        ));
+    let mut any_version = false;
+    for candidate in d.sources_in_recipe_order() {
+        e.extend(crate::provider::for_source(candidate).validate(candidate, d));
+        let resolved = source::resolve_for(d, candidate);
+        any_version |= resolved.version.is_some();
+        if resolved.install.is_none() {
+            e.push(format!(
+                "install is required for source type '{}'",
+                candidate.kind()
+            ));
+        }
+        if resolved.uninstall.is_none() {
+            e.push(format!(
+                "uninstall is required for source type '{}'",
+                candidate.kind()
+            ));
+        }
+        if resolved.version.is_none() {
+            e.push(format!(
+                "version is required for source type '{}'",
+                candidate.kind()
+            ));
+        }
     }
-    if r.uninstall.is_none() {
-        e.push(format!(
-            "uninstall is required for source type '{}'",
-            d.source.kind()
-        ));
-    }
-    if r.version.is_none() {
-        e.push(format!(
-            "version is required for source type '{}'",
-            d.source.kind()
-        ));
-    }
-    if d.exposes.is_empty() && r.version.is_none() {
+    let r = source::resolve(d);
+    if d.exposes.is_empty() && !any_version {
         e.push("either exposes or version is required".into());
     }
     for (i, exp) in d.exposes.iter().enumerate() {

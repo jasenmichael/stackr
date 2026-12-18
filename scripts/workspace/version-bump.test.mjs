@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  changelogHasRelease,
+  cmpSemver,
   commitBump,
   nextVersion,
+  preferPreparedVersion,
   rewriteLockVersions,
   rewritePackageVersion,
   rewriteVersionFile,
@@ -38,6 +41,24 @@ test('nextVersion highest bump once', () => {
   assert.equal(nextVersion('1.2.3', ['feat!: x']), '2.0.0');
   assert.equal(nextVersion('0.4.1', ['fix!: x']), '0.5.0');
   assert.equal(nextVersion('0.0.1', ['docs: x']), null);
+});
+
+test('preferPreparedVersion honors release.mjs major cut over 0.x auto minor', () => {
+  assert.equal(cmpSemver('1.0.0', '0.7.0'), 1);
+  assert.equal(changelogHasRelease('## [1.0.0] - 2026-12-16\n', '1.0.0'), true);
+  assert.equal(changelogHasRelease('## [Unreleased]\n', '1.0.0'), false);
+  assert.equal(
+    preferPreparedVersion('0.6.2', '0.7.0', '1.0.0', '## [1.0.0] - 2026-12-16\n'),
+    '1.0.0',
+  );
+  assert.equal(
+    preferPreparedVersion('0.6.2', '0.7.0', '1.0.0', '## [Unreleased]\n'),
+    '0.7.0',
+  );
+  assert.equal(
+    preferPreparedVersion('0.6.2', '0.7.0', '0.6.2', '## [1.0.0] - 2026-12-16\n'),
+    '0.7.0',
+  );
 });
 
 test('splitCommits', () => {
